@@ -1,7 +1,7 @@
 # 0010 — Waitlist & newsletter API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0003, 0011
 
 ## Goal
@@ -19,9 +19,9 @@ Capture "Notify me" (drop/product waitlist) and footer newsletter sign-ups so th
 - Handlers at `app/api/waitlist/route.ts`, `app/api/newsletter/route.ts`.
 
 ## Acceptance criteria
-- [ ] Valid waitlist POST persists an entry and returns `{ ok: true }`; duplicate (same email+ref) does not create a second row.
-- [ ] Valid newsletter POST persists a unique email idempotently.
-- [ ] Invalid email → standard validation error.
+- [x] Valid waitlist POST persists an entry and returns `{ ok: true }`; duplicate (same email+ref) does not create a second row.
+- [x] Valid newsletter POST persists a unique email idempotently.
+- [x] Invalid email → standard validation error.
 
 ## Test / verify plan
 - Vitest route tests: waitlist create + de-dupe, newsletter create + idempotent re-submit, invalid email rejected.

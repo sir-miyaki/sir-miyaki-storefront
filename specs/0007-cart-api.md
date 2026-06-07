@@ -1,7 +1,7 @@
 # 0007 — Cart API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0003, 0011
 
 ## Goal
@@ -22,11 +22,11 @@ A cart keyed to a session (cookie-based cart id; no login required). Endpoints a
 - Every response **recomputes** subtotal/shipping/total server-side from current catalogue prices (line key = `productId-size`). Default delivery = standard for the shipping figure (cart shows free-ship progress toward R1500).
 
 ## Acceptance criteria
-- [ ] Add → line appears; adding same product+size increments qty (no duplicate line).
-- [ ] Totals recomputed server-side; client-sent prices ignored.
-- [ ] Stock enforced on add + qty bump; over-stock rejected with the standard error shape.
-- [ ] Sold-out / non-live product rejected on add.
-- [ ] PATCH/DELETE update totals; shipping reflects R1500 threshold.
+- [x] Add → line appears; adding same product+size increments qty (no duplicate line).
+- [x] Totals recomputed server-side; client-sent prices ignored.
+- [x] Stock enforced on add + qty bump; over-stock rejected with the standard error shape.
+- [x] Sold-out / non-live product rejected on add.
+- [x] PATCH/DELETE update totals; shipping reflects R1500 threshold.
 
 ## Test / verify plan
 - Vitest route tests: add+dedupe, over-stock rejection, sold-out rejection, qty patch, delete, shipping crossing 1500.

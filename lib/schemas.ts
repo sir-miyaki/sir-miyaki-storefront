@@ -128,3 +128,18 @@ export const AuthSchema = z.object({
   name: z.string().trim().min(1).optional(),
 });
 export type AuthPayload = z.infer<typeof AuthSchema>;
+
+// POST /api/auth/login  { email, password }
+export const LoginSchema = z.object({
+  email,
+  password: z.string().min(1, "Password is required"),
+});
+export type LoginPayload = z.infer<typeof LoginSchema>;
+
+// POST /api/auth/register  { name, email, password } — name required on signup.
+export const RegisterSchema = z.object({
+  name: z.string().trim().min(1, "Name is required"),
+  email,
+  password: z.string().min(8, "Password must be at least 8 characters"),
+});
+export type RegisterPayload = z.infer<typeof RegisterSchema>;

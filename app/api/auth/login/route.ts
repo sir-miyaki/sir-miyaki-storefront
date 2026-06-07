@@ -1,0 +1,61 @@
+// Sir Miyaki — Login endpoint (spec 0009).
+// POST /api/auth/login  { email, password }
+//   → verifies credentials, starts a session (httpOnly cookie), returns the
+//     public Customer shape.
+//   → bad credentials (unknown email OR wrong password) → generic 401 so we
+//     never reveal whether an email is registered.
+
+import type { NextRequest } from "next/server";
+import { prisma } from "@/lib/db";
+import { ok, fail } from "@/lib/http";
+import { LoginSchema } from "@/lib/schemas";
+import { verifyPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
+import { customerSelect, serializeCustomer } from "@/lib/customer";
+
+const INVALID = () =>
+  fail("INVALID_CREDENTIALS", "Incorrect email or password", 401);
+
+export async function POST(req: NextRequest) {
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return fail("VALIDATION", "Invalid JSON body", 400);
+  }
+
+  const parsed = LoginSchema.safeParse(raw);
+  if (!parsed.success) {
+    return fail("VALIDATION", "Invalid request body", 400, parsed.error.flatten());
+  }
+
+  const { email, password } = parsed.data;
+  const normalizedEmail = email.toLowerCase();
+
+  // Fetch the hash separately from the public shape so passwordHash never
+  // escapes this handler.
+  const record = await prisma.customer.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true, passwordHash: true },
+  });
+
+  if (!record) {
+    // Run a dummy compare to keep timing comparable regardless of whether the
+    // email exists (avoids a trivial user-enumeration side channel).
+    await verifyPassword(password, "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv");
+    return INVALID();
+  }
+
+  const valid = await verifyPassword(password, record.passwordHash);
+  if (!valid) return INVALID();
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: record.id },
+    select: customerSelect,
+  });
+  if (!customer) return INVALID();
+
+  const token = await createSessionToken(customer.id);
+  const res = ok(serializeCustomer(customer));
+  setSessionCookie(res, token);
+  return res;
+}

@@ -7,14 +7,12 @@
 //   Instrument Serif → --font-instrument-serif  (display, single 400 weight)
 //   Archivo          → --font-archivo            (body + uppercase buttons)
 //   JetBrains Mono   → --font-jetbrains-mono     (prices/sizes/eyebrows/countdown)
-//   Material Symbols → --font-material-symbols    (icon ligatures)
+//
+// Material Symbols Outlined is an icon (ligature) font that next/font/google
+// does not expose a typed loader for, so it is loaded via a stylesheet <link>
+// in app/layout.tsx and surfaced through --font-material-symbols in globals.css.
 
-import {
-  Instrument_Serif,
-  Archivo,
-  JetBrains_Mono,
-  Material_Symbols_Outlined,
-} from "next/font/google";
+import { Instrument_Serif, Archivo, JetBrains_Mono } from "next/font/google";
 
 export const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
@@ -38,16 +36,13 @@ export const jetbrainsMono = JetBrains_Mono({
   variable: "--font-jetbrains-mono",
 });
 
-export const materialSymbols = Material_Symbols_Outlined({
-  weight: "400",
-  display: "block",
-  variable: "--font-material-symbols",
-});
-
 /** Combined class list to apply on <html> so the --font-* vars are in scope. */
 export const fontVariables = [
   instrumentSerif.variable,
   archivo.variable,
   jetbrainsMono.variable,
-  materialSymbols.variable,
 ].join(" ");
+
+/** Material Symbols Outlined stylesheet (loaded via <link> in the root layout). */
+export const MATERIAL_SYMBOLS_HREF =
+  "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block";

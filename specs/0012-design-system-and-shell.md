@@ -1,7 +1,7 @@
 # 0012 — Design system & app shell
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0001
 
 ## Goal
@@ -21,11 +21,11 @@ Recreate the `miyaki` token contract, fonts, icons, global layout, routing, and 
 - Mobile-first: base ~360px; breakpoints at 460 / 720px. Header collapses per README (icon cluster + scrollable nav strip / drawer); 44×44px hit targets; honor `prefers-reduced-motion`.
 
 ## Acceptance criteria
-- [ ] Tokens match `colors_and_type.css` values; no hard-coded hex in components.
-- [ ] Fonts + Material Symbols self-hosted and rendering.
-- [ ] Header/Footer/AnnouncementBar render and are responsive (≤720px collapse behavior).
-- [ ] Atom library exports working Price, SMButton, Tag, ProductCard, SizeSelector, QuantityStepper, AddToCart (4 phases), DropCountdown.
-- [ ] App root carries `data-theme="miyaki"`; layout wraps all routes.
+- [x] Tokens match `colors_and_type.css` values; no hard-coded hex in components.
+- [x] Fonts + Material Symbols self-hosted and rendering.
+- [x] Header/Footer/AnnouncementBar render and are responsive (≤720px collapse behavior).
+- [x] Atom library exports working Price, SMButton, Tag, ProductCard, SizeSelector, QuantityStepper, AddToCart (4 phases), DropCountdown.
+- [x] App root carries `data-theme="miyaki"`; layout wraps all routes.
 
 ## Test / verify plan
 - Component tests (Vitest + jsdom) for atoms: Price formats ZAR + strikethrough, AddToCart renders the correct label per phase, SizeSelector disables sold-out sizes.

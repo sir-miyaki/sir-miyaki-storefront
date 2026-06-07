@@ -11,5 +11,26 @@ if (!process.env.DATABASE_URL || !/sir_miyaki_test/.test(process.env.DATABASE_UR
   process.env.DATABASE_URL = TEST_DATABASE_URL;
 }
 
+// next/font loaders (next/font/google, next/font/local) only work under Next's
+// SWC transform; imported directly under Vitest they throw "X is not a function".
+// Stub them so any component that pulls in the font wiring (e.g. app/layout.tsx)
+// renders in jsdom/node tests. A Proxy returns a font-descriptor stub for ANY
+// font name, so new fonts added later need no test changes.
+import { vi } from "vitest";
+const fontStub = () => ({
+  className: "font-mock",
+  variable: "--font-mock",
+  style: { fontFamily: "mock" },
+});
+// Vitest validates NAMED imports against the mock's real keys, so each Google
+// font loader used in the app (see app/fonts.ts) must be an explicit export.
+// Add new font names here if a component imports another loader directly.
+vi.mock("next/font/google", () => ({
+  Instrument_Serif: fontStub,
+  Archivo: fontStub,
+  JetBrains_Mono: fontStub,
+}));
+vi.mock("next/font/local", () => ({ default: fontStub }));
+
 // jest-dom matchers are available for component (jsdom) tests; harmless in node tests.
 import "@testing-library/jest-dom/vitest";

@@ -1,7 +1,7 @@
 # 0008 — Checkout API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0007, 0011
 
 ## Goal
@@ -19,11 +19,11 @@ Turn a validated cart into a confirmed Order with server-recomputed totals, a fi
 - Generate a human order id (`SM-` + number). **Never persist card data** — PayFast is a placeholder boundary (stub the gateway call; real integration is out of scope).
 
 ## Acceptance criteria
-- [ ] Valid checkout → `Order` with `status:"confirmed"`, correct recomputed totals, and stock decremented.
-- [ ] Client-sent totals/prices are ignored (recomputed).
-- [ ] A line that sold out mid-session is rejected; no partial order, no stock change (transactional).
-- [ ] Non-purchasable (soldout/upcoming) product rejected.
-- [ ] No card fields stored on the Order.
+- [x] Valid checkout → `Order` with `status:"confirmed"`, correct recomputed totals, and stock decremented.
+- [x] Client-sent totals/prices are ignored (recomputed).
+- [x] A line that sold out mid-session is rejected; no partial order, no stock change (transactional).
+- [x] Non-purchasable (soldout/upcoming) product rejected.
+- [x] No card fields stored on the Order.
 
 ## Test / verify plan
 - Vitest route tests: happy path (totals + stock decrement), stale-stock rejection (transaction rolls back), drop-phase rejection, total recompute ignoring client values.
