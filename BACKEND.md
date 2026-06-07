@@ -116,6 +116,7 @@ interface WaitlistEntry { email: string; dropId?: string; productId?: string; cr
 ```
 
 ### Relationships
+
 - `Product.dropId → Drop.id` (a piece can belong to a drop; "Core" pieces have none).
 - `Product 1—N Variant` (size-level stock — the unit you decrement on purchase).
 - `Order N—N Product` through `CartLine` (snapshot name/price/size/image at purchase time).
@@ -143,11 +144,13 @@ Endpoints are pre-named in `SM_CONFIG.api`. Replace the `SM_API` method bodies w
 | `GET /api/account` (auth) | — | — | `Customer` (orders, addresses) |
 
 **Server-side validation rules (do NOT trust the client):**
+
 - Recompute `price`, `subtotal`, `shipping`, `total` from the catalogue + delivery option on every cart/checkout call.
 - Re-check `Variant.stock` before confirming an order; reject/adjust if a size sold out mid-session.
 - Enforce the drop phase (a `soldout`/`upcoming` product cannot be purchased).
 
 ### URL / route map (for SSR routing)
+
 `/` home · `/shop` collection · `/product/:id` PDP · `/cart` · `/checkout` · `/order/:id` confirmation · `/drops` · `/lookbook` · `/journal` + `/journal/:id` · `/account` · `/wishlist` · `/about` · `/contact` · `/stockists` · `/size-guide` · `/policy/:slug` (shipping|returns|faq|privacy|terms).
 
 ---
@@ -166,7 +169,9 @@ Endpoints are pre-named in `SM_CONFIG.api`. Replace the `SM_API` method bodies w
 ---
 
 ## 4. Seed data
+
 The prototype ships a complete mock catalogue you can seed a dev DB with:
+
 - **Products:** `SM_PRODUCTS` (6) in `components/storefront.jsx` + 3 more in `SM_CATALOGUE` (`components/collection.jsx`) = **9 products** (p1–p9). Sizes: `SM_SIZES` (XS–XL with stock).
 - **Drops:** `SM_DROPS` (3: d001 soldout, d002 live, d003 upcoming) in `components/drops.jsx`.
 - **Articles:** `SM_ARTICLES` (5: j1–j5) in `components/journal.jsx`.
@@ -178,6 +183,7 @@ Copy these arrays into your seed script and reshape to the schemas above (split 
 ---
 
 ## 5. Suggested approach for Claude Code
+
 1. **Scaffold** in your chosen stack (e.g. Next.js App Router + Prisma + Postgres). Recreate the token contract from `colors_and_type.css` as CSS variables under a `data-theme="miyaki"` root (or your theming system).
 2. **Model + migrate** the schemas in §1; **seed** from §4.
 3. **Implement the API** in §2 with the §3 rules enforced server-side; keep the `SM_API` shape so the UI binds with minimal change.
