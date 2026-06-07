@@ -1,0 +1,11 @@
+// Sir Miyaki — Prisma schema.
+// Spec 0001: datasource + generator only. Models arrive in spec 0002.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

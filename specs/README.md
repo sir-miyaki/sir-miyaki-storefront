@@ -10,7 +10,7 @@ Status: `todo` · `in-progress` · `done`. Build in dependency order (top to bot
 
 | ID   | Title                          | Layer       | Status | Depends on |
 | ---- | ------------------------------ | ----------- | ------ | ---------- |
-| 0001 | Project scaffold               | Foundation  | todo   | —          |
+| 0001 | Project scaffold               | Foundation  | done   | —          |
 | 0002 | Database schema                | Foundation  | todo   | 0001       |
 | 0003 | Seed data                      | Foundation  | todo   | 0002       |
 | 0004 | Products API                   | Backend     | todo   | 0003, 0011 |

@@ -1,7 +1,7 @@
 # 0001 — Project scaffold
 
 - **Layer:** Foundation
-- **Status:** todo
+- **Status:** done
 - **Depends on:** —
 
 ## Goal
@@ -24,12 +24,12 @@ Produce at the repo root:
 - Vitest config wired for both node (API) and jsdom (component) tests.
 
 ## Acceptance criteria
-- [ ] `npm install` succeeds; `package.json` has all scripts above.
-- [ ] `npm run dev` serves the placeholder page at `/`.
-- [ ] Root layout applies `data-theme="miyaki"` on `<html>`.
-- [ ] `npx prisma validate` passes against the datasource.
-- [ ] `npm test` runs the (empty) Vitest suite without error.
-- [ ] `.env.example` and `.gitignore` present; no real secrets committed.
+- [x] `npm install` succeeds; `package.json` has all scripts above.
+- [x] `npm run dev` serves the placeholder page at `/`.
+- [x] Root layout applies `data-theme="miyaki"` on `<html>`.
+- [x] `npx prisma validate` passes against the datasource.
+- [x] `npm test` runs the (empty) Vitest suite without error.
+- [x] `.env.example` and `.gitignore` present; no real secrets committed.
 
 ## Test / verify plan
 - Run `npm run dev` and load `/`.
