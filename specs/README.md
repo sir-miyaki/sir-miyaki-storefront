@@ -27,7 +27,7 @@ Status: `todo` · `in-progress` · `done`. Build in dependency order (top to bot
 | 0015 | Product detail (PDP)           | Frontend    | done   | 0012, 0004 |
 | 0016 | Cart & drawer                  | Frontend    | todo   | 0012, 0007 |
 | 0017 | Checkout & confirmation        | Frontend    | todo   | 0016, 0008 |
-| 0018 | Drops calendar                 | Frontend    | todo   | 0012, 0005, 0010 |
+| 0018 | Drops calendar                 | Frontend    | done   | 0012, 0005, 0010 |
 | 0019 | Journal                        | Frontend    | todo   | 0012, 0006 |
 | 0020 | Account, auth & wishlist       | Frontend    | todo   | 0012, 0009 |
 | 0021 | Lookbook & search              | Frontend    | todo   | 0012, 0004 |
