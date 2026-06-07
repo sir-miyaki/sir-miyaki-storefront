@@ -1,0 +1,2769 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Sir Miyaki · Streetwear Storefront — Venus DS</title>
+<link rel="stylesheet" href="colors_and_type.css" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=block" />
+<style>
+  html, body { margin: 0; min-height: 100%; }
+  #root { min-height: 100vh; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-page); }
+  ::-webkit-scrollbar-thumb { background: var(--ink-700, #2a2a2a); border-radius: 9999px; border: 2px solid var(--bg-page); }
+
+  /* ── Mobile-first responsive layer ──────────────────────────────────────
+     Inline-styled grids are collapsed via attribute selectors so no per-grid
+     markup changes are needed. Stylesheet !important beats non-important
+     inline styles. Breakpoints: 720 (tablet) and 460 (phone). */
+  @media (max-width: 720px) {
+    /* Every inline 2+ column grid → single column by default */
+    #root [style*="grid-template-columns"] { grid-template-columns: 1fr !important; }
+    /* Repeating product / article grids stay 2-up on tablet */
+    #root [style*="repeat("] { grid-template-columns: repeat(2, 1fr) !important; }
+
+    /* Header wraps: logo + icons on row 1, nav links scroll on row 2 */
+    .sm-header-inner {
+      flex-wrap: wrap !important;
+      height: auto !important;
+      padding: 10px 16px !important;
+      gap: 10px !important;
+    }
+    .sm-header-nav {
+      order: 3;
+      flex: 0 0 100% !important;
+      justify-content: center;
+      gap: 18px !important;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .sm-header-nav::-webkit-scrollbar { display: none; }
+  }
+  @media (max-width: 460px) {
+    /* Phones: product / article grids go single column too */
+    #root [style*="repeat("] { grid-template-columns: 1fr !important; }
+  }
+</style>
+</head>
+<body>
+  <div id="root" data-theme="miyaki"></div>
+
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+
+
+
+
+
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — commerce atoms & molecules.
+// Dark cinematic editorial streetwear. Consumes ONLY semantic --ds tokens,
+// so the whole kit retones if you swap [data-theme]. Exported on window.
+
+const SMcx = (...xs) => xs.filter(Boolean).join(" ");
+
+/* ── Icon (Material Symbols) ──────────────────────────────────────────── */
+const SMIcon = ({ name, size = 20, color = "currentColor", fill = false, style = {} }) => (
+  <span className="material-symbols-outlined" style={{
+    fontSize: size, color, lineHeight: 1, verticalAlign: "middle",
+    fontVariationSettings: fill ? "'FILL' 1" : "'FILL' 0", ...style,
+  }}>{name}</span>
+);
+
+/* ── ZAR price, mono numerals, optional strikethrough sale ────────────── */
+const Price = ({ amount, compareAt, size = 14, muted = false }) => {
+  const fmt = (n) => "R" + n.toLocaleString("en-ZA", { minimumFractionDigits: 0 });
+  return (
+    <span style={{ display: "inline-flex", alignItems: "baseline", gap: 8, fontFamily: "var(--font-mono)" }}>
+      <span style={{ fontSize: size, color: muted ? "var(--fg-muted)" : "var(--fg-heading)", fontWeight: 500, letterSpacing: "-0.01em" }}>
+        {fmt(amount)}
+      </span>
+      {compareAt && compareAt > amount && (
+        <span style={{ fontSize: size - 2, color: "var(--fg-muted)", textDecoration: "line-through", opacity: 0.7 }}>
+          {fmt(compareAt)}
+        </span>
+      )}
+    </span>
+  );
+};
+
+/* ── Button — editorial, square, voltage variants ────────────────────── */
+const SMButton = ({ children, variant = "solid", size = "md", icon, iconAfter, full = false, disabled = false, onClick, style = {} }) => {
+  const base = {
+    display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 8,
+    fontFamily: "var(--font-sans)", fontWeight: 700,
+    textTransform: "uppercase", letterSpacing: "0.04em",
+    border: "1px solid transparent", borderRadius: "var(--radius-md)",
+    cursor: disabled ? "not-allowed" : "pointer",
+    transition: "all 220ms cubic-bezier(0.4,0,0.2,1)",
+    width: full ? "100%" : undefined,
+    height: size === "lg" ? 52 : size === "sm" ? 36 : 44,
+    padding: size === "lg" ? "0 28px" : size === "sm" ? "0 14px" : "0 22px",
+    fontSize: size === "lg" ? 13 : size === "sm" ? 11 : 12,
+    opacity: disabled ? 0.4 : 1,
+  };
+  const variants = {
+    solid:   { background: "var(--fg-heading)", color: "var(--bg-page)", borderColor: "var(--fg-heading)" },
+    voltage: { background: "var(--primary)", color: "var(--fg-on-primary)", borderColor: "var(--primary)" },
+    outline: { background: "transparent", color: "var(--fg-heading)", borderColor: "var(--border-strong)" },
+    ghost:   { background: "transparent", color: "var(--fg-body)" },
+  };
+  const [hover, setHover] = React.useState(false);
+  const hoverStyle = !disabled && hover ? {
+    solid:   { background: "transparent", color: "var(--fg-heading)" },
+    voltage: { background: "var(--primary-hover)", borderColor: "var(--primary-hover)" },
+    outline: { borderColor: "var(--fg-heading)", background: "var(--bg-raised)" },
+    ghost:   { color: "var(--fg-heading)" },
+  }[variant] : {};
+  return (
+    <button
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onClick={disabled ? undefined : onClick}
+      style={{ ...base, ...variants[variant], ...hoverStyle, ...style }}
+    >
+      {icon && <SMIcon name={icon} size={16} />}
+      {children}
+      {iconAfter && <SMIcon name={iconAfter} size={16} />}
+    </button>
+  );
+};
+
+/* ── Eyebrow / mono label ────────────────────────────────────────────── */
+const Kicker = ({ children, color = "var(--fg-muted)", style = {} }) => (
+  <span style={{
+    fontFamily: "var(--font-mono)", fontSize: 11, fontWeight: 500,
+    letterSpacing: "0.18em", textTransform: "uppercase", color, ...style,
+  }}>{children}</span>
+);
+
+/* ── Drop countdown — server-time-driven, mono digits ─────────────────── */
+const DropCountdown = ({ target, label = "Drop 002 — Shadow Cell", compact = false }) => {
+  const [now, setNow] = React.useState(Date.now());
+  React.useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const diff = Math.max(0, target - now);
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor((diff % 86400000) / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  const live = diff === 0;
+  const pad = (n) => String(n).padStart(2, "0");
+  const Unit = ({ v, u }) => (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
+      <span style={{ fontFamily: "var(--font-mono)", fontSize: compact ? 22 : 40, fontWeight: 500, color: "var(--fg-heading)", lineHeight: 1, letterSpacing: "-0.02em", fontVariantNumeric: "tabular-nums" }}>{pad(v)}</span>
+      <span style={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: "0.2em", color: "var(--fg-muted)", textTransform: "uppercase" }}>{u}</span>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: compact ? 8 : 14, alignItems: "flex-start" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <span style={{ width: 7, height: 7, borderRadius: "50%", background: live ? "var(--primary)" : "var(--fg-muted)", boxShadow: live ? "0 0 0 3px rgba(183,28,28,0.25)" : "none" }} />
+        <Kicker color={live ? "var(--primary)" : "var(--fg-muted)"}>{live ? "Live now" : label}</Kicker>
+      </div>
+      {!live ? (
+        <div style={{ display: "flex", gap: compact ? 14 : 22, alignItems: "flex-start" }}>
+          <Unit v={d} u="Days" /><Sep compact={compact} /><Unit v={h} u="Hrs" /><Sep compact={compact} /><Unit v={m} u="Min" /><Sep compact={compact} /><Unit v={s} u="Sec" />
+        </div>
+      ) : (
+        <div style={{ fontFamily: "var(--font-display)", fontSize: compact ? 28 : 44, color: "var(--fg-heading)", lineHeight: 1 }}>Available now</div>
+      )}
+    </div>
+  );
+};
+const Sep = ({ compact }) => (
+  <span style={{ fontFamily: "var(--font-mono)", fontSize: compact ? 22 : 40, color: "var(--fg-muted)", lineHeight: 1, opacity: 0.4 }}>:</span>
+);
+
+/* ── Size selector with per-size stock state ──────────────────────────── */
+const SizeSelector = ({ sizes, value, onChange }) => (
+  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <Kicker>Select size</Kicker>
+      <a href="#" onClick={(e) => e.preventDefault()} style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--fg-muted)", textDecoration: "underline", textUnderlineOffset: 3 }}>Size guide</a>
+    </div>
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {sizes.map((s) => {
+        const soldOut = s.stock === 0;
+        const low = s.stock > 0 && s.stock <= 3;
+        const active = value === s.label;
+        return (
+          <button key={s.label} disabled={soldOut} onClick={() => onChange(s.label)}
+            style={{
+              position: "relative", minWidth: 52, height: 48, padding: "0 14px",
+              fontFamily: "var(--font-mono)", fontSize: 13, fontWeight: 500,
+              background: active ? "var(--fg-heading)" : "transparent",
+              color: soldOut ? "var(--fg-muted)" : active ? "var(--bg-page)" : "var(--fg-heading)",
+              border: `1px solid ${active ? "var(--fg-heading)" : "var(--border-strong)"}`,
+              borderRadius: "var(--radius-sm)",
+              cursor: soldOut ? "not-allowed" : "pointer",
+              transition: "all 150ms",
+              overflow: "hidden",
+            }}>
+            {s.label}
+            {soldOut && (
+              <span style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+                <svg width="100%" height="100%" style={{ position: "absolute", inset: 0 }} preserveAspectRatio="none">
+                  <line x1="0" y1="100%" x2="100%" y2="0" stroke="var(--border-strong)" strokeWidth="1" />
+                </svg>
+              </span>
+            )}
+            {low && !active && (
+              <span style={{ position: "absolute", top: 3, right: 4, width: 5, height: 5, borderRadius: "50%", background: "var(--primary)" }} />
+            )}
+          </button>
+        );
+      })}
+    </div>
+    {value && sizes.find((s) => s.label === value)?.stock <= 3 && sizes.find((s) => s.label === value)?.stock > 0 && (
+      <Kicker color="var(--primary)">Only {sizes.find((s) => s.label === value).stock} left in {value}</Kicker>
+    )}
+  </div>
+);
+
+/* ── Quantity stepper ─────────────────────────────────────────────────── */
+const QuantityStepper = ({ value, onChange, min = 1, max = 9 }) => (
+  <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", height: 44 }}>
+    {[["remove", -1], ["add", 1]].map(([icon, delta], i) => (
+      <React.Fragment key={icon}>
+        {i === 1 && <span style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--fg-heading)", width: 36, textAlign: "center", fontVariantNumeric: "tabular-nums" }}>{value}</span>}
+        <button onClick={() => onChange(Math.min(max, Math.max(min, value + delta)))}
+          style={{ width: 40, height: "100%", background: "transparent", border: 0, color: "var(--fg-body)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+          <SMIcon name={icon} size={16} />
+        </button>
+        {i === 0 && null}
+      </React.Fragment>
+    ))}
+  </div>
+);
+
+/* ── AddToCart — drop-aware (teaser / notify / live / sold-out) ───────── */
+const AddToCart = ({ phase = "live", onAdd, onNotify, disabled }) => {
+  if (phase === "teaser")  return <SMButton variant="outline" full size="lg" icon="lock">Locked — drops soon</SMButton>;
+  if (phase === "notify")  return <SMButton variant="voltage" full size="lg" icon="notifications" onClick={onNotify}>Notify me</SMButton>;
+  if (phase === "soldout") return <SMButton variant="outline" full size="lg" disabled>Sold out</SMButton>;
+  return <SMButton variant="solid" full size="lg" icon="shopping_bag" onClick={onAdd} disabled={disabled}>{disabled ? "Select a size" : "Add to bag"}</SMButton>;
+};
+
+/* ── Stock / status tag ──────────────────────────────────────────────── */
+const Tag = ({ children, tone = "default" }) => {
+  const tones = {
+    default: { bg: "transparent", fg: "var(--fg-body)", bd: "var(--border-strong)" },
+    voltage: { bg: "var(--primary)", fg: "var(--fg-on-primary)", bd: "var(--primary)" },
+    soft:    { bg: "var(--bg-raised)", fg: "var(--fg-body)", bd: "transparent" },
+    live:    { bg: "transparent", fg: "var(--primary)", bd: "var(--primary)" },
+  };
+  const t = tones[tone];
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 5,
+      fontFamily: "var(--font-mono)", fontSize: 10, fontWeight: 500,
+      letterSpacing: "0.12em", textTransform: "uppercase",
+      padding: "4px 8px", borderRadius: "var(--radius-sm)",
+      background: t.bg, color: t.fg, border: `1px solid ${t.bd}`,
+    }}>{children}</span>
+  );
+};
+
+/* ── ProductCard — image hover swap, mono price, stock tag ────────────── */
+const ProductCard = ({ product, onOpen }) => {
+  const [hover, setHover] = React.useState(false);
+  const soldOut = product.soldOut;
+  return (
+    <a href="#" onClick={(e) => { e.preventDefault(); onOpen?.(product); }}
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      style={{ display: "flex", flexDirection: "column", gap: 14, textDecoration: "none", cursor: "pointer" }}>
+      <div style={{ position: "relative", aspectRatio: "3 / 4", overflow: "hidden", background: "var(--bg-raised)", borderRadius: "var(--radius-md)" }}>
+        <img src={hover && product.hoverImage ? product.hoverImage : product.image} alt={product.name}
+          style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 600ms cubic-bezier(0.4,0,0.2,1), opacity 400ms", transform: hover ? "scale(1.04)" : "scale(1)", filter: soldOut ? "grayscale(1) brightness(0.7)" : "none" }} />
+        <div style={{ position: "absolute", top: 12, left: 12, display: "flex", gap: 6 }}>
+          {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
+          {soldOut && <Tag tone="soft">Sold out</Tag>}
+        </div>
+        {product.lowStock && !soldOut && (
+          <div style={{ position: "absolute", bottom: 12, left: 12 }}><Tag tone="live">Only {product.lowStock} left</Tag></div>
+        )}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600, color: "var(--fg-heading)", letterSpacing: "0.01em" }}>{product.name}</span>
+          <Price amount={product.price} compareAt={product.compareAt} size={13} />
+        </div>
+        <Kicker style={{ fontSize: 10 }}>{product.collection}</Kicker>
+      </div>
+    </a>
+  );
+};
+
+/* ── FilterChips — the canonical, reusable filter control ──────────────
+   Used anywhere a "pick one category" row is needed (product grids, journal,
+   drops, etc). Data-driven: pass `options` from a data source, not hardcoded.
+   options: [{ value, label, count? }] · value: active value · onChange(value)
+   --------------------------------------------------------------------------- */
+const FilterChips = ({ options, value, onChange, size = "md" }) => (
+  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }} role="tablist">
+    {options.map((opt) => {
+      const o = typeof opt === "string" ? { value: opt, label: opt } : opt;
+      const on = o.value === value;
+      return (
+        <button key={o.value} role="tab" aria-selected={on} onClick={() => onChange(o.value)}
+          style={{
+            fontFamily: "var(--font-mono)", fontSize: size === "sm" ? 10 : 11,
+            letterSpacing: "0.08em", textTransform: "uppercase",
+            padding: size === "sm" ? "6px 12px" : "8px 14px",
+            borderRadius: "var(--radius-sm)",
+            background: on ? "var(--fg-heading)" : "transparent",
+            color: on ? "var(--bg-page)" : "var(--fg-muted)",
+            border: `1px solid ${on ? "var(--fg-heading)" : "var(--border-strong)"}`,
+            cursor: "pointer", transition: "all 150ms", whiteSpace: "nowrap",
+          }}>
+          {o.label}{typeof o.count === "number" ? ` (${o.count})` : ""}
+        </button>
+      );
+    })}
+  </div>
+);
+
+Object.assign(window, { SMcx, SMIcon, Price, SMButton, Kicker, DropCountdown, SizeSelector, QuantityStepper, AddToCart, Tag, ProductCard, FilterChips });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Data layer. Single source of truth for taxonomy + the seam where
+// a backend plugs in. Components read categories/filters from HERE, never inline.
+// Swap the bodies of SM_API.* with fetch() calls and the whole UI goes live.
+
+/* ── Store config (env / backend-driven) ──────────────────────────────── */
+const SM_CONFIG = {
+  currency: "ZAR",
+  currencySymbol: "R",
+  locale: "en-ZA",
+  freeShipThreshold: 1500,
+  flatShipping: 95,
+  // endpoints — point these at your commerce backend (Shopify Storefront, Medusa, custom…)
+  api: {
+    products: "/api/products",
+    product:  "/api/products/:id",
+    articles: "/api/journal",
+    drops:    "/api/drops",
+    cart:     "/api/cart",
+    checkout: "/api/checkout",
+  },
+};
+
+/* ── Canonical taxonomy (used by every filter control) ────────────────── */
+const SM_PRODUCT_CATEGORIES = [
+  { value: "all",     label: "All" },
+  { value: "drop002", label: "Drop 002" },
+  { value: "core",    label: "Core" },
+  { value: "access",  label: "Accessories" },
+];
+
+const SM_JOURNAL_CATEGORIES = [
+  { value: "All",      label: "All" },
+  { value: "Process",  label: "Process" },
+  { value: "People",   label: "People" },
+  { value: "Culture",  label: "Culture" },
+  { value: "Drop 002", label: "Drop 002" },
+];
+
+/* Derive a product's category bucket from its data (explicit cat wins). */
+const categoryOf = (p) => {
+  if (p.cat) return p.cat;
+  const c = (p.collection || "").toLowerCase();
+  if (c.includes("drop")) return "drop002";
+  if (c.includes("access")) return "access";
+  return "core";
+};
+
+/* Pure filter helper — same logic the backend would run server-side. */
+const filterProducts = (list, category) =>
+  (!category || category === "all") ? list : list.filter((p) => categoryOf(p) === category);
+
+const withCounts = (categories, list, keyFn = categoryOf) =>
+  categories.map((c) => c.value === "all" || c.value === "All"
+    ? { ...c, count: list.length }
+    : { ...c, count: list.filter((p) => keyFn(p) === c.value).length });
+
+/* ── Backend seam ──────────────────────────────────────────────────────
+   Today these resolve the in-memory mock catalogue. To go live, replace each
+   body with a fetch() to SM_CONFIG.api.* — signatures already match a REST API.
+   Everything is async so the UI is already written for network latency. */
+const SM_API = {
+  async getProducts({ category } = {}) {
+    // return fetch(SM_CONFIG.api.products + '?category=' + (category||'')).then(r => r.json());
+    const all = (typeof SM_CATALOGUE !== "undefined" ? SM_CATALOGUE : (window.SM_PRODUCTS || []));
+    return filterProducts(all, category);
+  },
+  async getProduct(id) {
+    const all = (typeof SM_CATALOGUE !== "undefined" ? SM_CATALOGUE : (window.SM_PRODUCTS || []));
+    return all.find((p) => p.id === id) || null;
+  },
+  async getArticles({ category } = {}) {
+    const all = window.SM_ARTICLES || [];
+    return (!category || category === "All") ? all : all.filter((a) => a.category === category);
+  },
+  async getDrops() { return window.SM_DROPS || []; },
+  async createCheckout(payload) {
+    // return fetch(SM_CONFIG.api.checkout, { method:'POST', body: JSON.stringify(payload) }).then(r=>r.json());
+    return { id: "SM-" + (10430 + Math.floor(Math.random() * 60)), ...payload, status: "confirmed" };
+  },
+};
+
+Object.assign(window, {
+  SM_CONFIG, SM_PRODUCT_CATEGORIES, SM_JOURNAL_CATEGORIES,
+  categoryOf, filterProducts, withCounts, SM_API,
+});
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — storefront page compositions. Composes commerce.jsx atoms.
+
+/* ── Product catalogue (mock) ─────────────────────────────────────────── */
+const SM_PRODUCTS = [
+  { id: "p1", name: "Shadow Cell Hoodie", collection: "Drop 002 · Shadow Cell", price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=700&q=80", tag: "New", lowStock: 4 },
+  { id: "p2", name: "Ronin Cargo Pant", collection: "Core", price: 1490, image: "https://images.unsplash.com/photo-1473966968600-fa801b869a1a?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1594633312681-425c7b97ccd1?w=700&q=80" },
+  { id: "p3", name: "Meridian Tee — Bone", collection: "Core", price: 690, compareAt: 890, image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", tag: "Sale", tagTone: "voltage" },
+  { id: "p4", name: "Cell Division Jacket", collection: "Drop 002 · Shadow Cell", price: 2950, image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", soldOut: true },
+  { id: "p5", name: "Static Crew Knit", collection: "Core", price: 1290, image: "https://images.unsplash.com/photo-1576566588028-4147f3842f27?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620012253295-c15cc3e65df4?w=700&q=80" },
+  { id: "p6", name: "Grid Beanie", collection: "Accessories", price: 390, image: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1517941823-815bea90d291?w=700&q=80", lowStock: 2 },
+];
+
+const SM_SIZES = [
+  { label: "XS", stock: 5 }, { label: "S", stock: 2 }, { label: "M", stock: 8 },
+  { label: "L", stock: 0 }, { label: "XL", stock: 3 },
+];
+
+/* ── Announcement bar ─────────────────────────────────────────────────── */
+const AnnouncementBar = () => (
+  <div style={{ background: "var(--primary)", color: "var(--fg-on-primary)", textAlign: "center", padding: "7px 16px" }}>
+    <Kicker color="var(--fg-on-primary)" style={{ fontSize: 10 }}>Drop 002 — Shadow Cell · Friday 18:00 SAST · Free shipping over R1500</Kicker>
+  </div>
+);
+
+/* ── Header ───────────────────────────────────────────────────────────── */
+const Header = ({ cartCount, onCart, onNav, active, onSearch, onAccount, wishCount = 0 }) => {
+  const links = ["Shop", "Drops", "Lookbook", "Journal"];
+  return (
+    <header style={{ position: "sticky", top: 0, zIndex: 40, background: "color-mix(in srgb, var(--bg-page) 82%, transparent)", backdropFilter: "blur(12px)", borderBottom: "1px solid var(--border-default)" }}>
+      <div className="sm-header-inner" style={{ display: "flex", alignItems: "center", height: 64, padding: "0 28px", gap: 28 }}>
+        <nav className="sm-header-nav" style={{ display: "flex", gap: 22, flex: 1 }}>
+          {links.map((l) => (
+            <a key={l} href="#" onClick={(e) => { e.preventDefault(); onNav?.(l.toLowerCase()); }}
+              style={{ fontFamily: "var(--font-sans)", fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", color: active === l.toLowerCase() ? "var(--fg-heading)" : "var(--fg-muted)", textDecoration: "none", transition: "color 150ms" }}>{l}</a>
+          ))}
+        </nav>
+        <a href="#" onClick={(e) => { e.preventDefault(); onNav?.("home"); }} style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", textDecoration: "none", letterSpacing: "0.02em", lineHeight: 1 }}>
+          Sir&nbsp;Miyaki
+        </a>
+        <div style={{ display: "flex", gap: 8, flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
+          <button onClick={onSearch} style={iconBtnSM}><SMIcon name="search" size={20} /></button>
+          <button onClick={() => onNav("wishlist")} style={{ ...iconBtnSM, position: "relative" }}>
+            <SMIcon name="favorite" size={20} />
+            {wishCount > 0 && (
+              <span style={{ position: "absolute", top: 2, right: 2, minWidth: 16, height: 16, padding: "0 4px", borderRadius: 8, background: "var(--primary)", color: "var(--fg-on-primary)", fontFamily: "var(--font-mono)", fontSize: 9, fontWeight: 500, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{wishCount}</span>
+            )}
+          </button>
+          <button onClick={onAccount} style={iconBtnSM}><SMIcon name="person" size={20} /></button>
+          <button onClick={onCart} style={{ ...iconBtnSM, position: "relative" }}>
+            <SMIcon name="shopping_bag" size={20} />
+            {cartCount > 0 && (
+              <span style={{ position: "absolute", top: 2, right: 2, minWidth: 16, height: 16, padding: "0 4px", borderRadius: 8, background: "var(--primary)", color: "var(--fg-on-primary)", fontFamily: "var(--font-mono)", fontSize: 9, fontWeight: 500, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{cartCount}</span>
+            )}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};
+const iconBtnSM = { width: 40, height: 40, background: "transparent", border: 0, color: "var(--fg-heading)", cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: "var(--radius-sm)" };
+
+/* ── Hero ─────────────────────────────────────────────────────────────── */
+const Hero = ({ dropTarget, onShop, grain = 0.18 }) => (
+  <section style={{ position: "relative", minHeight: 600, display: "flex", alignItems: "flex-end", overflow: "hidden", background: "var(--ink-950)" }}>
+    <img src="https://images.unsplash.com/photo-1604644401890-0bd678c83788?w=1400&q=80" alt=""
+      style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.42 }} />
+    <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, var(--ink-950) 6%, transparent 60%), linear-gradient(to right, var(--ink-950) 0%, transparent 50%)" }} />
+    {/* grain */}
+    <div style={{ position: "absolute", inset: 0, opacity: grain, pointerEvents: "none", backgroundImage: "url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22120%22 height=%22120%22><filter id=%22n%22><feTurbulence type=%22fractalNoise%22 baseFrequency=%220.9%22 numOctaves=%222%22/><feColorMatrix type=%22saturate%22 values=%220%22/></filter><rect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23n)%22 opacity=%220.5%22/></svg>')" }} />
+    <div style={{ position: "relative", padding: "0 28px 56px", width: "100%", display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 32, flexWrap: "wrap" }}>
+      <div style={{ maxWidth: 620 }}>
+        <Kicker style={{ marginBottom: 18, display: "block" }}>Chapter 02 — The Shadow Cell</Kicker>
+        <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(48px, 8vw, 96px)", color: "var(--fg-heading)", lineHeight: 0.92, margin: 0, letterSpacing: "-0.01em" }}>
+          Precision<br/>worn as <span style={{ fontStyle: "italic", color: "var(--primary)" }}>armour</span>.
+        </h1>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", margin: "22px 0 28px", maxWidth: 440, lineHeight: 1.6 }}>
+          A limited cut of 120 pieces. Cut, dyed and finished in Johannesburg. Once it's gone, it stays gone.
+        </p>
+        <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the drop</SMButton>
+          <SMButton variant="outline" size="lg">Watch the film</SMButton>
+        </div>
+      </div>
+      <div style={{ background: "color-mix(in srgb, var(--bg-surface) 70%, transparent)", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)", padding: "20px 24px", backdropFilter: "blur(8px)" }}>
+        <DropCountdown target={dropTarget} compact />
+      </div>
+    </div>
+  </section>
+);
+
+/* ── Product grid ─────────────────────────────────────────────────────── */
+const ProductGrid = ({ onOpen, columns = 3 }) => {
+  const [cat, setCat] = React.useState("all");
+  const options = withCounts(SM_PRODUCT_CATEGORIES, SM_PRODUCTS);
+  const list = filterProducts(SM_PRODUCTS, cat);
+  return (
+  <section style={{ padding: "64px 28px" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: 32, gap: 16, flexWrap: "wrap" }}>
+      <div>
+        <Kicker style={{ display: "block", marginBottom: 10 }}>Index — {SM_PRODUCTS.length} pieces</Kicker>
+        <h2 style={{ fontFamily: "var(--font-display)", fontSize: 38, color: "var(--fg-heading)", margin: 0 }}>The collection</h2>
+      </div>
+      <FilterChips options={options} value={cat} onChange={setCat} />
+    </div>
+    {list.length > 0 ? (
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, 1fr)`, gap: 24 }}>
+        {list.map((p) => <ProductCard key={p.id} product={p} onOpen={onOpen} />)}
+      </div>
+    ) : (
+      <div style={{ padding: "48px 0", textAlign: "center" }}><Kicker>No pieces in this category</Kicker></div>
+    )}
+  </section>
+  );
+};
+
+/* ── Manifesto strip ──────────────────────────────────────────────────── */
+const Manifesto = () => (
+  <section style={{ padding: "80px 28px", borderTop: "1px solid var(--border-default)", borderBottom: "1px solid var(--border-default)" }}>
+    <div style={{ maxWidth: 820, margin: "0 auto", textAlign: "center" }}>
+      <Kicker style={{ display: "block", marginBottom: 24 }}>Manifesto — №001</Kicker>
+      <p style={{ fontFamily: "var(--font-display)", fontSize: "clamp(26px, 4vw, 40px)", color: "var(--fg-heading)", lineHeight: 1.25, margin: 0 }}>
+        We make few things, slowly. Each piece is a discipline — cut to a line, dyed to a shadow, numbered and released once. The rest is silence.
+      </p>
+    </div>
+  </section>
+);
+
+/* ── Newsletter ───────────────────────────────────────────────────────── */
+const Newsletter = () => {
+  const [email, setEmail] = React.useState("");
+  const [done, setDone] = React.useState(false);
+  return (
+    <section style={{ padding: "72px 28px", textAlign: "center" }}>
+      <Kicker style={{ display: "block", marginBottom: 16 }}>The list</Kicker>
+      <h2 style={{ fontFamily: "var(--font-display)", fontSize: 36, color: "var(--fg-heading)", margin: "0 0 12px" }}>Early access to every drop</h2>
+      <p style={{ color: "var(--fg-body)", maxWidth: 420, margin: "0 auto 28px" }}>No noise. A message when something releases, and nothing else.</p>
+      {done ? (
+        <Kicker color="var(--primary)">You're on the list — check your inbox.</Kicker>
+      ) : (
+        <form onSubmit={(e) => { e.preventDefault(); if (email.includes("@")) setDone(true); }} style={{ display: "flex", gap: 8, maxWidth: 440, margin: "0 auto" }}>
+          <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com"
+            style={{ flex: 1, height: 48, padding: "0 16px", background: "var(--bg-surface)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", color: "var(--fg-heading)", fontFamily: "var(--font-mono)", fontSize: 13, outline: "none" }} />
+          <SMButton variant="voltage" size="lg">Join</SMButton>
+        </form>
+      )}
+    </section>
+  );
+};
+
+/* ── Footer ───────────────────────────────────────────────────────────── */
+const Footer = ({ onNav }) => {
+  const go = (dest) => (e) => { e.preventDefault(); onNav?.(dest); };
+  const cols = [
+    { h: "Shop", items: [["New drop", "drops"], ["Shop all", "shop"], ["Lookbook", "lookbook"], ["Wishlist", "wishlist"]] },
+    { h: "Help", items: [["Shipping & returns", "shipping"], ["Size guide", "size-guide"], ["Contact", "contact"], ["FAQ", "faq"]] },
+    { h: "Brand", items: [["About", "about"], ["Journal", "journal"], ["Stockists", "stockists"], ["Account", "account"]] },
+  ];
+  return (
+  <footer style={{ padding: "48px 28px 32px", borderTop: "1px solid var(--border-default)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 32, marginBottom: 40 }}>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>Sir Miyaki</div>
+      {cols.map((col) => (
+        <div key={col.h} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <Kicker style={{ marginBottom: 4 }}>{col.h}</Kicker>
+          {col.items.map(([label, dest]) => <a key={label} href="#" onClick={go(dest)} style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", textDecoration: "none" }}>{label}</a>)}
+        </div>
+      ))}
+    </div>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 24, borderTop: "1px solid var(--border-default)" }}>
+      <Kicker style={{ fontSize: 10 }}>© 2026 Sir Miyaki · Johannesburg</Kicker>
+      <div style={{ display: "flex", gap: 16 }}>
+        <a href="#" onClick={go("privacy")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>POPIA</Kicker></a>
+        <a href="#" onClick={go("terms")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>Terms</Kicker></a>
+        <a href="#" onClick={go("privacy")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>Privacy</Kicker></a>
+      </div>
+    </div>
+  </footer>
+  );
+};
+
+Object.assign(window, { SM_PRODUCTS, SM_SIZES, AnnouncementBar, Header, Hero, ProductGrid, Manifesto, Newsletter, Footer });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Product detail page + Cart drawer.
+
+/* ── Product gallery (thumbnails + main) ──────────────────────────────── */
+const ProductGallery = ({ images, soldOut }) => {
+  const [active, setActive] = React.useState(0);
+  return (
+    <div style={{ display: "flex", gap: 14 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {images.map((img, i) => (
+          <button key={i} onClick={() => setActive(i)}
+            style={{ width: 64, aspectRatio: "3/4", padding: 0, border: `1px solid ${i === active ? "var(--fg-heading)" : "var(--border-default)"}`, borderRadius: "var(--radius-sm)", overflow: "hidden", cursor: "pointer", background: "var(--bg-raised)", opacity: i === active ? 1 : 0.55, transition: "150ms" }}>
+            <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </button>
+        ))}
+      </div>
+      <div style={{ flex: 1, aspectRatio: "3/4", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)", position: "relative" }}>
+        <img src={images[active]} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: soldOut ? "grayscale(0.6)" : "none" }} />
+      </div>
+    </div>
+  );
+};
+
+/* ── Accordion row (expand/collapse) ──────────────────────────────────── */
+const AccordionRow = ({ h, b, defaultOpen = false }) => {
+  const [open, setOpen] = React.useState(defaultOpen);
+  return (
+    <div style={{ padding: "16px 0", borderBottom: "1px solid var(--border-default)" }}>
+      <button onClick={() => setOpen((o) => !o)} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", background: "transparent", border: 0, padding: 0, cursor: "pointer" }}>
+        <Kicker color="var(--fg-heading)">{h}</Kicker>
+        <SMIcon name={open ? "remove" : "add"} size={16} color="var(--fg-muted)" />
+      </button>
+      {open && <p style={{ margin: "10px 0 0", fontSize: 13, color: "var(--fg-muted)", lineHeight: 1.6 }}>{b}</p>}
+    </div>
+  );
+};
+
+/* ── Product detail page ──────────────────────────────────────────────── */
+const ProductDetail = ({ product, onBack, onAdd }) => {
+  const [size, setSize] = React.useState(null);
+  const [qty, setQty] = React.useState(1);
+  const images = [product.image, product.hoverImage, "https://images.unsplash.com/photo-1542272604-787c3835535d?w=700&q=80"].filter(Boolean);
+  const phase = product.soldOut ? "soldout" : "live";
+
+  return (
+    <div style={{ padding: "24px 28px 80px" }}>
+      <button onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 24 }}>
+        <SMIcon name="arrow_back" size={14} /> Back to shop
+      </button>
+
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.1fr) minmax(0,0.9fr)", gap: 56, alignItems: "start" }}>
+        <ProductGallery images={images} soldOut={product.soldOut} />
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 28, position: "sticky", top: 88 }}>
+          <div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
+              {product.tag && <Tag tone="voltage">{product.tag}</Tag>}
+              <Tag tone="soft">{product.collection}</Tag>
+            </div>
+            <h1 style={{ fontFamily: "var(--font-display)", fontSize: 48, color: "var(--fg-heading)", margin: "0 0 14px", lineHeight: 1 }}>{product.name}</h1>
+            <Price amount={product.price} compareAt={product.compareAt} size={18} />
+          </div>
+
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", lineHeight: 1.7, margin: 0 }}>
+            Heavyweight 480gsm loopback cotton, garment-dyed to a deep shadow. Boxy cut with a dropped shoulder, ribbed cuffs, and a single tonal embroidery at the nape. Numbered 1 of 120.
+          </p>
+
+          <SizeSelector sizes={SM_SIZES} value={size} onChange={setSize} />
+
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <QuantityStepper value={qty} onChange={setQty} />
+            <div style={{ flex: 1 }}>
+              <AddToCart phase={phase} disabled={!size} onAdd={() => onAdd?.({ ...product, size, qty })} onNotify={() => {}} />
+            </div>
+          </div>
+
+          {/* Detail accordion */}
+          <div style={{ borderTop: "1px solid var(--border-default)" }}>
+            {[
+              { h: "Materials & care", b: "480gsm organic cotton. Cold wash, dry flat, do not tumble." },
+              { h: "Shipping", b: "Free over R1500. The Courier Guy, 2–4 working days nationwide." },
+              { h: "Returns", b: "14-day returns on unworn pieces. Drops are final sale." },
+            ].map((row, i) => (
+              <AccordionRow key={row.h} h={row.h} b={row.b} defaultOpen={i === 0} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ── Cart drawer ──────────────────────────────────────────────────────── */
+const CartDrawer = ({ open, items, onClose, onRemove, onQty, onCheckout, onViewCart }) => {
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const freeShip = subtotal >= 1500;
+  return (
+    <>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 60, background: "rgba(0,0,0,0.6)", backdropFilter: "blur(2px)", opacity: open ? 1 : 0, pointerEvents: open ? "auto" : "none", transition: "opacity 280ms" }} />
+      <aside style={{ position: "fixed", top: 0, right: 0, bottom: 0, width: 420, maxWidth: "92vw", zIndex: 61, background: "var(--bg-surface)", borderLeft: "1px solid var(--border-default)", transform: open ? "translateX(0)" : "translateX(100%)", transition: "transform 360ms cubic-bezier(0.4,0,0.2,1)", display: "flex", flexDirection: "column" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "20px 22px", borderBottom: "1px solid var(--border-default)" }}>
+          <h3 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--fg-heading)", margin: 0 }}>Your bag <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-muted)" }}>({items.length})</span></h3>
+          <button onClick={onClose} style={iconBtnSM}><SMIcon name="close" size={20} /></button>
+        </div>
+
+        {/* Free-ship progress */}
+        <div style={{ padding: "14px 22px", borderBottom: "1px solid var(--border-default)" }}>
+          <Kicker style={{ fontSize: 10, display: "block", marginBottom: 8 }}>
+            {freeShip ? "You've unlocked free shipping" : `R${(1500 - subtotal).toLocaleString("en-ZA")} away from free shipping`}
+          </Kicker>
+          <div style={{ height: 3, background: "var(--border-default)", borderRadius: 9999, overflow: "hidden" }}>
+            <div style={{ width: `${Math.min(100, (subtotal / 1500) * 100)}%`, height: "100%", background: "var(--primary)", transition: "width 300ms" }} />
+          </div>
+        </div>
+
+        <div style={{ flex: 1, overflow: "auto", padding: "8px 22px" }}>
+          {items.length === 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 14, color: "var(--fg-muted)" }}>
+              <SMIcon name="shopping_bag" size={40} color="var(--border-strong)" />
+              <Kicker>Your bag is empty</Kicker>
+            </div>
+          ) : items.map((it, idx) => (
+            <div key={idx} style={{ display: "flex", gap: 14, padding: "16px 0", borderBottom: "1px solid var(--border-default)" }}>
+              <div style={{ width: 72, aspectRatio: "3/4", borderRadius: "var(--radius-sm)", overflow: "hidden", background: "var(--bg-raised)", flexShrink: 0 }}>
+                <img src={it.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </div>
+              <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600, color: "var(--fg-heading)" }}>{it.name}</span>
+                  <button onClick={() => onRemove(idx)} style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", padding: 0 }}><SMIcon name="close" size={15} /></button>
+                </div>
+                <Kicker style={{ fontSize: 10 }}>Size {it.size}</Kicker>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 2 }}>
+                  <QuantityStepperMini value={it.qty} onChange={(v) => onQty(idx, v)} />
+                  <Price amount={it.price * it.qty} size={13} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {items.length > 0 && (
+          <div style={{ padding: "20px 22px", borderTop: "1px solid var(--border-default)", display: "flex", flexDirection: "column", gap: 16 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <Kicker>Subtotal</Kicker>
+              <Price amount={subtotal} size={18} />
+            </div>
+            <SMButton variant="solid" full size="lg" iconAfter="arrow_forward" onClick={onCheckout}>Checkout</SMButton>
+            <button onClick={onViewCart} style={{ width: "100%", background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", padding: "4px 0" }}>View full bag</button>
+            <Kicker style={{ fontSize: 9, textAlign: "center", color: "var(--fg-muted)" }}>Shipping & taxes calculated at checkout · Secure Shopify checkout</Kicker>
+          </div>
+        )}
+      </aside>
+    </>
+  );
+};
+
+const QuantityStepperMini = ({ value, onChange }) => (
+  <div style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--border-default)", borderRadius: "var(--radius-sm)", height: 30 }}>
+    <button onClick={() => onChange(Math.max(1, value - 1))} style={{ width: 28, height: "100%", background: "transparent", border: 0, color: "var(--fg-body)", cursor: "pointer" }}><SMIcon name="remove" size={13} /></button>
+    <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-heading)", width: 24, textAlign: "center" }}>{value}</span>
+    <button onClick={() => onChange(value + 1)} style={{ width: 28, height: "100%", background: "transparent", border: 0, color: "var(--fg-body)", cursor: "pointer" }}><SMIcon name="add" size={13} /></button>
+  </div>
+);
+
+Object.assign(window, { ProductGallery, ProductDetail, CartDrawer });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Collection / PLP. Filterable, sortable catalogue. Reuses ProductCard.
+
+// Extend the base catalogue with a few more pieces + filterable metadata.
+const SM_CATALOGUE = [
+  ...SM_PRODUCTS.map((p) => ({
+    ...p,
+    cat: p.collection.includes("Drop") ? "drop002" : p.collection.includes("Access") ? "access" : "core",
+  })),
+  { id: "p7", name: "Ronin Shell Jacket", collection: "Core", cat: "core", price: 2290, image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80" },
+  { id: "p8", name: "Cell Cap — Bone", collection: "Accessories", cat: "access", price: 450, image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", tag: "New" },
+  { id: "p9", name: "Shadow Cell Short", collection: "Drop 002 · Shadow Cell", cat: "drop002", price: 990, image: "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", lowStock: 3 },
+];
+
+const CollectionPage = ({ onOpen }) => {
+  const [cats, setCats] = React.useState(new Set());
+  const [avail, setAvail] = React.useState(new Set());
+  const [maxPrice, setMaxPrice] = React.useState(3000);
+  const [sort, setSort] = React.useState("featured");
+
+  const toggle = (setter) => (val) => setter((prev) => {
+    const s = new Set(prev); s.has(val) ? s.delete(val) : s.add(val); return s;
+  });
+  const clearAll = () => { setCats(new Set()); setAvail(new Set()); setMaxPrice(3000); };
+
+  let list = SM_CATALOGUE.filter((p) => {
+    if (cats.size && !cats.has(p.cat)) return false;
+    if (avail.has("instock") && p.soldOut) return false;
+    if (avail.has("soldout") && !p.soldOut) return false;
+    if (p.price > maxPrice) return false;
+    return true;
+  });
+  list = [...list].sort((a, b) => {
+    if (sort === "low") return a.price - b.price;
+    if (sort === "high") return b.price - a.price;
+    if (sort === "name") return a.name.localeCompare(b.name);
+    return 0;
+  });
+
+  const activeCount = cats.size + avail.size + (maxPrice < 3000 ? 1 : 0);
+
+  return (
+    <main style={{ padding: "0 28px 80px" }}>
+      {/* Masthead */}
+      <section style={{ padding: "44px 0 28px", borderBottom: "1px solid var(--border-default)" }}>
+        <Kicker style={{ display: "block", marginBottom: 12 }}>Shop all — {SM_CATALOGUE.length} pieces</Kicker>
+        <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(40px, 6vw, 64px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.95 }}>The Collection</h1>
+      </section>
+
+      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 36, paddingTop: 28 }}>
+        {/* Filter rail */}
+        <aside style={{ alignSelf: "start", position: "sticky", top: 88 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+            <Kicker>Filter{activeCount > 0 ? ` · ${activeCount}` : ""}</Kicker>
+            {activeCount > 0 && <button onClick={clearAll} style={linkBtn}>Clear</button>}
+          </div>
+
+          <FilterBlock label="Category" options={[
+            { v: "drop002", l: "Drop 002" }, { v: "core", l: "Core" }, { v: "access", l: "Accessories" },
+          ]} selected={cats} onToggle={toggle(setCats)} counts={{
+            drop002: SM_CATALOGUE.filter(p => p.cat === "drop002").length,
+            core: SM_CATALOGUE.filter(p => p.cat === "core").length,
+            access: SM_CATALOGUE.filter(p => p.cat === "access").length,
+          }} />
+
+          <FilterBlock label="Availability" options={[
+            { v: "instock", l: "In stock" }, { v: "soldout", l: "Sold out" },
+          ]} selected={avail} onToggle={toggle(setAvail)} />
+
+          <div style={{ marginBottom: 20 }}>
+            <Kicker style={{ display: "block", marginBottom: 12 }}>Max price</Kicker>
+            <input type="range" min="450" max="3000" step="50" value={maxPrice}
+              onChange={(e) => setMaxPrice(+e.target.value)}
+              style={{ width: "100%", accentColor: "var(--primary)" }} />
+            <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-heading)", marginTop: 6 }}>Up to R{maxPrice.toLocaleString("en-ZA")}</div>
+          </div>
+        </aside>
+
+        {/* Grid + toolbar */}
+        <div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+            <Kicker>{list.length} result{list.length === 1 ? "" : "s"}</Kicker>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <Kicker style={{ fontSize: 10 }}>Sort</Kicker>
+              <select value={sort} onChange={(e) => setSort(e.target.value)}
+                style={{ background: "var(--bg-surface)", color: "var(--fg-heading)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", padding: "6px 10px", fontFamily: "var(--font-mono)", fontSize: 12, cursor: "pointer" }}>
+                <option value="featured">Featured</option>
+                <option value="low">Price · low to high</option>
+                <option value="high">Price · high to low</option>
+                <option value="name">Name · A–Z</option>
+              </select>
+            </label>
+          </div>
+
+          {list.length === 0 ? (
+            <div style={{ padding: "80px 0", textAlign: "center" }}>
+              <Kicker style={{ display: "block", marginBottom: 12 }}>Nothing matches</Kicker>
+              <SMButton variant="outline" onClick={clearAll}>Clear filters</SMButton>
+            </div>
+          ) : (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }}>
+              {list.map((p) => <ProductCard key={p.id} product={p} onOpen={onOpen} />)}
+            </div>
+          )}
+        </div>
+      </div>
+    </main>
+  );
+};
+
+const FilterBlock = ({ label, options, selected, onToggle, counts }) => (
+  <div style={{ marginBottom: 22, paddingBottom: 20, borderBottom: "1px solid var(--border-default)" }}>
+    <Kicker style={{ display: "block", marginBottom: 12 }}>{label}</Kicker>
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {options.map((o) => {
+        const on = selected.has(o.v);
+        return (
+          <label key={o.v} style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 0", cursor: "pointer" }}>
+            <span style={{ width: 16, height: 16, flexShrink: 0, border: `1px solid ${on ? "var(--primary)" : "var(--border-strong)"}`, background: on ? "var(--primary)" : "transparent", borderRadius: "var(--radius-sm)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              {on && <SMIcon name="check" size={12} color="var(--fg-on-primary)" />}
+            </span>
+            <input type="checkbox" checked={on} onChange={() => onToggle(o.v)} style={{ position: "absolute", opacity: 0, width: 0, height: 0 }} />
+            <span style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>{o.l}</span>
+            {counts && <span style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--fg-muted)" }}>{counts[o.v]}</span>}
+          </label>
+        );
+      })}
+    </div>
+  </div>
+);
+const linkBtn = { background: "transparent", border: 0, color: "var(--primary)", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer", padding: 0 };
+
+Object.assign(window, { SM_CATALOGUE, CollectionPage });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Journal (editorial). Feed + article reader. Theme-agnostic.
+
+const SM_ARTICLES = [
+  {
+    id: "j1", kicker: "Field notes", category: "Process",
+    title: "Dyeing in the dark: how Shadow Cell got its colour",
+    excerpt: "Three weeks, four failed baths, and a pigment we almost didn't use. The making of the deepest black we've ever shipped.",
+    date: "02 Jun 2026", read: "6 min",
+    author: "Tshepo Seleke",
+    image: "https://images.unsplash.com/photo-1605518216938-7c31b7b14ad0?w=1100&q=80",
+    feature: true,
+  },
+  {
+    id: "j2", kicker: "Conversation", category: "People",
+    title: "On restraint — a studio talk",
+    excerpt: "Why making fewer things, slowly, is the hardest discipline in fashion.",
+    date: "28 May 2026", read: "4 min", author: "Studio",
+    image: "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=700&q=80",
+  },
+  {
+    id: "j3", kicker: "Lookbook", category: "Drop 002",
+    title: "Shadow Cell, shot at 5am",
+    excerpt: "The full editorial from the Maboneng rooftop, before the city woke up.",
+    date: "24 May 2026", read: "2 min", author: "Studio",
+    image: "https://images.unsplash.com/photo-1483985988355-763728e1935b?w=700&q=80",
+  },
+  {
+    id: "j4", kicker: "Field notes", category: "Process",
+    title: "The 480gsm question",
+    excerpt: "Heavyweight loopback cotton, and why we won't go lighter.",
+    date: "19 May 2026", read: "5 min", author: "Tshepo Seleke",
+    image: "https://images.unsplash.com/photo-1556905055-8f358a7a47b2?w=700&q=80",
+  },
+  {
+    id: "j5", kicker: "Essay", category: "Culture",
+    title: "Streetwear after the hype",
+    excerpt: "What's left when the resale market cools and only the clothes remain.",
+    date: "12 May 2026", read: "8 min", author: "Guest — N. Dlamini",
+    image: "https://images.unsplash.com/photo-1523398002811-999ca8dec234?w=700&q=80",
+  },
+];
+
+/* ── Journal feed ─────────────────────────────────────────────────────── */
+const JournalPage = ({ onOpen }) => {
+  const [active, setActive] = React.useState("All");
+  const feature = SM_ARTICLES[0];
+  const showFeature = active === "All";
+  const gridItems = active === "All"
+    ? SM_ARTICLES.slice(1)
+    : SM_ARTICLES.filter((a) => a.category === active);
+  return (
+    <main>
+      {/* Masthead */}
+      <section style={{ padding: "48px 28px 28px", borderBottom: "1px solid var(--border-default)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 20 }}>
+          <div>
+            <Kicker style={{ display: "block", marginBottom: 14 }}>The Journal — Vol. 01</Kicker>
+            <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(40px, 6vw, 72px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.95 }}>
+              Notes from<br/>the studio
+            </h1>
+          </div>
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", maxWidth: 320, lineHeight: 1.6, margin: 0 }}>
+            Process, people and the thinking behind each release. Published when there's something worth saying — not before.
+          </p>
+        </div>
+        <div style={{ marginTop: 28 }}>
+          <FilterChips options={withCounts(SM_JOURNAL_CATEGORIES, SM_ARTICLES, (a) => a.category)} value={active} onChange={setActive} />
+        </div>
+      </section>
+
+      {/* Featured lead */}
+      {showFeature && (
+      <section style={{ padding: "32px 28px" }}>
+        <a href="#" onClick={(e) => { e.preventDefault(); onOpen(feature); }}
+          style={{ display: "grid", gridTemplateColumns: "minmax(0,1.3fr) minmax(0,1fr)", gap: 36, alignItems: "center", textDecoration: "none", cursor: "pointer" }}>
+          <div style={{ aspectRatio: "16/10", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)" }}>
+            <img src={feature.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 18 }}>
+              <Tag tone="voltage">Featured</Tag>
+              <Kicker>{feature.kicker} · {feature.read}</Kicker>
+            </div>
+            <h2 style={{ fontFamily: "var(--font-display)", fontSize: 40, color: "var(--fg-heading)", margin: "0 0 16px", lineHeight: 1.02 }}>{feature.title}</h2>
+            <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", lineHeight: 1.65, margin: "0 0 22px", maxWidth: 460 }}>{feature.excerpt}</p>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <Kicker style={{ fontSize: 10 }}>{feature.author} · {feature.date}</Kicker>
+              <SMIcon name="arrow_forward" size={16} color="var(--fg-heading)" />
+            </div>
+          </div>
+        </a>
+      </section>
+      )}
+
+      {/* Grid */}
+      <section style={{ padding: showFeature ? "16px 28px 72px" : "32px 28px 72px" }}>
+        {gridItems.length > 0 ? (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 28 }}>
+            {gridItems.map((a) => <ArticleCard key={a.id} article={a} onOpen={onOpen} />)}
+          </div>
+        ) : (
+          <div style={{ padding: "48px 0", textAlign: "center" }}>
+            <Kicker>No stories in “{active}” yet</Kicker>
+          </div>
+        )}
+      </section>
+    </main>
+  );
+};
+
+const ArticleCard = ({ article, onOpen }) => {
+  const [hover, setHover] = React.useState(false);
+  return (
+    <a href="#" onClick={(e) => { e.preventDefault(); onOpen(article); }}
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 20, textDecoration: "none", cursor: "pointer", alignItems: "start" }}>
+      <div style={{ aspectRatio: "4/5", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)" }}>
+        <img src={article.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 600ms cubic-bezier(0.4,0,0.2,1)", transform: hover ? "scale(1.05)" : "scale(1)" }} />
+      </div>
+      <div style={{ paddingTop: 4 }}>
+        <Kicker style={{ display: "block", marginBottom: 10 }}>{article.category} · {article.read}</Kicker>
+        <h3 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--fg-heading)", margin: "0 0 10px", lineHeight: 1.1, textDecoration: hover ? "underline" : "none", textUnderlineOffset: 4 }}>{article.title}</h3>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.6, margin: "0 0 14px" }}>{article.excerpt}</p>
+        <Kicker style={{ fontSize: 10 }}>{article.author} · {article.date}</Kicker>
+      </div>
+    </a>
+  );
+};
+
+/* ── Article reader ───────────────────────────────────────────────────── */
+const ArticleDetail = ({ article, onBack, onOpen }) => {
+  const more = SM_ARTICLES.filter((a) => a.id !== article.id).slice(0, 3);
+  return (
+    <main>
+      <article>
+        {/* Hero */}
+        <header style={{ padding: "24px 28px 0" }}>
+          <button onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", marginBottom: 28 }}>
+            <SMIcon name="arrow_back" size={14} /> The Journal
+          </button>
+          <div style={{ maxWidth: 760, margin: "0 auto", textAlign: "center" }}>
+            <Kicker style={{ display: "block", marginBottom: 18 }}>{article.category} · {article.kicker}</Kicker>
+            <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(36px, 5vw, 60px)", color: "var(--fg-heading)", margin: "0 0 22px", lineHeight: 1.02 }}>{article.title}</h1>
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 12 }}>
+              <Kicker style={{ fontSize: 10 }}>{article.author}</Kicker>
+              <span style={{ width: 3, height: 3, borderRadius: "50%", background: "var(--fg-muted)" }} />
+              <Kicker style={{ fontSize: 10 }}>{article.date}</Kicker>
+              <span style={{ width: 3, height: 3, borderRadius: "50%", background: "var(--fg-muted)" }} />
+              <Kicker style={{ fontSize: 10 }}>{article.read} read</Kicker>
+            </div>
+          </div>
+        </header>
+
+        <div style={{ padding: "36px 28px", maxWidth: 1100, margin: "0 auto" }}>
+          <div style={{ aspectRatio: "16/9", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)" }}>
+            <img src={article.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+        </div>
+
+        {/* Body */}
+        <div style={{ maxWidth: 680, margin: "0 auto", padding: "0 28px 64px" }}>
+          <p style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--fg-heading)", lineHeight: 1.4, margin: "0 0 28px" }}>
+            {article.excerpt}
+          </p>
+          {[
+            "We started with a refusal. The first three dye baths came back the colour of wet slate — close, but legible. You could still read the weave, still see where the light caught the cotton. That wasn't the point.",
+            "Shadow Cell was supposed to disappear. Not in a literal sense, but in the way a well-cut garment recedes until all you notice is the person inside it. To get there we had to overdye, rest, and overdye again — a process that wastes time and pigment in roughly equal measure.",
+            "By the fourth bath the fabric had stopped reflecting and started absorbing. Held at arm's length under studio light it read as a single uninterrupted field. Held closer, the loopback texture surfaced like grain in a photograph. That contrast — flat at distance, alive up close — is the whole brief.",
+          ].map((para, i) => (
+            <p key={i} style={{ fontFamily: "var(--font-sans)", fontSize: 16, color: "var(--fg-body)", lineHeight: 1.8, margin: "0 0 24px" }}>{para}</p>
+          ))}
+          <blockquote style={{ borderLeft: "2px solid var(--primary)", paddingLeft: 22, margin: "36px 0", fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)", lineHeight: 1.35 }}>
+            "If you can still read the cloth, you haven't gone far enough."
+          </blockquote>
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: 16, color: "var(--fg-body)", lineHeight: 1.8, margin: "0 0 24px" }}>
+            The final run is numbered to 120. Each piece carries the bath number it came from stitched into the inner placket — a small record of the failures it took to get there.
+          </p>
+        </div>
+      </article>
+
+      {/* More */}
+      <section style={{ padding: "48px 28px 72px", borderTop: "1px solid var(--border-default)" }}>
+        <Kicker style={{ display: "block", marginBottom: 24 }}>Keep reading</Kicker>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }}>
+          {more.map((a) => (
+            <a key={a.id} href="#" onClick={(e) => { e.preventDefault(); onOpen(a); window.scrollTo({ top: 0 }); }} style={{ textDecoration: "none", cursor: "pointer" }}>
+              <div style={{ aspectRatio: "3/2", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)", marginBottom: 14 }}>
+                <img src={a.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+              </div>
+              <Kicker style={{ fontSize: 10, display: "block", marginBottom: 8 }}>{a.category}</Kicker>
+              <h3 style={{ fontFamily: "var(--font-display)", fontSize: 20, color: "var(--fg-heading)", margin: 0, lineHeight: 1.1 }}>{a.title}</h3>
+            </a>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+};
+
+Object.assign(window, { SM_ARTICLES, JournalPage, ArticleDetail });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Lookbook (editorial masonry + shoppable looks). Theme-agnostic.
+
+const SM_LOOKS = [
+  { id: "l1", n: "01", title: "First Light", credit: "Shadow Cell Hoodie · Ronin Cargo", image: "https://images.unsplash.com/photo-1551232864-3f0890e580d9?w=900&q=80", span: "tall" },
+  { id: "l2", n: "02", title: "Rooftop", credit: "Cell Division Jacket", image: "https://images.unsplash.com/photo-1490114538077-0a7f8cb49891?w=700&q=80", span: "wide" },
+  { id: "l3", n: "03", title: "Static", credit: "Static Crew Knit · Grid Beanie", image: "https://images.unsplash.com/photo-1488161628813-04466f872be2?w=700&q=80", span: "reg" },
+  { id: "l4", n: "04", title: "Negative Space", credit: "Meridian Tee — Bone", image: "https://images.unsplash.com/photo-1487222477894-8943e31ef7b2?w=700&q=80", span: "reg" },
+  { id: "l5", n: "05", title: "Concrete", credit: "Ronin Cargo Pant", image: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=700&q=80", span: "tall" },
+  { id: "l6", n: "06", title: "After Dark", credit: "Shadow Cell Hoodie", image: "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=900&q=80", span: "wide" },
+];
+
+const LookbookPage = ({ onShop }) => {
+  return (
+    <main>
+      {/* Full-bleed opener */}
+      <section style={{ position: "relative", height: 520, overflow: "hidden", display: "flex", alignItems: "flex-end" }}>
+        <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1500&q=80" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.7 }} />
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, var(--bg-page) 4%, transparent 55%)" }} />
+        <div style={{ position: "relative", padding: "0 28px 48px" }}>
+          <Kicker style={{ display: "block", marginBottom: 16 }}>Lookbook — Chapter 02</Kicker>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(48px, 8vw, 104px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.9 }}>
+            Shadow Cell
+          </h1>
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", maxWidth: 460, lineHeight: 1.6, margin: "20px 0 0" }}>
+            Shot over one morning in Maboneng, Johannesburg. Twelve looks, 120 pieces, one colour.
+          </p>
+        </div>
+      </section>
+
+      {/* Editorial masonry */}
+      <section style={{ padding: "56px 28px 32px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gridAutoRows: "260px", gap: 20 }}>
+          {SM_LOOKS.map((look) => (
+            <LookTile key={look.id} look={look} onShop={onShop} />
+          ))}
+        </div>
+      </section>
+
+      {/* Credits + CTA */}
+      <section style={{ padding: "40px 28px 80px", borderTop: "1px solid var(--border-default)", textAlign: "center" }}>
+        <Kicker style={{ display: "block", marginBottom: 18 }}>Credits</Kicker>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.9, margin: "0 auto 28px", maxWidth: 520 }}>
+          Photography — K. Mokoena · Styling — Studio · Location — Maboneng Precinct, JHB ·<br/>
+          Models — Themba, Naledi, Sipho · Production — Sir Miyaki
+        </p>
+        <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the looks</SMButton>
+      </section>
+    </main>
+  );
+};
+
+const LookTile = ({ look, onShop }) => {
+  const [hover, setHover] = React.useState(false);
+  const span = {
+    tall: { gridRow: "span 2" },
+    wide: { gridColumn: "span 2" },
+    reg: {},
+  }[look.span] || {};
+  return (
+    <div
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onClick={onShop}
+      style={{ position: "relative", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)", cursor: "pointer", ...span }}>
+      <img src={look.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", transition: "transform 700ms cubic-bezier(0.4,0,0.2,1)", transform: hover ? "scale(1.05)" : "scale(1)" }} />
+      {/* Number watermark */}
+      <span style={{ position: "absolute", top: 14, left: 16, fontFamily: "var(--font-mono)", fontSize: 12, letterSpacing: "0.2em", color: "var(--fg-on-dark)", mixBlendMode: "difference" }}>{look.n}</span>
+      {/* Hover credit bar */}
+      <div style={{
+        position: "absolute", left: 0, right: 0, bottom: 0,
+        padding: "18px 16px 14px",
+        background: "linear-gradient(to top, rgba(13,13,13,0.85), transparent)",
+        transform: hover ? "translateY(0)" : "translateY(4px)",
+        opacity: hover ? 1 : 0.85, transition: "all 280ms",
+      }}>
+        <div style={{ fontFamily: "var(--font-display)", fontSize: 22, color: "#f5f5f5", lineHeight: 1 }}>{look.title}</div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 6 }}>
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "rgba(245,245,245,0.7)" }}>{look.credit}</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "#f5f5f5", opacity: hover ? 1 : 0, transition: "opacity 200ms" }}>
+            Shop <SMIcon name="arrow_forward" size={12} color="#f5f5f5" />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+Object.assign(window, { SM_LOOKS, LookbookPage, LookTile });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Drops index. Chaptered release calendar. Theme-agnostic.
+
+const SM_DROPS = [
+  {
+    id: "d003", n: "003", title: "Concrete Bloom", status: "upcoming",
+    window: "Opens 27 Jun 2026 · 18:00 SAST", pieces: "Numbered to 90",
+    blurb: "Washed greys and a single bloom of colour. Our first foray into mid-weight nylon.",
+    image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=80",
+    target: Date.now() + (21 * 86400000),
+  },
+  {
+    id: "d002", n: "002", title: "Shadow Cell", status: "live",
+    window: "Live now · while stock lasts", pieces: "Numbered to 120",
+    blurb: "Heavyweight loopback, garment-dyed to a shadow. The deepest black we've shipped.",
+    image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=1000&q=80",
+  },
+  {
+    id: "d001", n: "001", title: "First Cut", status: "soldout",
+    window: "Released 14 Mar 2026 · Archived", pieces: "Sold out · 80 pieces",
+    blurb: "Where it started. Boxy tees, a single hoodie, and the embroidery that became our mark.",
+    image: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=1000&q=80",
+  },
+];
+
+const STATUS_META = {
+  live:     { tone: "live",    label: "Live now" },
+  upcoming: { tone: "default", label: "Upcoming" },
+  soldout:  { tone: "soft",    label: "Sold out" },
+};
+
+const DropsPage = ({ onShop, onLookbook }) => (
+  <main>
+    {/* Masthead */}
+    <section style={{ padding: "48px 28px 32px", borderBottom: "1px solid var(--border-default)" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 20 }}>
+        <div>
+          <Kicker style={{ display: "block", marginBottom: 14 }}>Release calendar</Kicker>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(40px, 6vw, 72px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.95 }}>
+            The Drops
+          </h1>
+        </div>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", maxWidth: 340, lineHeight: 1.6, margin: 0 }}>
+          Each chapter is cut once and numbered. When a drop sells through, it's archived — never restocked. Join the list for first access.
+        </p>
+      </div>
+    </section>
+
+    {/* Chapter rows */}
+    <section style={{ padding: "12px 28px 72px" }}>
+      {SM_DROPS.map((drop, i) => (
+        <DropRow key={drop.id} drop={drop} flip={i % 2 === 1} onShop={onShop} onLookbook={onLookbook} />
+      ))}
+    </section>
+  </main>
+);
+
+const DropRow = ({ drop, flip, onShop, onLookbook }) => {
+  const meta = STATUS_META[drop.status];
+  const media = (
+    <div style={{ position: "relative", aspectRatio: "4/3", overflow: "hidden", borderRadius: "var(--radius-md)", background: "var(--bg-raised)" }}>
+      <img src={drop.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", filter: drop.status === "soldout" ? "grayscale(0.8) brightness(0.7)" : "none" }} />
+      <span style={{ position: "absolute", top: 16, left: 18, fontFamily: "var(--font-mono)", fontSize: 56, fontWeight: 500, color: "var(--fg-on-dark)", mixBlendMode: "difference", lineHeight: 1, letterSpacing: "-0.02em" }}>{drop.n}</span>
+    </div>
+  );
+  const body = (
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
+        <Tag tone={meta.tone}>{meta.label}</Tag>
+        <Kicker>Chapter {drop.n}</Kicker>
+      </div>
+      <h2 style={{ fontFamily: "var(--font-display)", fontSize: 44, color: "var(--fg-heading)", margin: "0 0 14px", lineHeight: 1 }}>{drop.title}</h2>
+      <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", lineHeight: 1.65, margin: "0 0 18px", maxWidth: 440 }}>{drop.blurb}</p>
+
+      <div style={{ display: "flex", gap: 24, marginBottom: 22 }}>
+        <div><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>Window</Kicker><span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-heading)" }}>{drop.window}</span></div>
+        <div><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>Run</Kicker><span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-heading)" }}>{drop.pieces}</span></div>
+      </div>
+
+      {drop.status === "upcoming" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "flex-start" }}>
+          <DropCountdown target={drop.target} label={"Drop " + drop.n + " — " + drop.title} compact />
+          <SMButton variant="voltage" icon="notifications">Notify me</SMButton>
+        </div>
+      )}
+      {drop.status === "live" && <SMButton variant="solid" iconAfter="arrow_forward" onClick={onShop}>Shop the drop</SMButton>}
+      {drop.status === "soldout" && <SMButton variant="outline" iconAfter="arrow_forward" onClick={onLookbook}>View the lookbook</SMButton>}
+    </div>
+  );
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 44, alignItems: "stretch", padding: "44px 0", borderBottom: "1px solid var(--border-default)" }}>
+      {flip ? <>{body}{media}</> : <>{media}{body}</>}
+    </div>
+  );
+};
+
+Object.assign(window, { SM_DROPS, DropsPage, DropRow });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Account set: shared Field, AuthPage, AccountDashboard, OrderConfirmation.
+
+/* Shared form field (mono label, square input) — exported for reuse */
+const SMField = ({ label, type = "text", value, onChange, placeholder, full = true }) => (
+  <label style={{ display: "flex", flexDirection: "column", gap: 7, width: full ? "100%" : "auto" }}>
+    <Kicker style={{ fontSize: 10 }}>{label}</Kicker>
+    <input type={type} value={value || ""} onChange={(e) => onChange?.(e.target.value)} placeholder={placeholder}
+      style={{ height: 46, padding: "0 14px", background: "var(--bg-surface)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", color: "var(--fg-heading)", fontFamily: "var(--font-sans)", fontSize: 14, outline: "none" }} />
+  </label>
+);
+
+const PageHead = ({ kicker, title, sub, max = 1100 }) => (
+  <section style={{ padding: "48px 28px 0" }}>
+    <div style={{ maxWidth: max, margin: "0 auto" }}>
+      <Kicker style={{ display: "block", marginBottom: 14 }}>{kicker}</Kicker>
+      <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(40px, 6vw, 64px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.95 }}>{title}</h1>
+      {sub && <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", lineHeight: 1.6, margin: "18px 0 0", maxWidth: 520 }}>{sub}</p>}
+    </div>
+  </section>
+);
+
+/* ── Auth (Login / Register toggle) ───────────────────────────────────── */
+const AuthPage = ({ onSignIn }) => {
+  const [mode, setMode] = React.useState("login");
+  const [email, setEmail] = React.useState("");
+  const [pw, setPw] = React.useState("");
+  return (
+    <main>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", minHeight: "70vh" }}>
+        {/* Brand pane */}
+        <aside style={{ position: "relative", overflow: "hidden", display: "flex", alignItems: "flex-end", padding: 40 }}>
+          <img src="https://images.unsplash.com/photo-1483985988355-763728e1935b?w=900&q=80" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.55 }} />
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, var(--bg-page), transparent 60%)" }} />
+          <div style={{ position: "relative" }}>
+            <Kicker style={{ display: "block", marginBottom: 10 }}>Members</Kicker>
+            <h2 style={{ fontFamily: "var(--font-display)", fontSize: 40, color: "var(--fg-heading)", margin: 0, lineHeight: 1 }}>First access to<br/>every drop.</h2>
+          </div>
+        </aside>
+        {/* Form pane */}
+        <section style={{ display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}>
+          <form onSubmit={(e) => { e.preventDefault(); onSignIn(); }} style={{ width: "100%", maxWidth: 360, display: "flex", flexDirection: "column", gap: 18 }}>
+            <div style={{ display: "flex", gap: 0, marginBottom: 4 }}>
+              {["login", "register"].map((m) => (
+                <button key={m} type="button" onClick={() => setMode(m)} style={{
+                  flex: 1, height: 40, background: "transparent", border: 0, borderBottom: `2px solid ${mode === m ? "var(--fg-heading)" : "var(--border-default)"}`,
+                  color: mode === m ? "var(--fg-heading)" : "var(--fg-muted)", fontFamily: "var(--font-mono)", fontSize: 12, letterSpacing: "0.1em", textTransform: "uppercase", cursor: "pointer",
+                }}>{m === "login" ? "Sign in" : "Create"}</button>
+              ))}
+            </div>
+            {mode === "register" && <SMField label="Name" value="" onChange={() => {}} placeholder="Your name" />}
+            <SMField label="Email" type="email" value={email} onChange={setEmail} placeholder="you@email.com" />
+            <SMField label="Password" type="password" value={pw} onChange={setPw} placeholder="••••••••" />
+            {mode === "login" && <a href="#" onClick={(e) => e.preventDefault()} style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--fg-muted)", textAlign: "right", textDecoration: "underline", textUnderlineOffset: 3 }}>Forgot password?</a>}
+            <SMButton variant="solid" full size="lg">{mode === "login" ? "Sign in" : "Create account"}</SMButton>
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <span style={{ flex: 1, height: 1, background: "var(--border-default)" }} /><Kicker style={{ fontSize: 9 }}>or</Kicker><span style={{ flex: 1, height: 1, background: "var(--border-default)" }} />
+            </div>
+            <SMButton variant="outline" full size="lg" icon="mail">Continue with email link</SMButton>
+            <Kicker style={{ fontSize: 9, textAlign: "center", lineHeight: 1.6 }}>By continuing you agree to our Terms & POPIA privacy notice.</Kicker>
+          </form>
+        </section>
+      </div>
+    </main>
+  );
+};
+
+/* ── Account dashboard ────────────────────────────────────────────────── */
+const AccountDashboard = ({ onSignOut, onShop }) => {
+  const [tab, setTab] = React.useState("orders");
+  const orders = [
+    { id: "SM-10428", date: "02 Jun 2026", total: 3340, status: "Shipped", items: 2, tone: "positive" },
+    { id: "SM-10391", date: "18 May 2026", total: 690, status: "Delivered", items: 1, tone: "neutral" },
+    { id: "SM-10355", date: "14 Mar 2026", total: 1850, status: "Delivered", items: 1, tone: "neutral" },
+  ];
+  return (
+    <main>
+      <PageHead kicker="Account" title="Mia Park" sub="mia.park@email.com · Member since 2026" />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "200px 1fr", gap: 40 }}>
+          <aside style={{ display: "flex", flexDirection: "column", gap: 2, alignSelf: "start" }}>
+            {[["orders", "Orders"], ["addresses", "Addresses"], ["returns", "Returns"], ["details", "Details"]].map(([k, l]) => (
+              <button key={k} onClick={() => setTab(k)} style={{
+                textAlign: "left", padding: "10px 14px", borderRadius: "var(--radius-sm)", border: 0, cursor: "pointer",
+                background: tab === k ? "var(--bg-raised)" : "transparent",
+                color: tab === k ? "var(--fg-heading)" : "var(--fg-muted)",
+                fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: tab === k ? 700 : 500,
+              }}>{l}</button>
+            ))}
+            <button onClick={onSignOut} style={{ textAlign: "left", padding: "10px 14px", marginTop: 8, border: 0, background: "transparent", color: "var(--fg-muted)", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase", cursor: "pointer" }}>Sign out</button>
+          </aside>
+
+          <div>
+            {tab === "orders" && (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {orders.map((o) => (
+                  <div key={o.id} style={{ display: "flex", alignItems: "center", gap: 18, padding: "18px 20px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)", fontWeight: 500 }}>{o.id}</div>
+                      <Kicker style={{ fontSize: 10 }}>{o.date} · {o.items} item{o.items > 1 ? "s" : ""}</Kicker>
+                    </div>
+                    <Tag tone={o.tone === "positive" ? "live" : "soft"}>{o.status}</Tag>
+                    <Price amount={o.total} size={14} />
+                    <SMButton variant="ghost" size="sm" iconAfter="arrow_forward">View</SMButton>
+                  </div>
+                ))}
+              </div>
+            )}
+            {tab === "addresses" && (
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                {[["Default", "12 Fox Street, Maboneng", "Johannesburg, 2094"], ["Work", "4 Keyes Avenue, Rosebank", "Johannesburg, 2196"]].map(([t, a, b]) => (
+                  <div key={t} style={{ padding: "18px 20px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+                    <Tag tone="soft">{t}</Tag>
+                    <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", lineHeight: 1.6, margin: "12px 0 0" }}>{a}<br/>{b}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            {tab === "returns" && (
+              <div style={{ padding: "48px 0", textAlign: "center" }}>
+                <Kicker style={{ display: "block", marginBottom: 12 }}>No active returns</Kicker>
+                <p style={{ color: "var(--fg-muted)", fontSize: 13, marginBottom: 20 }}>14-day returns on unworn pieces. Drops are final sale.</p>
+                <SMButton variant="outline" onClick={onShop}>Start a return</SMButton>
+              </div>
+            )}
+            {tab === "details" && (
+              <div style={{ maxWidth: 380, display: "flex", flexDirection: "column", gap: 16 }}>
+                <SMField label="Name" value="Mia Park" onChange={() => {}} />
+                <SMField label="Email" value="mia.park@email.com" onChange={() => {}} />
+                <SMField label="Phone" value="+27 82 000 0000" onChange={() => {}} />
+                <SMButton variant="solid">Save changes</SMButton>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+/* ── Order confirmation ───────────────────────────────────────────────── */
+const OrderConfirmation = ({ onShop, order }) => {
+  const orderNo = "SM-" + (10430 + Math.floor(Math.random() * 60));
+  const email = order?.contact?.email || "mia.park@email.com";
+  const items = order?.items || [];
+  const count = items.reduce((s, i) => s + i.qty, 0) || 2;
+  const total = order?.total || 3340;
+  const delivNote = order?.delivery?.note || "2–4 days";
+  return (
+  <main>
+    <section style={{ padding: "80px 28px", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
+      <span style={{ display: "inline-flex", width: 56, height: 56, borderRadius: "50%", border: "1px solid var(--primary)", alignItems: "center", justifyContent: "center", marginBottom: 24 }}>
+        <SMIcon name="check" size={26} color="var(--primary)" />
+      </span>
+      <Kicker style={{ display: "block", marginBottom: 14 }}>Order {orderNo} · Confirmed</Kicker>
+      <h1 style={{ fontFamily: "var(--font-display)", fontSize: 48, color: "var(--fg-heading)", margin: "0 0 16px", lineHeight: 1 }}>Thank you.</h1>
+      <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", lineHeight: 1.7, margin: "0 0 28px" }}>
+        We've emailed your receipt to {email}. {order?.delivery?.id === "collect" ? "Your order will be ready to collect from the Maboneng studio within 24 hours." : "The Courier Guy will collect within 2 working days — you'll get a tracking link the moment it ships."}
+      </p>
+      <div style={{ display: "flex", gap: 24, justifyContent: "center", padding: "20px 0", borderTop: "1px solid var(--border-default)", borderBottom: "1px solid var(--border-default)", marginBottom: 28 }}>
+        {[["Total", "R" + total.toLocaleString("en-ZA")], ["Items", String(count)], ["Delivery", delivNote]].map(([k, v]) => (
+          <div key={k}><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>{k}</Kicker><span style={{ fontFamily: "var(--font-mono)", fontSize: 14, color: "var(--fg-heading)" }}>{v}</span></div>
+        ))}
+      </div>
+      <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Continue shopping</SMButton>
+    </section>
+  </main>
+  );
+};
+
+Object.assign(window, { SMField, PageHead, AuthPage, AccountDashboard, OrderConfirmation });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Conversion set: CartPage, SearchOverlay, WishlistPage.
+
+/* ── Full cart page ───────────────────────────────────────────────────── */
+const CartPage = ({ items, onQty, onRemove, onShop, onCheckout }) => {
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const shipping = subtotal >= 1500 || subtotal === 0 ? 0 : 95;
+  if (items.length === 0) {
+    return (
+      <main>
+        <PageHead kicker="Bag" title="Your bag is empty" />
+        <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+          <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the collection</SMButton>
+        </section>
+      </main>
+    );
+  }
+  return (
+    <main>
+      <PageHead kicker={`Bag — ${items.length} item${items.length > 1 ? "s" : ""}`} title="Your bag" />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 340px", gap: 48, alignItems: "start" }}>
+          <div>
+            {items.map((it, idx) => (
+              <div key={idx} style={{ display: "flex", gap: 20, padding: "22px 0", borderBottom: "1px solid var(--border-default)" }}>
+                <div style={{ width: 96, aspectRatio: "3/4", borderRadius: "var(--radius-md)", overflow: "hidden", background: "var(--bg-raised)", flexShrink: 0 }}>
+                  <img src={it.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                    <div>
+                      <div style={{ fontFamily: "var(--font-sans)", fontSize: 15, fontWeight: 600, color: "var(--fg-heading)" }}>{it.name}</div>
+                      <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>Size {it.size} · {it.collection || "Sir Miyaki"}</Kicker>
+                    </div>
+                    <Price amount={it.price * it.qty} size={15} />
+                  </div>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 16 }}>
+                    <QuantityStepperMini value={it.qty} onChange={(v) => onQty(idx, v)} />
+                    <button onClick={() => onRemove(idx)} style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>Remove</button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Summary */}
+          <aside style={{ position: "sticky", top: 88, padding: "24px 22px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+            <Kicker style={{ display: "block", marginBottom: 18 }}>Summary</Kicker>
+            {[["Subtotal", subtotal], ["Shipping", shipping]].map(([k, v]) => (
+              <div key={k} style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+                <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>{k}</span>
+                <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}>{v === 0 ? "Free" : "R" + v.toLocaleString("en-ZA")}</span>
+              </div>
+            ))}
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "16px 0", marginTop: 6, borderTop: "1px solid var(--border-default)" }}>
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: 15, fontWeight: 700, color: "var(--fg-heading)" }}>Total</span>
+              <Price amount={subtotal + shipping} size={18} />
+            </div>
+            <div style={{ display: "flex", gap: 8, margin: "8px 0 16px" }}>
+              <input placeholder="Promo code" style={{ flex: 1, height: 40, padding: "0 12px", background: "var(--bg-surface)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", color: "var(--fg-heading)", fontFamily: "var(--font-mono)", fontSize: 12, outline: "none" }} />
+              <SMButton variant="outline" size="sm">Apply</SMButton>
+            </div>
+            <SMButton variant="solid" full size="lg" iconAfter="lock" onClick={onCheckout}>Secure checkout</SMButton>
+            <Kicker style={{ fontSize: 9, textAlign: "center", display: "block", marginTop: 12 }}>Shopify checkout · PayFast · The Courier Guy</Kicker>
+          </aside>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+/* ── Search overlay ───────────────────────────────────────────────────── */
+const SearchOverlay = ({ open, onClose, onOpenProduct }) => {
+  const [q, setQ] = React.useState("");
+  const inputRef = React.useRef(null);
+  React.useEffect(() => { if (open) { setQ(""); setTimeout(() => inputRef.current?.focus(), 0); } }, [open]);
+  React.useEffect(() => {
+    if (!open) return;
+    const h = (e) => { if (e.key === "Escape") onClose(); };
+    document.addEventListener("keydown", h); return () => document.removeEventListener("keydown", h);
+  }, [open]);
+  if (!open) return null;
+  const pool = (typeof SM_CATALOGUE !== "undefined" ? SM_CATALOGUE : SM_PRODUCTS);
+  const results = q.trim() ? pool.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()) || p.collection.toLowerCase().includes(q.toLowerCase())) : [];
+  const suggestions = ["Shadow Cell", "Hoodie", "Cargo", "Accessories", "Drop 002"];
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, zIndex: 80, background: "color-mix(in srgb, var(--bg-page) 88%, transparent)", backdropFilter: "blur(8px)", display: "flex", justifyContent: "center", paddingTop: "10vh" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 680, padding: "0 24px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14, borderBottom: "1px solid var(--border-strong)", paddingBottom: 16 }}>
+          <SMIcon name="search" size={22} color="var(--fg-muted)" />
+          <input ref={inputRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the collection…"
+            style={{ flex: 1, border: 0, outline: 0, background: "transparent", color: "var(--fg-heading)", fontFamily: "var(--font-display)", fontSize: 28 }} />
+          <button onClick={onClose} style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer" }}><SMIcon name="close" size={22} /></button>
+        </div>
+        {!q.trim() ? (
+          <div style={{ paddingTop: 24 }}>
+            <Kicker style={{ display: "block", marginBottom: 14 }}>Popular</Kicker>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              {suggestions.map((s) => <button key={s} onClick={() => setQ(s)} style={{ padding: "6px 12px", borderRadius: "var(--radius-pill)", border: "1px solid var(--border-strong)", background: "transparent", color: "var(--fg-body)", fontFamily: "var(--font-mono)", fontSize: 12, cursor: "pointer" }}>{s}</button>)}
+            </div>
+          </div>
+        ) : (
+          <div style={{ paddingTop: 20, maxHeight: "60vh", overflow: "auto" }}>
+            <Kicker style={{ display: "block", marginBottom: 14 }}>{results.length} result{results.length === 1 ? "" : "s"}</Kicker>
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {results.map((p) => (
+                <a key={p.id} href="#" onClick={(e) => { e.preventDefault(); onClose(); onOpenProduct(p); }} style={{ display: "flex", alignItems: "center", gap: 14, padding: "10px 8px", borderRadius: "var(--radius-sm)", textDecoration: "none" }}
+                  onMouseEnter={(e) => e.currentTarget.style.background = "var(--bg-raised)"} onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}>
+                  <div style={{ width: 44, height: 56, borderRadius: "var(--radius-sm)", overflow: "hidden", background: "var(--bg-raised)", flexShrink: 0 }}><img src={p.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /></div>
+                  <div style={{ flex: 1 }}><div style={{ fontFamily: "var(--font-sans)", fontSize: 14, fontWeight: 600, color: "var(--fg-heading)" }}>{p.name}</div><Kicker style={{ fontSize: 10 }}>{p.collection}</Kicker></div>
+                  <Price amount={p.price} size={13} />
+                </a>
+              ))}
+              {results.length === 0 && <Kicker style={{ padding: "24px 0" }}>No matches for "{q}"</Kicker>}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+/* ── Wishlist ─────────────────────────────────────────────────────────── */
+const WishlistPage = ({ items, onOpen, onRemove, onShop }) => {
+  const pool = (typeof SM_CATALOGUE !== "undefined" ? SM_CATALOGUE : SM_PRODUCTS);
+  const list = pool.filter((p) => items.includes(p.id));
+  return (
+    <main>
+      <PageHead kicker={`Saved — ${list.length} piece${list.length === 1 ? "" : "s"}`} title="Wishlist" />
+      <section style={{ padding: "32px 28px 80px" }}>
+        {list.length === 0 ? (
+          <div style={{ textAlign: "center", padding: "48px 0" }}>
+            <Kicker style={{ display: "block", marginBottom: 16 }}>Nothing saved yet</Kicker>
+            <SMButton variant="outline" onClick={onShop}>Browse the collection</SMButton>
+          </div>
+        ) : (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 24 }}>
+            {list.map((p) => (
+              <div key={p.id} style={{ position: "relative" }}>
+                <button onClick={() => onRemove(p.id)} style={{ position: "absolute", top: 10, right: 10, zIndex: 2, width: 32, height: 32, borderRadius: "var(--radius-pill)", border: "1px solid var(--border-strong)", background: "color-mix(in srgb, var(--bg-page) 70%, transparent)", color: "var(--fg-heading)", cursor: "pointer", backdropFilter: "blur(6px)" }}><SMIcon name="close" size={15} /></button>
+                <ProductCard product={p} onOpen={onOpen} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </main>
+  );
+};
+
+Object.assign(window, { CartPage, SearchOverlay, WishlistPage });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Checkout. Real multi-step flow: contact → shipping → delivery → payment.
+// Mock validation + order summary. onPlace(order) fires the confirmation.
+
+const DELIVERY_OPTS = [
+  { id: "standard", label: "Standard — The Courier Guy", note: "2–4 working days", price: 95 },
+  { id: "express", label: "Express — overnight", note: "Next working day", price: 180 },
+  { id: "collect", label: "Collect — Maboneng studio", note: "Ready in 24h · 12 Fox St", price: 0 },
+];
+
+const CheckoutField = ({ label, value, onChange, placeholder, type = "text", error, half = false, autoComplete }) => (
+  <label style={{ display: "flex", flexDirection: "column", gap: 7, flex: half ? "1 1 0" : "1 1 100%", minWidth: half ? 0 : "100%" }}>
+    <Kicker style={{ fontSize: 10 }}>{label}</Kicker>
+    <input type={type} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoComplete={autoComplete}
+      style={{ height: 46, padding: "0 14px", background: "var(--bg-surface)", border: `1px solid ${error ? "var(--primary)" : "var(--border-strong)"}`, borderRadius: "var(--radius-sm)", color: "var(--fg-heading)", fontFamily: "var(--font-sans)", fontSize: 14, outline: "none" }} />
+    {error && <span style={{ fontFamily: "var(--font-mono)", fontSize: 10, color: "var(--primary)" }}>{error}</span>}
+  </label>
+);
+
+const CheckoutStep = ({ n, title, children, done, active, onEdit }) => (
+  <div style={{ borderBottom: "1px solid var(--border-default)", padding: "24px 0" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: active ? 20 : 0 }}>
+      <span style={{ width: 26, height: 26, borderRadius: "50%", border: `1px solid ${active || done ? "var(--fg-heading)" : "var(--border-strong)"}`, background: done ? "var(--fg-heading)" : "transparent", color: done ? "var(--bg-page)" : active ? "var(--fg-heading)" : "var(--fg-muted)", display: "inline-flex", alignItems: "center", justifyContent: "center", fontFamily: "var(--font-mono)", fontSize: 12, flexShrink: 0 }}>
+        {done ? <SMIcon name="check" size={14} /> : n}
+      </span>
+      <h3 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: active || done ? "var(--fg-heading)" : "var(--fg-muted)", margin: 0, flex: 1 }}>{title}</h3>
+      {done && !active && <button onClick={onEdit} style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>Edit</button>}
+    </div>
+    {active && <div style={{ paddingLeft: 38 }}>{children}</div>}
+  </div>
+);
+
+const CheckoutPage = ({ items, onPlace, onShop }) => {
+  const [step, setStep] = React.useState(1);
+  const [contact, setContact] = React.useState({ email: "", phone: "" });
+  const [ship, setShip] = React.useState({ first: "", last: "", addr: "", city: "", code: "", province: "" });
+  const [delivery, setDelivery] = React.useState("standard");
+  const [pay, setPay] = React.useState({ name: "", card: "", exp: "", cvv: "" });
+  const [errors, setErrors] = React.useState({});
+  const [placing, setPlacing] = React.useState(false);
+
+  if (!items.length) {
+    return (
+      <main>
+        <PageHead kicker="Checkout" title="Nothing to check out" />
+        <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+          <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Back to the collection</SMButton>
+        </section>
+      </main>
+    );
+  }
+
+  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
+  const deliv = DELIVERY_OPTS.find((d) => d.id === delivery);
+  const shipping = subtotal >= 1500 && delivery === "standard" ? 0 : deliv.price;
+  const total = subtotal + shipping;
+
+  const need = (obj, keys) => {
+    const e = {};
+    keys.forEach((k) => { if (!String(obj[k] || "").trim()) e[k] = "Required"; });
+    return e;
+  };
+  const submitContact = () => {
+    const e = need(contact, ["email", "phone"]);
+    if (contact.email && !contact.email.includes("@")) e.email = "Enter a valid email";
+    setErrors(e); if (!Object.keys(e).length) setStep(2);
+  };
+  const submitShip = () => {
+    const e = need(ship, ["first", "last", "addr", "city", "code", "province"]);
+    setErrors(e); if (!Object.keys(e).length) setStep(3);
+  };
+  const submitPay = () => {
+    const e = need(pay, ["name", "card", "exp", "cvv"]);
+    if (pay.card && pay.card.replace(/\s/g, "").length < 12) e.card = "Enter a valid card number";
+    setErrors(e);
+    if (!Object.keys(e).length) {
+      setPlacing(true);
+      setTimeout(() => onPlace({ contact, ship, delivery: deliv, total, items }), 700);
+    }
+  };
+
+  return (
+    <main>
+      <section style={{ padding: "40px 28px 12px", maxWidth: 1100, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
+        <div>
+          <Kicker style={{ display: "block", marginBottom: 12 }}>Secure checkout</Kicker>
+          <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(36px, 5vw, 56px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.95 }}>Checkout</h1>
+        </div>
+        <button onClick={onShop} style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", fontFamily: "var(--font-mono)", fontSize: 11, letterSpacing: "0.08em", textTransform: "uppercase" }}>← Continue shopping</button>
+      </section>
+
+      <section style={{ padding: "12px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", gap: 48, alignItems: "start" }}>
+          {/* Steps */}
+          <div>
+            {/* 1 — Contact */}
+            <CheckoutStep n="1" title="Contact" active={step === 1} done={step > 1} onEdit={() => setStep(1)}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+                <CheckoutField label="Email" type="email" value={contact.email} onChange={(v) => setContact({ ...contact, email: v })} placeholder="you@email.com" error={errors.email} autoComplete="email" />
+                <CheckoutField label="Phone" value={contact.phone} onChange={(v) => setContact({ ...contact, phone: v })} placeholder="+27 82 000 0000" error={errors.phone} autoComplete="tel" />
+              </div>
+              <div style={{ marginTop: 18 }}><SMButton variant="solid" onClick={submitContact} iconAfter="arrow_forward">Continue to shipping</SMButton></div>
+            </CheckoutStep>
+
+            {/* 2 — Shipping */}
+            <CheckoutStep n="2" title="Shipping address" active={step === 2} done={step > 2} onEdit={() => setStep(2)}>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+                <CheckoutField half label="First name" value={ship.first} onChange={(v) => setShip({ ...ship, first: v })} placeholder="First" error={errors.first} autoComplete="given-name" />
+                <CheckoutField half label="Last name" value={ship.last} onChange={(v) => setShip({ ...ship, last: v })} placeholder="Last" error={errors.last} autoComplete="family-name" />
+                <CheckoutField label="Street address" value={ship.addr} onChange={(v) => setShip({ ...ship, addr: v })} placeholder="12 Fox Street, Maboneng" error={errors.addr} autoComplete="street-address" />
+                <CheckoutField half label="City" value={ship.city} onChange={(v) => setShip({ ...ship, city: v })} placeholder="Johannesburg" error={errors.city} />
+                <CheckoutField half label="Postal code" value={ship.code} onChange={(v) => setShip({ ...ship, code: v })} placeholder="2094" error={errors.code} autoComplete="postal-code" />
+                <CheckoutField label="Province" value={ship.province} onChange={(v) => setShip({ ...ship, province: v })} placeholder="Gauteng" error={errors.province} />
+              </div>
+
+              <div style={{ marginTop: 24 }}>
+                <Kicker style={{ display: "block", marginBottom: 12 }}>Delivery method</Kicker>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {DELIVERY_OPTS.map((d) => {
+                    const on = delivery === d.id;
+                    const free = d.id === "standard" && subtotal >= 1500;
+                    return (
+                      <button key={d.id} onClick={() => setDelivery(d.id)} style={{ display: "flex", alignItems: "center", gap: 14, padding: "14px 16px", borderRadius: "var(--radius-sm)", border: `1px solid ${on ? "var(--fg-heading)" : "var(--border-default)"}`, background: on ? "var(--bg-raised)" : "transparent", cursor: "pointer", textAlign: "left" }}>
+                        <span style={{ width: 16, height: 16, borderRadius: "50%", border: `1px solid ${on ? "var(--fg-heading)" : "var(--border-strong)"}`, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{on && <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--primary)" }} />}</span>
+                        <span style={{ flex: 1 }}>
+                          <span style={{ display: "block", fontFamily: "var(--font-sans)", fontSize: 14, fontWeight: 600, color: "var(--fg-heading)" }}>{d.label}</span>
+                          <Kicker style={{ fontSize: 10 }}>{d.note}</Kicker>
+                        </span>
+                        <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}>{free || d.price === 0 ? "Free" : "R" + d.price}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div style={{ marginTop: 20 }}><SMButton variant="solid" onClick={submitShip} iconAfter="arrow_forward">Continue to payment</SMButton></div>
+            </CheckoutStep>
+
+            {/* 3 — Payment */}
+            <CheckoutStep n="3" title="Payment" active={step === 3} done={false} onEdit={() => setStep(3)}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 16 }}>
+                <SMIcon name="lock" size={14} color="var(--fg-muted)" />
+                <Kicker style={{ fontSize: 10 }}>Encrypted · PayFast secure gateway</Kicker>
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 14 }}>
+                <CheckoutField label="Name on card" value={pay.name} onChange={(v) => setPay({ ...pay, name: v })} placeholder="As printed on card" error={errors.name} autoComplete="cc-name" />
+                <CheckoutField label="Card number" value={pay.card} onChange={(v) => setPay({ ...pay, card: v })} placeholder="0000 0000 0000 0000" error={errors.card} autoComplete="cc-number" />
+                <CheckoutField half label="Expiry" value={pay.exp} onChange={(v) => setPay({ ...pay, exp: v })} placeholder="MM / YY" error={errors.exp} autoComplete="cc-exp" />
+                <CheckoutField half label="CVV" value={pay.cvv} onChange={(v) => setPay({ ...pay, cvv: v })} placeholder="123" error={errors.cvv} autoComplete="cc-csc" />
+              </div>
+              <div style={{ marginTop: 20 }}>
+                <SMButton variant="solid" full size="lg" onClick={submitPay} disabled={placing} iconAfter={placing ? undefined : "lock"}>
+                  {placing ? "Placing order…" : `Pay R${total.toLocaleString("en-ZA")}`}
+                </SMButton>
+              </div>
+            </CheckoutStep>
+          </div>
+
+          {/* Order summary */}
+          <aside style={{ position: "sticky", top: 88, padding: "22px 22px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+            <Kicker style={{ display: "block", marginBottom: 16 }}>Order — {items.length} item{items.length > 1 ? "s" : ""}</Kicker>
+            <div style={{ display: "flex", flexDirection: "column", gap: 14, marginBottom: 18, maxHeight: 260, overflow: "auto" }}>
+              {items.map((it, i) => (
+                <div key={i} style={{ display: "flex", gap: 12 }}>
+                  <div style={{ position: "relative", width: 52, aspectRatio: "3/4", borderRadius: "var(--radius-sm)", overflow: "hidden", background: "var(--bg-raised)", flexShrink: 0 }}>
+                    <img src={it.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                    <span style={{ position: "absolute", top: -6, right: -6, minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: "var(--fg-heading)", color: "var(--bg-page)", fontFamily: "var(--font-mono)", fontSize: 10, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{it.qty}</span>
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600, color: "var(--fg-heading)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{it.name}</div>
+                    <Kicker style={{ fontSize: 9 }}>Size {it.size}</Kicker>
+                  </div>
+                  <Price amount={it.price * it.qty} size={12} />
+                </div>
+              ))}
+            </div>
+            <div style={{ borderTop: "1px solid var(--border-default)", paddingTop: 14 }}>
+              {[["Subtotal", subtotal], ["Shipping", shipping]].map(([k, v]) => (
+                <div key={k} style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
+                  <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>{k}</span>
+                  <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}>{v === 0 ? "Free" : "R" + v.toLocaleString("en-ZA")}</span>
+                </div>
+              ))}
+              <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 12, borderTop: "1px solid var(--border-default)" }}>
+                <span style={{ fontFamily: "var(--font-sans)", fontSize: 15, fontWeight: 700, color: "var(--fg-heading)" }}>Total</span>
+                <Price amount={total} size={18} />
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+Object.assign(window, { CheckoutPage, DELIVERY_OPTS });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Content set: AboutPage, ContactPage, StockistsPage, SizeGuidePage.
+
+/* ── About / Brand story ──────────────────────────────────────────────── */
+const AboutPage = ({ onShop }) => (
+  <main>
+    {/* Full-bleed opener */}
+    <section style={{ position: "relative", height: 460, overflow: "hidden", display: "flex", alignItems: "flex-end" }}>
+      <img src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1500&q=80" alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.6 }} />
+      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, var(--bg-page) 4%, transparent 60%)" }} />
+      <div style={{ position: "relative", padding: "0 28px 44px" }}>
+        <Kicker style={{ display: "block", marginBottom: 14 }}>Est. 2026 · Johannesburg</Kicker>
+        <h1 style={{ fontFamily: "var(--font-display)", fontSize: "clamp(44px, 7vw, 88px)", color: "var(--fg-heading)", margin: 0, lineHeight: 0.92 }}>We make few<br/>things, slowly.</h1>
+      </div>
+    </section>
+
+    <section style={{ padding: "64px 28px", maxWidth: 720, margin: "0 auto" }}>
+      <p style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", lineHeight: 1.4, margin: "0 0 28px" }}>
+        Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.
+      </p>
+      {[
+        "Every piece is cut to a line, dyed to a shadow, numbered and released once. When a drop sells through it is archived, never restocked. What's left is a small, honest record of the work.",
+        "We cut, dye and finish in Johannesburg, working with a single mill and a team we know by name. Heavyweight cottons, technical nylons, tonal embroidery — built to outlast the season that made them.",
+      ].map((p, i) => <p key={i} style={{ fontFamily: "var(--font-sans)", fontSize: 16, color: "var(--fg-body)", lineHeight: 1.8, margin: "0 0 24px" }}>{p}</p>)}
+    </section>
+
+    {/* Pillars */}
+    <section style={{ padding: "0 28px 64px", maxWidth: 1100, margin: "0 auto" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 24 }}>
+        {[
+          ["inventory_2", "Numbered runs", "80–120 pieces per chapter. Sold through, then archived."],
+          ["location_on", "Made in Joburg", "Cut, dyed and finished locally, end to end."],
+          ["bolt", "Built to last", "480gsm cottons and technical fabrics, made to outlive the hype."],
+        ].map(([ic, t, b]) => (
+          <div key={t} style={{ padding: "24px 22px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+            <SMIcon name={ic} size={24} color="var(--primary)" />
+            <h3 style={{ fontFamily: "var(--font-display)", fontSize: 22, color: "var(--fg-heading)", margin: "14px 0 8px" }}>{t}</h3>
+            <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.6, margin: 0 }}>{b}</p>
+          </div>
+        ))}
+      </div>
+      <div style={{ textAlign: "center", marginTop: 48 }}><SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the collection</SMButton></div>
+    </section>
+  </main>
+);
+
+/* ── Contact ──────────────────────────────────────────────────────────── */
+const ContactPage = () => {
+  const [sent, setSent] = React.useState(false);
+  return (
+    <main>
+      <PageHead kicker="Contact" title="Say hello" sub="Questions on sizing, orders or wholesale — we read every message and reply within one working day." />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 48 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
+            {[["mail", "Email", "studio@sirmiyaki.co.za"], ["call", "Phone", "+27 11 000 0000"], ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"], ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"]].map(([ic, k, v]) => (
+              <div key={k} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
+                <SMIcon name={ic} size={20} color="var(--primary)" />
+                <div><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>{k}</Kicker><span style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-heading)" }}>{v}</span></div>
+              </div>
+            ))}
+          </div>
+          <div>
+            {sent ? (
+              <div style={{ padding: "40px 0" }}><Kicker color="var(--primary)" style={{ display: "block", marginBottom: 10 }}>Message sent</Kicker><p style={{ color: "var(--fg-body)", fontSize: 14 }}>Thanks — we'll be in touch within a working day.</p></div>
+            ) : (
+              <form onSubmit={(e) => { e.preventDefault(); setSent(true); }} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                <SMField label="Name" value="" onChange={() => {}} placeholder="Your name" />
+                <SMField label="Email" type="email" value="" onChange={() => {}} placeholder="you@email.com" />
+                <label style={{ display: "flex", flexDirection: "column", gap: 7 }}>
+                  <Kicker style={{ fontSize: 10 }}>Message</Kicker>
+                  <textarea rows={5} placeholder="How can we help?" style={{ padding: "12px 14px", background: "var(--bg-surface)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-sm)", color: "var(--fg-heading)", fontFamily: "var(--font-sans)", fontSize: 14, outline: "none", resize: "vertical" }} />
+                </label>
+                <SMButton variant="solid" size="lg">Send message</SMButton>
+              </form>
+            )}
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+/* ── Stockists ────────────────────────────────────────────────────────── */
+const StockistsPage = () => {
+  const stockists = [
+    { city: "Johannesburg", name: "The Stable — Maboneng", addr: "12 Fox Street", note: "Flagship · full range" },
+    { city: "Cape Town", name: "Unknown Union", addr: "Cavendish, Claremont", note: "Selected drops" },
+    { city: "Durban", name: "Glasshouse", addr: "Florida Road", note: "Core line" },
+    { city: "Pretoria", name: "Cool Runnings", addr: "Brooklyn Mall", note: "Accessories" },
+    { city: "Online", name: "sirmiyaki.co.za", addr: "Ships nationwide", note: "Full range + drops" },
+  ];
+  return (
+    <main>
+      <PageHead kicker="Find us" title="Stockists" sub="Stocked in five locations across South Africa, plus the full range online." />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 760, margin: "0 auto" }}>
+        {stockists.map((s) => (
+          <div key={s.name} style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "16px 24px", flexWrap: "wrap", padding: "22px 0", borderBottom: "1px solid var(--border-default)" }}>
+            <div style={{ flex: "1 1 240px", minWidth: 0 }}>
+              <Kicker style={{ display: "block", marginBottom: 8 }}>{s.city}</Kicker>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: 22, color: "var(--fg-heading)", lineHeight: 1.1, textWrap: "balance" }}>{s.name}</div>
+              <div style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", marginTop: 4 }}>{s.addr}</div>
+            </div>
+            <div style={{ flexShrink: 0 }}><Tag tone="soft">{s.note}</Tag></div>
+          </div>
+        ))}
+      </section>
+    </main>
+  );
+};
+
+/* ── Size guide ───────────────────────────────────────────────────────── */
+const SizeGuidePage = () => {
+  const rows = [["XS", "44", "66", "40"], ["S", "47", "68", "42"], ["M", "50", "70", "44"], ["L", "53", "72", "46"], ["XL", "56", "74", "48"]];
+  return (
+    <main>
+      <PageHead kicker="Fit" title="Size guide" sub="Our cuts run boxy with a dropped shoulder. Between sizes? Size down for a cleaner line, up for volume." />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 760, margin: "0 auto" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>{["Size", "Chest (cm)", "Length (cm)", "Sleeve (cm)"].map((h, i) => (
+              <th key={h} style={{ textAlign: i === 0 ? "left" : "center", padding: "0 0 14px", fontFamily: "var(--font-mono)", fontSize: 10, letterSpacing: "0.1em", textTransform: "uppercase", color: "var(--fg-muted)", borderBottom: "1px solid var(--border-strong)" }}>{h}</th>
+            ))}</tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r[0]}>
+                {r.map((c, i) => (
+                  <td key={i} style={{ textAlign: i === 0 ? "left" : "center", padding: "16px 0", borderBottom: "1px solid var(--border-default)", fontFamily: i === 0 ? "var(--font-display)" : "var(--font-mono)", fontSize: i === 0 ? 18 : 14, color: i === 0 ? "var(--fg-heading)" : "var(--fg-body)" }}>{c}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div style={{ marginTop: 32, padding: "20px 22px", border: "1px solid var(--border-default)", borderRadius: "var(--radius-md)" }}>
+          <Kicker style={{ display: "block", marginBottom: 10 }}>How to measure</Kicker>
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.7, margin: 0 }}>Lay a garment that fits you flat. Measure chest pit-to-pit, length from the high shoulder point, sleeve from the shoulder seam. Compare against the table above — measurements are of the garment, not the body.</p>
+        </div>
+      </section>
+    </main>
+  );
+};
+
+Object.assign(window, { AboutPage, ContactPage, StockistsPage, SizeGuidePage });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// Sir Miyaki — Legal/utility set: PolicyPage (Shipping/Returns/FAQ/Privacy/Terms), CookieBanner, NotFound.
+
+const SM_POLICIES = {
+  shipping: {
+    kicker: "Help", title: "Shipping & returns",
+    sections: [
+      ["Shipping", "Free on orders over R1500. Below that, a flat R95 nationwide via The Courier Guy. Orders are collected within 2 working days; you'll get a tracking link the moment yours ships."],
+      ["Delivery times", "Main centres 2–3 working days, regional 3–5. We don't ship on weekends or public holidays."],
+      ["Returns", "14 days on unworn pieces with tags attached. Drops are final sale. Start a return from your account or email the studio."],
+      ["Refunds", "Processed to your original payment method within 5 working days of us receiving the return."],
+    ],
+  },
+  faq: {
+    kicker: "Help", title: "FAQ",
+    sections: [
+      ["When do drops release?", "Chapters release roughly every six weeks, Fridays at 18:00 SAST. Join the list for first access."],
+      ["Do you restock?", "No. Each chapter is numbered and released once. Sold through means archived."],
+      ["What's your sizing like?", "Boxy with a dropped shoulder. See the size guide; between sizes, size down for a cleaner line."],
+      ["Do you ship internationally?", "Currently South Africa only. International is coming — join the list to hear first."],
+      ["How do I track my order?", "You'll get a Courier Guy tracking link by email when your order ships. It's also in your account."],
+    ],
+  },
+  privacy: {
+    kicker: "Legal", title: "Privacy notice",
+    sections: [
+      ["POPIA", "Sir Miyaki processes your personal information in line with the Protection of Personal Information Act (POPIA). We collect only what we need to fulfil your order and improve your experience."],
+      ["What we collect", "Name, contact details, delivery address, and order history. Payment details are handled by our gateway (PayFast) and never touch our servers."],
+      ["Your rights", "You may request access to, correction of, or deletion of your data at any time by emailing the studio. Our Information Officer is registered with the Information Regulator."],
+      ["Cookies", "We use essential cookies to run the store and, with your consent, analytics cookies to understand traffic. Manage these any time via cookie settings."],
+    ],
+  },
+  terms: {
+    kicker: "Legal", title: "Terms of service",
+    sections: [
+      ["Orders", "An order is an offer to buy. We confirm by email once payment clears and stock is reserved. We may decline or cancel in rare cases (pricing errors, stock issues) with a full refund."],
+      ["Pricing", "All prices are in South African Rand and include VAT. Shipping is shown at checkout."],
+      ["Consumer rights", "Nothing in these terms limits your rights under the Consumer Protection Act."],
+      ["Governing law", "These terms are governed by the laws of the Republic of South Africa."],
+    ],
+  },
+};
+
+const PolicyPage = ({ policy }) => {
+  const p = SM_POLICIES[policy] || SM_POLICIES.shipping;
+  return (
+    <main>
+      <PageHead kicker={p.kicker} title={p.title} />
+      <section style={{ padding: "32px 28px 80px", maxWidth: 720, margin: "0 auto" }}>
+        {p.sections.map(([h, b], i) => (
+          <div key={i} style={{ padding: "24px 0", borderBottom: "1px solid var(--border-default)" }}>
+            <h3 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--fg-heading)", margin: "0 0 10px" }}>{h}</h3>
+            <p style={{ fontFamily: "var(--font-sans)", fontSize: 15, color: "var(--fg-body)", lineHeight: 1.75, margin: 0 }}>{b}</p>
+          </div>
+        ))}
+        <p style={{ fontFamily: "var(--font-mono)", fontSize: 11, color: "var(--fg-muted)", marginTop: 28 }}>Last updated 06 Jun 2026 · This is practical guidance, not legal advice.</p>
+      </section>
+    </main>
+  );
+};
+
+/* ── 404 ──────────────────────────────────────────────────────────────── */
+const NotFound = ({ onShop }) => (
+  <main>
+    <section style={{ padding: "120px 28px", textAlign: "center" }}>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: "clamp(80px, 16vw, 180px)", color: "var(--fg-heading)", lineHeight: 0.9, margin: 0 }}>404</div>
+      <Kicker style={{ display: "block", margin: "16px 0 28px" }}>This page sold out, or never existed</Kicker>
+      <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Back to the collection</SMButton>
+    </section>
+  </main>
+);
+
+/* ── Cookie consent banner (POPIA opt-in) ─────────────────────────────── */
+const CookieBanner = () => {
+  const [open, setOpen] = React.useState(true);
+  const [manage, setManage] = React.useState(false);
+  if (!open) return null;
+  return (
+    <div style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 70, maxWidth: 560, margin: "0 auto", background: "var(--bg-surface)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius-md)", boxShadow: "var(--shadow-3)", padding: "18px 20px" }}>
+      <Kicker style={{ display: "block", marginBottom: 8 }}>Cookies</Kicker>
+      <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.6, margin: "0 0 14px" }}>
+        We use essential cookies to run the store. With your consent we also use analytics to improve it. You can change this any time. <a href="#" onClick={(e) => e.preventDefault()} style={{ color: "var(--fg-heading)", textDecoration: "underline", textUnderlineOffset: 2 }}>Privacy notice</a>.
+      </p>
+      {manage && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, margin: "0 0 14px", padding: "12px 14px", background: "var(--bg-raised)", borderRadius: "var(--radius-sm)" }}>
+          {[["Essential", true, true], ["Analytics", false, false], ["Marketing", false, false]].map(([l, on, locked]) => (
+            <div key={l} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-heading)" }}>{l}{locked ? " · required" : ""}</span>
+              <span style={{ width: 34, height: 20, borderRadius: 999, background: on ? "var(--primary)" : "var(--border-strong)", position: "relative", flexShrink: 0 }}><span style={{ position: "absolute", top: 2, left: on ? 16 : 2, width: 16, height: 16, borderRadius: "50%", background: "#fff", transition: "left 150ms" }} /></span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <SMButton variant="solid" size="sm" onClick={() => setOpen(false)}>Accept all</SMButton>
+        <SMButton variant="outline" size="sm" onClick={() => setOpen(false)}>Reject all</SMButton>
+        <SMButton variant="ghost" size="sm" onClick={() => setManage((m) => !m)}>{manage ? "Hide" : "Manage"}</SMButton>
+      </div>
+    </div>
+  );
+};
+
+Object.assign(window, { SM_POLICIES, PolicyPage, NotFound, CookieBanner });
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+// @ds-adherence-ignore -- omelette starter scaffold (raw elements/hex/px by design)
+
+/* BEGIN USAGE */
+// tweaks-panel.jsx
+// Reusable Tweaks shell + form-control helpers.
+// Exports (to window): useTweaks, TweaksPanel, TweakSection, TweakRow, TweakSlider,
+//   TweakToggle, TweakRadio, TweakSelect, TweakText, TweakNumber, TweakColor, TweakButton.
+//
+// Owns the host protocol (listens for __activate_edit_mode / __deactivate_edit_mode,
+// posts __edit_mode_available / __edit_mode_set_keys / __edit_mode_dismissed) so
+// individual prototypes don't re-roll it. Ships a consistent set of controls so you
+// don't hand-draw <input type="range">, segmented radios, steppers, etc.
+//
+// Usage (in an HTML file that loads React + Babel):
+//
+//   const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+//     "primaryColor": "#D97757",
+//     "palette": ["#D97757", "#29261b", "#f6f4ef"],
+//     "fontSize": 16,
+//     "density": "regular",
+//     "dark": false
+//   }/*EDITMODE-END*/;
+//
+//   function App() {
+//     const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+//     return (
+//       <div style={{ fontSize: t.fontSize, color: t.primaryColor }}>
+//         Hello
+//         <TweaksPanel>
+//           <TweakSection label="Typography" />
+//           <TweakSlider label="Font size" value={t.fontSize} min={10} max={32} unit="px"
+//                        onChange={(v) => setTweak('fontSize', v)} />
+//           <TweakRadio  label="Density" value={t.density}
+//                        options={['compact', 'regular', 'comfy']}
+//                        onChange={(v) => setTweak('density', v)} />
+//           <TweakSection label="Theme" />
+//           <TweakColor  label="Primary" value={t.primaryColor}
+//                        options={['#D97757', '#2A6FDB', '#1F8A5B', '#7A5AE0']}
+//                        onChange={(v) => setTweak('primaryColor', v)} />
+//           <TweakColor  label="Palette" value={t.palette}
+//                        options={[['#D97757', '#29261b', '#f6f4ef'],
+//                                  ['#475569', '#0f172a', '#f1f5f9']]}
+//                        onChange={(v) => setTweak('palette', v)} />
+//           <TweakToggle label="Dark mode" value={t.dark}
+//                        onChange={(v) => setTweak('dark', v)} />
+//         </TweaksPanel>
+//       </div>
+//     );
+//   }
+//
+// TweakRadio is the segmented control for 2–3 short options (auto-falls-back to
+// TweakSelect past ~16/~10 chars per label); reach for TweakSelect directly when
+// options are many or long. For color tweaks always curate 3-4 options rather than
+// a free picker; an option can also be a whole 2–5 color palette (the stored value
+// is the array). The Tweak* controls are a floor, not a ceiling — build custom
+// controls inside the panel if a tweak calls for UI they don't cover.
+/* END USAGE */
+// ─────────────────────────────────────────────────────────────────────────────
+
+const __TWEAKS_STYLE = `
+  .twk-panel{position:fixed;right:16px;bottom:16px;z-index:2147483646;width:280px;
+    max-height:calc(100vh - 32px);display:flex;flex-direction:column;
+    transform:scale(var(--dc-inv-zoom,1));transform-origin:bottom right;
+    background:rgba(250,249,247,.78);color:#29261b;
+    -webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);
+    border:.5px solid rgba(255,255,255,.6);border-radius:14px;
+    box-shadow:0 1px 0 rgba(255,255,255,.5) inset,0 12px 40px rgba(0,0,0,.18);
+    font:11.5px/1.4 ui-sans-serif,system-ui,-apple-system,sans-serif;overflow:hidden}
+  .twk-hd{display:flex;align-items:center;justify-content:space-between;
+    padding:10px 8px 10px 14px;cursor:move;user-select:none}
+  .twk-hd b{font-size:12px;font-weight:600;letter-spacing:.01em}
+  .twk-x{appearance:none;border:0;background:transparent;color:rgba(41,38,27,.55);
+    width:22px;height:22px;border-radius:6px;cursor:default;font-size:13px;line-height:1}
+  .twk-x:hover{background:rgba(0,0,0,.06);color:#29261b}
+  .twk-body{padding:2px 14px 14px;display:flex;flex-direction:column;gap:10px;
+    overflow-y:auto;overflow-x:hidden;min-height:0;
+    scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.15) transparent}
+  .twk-body::-webkit-scrollbar{width:8px}
+  .twk-body::-webkit-scrollbar-track{background:transparent;margin:2px}
+  .twk-body::-webkit-scrollbar-thumb{background:rgba(0,0,0,.15);border-radius:4px;
+    border:2px solid transparent;background-clip:content-box}
+  .twk-body::-webkit-scrollbar-thumb:hover{background:rgba(0,0,0,.25);
+    border:2px solid transparent;background-clip:content-box}
+  .twk-row{display:flex;flex-direction:column;gap:5px}
+  .twk-row-h{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .twk-lbl{display:flex;justify-content:space-between;align-items:baseline;
+    color:rgba(41,38,27,.72)}
+  .twk-lbl>span:first-child{font-weight:500}
+  .twk-val{color:rgba(41,38,27,.5);font-variant-numeric:tabular-nums}
+
+  .twk-sect{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    color:rgba(41,38,27,.45);padding:10px 0 0}
+  .twk-sect:first-child{padding-top:0}
+
+  .twk-field{appearance:none;box-sizing:border-box;width:100%;min-width:0;height:26px;padding:0 8px;
+    border:.5px solid rgba(0,0,0,.1);border-radius:7px;
+    background:rgba(255,255,255,.6);color:inherit;font:inherit;outline:none}
+  .twk-field:focus{border-color:rgba(0,0,0,.25);background:rgba(255,255,255,.85)}
+  select.twk-field{padding-right:22px;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path fill='rgba(0,0,0,.5)' d='M0 0h10L5 6z'/></svg>");
+    background-repeat:no-repeat;background-position:right 8px center}
+
+  .twk-slider{appearance:none;-webkit-appearance:none;width:100%;height:4px;margin:6px 0;
+    border-radius:999px;background:rgba(0,0,0,.12);outline:none}
+  .twk-slider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;
+    width:14px;height:14px;border-radius:50%;background:#fff;
+    border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+  .twk-slider::-moz-range-thumb{width:14px;height:14px;border-radius:50%;
+    background:#fff;border:.5px solid rgba(0,0,0,.12);box-shadow:0 1px 3px rgba(0,0,0,.2);cursor:default}
+
+  .twk-seg{position:relative;display:flex;padding:2px;border-radius:8px;
+    background:rgba(0,0,0,.06);user-select:none}
+  .twk-seg-thumb{position:absolute;top:2px;bottom:2px;border-radius:6px;
+    background:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(0,0,0,.12);
+    transition:left .15s cubic-bezier(.3,.7,.4,1),width .15s}
+  .twk-seg.dragging .twk-seg-thumb{transition:none}
+  .twk-seg button{appearance:none;position:relative;z-index:1;flex:1;border:0;
+    background:transparent;color:inherit;font:inherit;font-weight:500;min-height:22px;
+    border-radius:6px;cursor:default;padding:4px 6px;line-height:1.2;
+    overflow-wrap:anywhere}
+
+  .twk-toggle{position:relative;width:32px;height:18px;border:0;border-radius:999px;
+    background:rgba(0,0,0,.15);transition:background .15s;cursor:default;padding:0}
+  .twk-toggle[data-on="1"]{background:#34c759}
+  .twk-toggle i{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+  .twk-toggle[data-on="1"] i{transform:translateX(14px)}
+
+  .twk-num{display:flex;align-items:center;box-sizing:border-box;min-width:0;height:26px;padding:0 0 0 8px;
+    border:.5px solid rgba(0,0,0,.1);border-radius:7px;background:rgba(255,255,255,.6)}
+  .twk-num-lbl{font-weight:500;color:rgba(41,38,27,.6);cursor:ew-resize;
+    user-select:none;padding-right:8px}
+  .twk-num input{flex:1;min-width:0;height:100%;border:0;background:transparent;
+    font:inherit;font-variant-numeric:tabular-nums;text-align:right;padding:0 8px 0 0;
+    outline:none;color:inherit;-moz-appearance:textfield}
+  .twk-num input::-webkit-inner-spin-button,.twk-num input::-webkit-outer-spin-button{
+    -webkit-appearance:none;margin:0}
+  .twk-num-unit{padding-right:8px;color:rgba(41,38,27,.45)}
+
+  .twk-btn{appearance:none;height:26px;padding:0 12px;border:0;border-radius:7px;
+    background:rgba(0,0,0,.78);color:#fff;font:inherit;font-weight:500;cursor:default}
+  .twk-btn:hover{background:rgba(0,0,0,.88)}
+  .twk-btn.secondary{background:rgba(0,0,0,.06);color:inherit}
+  .twk-btn.secondary:hover{background:rgba(0,0,0,.1)}
+
+  .twk-swatch{appearance:none;-webkit-appearance:none;width:56px;height:22px;
+    border:.5px solid rgba(0,0,0,.1);border-radius:6px;padding:0;cursor:default;
+    background:transparent;flex-shrink:0}
+  .twk-swatch::-webkit-color-swatch-wrapper{padding:0}
+  .twk-swatch::-webkit-color-swatch{border:0;border-radius:5.5px}
+  .twk-swatch::-moz-color-swatch{border:0;border-radius:5.5px}
+
+  .twk-chips{display:flex;gap:6px}
+  .twk-chip{position:relative;appearance:none;flex:1;min-width:0;height:46px;
+    padding:0;border:0;border-radius:6px;overflow:hidden;cursor:default;
+    box-shadow:0 0 0 .5px rgba(0,0,0,.12),0 1px 2px rgba(0,0,0,.06);
+    transition:transform .12s cubic-bezier(.3,.7,.4,1),box-shadow .12s}
+  .twk-chip:hover{transform:translateY(-1px);
+    box-shadow:0 0 0 .5px rgba(0,0,0,.18),0 4px 10px rgba(0,0,0,.12)}
+  .twk-chip[data-on="1"]{box-shadow:0 0 0 1.5px rgba(0,0,0,.85),
+    0 2px 6px rgba(0,0,0,.15)}
+  .twk-chip>span{position:absolute;top:0;bottom:0;right:0;width:34%;
+    display:flex;flex-direction:column;box-shadow:-1px 0 0 rgba(0,0,0,.1)}
+  .twk-chip>span>i{flex:1;box-shadow:0 -1px 0 rgba(0,0,0,.1)}
+  .twk-chip>span>i:first-child{box-shadow:none}
+  .twk-chip svg{position:absolute;top:6px;left:6px;width:13px;height:13px;
+    filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+`;
+
+// ── useTweaks ───────────────────────────────────────────────────────────────
+// Single source of truth for tweak values. setTweak persists via the host
+// (__edit_mode_set_keys → host rewrites the EDITMODE block on disk).
+function useTweaks(defaults) {
+  const [values, setValues] = React.useState(defaults);
+  // Accepts either setTweak('key', value) or setTweak({ key: value, ... }) so a
+  // useState-style call doesn't write a "[object Object]" key into the persisted
+  // JSON block.
+  const setTweak = React.useCallback((keyOrEdits, val) => {
+    const edits = typeof keyOrEdits === 'object' && keyOrEdits !== null
+      ? keyOrEdits : { [keyOrEdits]: val };
+    setValues((prev) => ({ ...prev, ...edits }));
+    window.parent.postMessage({ type: '__edit_mode_set_keys', edits }, '*');
+    // Same-window signal so in-page listeners (deck-stage rail thumbnails)
+    // can react — the parent message only reaches the host, not peers.
+    window.dispatchEvent(new CustomEvent('tweakchange', { detail: edits }));
+  }, []);
+  return [values, setTweak];
+}
+
+// ── TweaksPanel ─────────────────────────────────────────────────────────────
+// Floating shell. Registers the protocol listener BEFORE announcing
+// availability — if the announce ran first, the host's activate could land
+// before our handler exists and the toolbar toggle would silently no-op.
+// The close button posts __edit_mode_dismissed so the host's toolbar toggle
+// flips off in lockstep; the host echoes __deactivate_edit_mode back which
+// is what actually hides the panel.
+function TweaksPanel({ title = 'Tweaks', children }) {
+  const [open, setOpen] = React.useState(false);
+  const dragRef = React.useRef(null);
+  const offsetRef = React.useRef({ x: 16, y: 16 });
+  const PAD = 16;
+
+  const clampToViewport = React.useCallback(() => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    const maxRight = Math.max(PAD, window.innerWidth - w - PAD);
+    const maxBottom = Math.max(PAD, window.innerHeight - h - PAD);
+    offsetRef.current = {
+      x: Math.min(maxRight, Math.max(PAD, offsetRef.current.x)),
+      y: Math.min(maxBottom, Math.max(PAD, offsetRef.current.y)),
+    };
+    panel.style.right = offsetRef.current.x + 'px';
+    panel.style.bottom = offsetRef.current.y + 'px';
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) return;
+    clampToViewport();
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', clampToViewport);
+      return () => window.removeEventListener('resize', clampToViewport);
+    }
+    const ro = new ResizeObserver(clampToViewport);
+    ro.observe(document.documentElement);
+    return () => ro.disconnect();
+  }, [open, clampToViewport]);
+
+  React.useEffect(() => {
+    const onMsg = (e) => {
+      const t = e?.data?.type;
+      if (t === '__activate_edit_mode') setOpen(true);
+      else if (t === '__deactivate_edit_mode') setOpen(false);
+    };
+    window.addEventListener('message', onMsg);
+    window.parent.postMessage({ type: '__edit_mode_available' }, '*');
+    return () => window.removeEventListener('message', onMsg);
+  }, []);
+
+  const dismiss = () => {
+    setOpen(false);
+    window.parent.postMessage({ type: '__edit_mode_dismissed' }, '*');
+  };
+
+  const onDragStart = (e) => {
+    const panel = dragRef.current;
+    if (!panel) return;
+    const r = panel.getBoundingClientRect();
+    const sx = e.clientX, sy = e.clientY;
+    const startRight = window.innerWidth - r.right;
+    const startBottom = window.innerHeight - r.bottom;
+    const move = (ev) => {
+      offsetRef.current = {
+        x: startRight - (ev.clientX - sx),
+        y: startBottom - (ev.clientY - sy),
+      };
+      clampToViewport();
+    };
+    const up = () => {
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
+
+  if (!open) return null;
+  return (
+    <>
+      <style>{__TWEAKS_STYLE}</style>
+      <div ref={dragRef} className="twk-panel" data-omelette-chrome=""
+           style={{ right: offsetRef.current.x, bottom: offsetRef.current.y }}>
+        <div className="twk-hd" onMouseDown={onDragStart}>
+          <b>{title}</b>
+          <button className="twk-x" aria-label="Close tweaks"
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onClick={dismiss}>✕</button>
+        </div>
+        <div className="twk-body">
+          {children}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── Layout helpers ──────────────────────────────────────────────────────────
+
+function TweakSection({ label, children }) {
+  return (
+    <>
+      <div className="twk-sect">{label}</div>
+      {children}
+    </>
+  );
+}
+
+function TweakRow({ label, value, children, inline = false }) {
+  return (
+    <div className={inline ? 'twk-row twk-row-h' : 'twk-row'}>
+      <div className="twk-lbl">
+        <span>{label}</span>
+        {value != null && <span className="twk-val">{value}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+// ── Controls ────────────────────────────────────────────────────────────────
+
+function TweakSlider({ label, value, min = 0, max = 100, step = 1, unit = '', onChange }) {
+  return (
+    <TweakRow label={label} value={`${value}${unit}`}>
+      <input type="range" className="twk-slider" min={min} max={max} step={step}
+             value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </TweakRow>
+  );
+}
+
+function TweakToggle({ label, value, onChange }) {
+  return (
+    <div className="twk-row twk-row-h">
+      <div className="twk-lbl"><span>{label}</span></div>
+      <button type="button" className="twk-toggle" data-on={value ? '1' : '0'}
+              role="switch" aria-checked={!!value}
+              onClick={() => onChange(!value)}><i /></button>
+    </div>
+  );
+}
+
+function TweakRadio({ label, value, options, onChange }) {
+  const trackRef = React.useRef(null);
+  const [dragging, setDragging] = React.useState(false);
+  // The active value is read by pointer-move handlers attached for the lifetime
+  // of a drag — ref it so a stale closure doesn't fire onChange for every move.
+  const valueRef = React.useRef(value);
+  valueRef.current = value;
+
+  // Segments wrap mid-word once per-segment width runs out. The track is
+  // ~248px (280 panel − 28 body pad − 4 seg pad), each button loses 12px
+  // to its own padding, and 11.5px system-ui averages ~6.3px/char — so 2
+  // options fit ~16 chars each, 3 fit ~10. Past that (or >3 options), fall
+  // back to a dropdown rather than wrap.
+  const labelLen = (o) => String(typeof o === 'object' ? o.label : o).length;
+  const maxLen = options.reduce((m, o) => Math.max(m, labelLen(o)), 0);
+  const fitsAsSegments = maxLen <= ({ 2: 16, 3: 10 }[options.length] ?? 0);
+  if (!fitsAsSegments) {
+    // <select> emits strings — map back to the original option value so the
+    // fallback stays type-preserving (numbers, booleans) like the segment path.
+    const resolve = (s) => {
+      const m = options.find((o) => String(typeof o === 'object' ? o.value : o) === s);
+      return m === undefined ? s : typeof m === 'object' ? m.value : m;
+    };
+    return <TweakSelect label={label} value={value} options={options}
+                        onChange={(s) => onChange(resolve(s))} />;
+  }
+  const opts = options.map((o) => (typeof o === 'object' ? o : { value: o, label: o }));
+  const idx = Math.max(0, opts.findIndex((o) => o.value === value));
+  const n = opts.length;
+
+  const segAt = (clientX) => {
+    const r = trackRef.current.getBoundingClientRect();
+    const inner = r.width - 4;
+    const i = Math.floor(((clientX - r.left - 2) / inner) * n);
+    return opts[Math.max(0, Math.min(n - 1, i))].value;
+  };
+
+  const onPointerDown = (e) => {
+    setDragging(true);
+    const v0 = segAt(e.clientX);
+    if (v0 !== valueRef.current) onChange(v0);
+    const move = (ev) => {
+      if (!trackRef.current) return;
+      const v = segAt(ev.clientX);
+      if (v !== valueRef.current) onChange(v);
+    };
+    const up = () => {
+      setDragging(false);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
+  return (
+    <TweakRow label={label}>
+      <div ref={trackRef} role="radiogroup" onPointerDown={onPointerDown}
+           className={dragging ? 'twk-seg dragging' : 'twk-seg'}>
+        <div className="twk-seg-thumb"
+             style={{ left: `calc(2px + ${idx} * (100% - 4px) / ${n})`,
+                      width: `calc((100% - 4px) / ${n})` }} />
+        {opts.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === value}>
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </TweakRow>
+  );
+}
+
+function TweakSelect({ label, value, options, onChange }) {
+  return (
+    <TweakRow label={label}>
+      <select className="twk-field" value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => {
+          const v = typeof o === 'object' ? o.value : o;
+          const l = typeof o === 'object' ? o.label : o;
+          return <option key={v} value={v}>{l}</option>;
+        })}
+      </select>
+    </TweakRow>
+  );
+}
+
+function TweakText({ label, value, placeholder, onChange }) {
+  return (
+    <TweakRow label={label}>
+      <input className="twk-field" type="text" value={value} placeholder={placeholder}
+             onChange={(e) => onChange(e.target.value)} />
+    </TweakRow>
+  );
+}
+
+function TweakNumber({ label, value, min, max, step = 1, unit = '', onChange }) {
+  const clamp = (n) => {
+    if (min != null && n < min) return min;
+    if (max != null && n > max) return max;
+    return n;
+  };
+  const startRef = React.useRef({ x: 0, val: 0 });
+  const onScrubStart = (e) => {
+    e.preventDefault();
+    startRef.current = { x: e.clientX, val: value };
+    const decimals = (String(step).split('.')[1] || '').length;
+    const move = (ev) => {
+      const dx = ev.clientX - startRef.current.x;
+      const raw = startRef.current.val + dx * step;
+      const snapped = Math.round(raw / step) * step;
+      onChange(clamp(Number(snapped.toFixed(decimals))));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  return (
+    <div className="twk-num">
+      <span className="twk-num-lbl" onPointerDown={onScrubStart}>{label}</span>
+      <input type="number" value={value} min={min} max={max} step={step}
+             onChange={(e) => onChange(clamp(Number(e.target.value)))} />
+      {unit && <span className="twk-num-unit">{unit}</span>}
+    </div>
+  );
+}
+
+// Relative-luminance contrast pick — checkmarks drawn over a swatch need to
+// read on both #111 and #fafafa without per-option configuration. Hex input
+// only (#rgb / #rrggbb); named or rgb()/hsl() colors fall through to "light".
+function __twkIsLight(hex) {
+  const h = String(hex).replace('#', '');
+  const x = h.length === 3 ? h.replace(/./g, (c) => c + c) : h.padEnd(6, '0');
+  const n = parseInt(x.slice(0, 6), 16);
+  if (Number.isNaN(n)) return true;
+  const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+  return r * 299 + g * 587 + b * 114 > 148000;
+}
+
+const __TwkCheck = ({ light }) => (
+  <svg viewBox="0 0 14 14" aria-hidden="true">
+    <path d="M3 7.2 5.8 10 11 4.2" fill="none" strokeWidth="2.2"
+          strokeLinecap="round" strokeLinejoin="round"
+          stroke={light ? 'rgba(0,0,0,.78)' : '#fff'} />
+  </svg>
+);
+
+// TweakColor — curated color/palette picker. Each option is either a single
+// hex string or an array of 1-5 hex strings; the card adapts — a lone color
+// renders solid, a palette renders colors[0] as the hero (left ~2/3) with the
+// rest stacked in a sharp column on the right. onChange emits the
+// option in the shape it was passed (string stays string, array stays array).
+// Without options it falls back to the native color input for back-compat.
+function TweakColor({ label, value, options, onChange }) {
+  if (!options || !options.length) {
+    return (
+      <div className="twk-row twk-row-h">
+        <div className="twk-lbl"><span>{label}</span></div>
+        <input type="color" className="twk-swatch" value={value}
+               onChange={(e) => onChange(e.target.value)} />
+      </div>
+    );
+  }
+  // Native <input type=color> emits lowercase hex per the HTML spec, so
+  // compare case-insensitively. String() guards JSON.stringify(undefined),
+  // which returns the primitive undefined (no .toLowerCase).
+  const key = (o) => String(JSON.stringify(o)).toLowerCase();
+  const cur = key(value);
+  return (
+    <TweakRow label={label}>
+      <div className="twk-chips" role="radiogroup">
+        {options.map((o, i) => {
+          const colors = Array.isArray(o) ? o : [o];
+          const [hero, ...rest] = colors;
+          const sup = rest.slice(0, 4);
+          const on = key(o) === cur;
+          return (
+            <button key={i} type="button" className="twk-chip" role="radio"
+                    aria-checked={on} data-on={on ? '1' : '0'}
+                    aria-label={colors.join(', ')} title={colors.join(' · ')}
+                    style={{ background: hero }}
+                    onClick={() => onChange(o)}>
+              {sup.length > 0 && (
+                <span>
+                  {sup.map((c, j) => <i key={j} style={{ background: c }} />)}
+                </span>
+              )}
+              {on && <__TwkCheck light={__twkIsLight(hero)} />}
+            </button>
+          );
+        })}
+      </div>
+    </TweakRow>
+  );
+}
+
+function TweakButton({ label, onClick, secondary = false }) {
+  return (
+    <button type="button" className={secondary ? 'twk-btn secondary' : 'twk-btn'}
+            onClick={onClick}>{label}</button>
+  );
+}
+
+Object.assign(window, {
+  useTweaks, TweaksPanel, TweakSection, TweakRow,
+  TweakSlider, TweakToggle, TweakRadio, TweakSelect,
+  TweakText, TweakNumber, TweakColor, TweakButton,
+});
+
+  </script>
+
+  <script type="text/babel" data-presets="react">
+    const { useState } = React;
+    const DROP_TARGET = Date.now() + (3 * 86400000) + (7 * 3600000) + (42 * 60000);
+
+    const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+      "accent": "#b71c1c",
+      "displayFont": "Instrument Serif",
+      "radius": 2,
+      "grain": 0.18,
+      "columns": "3",
+      "announce": true
+    }/*EDITMODE-END*/;
+
+    const POLICY_ROUTES = { shipping: "shipping", faq: "faq", privacy: "privacy", terms: "terms" };
+
+    const App = () => {
+      const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+      const [view, setView] = useState({ name: "home" });
+      const [cart, setCart] = useState([]);
+      const [cartOpen, setCartOpen] = useState(false);
+      const [searchOpen, setSearchOpen] = useState(false);
+      const [signedIn, setSignedIn] = useState(false);
+      const [wish, setWish] = useState(["p1", "p3"]);
+
+      const nav = (name, extra) => { setView({ name, ...extra }); window.scrollTo({ top: 0 }); };
+      const openProduct = (p) => nav("product", { product: p });
+
+      const addToCart = (item) => {
+        setCart((c) => {
+          const key = item.id + "-" + item.size;
+          const ex = c.find((x) => x.id + "-" + x.size === key);
+          if (ex) return c.map((x) => x.id + "-" + x.size === key ? { ...x, qty: x.qty + item.qty } : x);
+          return [...c, item];
+        });
+        setCartOpen(true);
+      };
+      const cartCount = cart.reduce((s, i) => s + i.qty, 0);
+      const setQty = (idx, v) => setCart((c) => c.map((x, i) => i === idx ? { ...x, qty: v } : x));
+      const removeItem = (idx) => setCart((c) => c.filter((_, i) => i !== idx));
+
+      const go = (dest) => {
+        if (dest === "shop") return nav("collection");
+        if (POLICY_ROUTES[dest]) return nav("policy", { policy: dest });
+        if (dest === "account") return nav(signedIn ? "account" : "auth");
+        if (["lookbook","journal","drops","cart","wishlist","about","contact","stockists","size-guide","auth"].includes(dest)) return nav(dest);
+        nav("home");
+      };
+
+      const activeNav =
+        view.name === "lookbook" ? "lookbook" :
+        view.name === "drops" ? "drops" :
+        (view.name === "collection" || view.name === "product") ? "shop" :
+        (view.name === "journal" || view.name === "article") ? "journal" : "shop";
+
+      const themeVars = {
+        "--primary": t.accent,
+        "--primary-hover": "color-mix(in srgb, " + t.accent + " 78%, #ffffff)",
+        "--primary-active": "color-mix(in srgb, " + t.accent + " 75%, #000000)",
+        "--accent": t.accent, "--border-focus": t.accent,
+        "--font-display": "'" + t.displayFont + "', Georgia, serif",
+        "--radius-sm": Math.min(t.radius, 4) + "px", "--radius-md": t.radius + "px",
+        "--radius-lg": t.radius + "px", "--radius-xl": t.radius + "px",
+      };
+
+      return (
+        <div data-theme="miyaki" style={{ background: "var(--bg-page)", color: "var(--fg-body)", minHeight: "100vh", ...themeVars }}>
+          {t.announce && <AnnouncementBar />}
+          <Header cartCount={cartCount} wishCount={wish.length} onCart={() => nav("cart")} onNav={go} active={activeNav}
+            onSearch={() => setSearchOpen(true)} onAccount={() => go("account")} />
+
+          {view.name === "home" && (
+            <main>
+              <Hero dropTarget={DROP_TARGET} grain={t.grain} onShop={() => go("shop")} />
+              <ProductGrid columns={parseInt(t.columns, 10)} onOpen={openProduct} />
+              <Manifesto />
+              <Newsletter />
+            </main>
+          )}
+          {view.name === "collection" && <CollectionPage onOpen={openProduct} />}
+          {view.name === "product" && <main><ProductDetail product={view.product} onBack={() => go("shop")} onAdd={addToCart} /></main>}
+          {view.name === "drops" && <DropsPage onShop={() => go("shop")} onLookbook={() => go("lookbook")} />}
+          {view.name === "lookbook" && <LookbookPage onShop={() => go("shop")} />}
+          {view.name === "journal" && <JournalPage onOpen={(a) => nav("article", { article: a })} />}
+          {view.name === "article" && <ArticleDetail article={view.article} onBack={() => nav("journal")} onOpen={(a) => nav("article", { article: a })} />}
+          {view.name === "auth" && <AuthPage onSignIn={() => { setSignedIn(true); nav("account"); }} />}
+          {view.name === "account" && <AccountDashboard onSignOut={() => { setSignedIn(false); nav("home"); }} onShop={() => go("shop")} />}
+          {view.name === "cart" && <CartPage items={cart} onQty={setQty} onRemove={removeItem} onShop={() => go("shop")} onCheckout={() => nav("checkout")} />}
+          {view.name === "checkout" && <CheckoutPage items={cart} onShop={() => go("shop")} onPlace={(order) => nav("order-confirm", { order })} />}
+          {view.name === "order-confirm" && <OrderConfirmation order={view.order} onShop={() => { setCart([]); go("shop"); }} />}
+          {view.name === "wishlist" && <WishlistPage items={wish} onOpen={openProduct} onRemove={(id) => setWish((w) => w.filter((x) => x !== id))} onShop={() => go("shop")} />}
+          {view.name === "about" && <AboutPage onShop={() => go("shop")} />}
+          {view.name === "contact" && <ContactPage />}
+          {view.name === "stockists" && <StockistsPage />}
+          {view.name === "size-guide" && <SizeGuidePage />}
+          {view.name === "policy" && <PolicyPage policy={view.policy} />}
+          {view.name === "notfound" && <NotFound onShop={() => go("shop")} />}
+
+          <Footer onNav={go} />
+
+          <CartDrawer open={cartOpen} items={cart} onClose={() => setCartOpen(false)}
+            onRemove={removeItem} onQty={setQty}
+            onCheckout={() => { setCartOpen(false); nav("checkout"); }}
+            onViewCart={() => { setCartOpen(false); nav("cart"); }} />
+          <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} onOpenProduct={openProduct} />
+          <CookieBanner />
+
+          <TweaksPanel title="Tweaks">
+            <TweakSection label="Brand voltage" />
+            <TweakColor label="Accent" value={t.accent}
+              options={["#b71c1c", "#d99a2b", "#2f6fed", "#16a34a", "#f5f5f5"]}
+              onChange={(v) => setTweak("accent", v)} />
+            <TweakSection label="Type & shape" />
+            <TweakSelect label="Display font" value={t.displayFont}
+              options={["Instrument Serif", "Archivo", "Manrope"]}
+              onChange={(v) => setTweak("displayFont", v)} />
+            <TweakSlider label="Corner radius" value={t.radius} min={0} max={16} step={1} unit="px"
+              onChange={(v) => setTweak("radius", v)} />
+            <TweakSection label="Storefront" />
+            <TweakRadio label="Home grid columns" value={t.columns} options={["2", "3", "4"]}
+              onChange={(v) => setTweak("columns", v)} />
+            <TweakSlider label="Hero grain" value={t.grain} min={0} max={0.4} step={0.02}
+              onChange={(v) => setTweak("grain", v)} />
+            <TweakToggle label="Announcement bar" value={t.announce}
+              onChange={(v) => setTweak("announce", v)} />
+          </TweaksPanel>
+        </div>
+      );
+    };
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+
+
+
+
+
+</body>
+</html>
