@@ -7,6 +7,7 @@ description: Scaffold a new Sir Miyaki spec from the template and register it in
 Create a new spec file and register it.
 
 ## Procedure
+
 1. Read [`specs/README.md`](../../specs/README.md) — the spec template + conventions + the current highest id.
 2. Pick the **next zero-padded 4-digit id** (one above the current max; never renumber existing specs).
 3. Create `specs/<id>-<kebab-title>.md` using the **spec template** from `specs/README.md`:

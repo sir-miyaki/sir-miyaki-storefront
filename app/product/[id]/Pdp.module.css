@@ -1,0 +1,84 @@
+/* Sir Miyaki — PDP responsive layout.
+   Inline styles (ported from designs/components/pdp.jsx) handle the token-driven
+   look; this module carries only what inline styles can't: the mobile-first
+   breakpoints (base ~360px → 460 → 720) for the gallery/info stack. */
+
+/* Page padding — tighter on phone, prototype's 24/28 on desktop. */
+.page {
+  padding: 24px 16px 80px;
+}
+@media (min-width: 720px) {
+  .page {
+    padding: 24px 28px 80px;
+  }
+}
+
+/* Gallery | info: stacked on phone/tablet, side-by-side >720. */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: start;
+}
+@media (min-width: 720px) {
+  .layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 56px;
+  }
+}
+
+/* Info column becomes a sticky rail only on desktop. */
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+@media (min-width: 720px) {
+  .info {
+    position: sticky;
+    top: 88px;
+  }
+}
+
+/* Gallery: phone shows the main image with a horizontal thumb strip beneath;
+   desktop shows the vertical thumb rail beside the main image. */
+.gallery {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 14px;
+}
+@media (min-width: 720px) {
+  .gallery {
+    flex-direction: row;
+  }
+}
+
+.thumbs {
+  display: flex;
+  flex-direction: row;
+  gap: 10px;
+  overflow-x: auto;
+}
+@media (min-width: 720px) {
+  .thumbs {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+}
+
+/* Related products — 2-up on phone, 3-up tablet, 4-up desktop. */
+.related {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+@media (min-width: 460px) {
+  .related {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (min-width: 720px) {
+  .related {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

@@ -7,6 +7,7 @@ description: Build a single Sir Miyaki spec end-to-end via a dev + test agent pa
 Implement a single spec from [`/specs`](../../specs/README.md), to completion and independently verified, by deploying a **dev** agent (`spec-builder`) and a **test** agent (`spec-tester`) for that spec.
 
 ## Procedure
+
 1. Resolve the target spec id from the argument (e.g. `0015`). If none was given, read [`specs/README.md`](../../specs/README.md) and pick the next `todo` spec whose dependencies are all `done` (same recommendation `/spec-status` would make), and confirm it with the user.
 2. Check the spec's `depends-on` are all `done`. If not, report the blocker and stop.
 3. **Dev pass** — delegate to **`spec-builder`**: "Implement spec <id>." It reads the spec + deps + CLAUDE.md + cited `designs/` sources, writes the production code, and self-checks (build/boot + existing suite).

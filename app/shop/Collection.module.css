@@ -1,0 +1,168 @@
+/* Sir Miyaki — Collection (PLP) responsive layout.
+   Mobile-first: base ~360px = single column, rail behind a filter button →
+   drawer. Breakpoints layer up at 460px (2-up grid) and 720px (sticky rail +
+   3-up grid), matching README §Responsive contract. */
+
+.page {
+  padding: 0 20px 80px;
+}
+
+.masthead {
+  padding: 44px 0 28px;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 64px);
+  color: var(--fg-heading);
+  margin: 0;
+  line-height: 0.95;
+}
+
+.layout {
+  display: block;
+  padding-top: 28px;
+}
+
+/* The filter button shows on mobile only; the inline rail hides. */
+.filterToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  margin-bottom: 24px;
+  background: transparent;
+  color: var(--fg-heading);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Mobile drawer / bottom sheet */
+.scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 60;
+  border: 0;
+  cursor: pointer;
+}
+
+.drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(86vw, 320px);
+  background: var(--bg-page);
+  z-index: 61;
+  padding: 24px 20px 40px;
+  overflow-y: auto;
+  border-left: 1px solid var(--border-default);
+  transform: translateX(0);
+}
+
+.drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.drawerClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--fg-heading);
+  cursor: pointer;
+}
+
+.drawerDone {
+  margin-top: 24px;
+}
+
+/* Inline rail is the drawer body on desktop; hidden inside drawer markup. */
+.railInline {
+  display: none;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.sortLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sortSelect {
+  background: var(--bg-surface);
+  color: var(--fg-heading);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  min-height: 44px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+.empty {
+  padding: 80px 0;
+  text-align: center;
+}
+
+/* ── Tablet: 460px → 2-up grid ─────────────────────────────────────────── */
+@media (min-width: 460px) {
+  .page {
+    padding: 0 28px 80px;
+  }
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ── Desktop: 720px → sticky rail beside a 3-up grid; drawer retired ────── */
+@media (min-width: 720px) {
+  .layout {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    gap: 36px;
+  }
+  .filterToggle {
+    display: none;
+  }
+  .railInline {
+    display: block;
+    align-self: start;
+    position: sticky;
+    top: 88px;
+  }
+  .grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transform: none;
+  }
+}

@@ -66,12 +66,14 @@ From [README.md](README.md):
 All work is described in [`/specs`](specs/README.md). Each spec is atomic, has a status (`todo|in-progress|done`) and `depends-on`, and ends with an acceptance checklist + verify plan.
 
 Every spec is built by a **dev + test agent pair**, so implementation and verification happen together per feature:
+
 - **`spec-builder`** (DEV) — writes the production code for a spec. Edits implementation only.
 - **`spec-tester`** (TEST/QA) — independently authors one or more unit/integration tests for **every acceptance criterion** + the spec's verify plan, runs them, and **gates `done`**. Edits test files only.
 
 They run in a **red-green loop**: dev implements → tester runs the acceptance suite → failing criteria go back to dev → repeat until all criteria are green. The tester (not the dev) flips the spec to `done`. Neither edits the other's domain, and neither edits `designs/`.
 
 Commands:
+
 - Build everything end-to-end: **`/build-app`** (orchestrator — runs each spec through the dev+test pair, in dependency order).
 - Build one spec: **`/spec <id>`** (deploys the dev+test pair for that spec).
 - See progress + next recommended spec: **`/spec-status`**.

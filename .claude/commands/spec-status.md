@@ -7,6 +7,7 @@ description: Show Sir Miyaki spec progress and recommend the next spec to build.
 Report build progress across all specs and recommend what to do next.
 
 ## Procedure
+
 1. Read [`specs/README.md`](../../specs/README.md) — the status table + dependency graph.
 2. Cross-check against the codebase where cheap (e.g. does `prisma/schema.prisma` have models for 0002? do the `app/api/*` route handlers exist for the backend specs? do the screen routes exist?) and flag any drift between a spec marked `done` and what's actually present.
 3. Print:
