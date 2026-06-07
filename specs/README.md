@@ -11,16 +11,16 @@ Status: `todo` · `in-progress` · `done`. Build in dependency order (top to bot
 | ID   | Title                          | Layer       | Status | Depends on |
 | ---- | ------------------------------ | ----------- | ------ | ---------- |
 | 0001 | Project scaffold               | Foundation  | done   | —          |
-| 0002 | Database schema                | Foundation  | todo   | 0001       |
-| 0003 | Seed data                      | Foundation  | todo   | 0002       |
-| 0004 | Products API                   | Backend     | todo   | 0003, 0011 |
-| 0005 | Drops API                      | Backend     | todo   | 0003, 0011 |
-| 0006 | Journal API                    | Backend     | todo   | 0003, 0011 |
+| 0002 | Database schema                | Foundation  | done   | 0001       |
+| 0003 | Seed data                      | Foundation  | done   | 0002       |
+| 0004 | Products API                   | Backend     | done   | 0003, 0011 |
+| 0005 | Drops API                      | Backend     | done   | 0003, 0011 |
+| 0006 | Journal API                    | Backend     | done   | 0003, 0011 |
 | 0007 | Cart API                       | Backend     | todo   | 0003, 0011 |
 | 0008 | Checkout API                   | Backend     | todo   | 0007, 0011 |
 | 0009 | Auth & account API             | Backend     | todo   | 0003, 0011 |
 | 0010 | Waitlist & newsletter API      | Backend     | todo   | 0003, 0011 |
-| 0011 | Business rules & validation    | Backend     | todo   | 0002       |
+| 0011 | Business rules & validation    | Backend     | done   | 0002       |
 | 0012 | Design system & app shell      | Frontend    | todo   | 0001       |
 | 0013 | Home                           | Frontend    | todo   | 0012, 0004, 0005 |
 | 0014 | Collection (PLP)               | Frontend    | todo   | 0012, 0004 |

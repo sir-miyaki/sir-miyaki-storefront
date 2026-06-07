@@ -1,7 +1,7 @@
 # 0006 — Journal API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0003, 0011
 
 ## Goal
@@ -17,9 +17,9 @@ Serve editorial content for the journal feed and article reader. Done = list + d
 - Route handlers at `app/api/journal/route.ts` and `app/api/journal/[id]/route.ts`.
 
 ## Acceptance criteria
-- [ ] List returns 5 seeded articles; category filter narrows correctly; the featured article carries `feature: true`.
-- [ ] Detail includes `body`, byline (`author`, `date`, `read`); 404 for unknown id.
-- [ ] Date stored ISO, returned in the prototype's display format (or ISO for the client to format — match what 0019 expects).
+- [x] List returns 5 seeded articles; category filter narrows correctly; the featured article carries `feature: true`.
+- [x] Detail includes `body`, byline (`author`, `date`, `read`); 404 for unknown id.
+- [x] Date stored ISO, returned in the prototype's display format (or ISO for the client to format — match what 0019 expects).
 
 ## Test / verify plan
 - Vitest route tests: list count=5, `?category=Process` subset, featured flag present, detail with body, 404.

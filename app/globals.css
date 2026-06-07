@@ -1,0 +1,317 @@
+/* ==========================================================================
+   Sir Miyaki — global token contract + element defaults.
+
+   Mirrors the [data-theme="miyaki"] block of designs/colors_and_type.css
+   EXACTLY (semantic tokens only). Components read ONLY semantic tokens
+   (--primary, --bg-page, --fg-heading, --font-display, --radius-md, …).
+   The font-family vars are wired by next/font (see app/fonts.ts) which sets
+   --font-instrument-serif / --font-archivo / --font-jetbrains-mono on <html>.
+   ========================================================================== */
+
+:root {
+    /* ── Spacing ───────────────────────────────────────────────────────── */
+    --space-2: 2px;
+    --space-4: 4px;
+    --space-6: 6px;
+    --space-8: 8px;
+    --space-10: 10px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-20: 20px;
+    --space-24: 24px;
+    --space-28: 28px;
+    --space-32: 32px;
+    --space-40: 40px;
+    --space-48: 48px;
+    --space-64: 64px;
+    --space-80: 80px;
+
+    --weight-light: 300;
+    --weight-normal: 400;
+    --weight-medium: 500;
+    --weight-semibold: 600;
+    --weight-bold: 700;
+    --weight-black: 800;
+
+    --fs-base: 14px;
+    --fs-sm: 13px;
+    --fs-xs: 12px;
+    --fs-label: 11px;
+    --fs-h1: 30px;
+    --fs-h2: 22px;
+    --fs-h3: 16px;
+    --fs-h4: 14px;
+    --fs-display: 56px;
+    --fs-mega: 120px;
+
+    --lh-tight: 1.1;
+    --lh-snug: 1.25;
+    --lh-normal: 1.45;
+    --lh-relaxed: 1.6;
+
+    --tracking-display: -0.025em;
+    --tracking-heading: -0.01em;
+    --tracking-body: 0;
+    --tracking-mono: -0.01em;
+    --tracking-eyebrow: 0.08em;
+
+    /* Radii */
+    --radius-xs: 2px;
+    --radius-sm: 6px;
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --radius-pill: 9999px;
+
+    /* Motion */
+    --motion-fast: 150ms;
+    --motion-base: 220ms;
+    --motion-slow: 360ms;
+    --easing: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Component-reused */
+    --btn-h: 36px;
+    --btn-h-lg: 44px;
+    --input-h: 40px;
+    --topbar-h: 56px;
+
+    /* Fallback font roles (overridden by next/font vars on <html>) */
+    --font-sans: 'Archivo', system-ui, sans-serif;
+    --font-display: 'Instrument Serif', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    --font-icons: 'Material Symbols Outlined', 'Material Icons';
+}
+
+/* ── Theme: Sir Miyaki ──────────────────────────────────────────────────
+   Dark cinematic editorial streetwear. Near-black canvas, off-white type,
+   crimson used sparingly as voltage. Mirrors colors_and_type.css verbatim.
+   ----------------------------------------------------------------------- */
+[data-theme="miyaki"],
+[data-theme="sirmiyaki"] {
+    /* Base palette */
+    --ink-950: #0d0d0d;   /* canvas */
+    --ink-900: #121212;   /* surface */
+    --ink-850: #181818;   /* raised */
+    --ink-800: #1f1f1f;   /* hover surface */
+    --ink-700: #2a2a2a;   /* lines on dark */
+    --bone-50: #f5f5f5;   /* off-white text */
+    --bone-300: #b8b8b8;  /* secondary */
+    --grey-500: #6b6b6b;  /* muted */
+    --crimson: #b71c1c;   /* the one accent */
+    --crimson-bright: #e23535;
+    --crimson-deep: #7f1414;
+
+    /* Semantic mapping */
+    --primary: var(--crimson);
+    --primary-hover: var(--crimson-bright);
+    --primary-active: var(--crimson-deep);
+    --accent: var(--crimson);
+
+    --bg-page: var(--ink-950);
+    --bg-surface: var(--ink-900);
+    --bg-raised: var(--ink-850);
+    --bg-topbar: var(--ink-950);
+    --bg-sidebar: var(--ink-900);
+    --bg-footer: var(--ink-950);
+
+    --fg-display: var(--bone-50);
+    --fg-heading: var(--bone-50);
+    --fg-body: var(--bone-300);
+    --fg-muted: var(--grey-500);
+    --fg-secondary: var(--grey-500);
+    --fg-on-dark: var(--bone-50);
+    --fg-link: var(--bone-50);
+    --fg-on-primary: var(--bone-50);
+
+    --border-default: rgba(245, 245, 245, 0.08);
+    --border-strong: rgba(245, 245, 245, 0.18);
+    --border-focus: var(--crimson);
+    --border-error: var(--crimson-bright);
+
+    /* Semantic status — muted for a dark UI */
+    --positive-600: #43b96a;
+    --warning-600: #d99a2b;
+    --negative-600: #e23535;
+    --info-600: #5b8def;
+
+    /* Typography — the locked Sir Miyaki roles.
+       The 'Instrument Serif' / 'Archivo' / 'JetBrains Mono' families are
+       provided by next/font and exposed as --font-instrument-serif etc.;
+       we keep the same semantic role names the prototype uses. */
+    --font-display: var(--font-instrument-serif, 'Instrument Serif'), Georgia, serif;
+    --font-sans: var(--font-archivo, 'Archivo'), system-ui, sans-serif;
+    --font-mono: var(--font-jetbrains-mono, 'JetBrains Mono'), ui-monospace, monospace;
+
+    /* Editorial display runs BIGGER and serif */
+    --fs-h1: 40px;
+    --fs-h2: 28px;
+    --fs-display: 72px;
+    --fs-mega: 140px;
+    --tracking-display: -0.01em;
+    --tracking-heading: -0.005em;
+    --tracking-eyebrow: 0.18em;
+
+    --weight-bold: 700;
+    --weight-black: 900;
+
+    /* Tight, technical radii */
+    --radius-xs: 0px;
+    --radius-sm: 2px;
+    --radius-md: 2px;
+    --radius-lg: 2px;
+    --radius-xl: 2px;
+    --radius-pill: 9999px;
+
+    /* Shadows barely register on near-black; hairline lift + crimson glow */
+    --shadow-1: 0 1px 0 rgba(255, 255, 255, 0.03);
+    --shadow-2: 0 8px 24px rgba(0, 0, 0, 0.55);
+    --shadow-3: 0 18px 50px rgba(0, 0, 0, 0.70);
+    --focus-ring: 0 0 0 2px rgba(183, 28, 28, 0.55);
+
+    --gradient-hero:
+        radial-gradient(at 18% 0%, rgba(183, 28, 28, 0.30) 0%, transparent 45%),
+        radial-gradient(at 100% 100%, rgba(127, 20, 20, 0.40) 0%, transparent 55%),
+        var(--ink-950);
+    --gradient-soft:
+        radial-gradient(at 50% 0%, rgba(183, 28, 28, 0.12) 0%, transparent 60%),
+        var(--ink-950);
+
+    color: var(--fg-body);
+    background: var(--bg-page);
+}
+
+/* ==========================================================================
+   Element defaults
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+    font-family: var(--font-sans);
+    font-size: var(--fs-base);
+    color: var(--fg-body);
+    background: var(--bg-page);
+    line-height: var(--lh-normal);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+}
+
+h1, .h1 {
+    font-family: var(--font-display);
+    font-size: var(--fs-h1);
+    font-weight: var(--weight-bold);
+    line-height: var(--lh-tight);
+    letter-spacing: var(--tracking-display);
+    color: var(--fg-display);
+    margin: 0;
+}
+h2, .h2 {
+    font-family: var(--font-display);
+    font-size: var(--fs-h2);
+    font-weight: var(--weight-semibold);
+    line-height: var(--lh-snug);
+    letter-spacing: var(--tracking-heading);
+    color: var(--fg-heading);
+    margin: 0;
+}
+h3, .h3 {
+    font-size: var(--fs-h3);
+    font-weight: var(--weight-semibold);
+    line-height: var(--lh-snug);
+    color: var(--fg-heading);
+    margin: 0;
+}
+h4, .h4 {
+    font-size: var(--fs-h4);
+    font-weight: var(--weight-medium);
+    line-height: var(--lh-snug);
+    color: var(--fg-heading);
+    margin: 0;
+}
+
+.eyebrow {
+    font-size: var(--fs-label);
+    font-weight: var(--weight-semibold);
+    letter-spacing: var(--tracking-eyebrow);
+    text-transform: uppercase;
+    color: var(--fg-muted);
+}
+
+p {
+    font-size: var(--fs-sm);
+    color: var(--fg-body);
+    margin: 0 0 var(--space-12);
+    line-height: var(--lh-relaxed);
+}
+
+small, .label {
+    font-size: var(--fs-label);
+    color: var(--fg-muted);
+}
+
+code, .mono {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: var(--tracking-mono);
+    color: var(--fg-heading);
+}
+
+a { color: var(--fg-link, currentColor); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+/* In the Sir Miyaki theme, the serif display is single-weight; mono carries
+   metadata labels. Mirrors colors_and_type.css. */
+[data-theme="miyaki"] h1, [data-theme="sirmiyaki"] h1,
+[data-theme="miyaki"] h2, [data-theme="sirmiyaki"] h2 {
+    font-weight: var(--weight-normal);
+    line-height: 1.0;
+}
+[data-theme="miyaki"] .eyebrow, [data-theme="sirmiyaki"] .eyebrow {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    color: var(--fg-muted);
+}
+
+/* ── Material Symbols (self-hosted via next/font in app/fonts.ts) ──────── */
+.material-symbols-outlined {
+    font-family: var(--font-material-symbols, 'Material Symbols Outlined');
+    font-weight: normal;
+    font-style: normal;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    font-feature-settings: 'liga';
+    -webkit-font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+    vertical-align: middle;
+    font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+}
+
+/* ── Reduced motion: kill transitions/animations globally ─────────────── */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ── App shell layout helpers ─────────────────────────────────────────── */
+.sm-app {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-page);
+}
+.sm-app__main { flex: 1 1 auto; }
+
+/* Visually-hidden scrollbar for the mobile nav strip */
+.sm-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.sm-noscrollbar::-webkit-scrollbar { display: none; }

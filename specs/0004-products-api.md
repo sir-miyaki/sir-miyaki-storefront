@@ -1,7 +1,7 @@
 # 0004 — Products API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0003, 0011
 
 ## Goal
@@ -21,10 +21,10 @@ Serve the catalogue so PLP/PDP/home can list and inspect products. Done = the tw
 - Route handlers at `app/api/products/route.ts` and `app/api/products/[id]/route.ts`. Validate query with the 0011 product-query Zod schema.
 
 ## Acceptance criteria
-- [ ] List endpoint returns all 9 seeded products; category filter narrows correctly with counts consistent with `categoryOf`.
-- [ ] `sort`, `maxPrice`, `inStock` filters work server-side.
-- [ ] Detail endpoint includes `variants[]`; sold-out product (p4) reports `soldOut`/zero stock; 404 for unknown id.
-- [ ] Response shapes match BACKEND.md §1 (money as integers).
+- [x] List endpoint returns all 9 seeded products; category filter narrows correctly with counts consistent with `categoryOf`.
+- [x] `sort`, `maxPrice`, `inStock` filters work server-side.
+- [x] Detail endpoint includes `variants[]`; sold-out product (p4) reports `soldOut`/zero stock; 404 for unknown id.
+- [x] Response shapes match BACKEND.md §1 (money as integers).
 
 ## Test / verify plan
 - Vitest route tests: list (count=9), `?category=drop002` subset, `?maxPrice` boundary, `?inStock=true` excludes sold-out, detail with variants, 404 path.

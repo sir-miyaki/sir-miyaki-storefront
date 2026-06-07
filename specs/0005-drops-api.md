@@ -1,7 +1,7 @@
 # 0005 — Drops API
 
 - **Layer:** Backend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0003, 0011
 
 ## Goal
@@ -18,9 +18,9 @@ Serve the drops calendar with computed phase + countdown target so the drops pag
 - Route handler at `app/api/drops/route.ts`.
 
 ## Acceptance criteria
-- [ ] Returns the 3 seeded drops with correct statuses (d001 soldout, d002 live, d003 upcoming).
-- [ ] `upcoming` drop includes a future `target` (epoch ms).
-- [ ] Shape matches BACKEND.md §1.
+- [x] Returns the 3 seeded drops with correct statuses (d001 soldout, d002 live, d003 upcoming).
+- [x] `upcoming` drop includes a future `target` (epoch ms).
+- [x] Shape matches BACKEND.md §1.
 
 ## Test / verify plan
 - Vitest route test: 3 drops, statuses correct, d003 has a numeric future `target`.
