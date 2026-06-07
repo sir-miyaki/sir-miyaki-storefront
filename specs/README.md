@@ -22,9 +22,9 @@ Status: `todo` · `in-progress` · `done`. Build in dependency order (top to bot
 | 0010 | Waitlist & newsletter API      | Backend     | done   | 0003, 0011 |
 | 0011 | Business rules & validation    | Backend     | done   | 0002       |
 | 0012 | Design system & app shell      | Frontend    | done   | 0001       |
-| 0013 | Home                           | Frontend    | todo   | 0012, 0004, 0005 |
-| 0014 | Collection (PLP)               | Frontend    | todo   | 0012, 0004 |
-| 0015 | Product detail (PDP)           | Frontend    | todo   | 0012, 0004 |
+| 0013 | Home                           | Frontend    | done   | 0012, 0004, 0005 |
+| 0014 | Collection (PLP)               | Frontend    | done   | 0012, 0004 |
+| 0015 | Product detail (PDP)           | Frontend    | done   | 0012, 0004 |
 | 0016 | Cart & drawer                  | Frontend    | todo   | 0012, 0007 |
 | 0017 | Checkout & confirmation        | Frontend    | todo   | 0016, 0008 |
 | 0018 | Drops calendar                 | Frontend    | todo   | 0012, 0005, 0010 |

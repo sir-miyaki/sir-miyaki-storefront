@@ -183,9 +183,11 @@ describe("AC3 — ProductGrid renders cards from the SM_API seam with category c
   it("renders a status tag and a low-stock pill on a card (tags / low-stock)", async () => {
     const products = await SM_API.getProducts();
     render(<ProductGrid products={products} />);
-    // p1 Shadow Cell Hoodie: tag "New" + lowStock 4
-    expect(screen.getByText("New")).toBeInTheDocument();
-    expect(screen.getByText(/Only 4 left/i)).toBeInTheDocument();
+    // p1 Shadow Cell Hoodie: tag "New" + lowStock 4 (scope to that card —
+    // multiple products carry a "New" tag, so assert within p1's card).
+    const card = screen.getByText("Shadow Cell Hoodie").closest("a") as HTMLAnchorElement;
+    expect(within(card).getByText("New")).toBeInTheDocument();
+    expect(within(card).getByText(/Only 4 left/i)).toBeInTheDocument();
   });
 
   it("hover-swaps a card image to its hoverImage and back", async () => {
@@ -304,6 +306,3 @@ describe("HomePage composition (async server component)", () => {
     expect(container.querySelector("footer")).toBeNull();
   });
 });
-
-// silence unused-import lint guard for `within` if a future assertion needs it
-void within;

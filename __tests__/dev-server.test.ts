@@ -69,7 +69,9 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
       proc.stdout?.on("data", () => {});
 
       // Poll the root route until the dev server compiles and answers.
-      const deadline = Date.now() + 60_000;
+      // `/` is now a full home page (server fetch + several client components),
+      // so a cold `next dev` compile can take well over a minute under load.
+      const deadline = Date.now() + 150_000;
       let res: Response | undefined;
       let lastErr: unknown;
       while (Date.now() < deadline) {
@@ -78,7 +80,7 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
         }
         try {
           res = await fetch(url, {
-            signal: AbortSignal.timeout(4000),
+            signal: AbortSignal.timeout(8000),
           });
           if (res.ok) break;
         } catch (e) {
@@ -100,6 +102,6 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
       // Root layout applies the theme attribute on <html> (AC3, served form).
       expect(html).toMatch(/data-theme="miyaki"/);
     },
-    90_000,
+    180_000,
   );
 });

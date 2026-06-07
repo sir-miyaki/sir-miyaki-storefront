@@ -1,7 +1,7 @@
 # 0014 — Collection (PLP)
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0012, 0004
 
 ## Goal
@@ -18,10 +18,10 @@ Build `/shop`: the full catalogue with the filter rail (category + availability 
 - Mobile: rail stacks above grid → filter button → bottom sheet/drawer; grid 1/2/3-up.
 
 ## Acceptance criteria
-- [ ] All 9 products render; category counts correct (match `withCounts`).
-- [ ] In-stock, max-price, sort all filter the visible grid.
-- [ ] ProductCard: hover-swap, status Tag, low-stock pill, ZAR price (strikethrough on sale).
-- [ ] Filter rail becomes a drawer/sheet on mobile; responsive 360/460/720px.
+- [x] All 9 products render; category counts correct (match `withCounts`).
+- [x] In-stock, max-price, sort all filter the visible grid.
+- [x] ProductCard: hover-swap, status Tag, low-stock pill, ZAR price (strikethrough on sale).
+- [x] Filter rail becomes a drawer/sheet on mobile; responsive 360/460/720px.
 
 ## Test / verify plan
 - Component test: rendering 9 cards, category filter narrows + counts, max-price filter, sort order.
