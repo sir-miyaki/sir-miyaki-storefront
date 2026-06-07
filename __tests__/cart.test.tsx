@@ -281,7 +281,7 @@ describe("AC1 — line items render + edits call the cart API + re-render totals
       lines: [{ ...LINE_A, qty: 3 }, { ...LINE_B }],
       subtotal: 6240,
       shipping: 0,
-      total: 6240,
+      total: 6111, // distinct from subtotal: proves the TOTAL row is the server's
     };
     installFetch(OVER_R1500, afterPatch);
     await renderCartPage();
@@ -295,8 +295,9 @@ describe("AC1 — line items render + edits call the cart API + re-render totals
     expect(patch.url).toBe("/api/cart/p1-M");
     expect(patch.body).toEqual({ qty: 3 });
 
-    // UI re-renders from the SERVER response (new total R6,240 in the summary).
-    await waitFor(() => expect(summary().getByText("R6,240")).toBeInTheDocument());
+    // UI re-renders from the SERVER response: subtotal R6,240 + total R6,111.
+    await waitFor(() => expect(summary().getByText("R6,111")).toBeInTheDocument());
+    expect(summary().getByText("R6,240")).toBeInTheDocument();
   });
 
   it("remove issues DELETE /api/cart/:lineId and re-renders from the server", async () => {
