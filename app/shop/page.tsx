@@ -14,6 +14,8 @@ import styles from "./Collection.module.css";
 
 export default function CollectionPage() {
   const [catalogue, setCatalogue] = useState<SMProduct[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [cats, setCats] = useState<Set<string>>(new Set());
   const [avail, setAvail] = useState<Set<string>>(new Set());
   const [maxPrice, setMaxPrice] = useState(3000);
@@ -22,9 +24,19 @@ export default function CollectionPage() {
 
   useEffect(() => {
     let active = true;
-    SM_API.getProducts().then((list) => {
-      if (active) setCatalogue(list);
-    });
+    setLoading(true);
+    setLoadError(false);
+    SM_API.getProducts()
+      .then((list) => {
+        if (!active) return;
+        setCatalogue(list);
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        setLoadError(true);
+        setLoading(false);
+      });
     return () => {
       active = false;
     };
@@ -136,7 +148,20 @@ export default function CollectionPage() {
             </label>
           </div>
 
-          {list.length === 0 ? (
+          {loadError ? (
+            <div className={styles.empty}>
+              <Kicker style={{ display: "block", marginBottom: 12 }}>
+                Couldn&apos;t load the collection
+              </Kicker>
+              <SMButton variant="outline" onClick={() => window.location.reload()}>
+                Retry
+              </SMButton>
+            </div>
+          ) : loading ? (
+            <div className={styles.empty}>
+              <Kicker>Loading…</Kicker>
+            </div>
+          ) : list.length === 0 ? (
             <div className={styles.empty}>
               <Kicker style={{ display: "block", marginBottom: 12 }}>
                 Nothing matches

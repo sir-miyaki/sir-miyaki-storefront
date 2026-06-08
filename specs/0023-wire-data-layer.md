@@ -1,7 +1,7 @@
 # 0023 — Wire data layer (integration)
 
 - **Layer:** Integration
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0013–0022 (all screens) + 0004–0010 (all backend endpoints)
 
 ## Goal
@@ -25,10 +25,10 @@ Connect the finished frontend to the live backend by replacing the `SM_API` mock
 - **Signatures stay identical** so screens need no change. Add loading/error states where screens fetch. Remove the in-memory mock fallbacks once endpoints are confirmed.
 
 ## Acceptance criteria
-- [ ] Every `SM_API` method calls its real endpoint; no component imports mock arrays at runtime.
-- [ ] Home, PLP, PDP, cart, checkout→confirmation, drops, journal, account/auth, wishlist, lookbook/search, legal all render from the DB.
-- [ ] Loading + error states present on data-driven screens.
-- [ ] End-to-end shopper journey passes: browse → PDP → add to cart → checkout → confirmation, with server-authoritative totals + stock decrement.
+- [x] Every `SM_API` method calls its real endpoint; no component imports mock arrays at runtime.
+- [x] Home, PLP, PDP, cart, checkout→confirmation, drops, journal, account/auth, wishlist, lookbook/search, legal all render from the DB.
+- [x] Loading + error states present on data-driven screens.
+- [x] End-to-end shopper journey passes: browse → PDP → add to cart → checkout → confirmation, with server-authoritative totals + stock decrement.
 
 ## Test / verify plan
 - An e2e smoke (or scripted integration test) of the full journey against a seeded DB.

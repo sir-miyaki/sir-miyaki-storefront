@@ -1,7 +1,7 @@
 # 0017 — Checkout & confirmation
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0016, 0008
 
 ## Goal
@@ -18,11 +18,11 @@ Build the multi-step checkout (`/checkout`) and the order confirmation (`/order/
 - Mobile: summary stacks below; "Place order" CTA sticky to bottom.
 
 ## Acceptance criteria
-- [ ] Stepper advances with per-step inline validation; delivery choice updates the summary shipping.
-- [ ] Place → checkout API → confirmation page shows the returned order id + totals.
-- [ ] Cart cleared after confirmation.
-- [ ] Card fields are entry-only (never sent/stored beyond the gateway boundary).
-- [ ] Responsive 360/460/720px; sticky CTA on mobile.
+- [x] Stepper advances with per-step inline validation; delivery choice updates the summary shipping.
+- [x] Place → checkout API → confirmation page shows the returned order id + totals.
+- [x] Cart cleared after confirmation.
+- [x] Card fields are entry-only (never sent/stored beyond the gateway boundary).
+- [x] Responsive 360/460/720px; sticky CTA on mobile.
 
 ## Test / verify plan
 - Component test: step validation gates, delivery→shipping update, place→confirmation render.

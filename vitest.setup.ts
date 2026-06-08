@@ -34,3 +34,12 @@ vi.mock("next/font/local", () => ({ default: fontStub }));
 
 // jest-dom matchers are available for component (jsdom) tests; harmless in node tests.
 import "@testing-library/jest-dom/vitest";
+
+// Spec 0023 made the SM_API seam isomorphic: screens call DB-direct readers
+// registered on globalThis (server) and fall back to a relative fetch() (client).
+// Under jsdom `window` exists, so a screen test would take the fetch branch and a
+// relative URL has no origin → it throws. Register the server readers here (after
+// DATABASE_URL is set above) so screen components render from the seeded TEST DB.
+// Dynamic import: a static import would hoist above the env setup and bind Prisma
+// to the wrong database.
+await import("@/lib/server-data");

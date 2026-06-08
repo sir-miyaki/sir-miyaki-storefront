@@ -1,7 +1,7 @@
 # 0020 — Account, auth & wishlist
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0012, 0009
 
 ## Goal
@@ -18,9 +18,9 @@ Build `/account` (split-screen auth when signed out; tabbed dashboard when signe
 - Mobile: auth → form-only (hide brand pane); account tabs sidebar → horizontal tab strip.
 
 ## Acceptance criteria
-- [ ] Login/register call the auth API and establish a session; errors surfaced inline.
-- [ ] Signed-in dashboard shows orders + addresses from `/api/account`.
-- [ ] Wishlist add/remove + empty state work; responsive 360/460/720px.
+- [x] Login/register call the auth API and establish a session; errors surfaced inline.
+- [x] Signed-in dashboard shows orders + addresses from `/api/account`.
+- [x] Wishlist add/remove + empty state work; responsive 360/460/720px.
 
 ## Test / verify plan
 - Component test: auth form validation + submit, dashboard tabs render account data, wishlist add/remove/empty.

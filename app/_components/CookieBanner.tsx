@@ -14,6 +14,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 
 const STORAGE_KEY = "sm-cookie-consent";
@@ -104,7 +105,7 @@ export function CookieBanner() {
       >
         We use essential cookies to run the store. With your consent we also use analytics to
         improve it. You can change this any time.{" "}
-        <a
+        <Link
           href="/policy/privacy"
           style={{
             color: "var(--fg-heading)",
@@ -113,7 +114,7 @@ export function CookieBanner() {
           }}
         >
           Privacy notice
-        </a>
+        </Link>
         .
       </p>
       {manage && (

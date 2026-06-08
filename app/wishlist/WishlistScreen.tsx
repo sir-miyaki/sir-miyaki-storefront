@@ -22,12 +22,18 @@ export function WishlistScreen() {
   const router = useRouter();
   const { ids, remove } = useWishlist();
   const [catalogue, setCatalogue] = useState<SMProduct[]>([]);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    SM_API.getProducts().then((list) => {
-      if (active) setCatalogue(list);
-    });
+    setLoadError(false);
+    SM_API.getProducts()
+      .then((list) => {
+        if (active) setCatalogue(list);
+      })
+      .catch(() => {
+        if (active) setLoadError(true);
+      });
     return () => {
       active = false;
     };
@@ -63,7 +69,16 @@ export function WishlistScreen() {
       </section>
 
       <section style={{ padding: "32px 28px 80px" }}>
-        {list.length === 0 ? (
+        {loadError ? (
+          <div style={{ textAlign: "center", padding: "48px 0" }}>
+            <Kicker style={{ display: "block", marginBottom: 16 }}>
+              Couldn&apos;t load your saved pieces
+            </Kicker>
+            <SMButton variant="outline" onClick={() => router.refresh()}>
+              Retry
+            </SMButton>
+          </div>
+        ) : list.length === 0 ? (
           <div style={{ textAlign: "center", padding: "48px 0" }}>
             <Kicker style={{ display: "block", marginBottom: 16 }}>Nothing saved yet</Kicker>
             <SMButton variant="outline" onClick={goShop}>

@@ -76,7 +76,8 @@ describe("AC3 — Header renders verbatim nav + links to the route map", () => {
 
   it("renders the icon cluster (search / wishlist / account / cart) with hrefs", () => {
     render(<Header />);
-    expect(screen.getByRole("link", { name: /search/i })).toHaveAttribute("href", "/shop");
+    // Spec 0023 wires the header search icon to the /search overlay route (was /shop).
+    expect(screen.getByRole("link", { name: /search/i })).toHaveAttribute("href", "/search");
     expect(screen.getByRole("link", { name: /wishlist/i })).toHaveAttribute("href", "/wishlist");
     expect(screen.getByRole("link", { name: /account/i })).toHaveAttribute("href", "/account");
     expect(screen.getByRole("link", { name: /cart/i })).toHaveAttribute("href", "/cart");

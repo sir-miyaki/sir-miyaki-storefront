@@ -21,9 +21,12 @@ const NAV_LINKS: Array<{ label: string; href: string }> = [
 export interface HeaderProps {
   cartCount?: number;
   wishCount?: number;
+  /** When provided, the bag icon opens the global cart drawer instead of
+   *  navigating to /cart (spec 0023 shell wiring). */
+  onBag?: () => void;
 }
 
-export function Header({ cartCount = 0, wishCount = 0 }: HeaderProps) {
+export function Header({ cartCount = 0, wishCount = 0, onBag }: HeaderProps) {
   const pathname = usePathname();
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(href + "/");
@@ -48,7 +51,7 @@ export function Header({ cartCount = 0, wishCount = 0 }: HeaderProps) {
         </Link>
 
         <div className={styles.icons}>
-          <Link href="/shop" aria-label="Search" className={styles.iconBtn}>
+          <Link href="/search" aria-label="Search" className={styles.iconBtn}>
             <SMIcon name="search" size={20} />
           </Link>
           <Link href="/wishlist" aria-label="Wishlist" className={styles.iconBtn}>
@@ -58,10 +61,22 @@ export function Header({ cartCount = 0, wishCount = 0 }: HeaderProps) {
           <Link href="/account" aria-label="Account" className={styles.iconBtn}>
             <SMIcon name="person" size={20} />
           </Link>
-          <Link href="/cart" aria-label="Cart" className={styles.iconBtn}>
-            <SMIcon name="shopping_bag" size={20} />
-            {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
-          </Link>
+          {onBag ? (
+            <button
+              type="button"
+              aria-label="Cart"
+              className={styles.iconBtn}
+              onClick={onBag}
+            >
+              <SMIcon name="shopping_bag" size={20} />
+              {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
+            </button>
+          ) : (
+            <Link href="/cart" aria-label="Cart" className={styles.iconBtn}>
+              <SMIcon name="shopping_bag" size={20} />
+              {cartCount > 0 && <span className={styles.badge}>{cartCount}</span>}
+            </Link>
+          )}
         </div>
       </div>
     </header>

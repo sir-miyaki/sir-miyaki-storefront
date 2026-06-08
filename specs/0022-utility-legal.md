@@ -1,7 +1,7 @@
 # 0022 — Utility & legal
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0012, 0010
 
 ## Goal
@@ -19,10 +19,10 @@ Build the utility/legal surfaces: policy pages, the POPIA cookie consent banner,
 - Mobile-first throughout.
 
 ## Acceptance criteria
-- [ ] All five policy slugs render from `SM_POLICIES`; unknown slug → 404.
-- [ ] About / contact / stockists / size guide render with verbatim copy.
-- [ ] Cookie banner defaults Analytics/Marketing off, persists choice, and clears the hero CTA on first paint.
-- [ ] 404 page present; responsive 360/460/720px.
+- [x] All five policy slugs render from `SM_POLICIES`; unknown slug → 404.
+- [x] About / contact / stockists / size guide render with verbatim copy.
+- [x] Cookie banner defaults Analytics/Marketing off, persists choice, and clears the hero CTA on first paint.
+- [x] 404 page present; responsive 360/460/720px.
 
 ## Test / verify plan
 - Component test: policy slug routing + 404, cookie banner default-off + persistence.

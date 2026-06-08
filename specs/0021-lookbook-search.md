@@ -1,7 +1,7 @@
 # 0021 — Lookbook & search
 
 - **Layer:** Frontend
-- **Status:** todo
+- **Status:** done
 - **Depends on:** 0012, 0004
 
 ## Goal

@@ -1,13 +1,17 @@
 // Sir Miyaki — Product detail (PDP) client surface.
 // Ported from designs/components/pdp.jsx (ProductGallery, AccordionRow,
-// ProductDetail, CartDrawer). Binds to SM_API.getProduct(id) for the piece and
-// SM_API.getProducts for the related rail. Local cart state powers the
-// slide-over drawer; lines de-dupe on `id-size` (BACKEND.md §3.5). Real fetch +
-// shared cart arrive in spec 0023 / cart spec 0016.
+// ProductDetail). Binds to SM_API.getProduct(id) for the piece and
+// SM_API.getProducts for the related rail (real endpoints, spec 0023).
+//
+// Add-to-bag now routes through the SHARED, server-authoritative cart
+// (CartProvider → POST /api/cart) and opens the GLOBAL cart drawer mounted in
+// app/layout.tsx — the PDP no longer keeps a local-only cart. De-dupe on
+// `id-size` is enforced server-side (BACKEND.md §3.6).
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Price,
   Tag,
@@ -21,23 +25,8 @@ import {
 } from "@/components/ui";
 import type { DropPhase, SMProduct } from "@/components/ui";
 import { SM_API, SM_SIZES } from "@/lib/sm-api";
+import { useCart } from "@/app/cart/CartProvider";
 import styles from "./Pdp.module.css";
-
-// Cart de-dupe key (BACKEND.md §3.6, matches lib/cart.lineKey). Inlined here
-// because lib/cart.ts is server-only (imports prisma) and this is a client
-// component; the authoritative server cart from 0016/0023 owns the real merge.
-const lineKey = (productId: string, size: string) => `${productId}-${size}`;
-
-/* ── Cart line (PDP-local; the real cart lives server-side from 0016/0023) ── */
-interface CartLine {
-  key: string;
-  id: string;
-  name: string;
-  image: string;
-  price: number;
-  size: string;
-  qty: number;
-}
 
 /* ── Product gallery (thumbnails + main) ──────────────────────────────── */
 function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boolean }) {
@@ -127,248 +116,6 @@ function AccordionRow({ h, b, defaultOpen = false }: { h: string; b: string; def
   );
 }
 
-/* ── Cart drawer (right slide-over) ───────────────────────────────────── */
-function QuantityStepperMini({ value, onChange }: { value: number; onChange: (v: number) => void }) {
-  return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        border: "1px solid var(--border-default)",
-        borderRadius: "var(--radius-sm)",
-        height: 30,
-      }}
-    >
-      <button
-        type="button"
-        aria-label="Decrease quantity"
-        onClick={() => onChange(Math.max(1, value - 1))}
-        style={{ width: 28, height: "100%", background: "transparent", border: 0, color: "var(--fg-body)", cursor: "pointer" }}
-      >
-        <SMIcon name="remove" size={13} />
-      </button>
-      <span style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-heading)", width: 24, textAlign: "center" }}>
-        {value}
-      </span>
-      <button
-        type="button"
-        aria-label="Increase quantity"
-        onClick={() => onChange(value + 1)}
-        style={{ width: 28, height: "100%", background: "transparent", border: 0, color: "var(--fg-body)", cursor: "pointer" }}
-      >
-        <SMIcon name="add" size={13} />
-      </button>
-    </div>
-  );
-}
-
-function CartDrawer({
-  open,
-  items,
-  onClose,
-  onRemove,
-  onQty,
-}: {
-  open: boolean;
-  items: CartLine[];
-  onClose: () => void;
-  onRemove: (idx: number) => void;
-  onQty: (idx: number, v: number) => void;
-}) {
-  const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
-  const freeShip = subtotal >= 1500;
-  return (
-    <>
-      <div
-        onClick={onClose}
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 60,
-          background: "rgba(0,0,0,0.6)",
-          backdropFilter: "blur(2px)",
-          opacity: open ? 1 : 0,
-          pointerEvents: open ? "auto" : "none",
-          transition: "opacity 280ms",
-        }}
-      />
-      <aside
-        aria-hidden={!open}
-        style={{
-          position: "fixed",
-          top: 0,
-          right: 0,
-          bottom: 0,
-          width: 420,
-          maxWidth: "92vw",
-          zIndex: 61,
-          background: "var(--bg-surface)",
-          borderLeft: "1px solid var(--border-default)",
-          transform: open ? "translateX(0)" : "translateX(100%)",
-          transition: "transform 360ms cubic-bezier(0.4,0,0.2,1)",
-          display: "flex",
-          flexDirection: "column",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "20px 22px",
-            borderBottom: "1px solid var(--border-default)",
-          }}
-        >
-          <h3 style={{ fontFamily: "var(--font-display)", fontSize: 24, color: "var(--fg-heading)", margin: 0 }}>
-            Your bag{" "}
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-muted)" }}>
-              ({items.length})
-            </span>
-          </h3>
-          <button
-            type="button"
-            aria-label="Close bag"
-            onClick={onClose}
-            style={{
-              width: 44,
-              height: 44,
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "transparent",
-              border: 0,
-              color: "var(--fg-body)",
-              cursor: "pointer",
-            }}
-          >
-            <SMIcon name="close" size={20} />
-          </button>
-        </div>
-
-        {/* Free-ship progress */}
-        <div style={{ padding: "14px 22px", borderBottom: "1px solid var(--border-default)" }}>
-          <Kicker style={{ fontSize: 10, display: "block", marginBottom: 8 }}>
-            {freeShip
-              ? "You've unlocked free shipping"
-              : `R${(1500 - subtotal).toLocaleString("en-ZA")} away from free shipping`}
-          </Kicker>
-          <div style={{ height: 3, background: "var(--border-default)", borderRadius: 9999, overflow: "hidden" }}>
-            <div
-              style={{
-                width: `${Math.min(100, (subtotal / 1500) * 100)}%`,
-                height: "100%",
-                background: "var(--primary)",
-                transition: "width 300ms",
-              }}
-            />
-          </div>
-        </div>
-
-        <div style={{ flex: 1, overflow: "auto", padding: "8px 22px" }}>
-          {items.length === 0 ? (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                height: "100%",
-                gap: 14,
-                color: "var(--fg-muted)",
-              }}
-            >
-              <SMIcon name="shopping_bag" size={40} color="var(--border-strong)" />
-              <Kicker>Your bag is empty</Kicker>
-            </div>
-          ) : (
-            items.map((it, idx) => (
-              <div
-                key={it.key}
-                style={{ display: "flex", gap: 14, padding: "16px 0", borderBottom: "1px solid var(--border-default)" }}
-              >
-                <div
-                  style={{
-                    width: 72,
-                    aspectRatio: "3/4",
-                    borderRadius: "var(--radius-sm)",
-                    overflow: "hidden",
-                    background: "var(--bg-raised)",
-                    flexShrink: 0,
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={it.image} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                </div>
-                <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 6 }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, fontWeight: 600, color: "var(--fg-heading)" }}>
-                      {it.name}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${it.name}`}
-                      onClick={() => onRemove(idx)}
-                      style={{ background: "transparent", border: 0, color: "var(--fg-muted)", cursor: "pointer", padding: 0 }}
-                    >
-                      <SMIcon name="close" size={15} />
-                    </button>
-                  </div>
-                  <Kicker style={{ fontSize: 10 }}>Size {it.size}</Kicker>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 2 }}>
-                    <QuantityStepperMini value={it.qty} onChange={(v) => onQty(idx, v)} />
-                    <Price amount={it.price * it.qty} size={13} />
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-
-        {items.length > 0 && (
-          <div
-            style={{
-              padding: "20px 22px",
-              borderTop: "1px solid var(--border-default)",
-              display: "flex",
-              flexDirection: "column",
-              gap: 16,
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <Kicker>Subtotal</Kicker>
-              <Price amount={subtotal} size={18} />
-            </div>
-            <Link href="/checkout" style={{ textDecoration: "none" }}>
-              <SMButton variant="solid" full size="lg" iconAfter="arrow_forward">
-                Checkout
-              </SMButton>
-            </Link>
-            <Link
-              href="/cart"
-              style={{
-                width: "100%",
-                textAlign: "center",
-                color: "var(--fg-muted)",
-                textDecoration: "none",
-                fontFamily: "var(--font-mono)",
-                fontSize: 11,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                padding: "4px 0",
-              }}
-            >
-              View full bag
-            </Link>
-            <Kicker style={{ fontSize: 9, textAlign: "center", color: "var(--fg-muted)" }}>
-              Shipping &amp; taxes calculated at checkout · Secure Shopify checkout
-            </Kicker>
-          </div>
-        )}
-      </aside>
-    </>
-  );
-}
-
 /* ── Product detail page body ─────────────────────────────────────────── */
 const ACCORDIONS = [
   { h: "Materials & care", b: "480gsm organic cotton. Cold wash, dry flat, do not tumble." },
@@ -377,17 +124,19 @@ const ACCORDIONS = [
 ] as const;
 
 export function Pdp({ id }: { id: string }) {
+  const router = useRouter();
+  const { add, openDrawer, busy } = useCart();
   const [product, setProduct] = useState<SMProduct | null>(null);
   const [related, setRelated] = useState<SMProduct[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [size, setSize] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
-  const [items, setItems] = useState<CartLine[]>([]);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoading(true);
+    setError(false);
     Promise.all([SM_API.getProduct(id), SM_API.getProducts()])
       .then(([p, all]) => {
         if (!alive) return;
@@ -396,7 +145,9 @@ export function Pdp({ id }: { id: string }) {
         setLoading(false);
       })
       .catch(() => {
-        if (alive) setLoading(false);
+        if (!alive) return;
+        setError(true);
+        setLoading(false);
       });
     return () => {
       alive = false;
@@ -407,6 +158,23 @@ export function Pdp({ id }: { id: string }) {
     return (
       <div className={styles.page}>
         <Kicker>Loading…</Kicker>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div
+        className={styles.page}
+        style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 18, paddingTop: 80, textAlign: "center" }}
+      >
+        <Kicker>Something went wrong</Kicker>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-muted)", margin: 0 }}>
+          We couldn&apos;t load this piece. Please try again.
+        </p>
+        <SMButton variant="outline" size="lg" icon="refresh" onClick={() => router.refresh()}>
+          Retry
+        </SMButton>
       </div>
     );
   }
@@ -433,25 +201,13 @@ export function Pdp({ id }: { id: string }) {
   const images = [product.image, product.hoverImage].filter(Boolean) as string[];
   const phase: DropPhase = product.soldOut ? "soldout" : "live";
 
-  const addToBag = () => {
+  // Add to the SHARED server cart, then open the global drawer (server enforces
+  // price/stock/drop-phase + de-dupe; we send identity + qty only).
+  const addToBag = async () => {
     if (!size) return;
-    const key = lineKey(product.id, size);
-    setItems((prev) => {
-      const existing = prev.find((l) => l.key === key);
-      if (existing) {
-        return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l));
-      }
-      return [
-        ...prev,
-        { key, id: product.id, name: product.name, image: product.image, price: product.price, size, qty },
-      ];
-    });
-    setDrawerOpen(true);
+    await add({ productId: product.id, size, qty });
+    openDrawer();
   };
-
-  const removeLine = (idx: number) => setItems((prev) => prev.filter((_, i) => i !== idx));
-  const setLineQty = (idx: number, v: number) =>
-    setItems((prev) => prev.map((l, i) => (i === idx ? { ...l, qty: Math.max(1, v) } : l)));
 
   return (
     <div className={styles.page}>
@@ -506,7 +262,7 @@ export function Pdp({ id }: { id: string }) {
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <QuantityStepper value={qty} onChange={setQty} />
             <div style={{ flex: 1 }}>
-              <AddToCart phase={phase} disabled={!size} onAdd={addToBag} onNotify={() => {}} />
+              <AddToCart phase={phase} disabled={!size || busy} onAdd={addToBag} onNotify={() => {}} />
             </div>
           </div>
 
@@ -519,27 +275,23 @@ export function Pdp({ id }: { id: string }) {
         </div>
       </div>
 
-      {/* Related products */}
+      {/* Related products. ProductCard renders its own <a>, so we navigate via
+          its onOpen handler instead of wrapping it in next/link (which would
+          nest two anchors). */}
       {related.length > 0 && (
         <section style={{ marginTop: 72 }}>
           <Kicker style={{ display: "block", marginBottom: 20 }}>You may also like</Kicker>
           <div className={styles.related}>
             {related.map((r) => (
-              <Link key={r.id} href={`/product/${r.id}`} style={{ textDecoration: "none" }}>
-                <ProductCard product={r} />
-              </Link>
+              <ProductCard
+                key={r.id}
+                product={r}
+                onOpen={(p) => router.push(`/product/${p.id}`)}
+              />
             ))}
           </div>
         </section>
       )}
-
-      <CartDrawer
-        open={drawerOpen}
-        items={items}
-        onClose={() => setDrawerOpen(false)}
-        onRemove={removeLine}
-        onQty={setLineQty}
-      />
     </div>
   );
 }

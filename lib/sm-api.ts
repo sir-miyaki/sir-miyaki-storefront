@@ -1,15 +1,24 @@
-// Sir Miyaki — client data layer (the integration seam).
+// Sir Miyaki — data layer (the integration seam), now LIVE (spec 0023).
 //
 // Mirrors `SM_CONFIG` + `SM_API` from `designs/components/data.jsx` (READ-ONLY
 // source). Screens (specs 0013–0022) import from HERE — never from designs/.
-// For now each `SM_API.*` body returns the in-memory mock catalogue exactly as
-// the prototype does. Spec 0023 will replace ONLY each method body with a real
-// `fetch()` to `SM_CONFIG.api.*`; the commented `fetch()` examples from the
-// prototype are preserved inline so that swap is mechanical. Signatures are the
-// integration contract and must stay identical.
+// Each `SM_API.*` method now talks to its real `SM_CONFIG.api.*` endpoint and
+// returns the BACKEND.md §2 shape. Signatures are unchanged — the integration
+// contract — so consuming screens needed no change.
 //
-// NOTE: client-importable. Do NOT import server-only modules (lib/db, prisma)
-// here — this must be safe to import from client components.
+// ISOMORPHIC: several screens call SM_API from ASYNC SERVER components
+// (app/page.tsx, app/shop, app/product/[id], app/drops, app/journal). A relative
+// fetch('/api/...') has no origin during server render, so on the SERVER we read
+// the database DIRECTLY via the shared server data module (lib/server-data) —
+// this is the "renders from the DB" path and avoids a self-HTTP round-trip. On
+// the CLIENT we use a relative fetch() to the same endpoint. Both branches
+// return the identical BACKEND.md §2 shapes.
+//
+// NOTE: still client-importable. The server-only module (lib/server-data, which
+// pulls in prisma) is loaded only inside `typeof window === "undefined"`
+// branches via dynamic import(), so it never bundles into client components. The
+// static editorial/reference arrays below (SM_LOOKS, SM_POLICIES, SM_SIZES, …)
+// have NO endpoint and legitimately remain static imports.
 
 import type { SMProduct, SMSize } from "@/components/ui/types";
 
@@ -90,9 +99,13 @@ export interface SMConfig {
     products: string;
     product: string;
     articles: string;
+    /** Single-article reader endpoint (GET /api/journal/:id). */
+    article: string;
     drops: string;
     cart: string;
     checkout: string;
+    /** Order read endpoint for the /order/:id confirmation (GET /api/order/:id). */
+    order: string;
   };
 }
 
@@ -114,9 +127,11 @@ export const SM_CONFIG: SMConfig = {
     products: "/api/products",
     product: "/api/products/:id",
     articles: "/api/journal",
+    article: "/api/journal/:id",
     drops: "/api/drops",
     cart: "/api/cart",
     checkout: "/api/checkout",
+    order: "/api/order/:id",
   },
 };
 
@@ -314,33 +329,110 @@ export const withCounts = <T extends { value: string; label: string }>(
     ? { ...c, count: list.length }
     : { ...c, count: list.filter((p) => keyFn(p) === c.value).length });
 
-/* ── Backend seam ──────────────────────────────────────────────────────
-   Today these resolve the in-memory mock catalogue. To go live (spec 0023),
-   replace each body with a fetch() to SM_CONFIG.api.* — signatures already
-   match a REST API. Everything is async so the UI is already written for
-   network latency. */
+/* ── Backend seam (LIVE) ────────────────────────────────────────────────
+   Each method talks to its real SM_CONFIG.api.* endpoint and returns the
+   BACKEND.md §2 shape. ISOMORPHIC: on the server we read the DB DIRECTLY so
+   server components render straight from Postgres with no self-HTTP round-trip;
+   on the client we use a relative fetch() to the same endpoint. Signatures are
+   unchanged — the integration contract.
+
+   Why the server readers come from `globalThis` (not a direct import): this
+   module is (legitimately) imported by client components for its client-safe
+   helpers/constants. If it statically OR dynamically imported lib/server-data
+   (which pulls in prisma + the `server-only` marker), the bundler would trace
+   that into the client graph and break the build. Instead, a server-only module
+   (lib/server-data) registers its readers on globalThis once at server startup —
+   imported for its side effect by the root layout (a Server Component). The
+   client never registers them, so the server branch is unreachable there. */
+
+/** Server-side DB readers, registered by lib/server-data (server-only). */
+export interface SMServerData {
+  readProducts(opts?: { category?: string }): Promise<SMProduct[]>;
+  readProduct(id: string): Promise<SMProduct | null>;
+  readArticles(opts?: { category?: string }): Promise<SMArticle[]>;
+  readArticle(id: string): Promise<SMArticle | null>;
+  readDrops(): Promise<SMDrop[]>;
+}
+
+const SERVER_DATA_KEY = "__SM_SERVER_DATA__";
+
+/** The registered server readers, or undefined on the client / before register.
+ *  Note: the registry is only ever populated server-side (lib/server-data is
+ *  server-only and never enters the client bundle), so "registry present" is
+ *  equivalent to "running on the server" in production. Tests may register it to
+ *  render screens from the seeded DB. */
+function serverData(): SMServerData | undefined {
+  return (globalThis as Record<string, unknown>)[SERVER_DATA_KEY] as
+    | SMServerData
+    | undefined;
+}
+
+/** Unwrap a client fetch() response, surfacing the standard error envelope. */
+async function readJson<T>(res: Response): Promise<T> {
+  const body = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      body && typeof body === "object" && body?.error?.message
+        ? (body.error.message as string)
+        : `Request failed (${res.status}).`;
+    const err = new Error(message) as Error & { status: number; code?: string };
+    err.status = res.status;
+    err.code = body?.error?.code;
+    throw err;
+  }
+  return body as T;
+}
+
 export const SM_API = {
   async getProducts({ category }: { category?: string } = {}): Promise<SMProduct[]> {
-    // return fetch(SM_CONFIG.api.products + '?category=' + (category||'')).then(r => r.json());
-    const all = SM_CATALOGUE;
-    return filterProducts(all, category);
+    const sd = serverData();
+    if (sd) return sd.readProducts({ category });
+    const qs = category && category !== "all" ? `?category=${encodeURIComponent(category)}` : "";
+    return readJson<SMProduct[]>(await fetch(SM_CONFIG.api.products + qs, { cache: "no-store" }));
   },
+
   async getProduct(id: string): Promise<SMProduct | null> {
-    // return fetch(SM_CONFIG.api.product.replace(':id', id)).then(r => r.json());
-    const all = SM_CATALOGUE;
-    return all.find((p) => p.id === id) || null;
+    const sd = serverData();
+    if (sd) return sd.readProduct(id);
+    const res = await fetch(SM_CONFIG.api.product.replace(":id", encodeURIComponent(id)), {
+      cache: "no-store",
+    });
+    if (res.status === 404) return null;
+    return readJson<SMProduct>(res);
   },
+
   async getArticles({ category }: { category?: string } = {}): Promise<SMArticle[]> {
-    // return fetch(SM_CONFIG.api.articles + (category ? '?category=' + category : '')).then(r => r.json());
-    const all = SM_ARTICLES;
-    return (!category || category === "All") ? all : all.filter((a) => a.category === category);
+    const sd = serverData();
+    if (sd) return sd.readArticles({ category });
+    const qs = category && category !== "All" ? `?category=${encodeURIComponent(category)}` : "";
+    return readJson<SMArticle[]>(await fetch(SM_CONFIG.api.articles + qs, { cache: "no-store" }));
   },
+
+  async getArticle(id: string): Promise<SMArticle | null> {
+    const sd = serverData();
+    if (sd) return sd.readArticle(id);
+    const res = await fetch(SM_CONFIG.api.article.replace(":id", encodeURIComponent(id)), {
+      cache: "no-store",
+    });
+    if (res.status === 404) return null;
+    return readJson<SMArticle>(res);
+  },
+
   async getDrops(): Promise<SMDrop[]> {
-    // return fetch(SM_CONFIG.api.drops).then(r => r.json());
-    return SM_DROPS;
+    const sd = serverData();
+    if (sd) return sd.readDrops();
+    return readJson<SMDrop[]>(await fetch(SM_CONFIG.api.drops, { cache: "no-store" }));
   },
+
   async createCheckout(payload: Record<string, unknown>): Promise<SMCheckoutResult> {
-    // return fetch(SM_CONFIG.api.checkout, { method:'POST', body: JSON.stringify(payload) }).then(r=>r.json());
-    return { id: "SM-" + (10430 + Math.floor(Math.random() * 60)), ...payload, status: "confirmed" };
+    // Checkout is always client-initiated; the server recomputes money/stock/
+    // drop-phase and returns the confirmed Order (BACKEND.md §2/§3). No card data.
+    return readJson<SMCheckoutResult>(
+      await fetch(SM_CONFIG.api.checkout, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+    );
   },
 };

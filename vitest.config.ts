@@ -10,6 +10,10 @@ const alias = { "@": path.resolve(__dirname, ".") };
 export default defineConfig({
   test: {
     passWithNoTests: true,
+    // Default per-test timeout. Bumped from Vitest's 5s because a few render/DB
+    // tests intermittently exceed 5s under full-suite CPU contention on this box
+    // (e.g. rendering the full product grid), which is flakiness, not failure.
+    testTimeout: 20_000,
     // All suites share ONE Postgres test database (sir_miyaki_test). Running test
     // files in parallel lets DB-mutating suites race each other (e.g. one suite
     // creating Drop/Customer rows while another asserts absolute row counts),

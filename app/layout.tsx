@@ -3,8 +3,14 @@ import type { ReactNode } from "react";
 import "./globals.css";
 import { fontVariables, MATERIAL_SYMBOLS_HREF } from "./fonts";
 import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
-import { Header } from "@/components/shell/Header";
+import { HeaderConnected } from "@/components/shell/HeaderConnected";
 import { Footer } from "@/components/shell/Footer";
+import { CartProvider } from "@/app/cart/CartProvider";
+import { CartDrawer } from "@/app/cart/CartDrawer";
+import { CookieBanner } from "@/app/_components/CookieBanner";
+// Side-effect import (server-only): registers the DB readers on globalThis so the
+// isomorphic SM_API seam renders server components straight from Postgres (0023).
+import "@/lib/server-data";
 
 export const metadata: Metadata = {
   title: "Sir Miyaki",
@@ -21,12 +27,19 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <link rel="stylesheet" href={MATERIAL_SYMBOLS_HREF} />
       </head>
       <body>
-        <div className="sm-app">
-          <AnnouncementBar />
-          <Header />
-          <main className="sm-app__main">{children}</main>
-          <Footer />
-        </div>
+        {/* Global cart context: the header bag badge + the slide-over drawer are
+            available on every route (spec 0023 shell wiring). */}
+        <CartProvider>
+          <div className="sm-app">
+            <AnnouncementBar />
+            <HeaderConnected />
+            <main className="sm-app__main">{children}</main>
+            <Footer />
+          </div>
+          <CartDrawer />
+        </CartProvider>
+        {/* POPIA cookie consent (Essential on; Analytics/Marketing opt-in). */}
+        <CookieBanner />
       </body>
     </html>
   );

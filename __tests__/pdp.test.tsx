@@ -22,7 +22,7 @@
  * binds SizeSelector to SM_SIZES): XS 5, S 2 (low), M 8, L 0 (sold out), XL 3 (low).
  * Expectations are derived from SM_CATALOGUE / SM_SIZES so the suite can't drift.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import {
   render,
   screen,
@@ -31,13 +31,75 @@ import {
   within,
   waitFor,
 } from "@testing-library/react";
+import type { ReactElement } from "react";
 import fs from "node:fs";
 import path from "node:path";
 
+// Spec 0023: the PDP now routes add-to-bag through the shared, server-authoritative
+// cart (CartProvider → POST /api/cart) and navigates related products via the app
+// router. Mock next/navigation, wrap renders in the real <CartProvider>, and stub
+// global fetch to serve a small de-duping in-memory cart so the provider's mount
+// GET + the add POST resolve in jsdom (no real network). Test file only.
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh, back: vi.fn(), replace: vi.fn() }),
+}));
+
 import { Pdp } from "@/app/product/[id]/Pdp";
+import { CartProvider } from "@/app/cart/CartProvider";
+import { CartDrawer } from "@/app/cart/CartDrawer";
 import { SM_CATALOGUE, SM_SIZES, type SMProduct } from "@/lib/sm-api";
 
-afterEach(cleanup);
+/* ── Stateful /api/cart fetch stub (mirrors the server's de-dupe + recompute) ──
+   The real cart route is exercised in __tests__/cart-api.test.ts; here we only
+   need a faithful-enough fake so the provider + drawer render. Lines key on
+   `${productId}-${size}` and increment qty (BACKEND.md §3.6); name/price/image
+   come from the seeded catalogue (which matches the DB). */
+interface StubLine { id: string; productId: string; name: string; size: string; qty: number; price: number; image: string }
+let cartLines: StubLine[] = [];
+
+function recompute() {
+  const subtotal = cartLines.reduce((n, l) => n + l.price * l.qty, 0);
+  const shipping = subtotal >= 1500 || subtotal === 0 ? (subtotal === 0 ? 95 : 0) : 95;
+  return { lines: cartLines, subtotal, shipping, total: subtotal + (subtotal >= 1500 ? 0 : 95) };
+}
+
+const cartResponse = () =>
+  new Response(JSON.stringify(recompute()), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+
+beforeEach(() => {
+  cartLines = [];
+  push.mockReset();
+  refresh.mockReset();
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input.toString();
+    if (!url.includes("/api/cart")) {
+      throw new Error(`Unexpected fetch in PDP test: ${url}`);
+    }
+    const method = (init?.method ?? "GET").toUpperCase();
+    if (method === "POST") {
+      const body = JSON.parse(String(init?.body ?? "{}")) as { productId: string; size: string; qty?: number };
+      const prod = SM_CATALOGUE.find((p) => p.id === body.productId)!;
+      const lineId = `${body.productId}-${body.size}`;
+      const existing = cartLines.find((l) => l.id === lineId);
+      const addQty = body.qty ?? 1;
+      if (existing) existing.qty += addQty;
+      else cartLines.push({ id: lineId, productId: body.productId, name: prod.name, size: body.size, qty: addQty, price: prod.price, image: prod.image });
+      return cartResponse();
+    }
+    // GET (and any other) → current cart.
+    return cartResponse();
+  }));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 /* ── Fixtures (source of truth = the mock seam, never hard-coded) ─────────── */
 const prod = (id: string): SMProduct =>
@@ -53,13 +115,34 @@ const lowSizes = SM_SIZES.filter((s) => s.stock > 0 && s.stock <= 3); // S(2), X
 const firstInStock = inStockSizes[0]; // "XS"
 const secondInStock = inStockSizes[1]; // "S"
 
-// Render <Pdp> and wait for the async SM_API.getProduct/getProducts to resolve.
+// Render <Pdp> inside the shared <CartProvider> (it also mounts the drawer is in
+// layout; here the PDP renders its own consumer surface). Wait for the async
+// SM_API.getProduct/getProducts (DB registry) to resolve.
+// The cart drawer is a sibling mounted by the global layout (spec 0023). Include
+// it here so the add→drawer/de-dupe assertions can observe it under one provider.
+function withCart(ui: ReactElement) {
+  return (
+    <CartProvider>
+      {ui}
+      <CartDrawer />
+    </CartProvider>
+  );
+}
+
 async function renderPdp(id: string) {
-  const utils = render(<Pdp id={id} />);
+  const utils = render(withCart(<Pdp id={id} />));
   await waitFor(() =>
-    expect(screen.queryByText(/Loading/i)).not.toBeInTheDocument(),
+    expect(screen.queryByText(/Loading…/)).not.toBeInTheDocument(),
   );
   return utils;
+}
+
+/** Click add-to-bag and wait for the async POST /api/cart + drawer to settle. */
+async function clickAdd() {
+  fireEvent.click(addBtn());
+  await waitFor(() =>
+    expect(document.querySelector("aside")).toHaveAttribute("aria-hidden", "false"),
+  );
 }
 
 // The product title <h1>.
@@ -194,7 +277,7 @@ describe("AC3 — add → drawer opens; de-dupe increments qty", () => {
   it("selecting a size + Add opens the drawer with the line", async () => {
     await renderPdp("p1");
     fireEvent.click(sizeBtn(firstInStock));
-    fireEvent.click(addBtn());
+    await clickAdd();
 
     const d = drawer();
     expect(d).toHaveAttribute("aria-hidden", "false");
@@ -208,26 +291,31 @@ describe("AC3 — add → drawer opens; de-dupe increments qty", () => {
   it("adding the SAME product+size again increments qty (no duplicate line)", async () => {
     await renderPdp("p1");
     fireEvent.click(sizeBtn(firstInStock));
-    fireEvent.click(addBtn()); // qty 1
-    fireEvent.click(addBtn()); // same key → qty 2
+    await clickAdd(); // qty 1
+    // Second add of the same key → server de-dupes to qty 2 on one line.
+    fireEvent.click(addBtn());
+    await waitFor(() => {
+      const d = drawer();
+      const line = within(d).getByText(`Size ${firstInStock}`).closest("div")!.parentElement!;
+      expect(within(line).getByText("2")).toBeInTheDocument();
+    });
 
     const d = drawer();
     // Still exactly ONE line for this product+size (one "Size XS" label).
     expect(within(d).getAllByText(`Size ${firstInStock}`).length).toBe(1);
     // Header count stays (1) — one distinct line.
     expect(within(d).getByRole("heading", { name: /Your bag/ })).toHaveTextContent("(1)");
-    // The line's mini-stepper now reads qty 2.
-    const line = within(d).getByText(`Size ${firstInStock}`).closest("div")!.parentElement!;
-    // The mono qty value "2" appears between the +/- mini buttons.
-    expect(within(line).getByText("2")).toBeInTheDocument();
   });
 
   it("a DIFFERENT size of the same product creates a SECOND line (key = id-size)", async () => {
     await renderPdp("p1");
     fireEvent.click(sizeBtn(firstInStock));
-    fireEvent.click(addBtn());
+    await clickAdd();
     fireEvent.click(sizeBtn(secondInStock));
     fireEvent.click(addBtn());
+    await waitFor(() =>
+      expect(within(drawer()).getByText(`Size ${secondInStock}`)).toBeInTheDocument(),
+    );
 
     const d = drawer();
     expect(within(d).getByText(`Size ${firstInStock}`)).toBeInTheDocument();
@@ -243,7 +331,7 @@ describe("AC3 — add → drawer opens; de-dupe increments qty", () => {
     fireEvent.click(inc); // 2
     fireEvent.click(inc); // 3
     fireEvent.click(sizeBtn(firstInStock));
-    fireEvent.click(addBtn());
+    await clickAdd();
 
     const d = drawer();
     const line = within(d).getByText(`Size ${firstInStock}`).closest("div")!.parentElement!;
@@ -322,17 +410,17 @@ describe("AC4 — accordions (verbatim copy) + responsive layout", () => {
   it("renders a related-products rail (other catalogue pieces, current excluded)", async () => {
     await renderPdp("p1");
     expect(screen.getByText("You may also like")).toBeInTheDocument();
-    // Up to 4 related; the current product (p1) is NOT among them.
+    // Up to 4 related; the current product (p1) is NOT among them. DB order is
+    // id-asc, matching SM_CATALOGUE, so the first four others are p2..p5.
     const others = SM_CATALOGUE.filter((p) => p.id !== "p1").slice(0, 4);
     expect(others.length).toBeGreaterThan(0);
     for (const r of others) {
       expect(screen.getAllByText(r.name).length).toBeGreaterThan(0);
     }
-    // Related links point at /product/:id.
-    const link = screen
-      .getAllByRole("link")
-      .find((a) => (a as HTMLAnchorElement).getAttribute("href") === `/product/${others[0].id}`);
-    expect(link).toBeTruthy();
+    // Spec 0023: related cards navigate via the app router (ProductCard onOpen →
+    // router.push) rather than a nested <a href>, so clicking one routes to its PDP.
+    fireEvent.click(screen.getAllByText(others[0].name)[0]);
+    expect(push).toHaveBeenCalledWith(`/product/${others[0].id}`);
   });
 
   it("has a 'Back to shop' link to /shop", async () => {
