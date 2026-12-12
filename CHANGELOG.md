@@ -124,9 +124,18 @@ Fixes from the second review
   PayFast's own page, and Kgosi keeps only PayFast's token and status. The old
   single-store checkout page, which had card fields and was already closed to
   visitors, is removed.
-- Node no longer gzips responses (`compress: false`). A server action that
-  redirects passes on Next's own gzip label with an unpacked body, which can
-  leave forms stuck on "Saving…". Compression can move to Traefik.
+- Node no longer gzips responses (`compress: false`). With it on, browser
+  tests stuck on "Saving…" after a server action that redirects; the exact
+  cause in Next isn't confirmed. Known limit: pages go out uncompressed until
+  compression is set up in Traefik and checked there.
+- Back from PayFast's card page, the billing page shows "confirming" and no
+  second card form, so a second click can't start a second PayFast
+  subscription.
+- The CRM store page shows the same trial end as the lists, and "Extend
+  trial" on a store still waiting for its card adds 7 days to a full trial
+  from today instead of to an old date.
+- A cancelled paid plan whose trial is over says it no longer takes orders,
+  with no past "open until" date.
 - Browser tests give each test its own visitor address, so the sign-up limit
   (3 a minute per address) counts per test.
 - The CI floor for functions is raised to 93%.

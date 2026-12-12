@@ -73,6 +73,14 @@ export function shownTrialEnd(sub: Pick<StoreSubscription, "status" | "cardAdded
   return stored.getTime() >= fresh.getTime() ? stored : fresh;
 }
 
+/** The day a cancelled plan's store stops taking orders, or null when it
+ *  already doesn't (no card ever went on, or the trial it had is over). */
+export function openUntil(sub: Pick<StoreSubscription, "cardAddedAt" | "trialEndsAt" | "createdAt">, now = new Date()): Date | null {
+  if (!sub.cardAddedAt) return null;
+  const end = trialEndsAt(sub);
+  return end.getTime() > now.getTime() ? end : null;
+}
+
 export function trialTerms(sub: Pick<StoreSubscription, "plan" | "amountCents" | "trialEndsAt" | "createdAt">): string[] {
   const plan = getPlan(sub.plan);
   const end = trialEndsAt(sub);

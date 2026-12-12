@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { cardForm, formatDay, restartTrialIfStale, trialEndsAt, trialTerms } from "@/lib/billing";
+import { cardForm, formatDay, openUntil, restartTrialIfStale, trialEndsAt, trialTerms } from "@/lib/billing";
 import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -31,8 +31,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const badge = subscriptionBadge(sub);
   const cancel = cancelPlanAction.bind(null, store.slug);
 
-  const needsCard = sub && !sub.complimentary && !sub.cardAddedAt && sub.status === "pending_card";
+  const waitingForCard = sub && !sub.complimentary && !sub.cardAddedAt && sub.status === "pending_card";
+  // Back from PayFast and its confirmation hasn't landed yet: no second card
+  // form, so a second click can't start a second PayFast subscription.
+  const confirming = Boolean(waitingForCard && sp.card === "done");
+  const needsCard = waitingForCard && !confirming;
   const form = needsCard ? cardForm(store, sub, viewer.email) : null;
+  const until = sub ? openUntil(sub) : null;
   const canCancel = sub && !sub.complimentary && sub.status !== "cancelled";
 
   return (
@@ -101,9 +106,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
             {sub.status === "cancelled" ? (
               <section className={ui.card}>
                 <p className={`${ui.notice} ${ui.noticeOk}`} role="status">
-                  {sub.cardAddedAt
-                    ? `Your plan is cancelled. Your store stays open until ${formatDay(trialEndsAt(sub))}.`
-                    : "Your plan is cancelled. No card was added, so nothing was charged, and your store doesn't take orders."}
+                  {until
+                    ? `Your plan is cancelled. Your store stays open until ${formatDay(until)}.`
+                    : sub.cardAddedAt
+                      ? "Your plan is cancelled, and your store no longer takes orders."
+                      : "Your plan is cancelled. No card was added, so nothing was charged, and your store doesn't take orders."}
                 </p>
                 {sp.cancelled && sp.pf === "0" ? (
                   <p className={ui.small}>
@@ -148,9 +155,11 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                 {sp.cancel === "confirm" ? (
                   <form action={cancel} className={ui.form}>
                     <p>
-                      {sub.cardAddedAt
-                        ? `Cancelling stops all future charges. Your store stays open until ${formatDay(trialEndsAt(sub))}, then shoppers can no longer order.`
-                        : "No card is on file yet, so nothing has been charged. Cancelling ends the plan, and your store won't take orders."}
+                      {until
+                        ? `Cancelling stops all future charges. Your store stays open until ${formatDay(until)}, then shoppers can no longer order.`
+                        : sub.cardAddedAt
+                          ? "Cancelling stops all future charges, and shoppers can no longer order from your store."
+                          : "No card is on file yet, so nothing has been charged. Cancelling ends the plan, and your store won't take orders."}
                     </p>
                     {sp.missing ? (
                       <p className={`${ui.notice} ${ui.noticeDanger}`} role="alert">

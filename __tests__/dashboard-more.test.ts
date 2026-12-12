@@ -24,6 +24,7 @@ import {
   formatDay,
   newSubscriptionData,
   REMINDER_DAYS_BEFORE,
+  openUntil,
   restartTrialIfStale,
   sastDate,
   shownTrialEnd,
@@ -609,6 +610,28 @@ describe("restartTrialIfStale", () => {
     // The next day it does move, by a day.
     const tomorrow = new Date(now.getTime() + DAY);
     expect((await restartTrialIfStale(store.subscription!, tomorrow)).trialEndsAt).toEqual(new Date(full.getTime() + DAY));
+  });
+
+  it("counts days in South African time, not UTC", async () => {
+    // 23:30 SAST on 12 Dec, then 00:30 SAST on 13 Dec: same UTC day, new SAST day.
+    const lateNight = new Date("2026-12-12T21:30:00Z");
+    const afterMidnight = new Date("2026-12-12T22:30:00Z");
+    const store = await makeStore("rt-sast", owner, { trialEndsAt: new Date(lateNight.getTime() + TRIAL_DAYS * DAY) });
+    const out = await restartTrialIfStale(store.subscription!, afterMidnight);
+    expect(out.trialEndsAt).toEqual(new Date(afterMidnight.getTime() + TRIAL_DAYS * DAY));
+    // And 00:30 to 23:30 SAST on the same SAST day is spread over two UTC days, but doesn't move.
+    const early = new Date("2026-12-12T22:30:00Z");
+    const late = new Date("2026-12-13T21:30:00Z");
+    const same = await makeStore("rt-sast2", owner, { trialEndsAt: new Date(early.getTime() + TRIAL_DAYS * DAY) });
+    expect(await restartTrialIfStale(same.subscription!, late)).toBe(same.subscription);
+  });
+
+  it("knows until when a cancelled plan's store stays open", () => {
+    const now = new Date("2026-12-12T08:00:00Z");
+    const ahead = new Date(now.getTime() + 3 * DAY);
+    expect(openUntil({ cardAddedAt: now, trialEndsAt: ahead, createdAt: now }, now)).toEqual(ahead);
+    expect(openUntil({ cardAddedAt: now, trialEndsAt: new Date(now.getTime() - DAY), createdAt: now }, now)).toBeNull();
+    expect(openUntil({ cardAddedAt: null, trialEndsAt: ahead, createdAt: now }, now)).toBeNull();
   });
 
   it("doesn't move a plan that changed since it was read", async () => {

@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cancelPlan, newSubscriptionData, trialEndsAt, type CancelResult } from "@/lib/billing";
+import { cancelPlan, newSubscriptionData, shownTrialEnd, type CancelResult } from "@/lib/billing";
 import { getPlan, isPlanId, type PlanId } from "@/lib/plans";
 import { newClaimToken } from "@/lib/platform";
 import { slugProblem } from "@/lib/routes";
@@ -148,7 +148,9 @@ export async function extendTrial(storeId: string, now = new Date()): Promise<Ac
   const sub = await requireSub(storeId);
   if (!sub) return { ok: false, error: "This store has no plan." };
   if (sub.payfastToken) return { ok: false, error: CARD_ON_FILE };
-  const base = Math.max(trialEndsAt(sub).getTime(), now.getTime());
+  // A plan still waiting for its card already gets a full trial from today,
+  // so the 7 days go on top of that.
+  const base = Math.max(shownTrialEnd(sub, now).getTime(), now.getTime());
   const next = new Date(base + TRIAL_EXTENSION_DAYS * DAY);
   const res = await prisma.storeSubscription.updateMany({ where: { storeId, payfastToken: null }, data: { trialEndsAt: next } });
   if (res.count === 0) return { ok: false, error: CARD_ON_FILE };

@@ -403,7 +403,7 @@ describe("server actions", () => {
 
   it("extendTrialAction: adds 7 days, or fails for a store without a plan", async () => {
     const before = Date.now() + 2 * DAY;
-    const s = await planStore({ trialEndsAt: new Date(before) });
+    const s = await planStore({ trialEndsAt: new Date(before), cardAddedAt: new Date() });
     expect(await nextError(actions.extendTrialAction(fd({ storeId: s.id })))).toMatch(back(s.id, "done=trial"));
     expect((await sub(s.id)).trialEndsAt?.getTime()).toBe(before + 7 * DAY);
     expect(await nextError(actions.extendTrialAction(fd({ storeId: bare.id })))).toMatch(back(bare.id, "error=trial"));

@@ -550,13 +550,30 @@ describe("/dashboard/<slug>/billing", () => {
     expect(screen.getByText("Your plan is cancelled, and your store doesn't take orders.")).toBeInTheDocument();
   });
 
-  it("leaves the stored date alone right after the card step", async () => {
-    const old = new Date(Date.now() - DAY);
-    await makeStore("bl-done", owner, { sub: { status: "pending_card", trialEndsAt: old } });
+  it("shows no second card form while PayFast confirms the card", async () => {
+    const stored = new Date(Date.now() + 10 * DAY);
+    await makeStore("bl-done", owner, { sub: { status: "pending_card", trialEndsAt: stored } });
     signIn(owner);
     await show(bill("bl-done", { card: "done" }));
+    expect(screen.getByText("PayFast is confirming your card. Refresh in a minute.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add card with PayFast" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Add your card" })).toBeNull();
+    // The date PayFast was given stays as stored.
     const row = await prisma.storeSubscription.findFirstOrThrow({ where: { store: { slug: slug("bl-done") } } });
-    expect(row.trialEndsAt).toEqual(old);
+    expect(row.trialEndsAt).toEqual(stored);
+  });
+
+  it("says a paid plan that was cancelled no longer takes orders, with no past date", async () => {
+    const past = new Date(Date.now() - 20 * DAY);
+    await makeStore("bl-paid", owner, { sub: { status: "active", cardAddedAt: new Date(Date.now() - 40 * DAY), trialEndsAt: past } });
+    signIn(owner);
+    await show(bill("bl-paid", { cancel: "confirm" }));
+    expect(screen.getByText("Cancelling stops all future charges, and shoppers can no longer order from your store.")).toBeInTheDocument();
+    cleanup();
+    await prisma.storeSubscription.updateMany({ where: { store: { slug: slug("bl-paid") } }, data: { status: "cancelled" } });
+    await show(bill("bl-paid", { cancelled: "1", pf: "1" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Your plan is cancelled, and your store no longer takes orders.");
+    expect(screen.queryByText(/stays open until/)).toBeNull();
   });
 
   it("shows a comped plan: nothing to pay, nothing to cancel", async () => {

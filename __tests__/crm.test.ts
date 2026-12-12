@@ -186,7 +186,19 @@ describe("plan and store changes", () => {
     const res = await extendTrial(storeId);
     expect(res.ok).toBe(true);
     const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
-    expect(after.trialEndsAt!.getTime() - before.trialEndsAt!.getTime()).toBe(7 * 86_400_000);
+    // The store waits for its card, so the 7 days go on top of a full trial
+    // from now, which is a moment later than the one stored at creation.
+    const added = after.trialEndsAt!.getTime() - before.trialEndsAt!.getTime();
+    expect(added).toBeGreaterThanOrEqual(7 * 86_400_000);
+    expect(added).toBeLessThan(7 * 86_400_000 + 60_000);
+  });
+
+  it("extendTrial on a store still waiting for its card adds to a full trial from today", async () => {
+    const { storeId } = await makeStore();
+    await prisma.storeSubscription.update({ where: { storeId }, data: { trialEndsAt: new Date(Date.now() - 3 * 86_400_000) } });
+    const now = new Date();
+    const res = await extendTrial(storeId, now);
+    expect(res.trialEndsAt).toEqual(new Date(now.getTime() + 21 * 86_400_000));
   });
 
   it("puts a store on hold and reopens it", async () => {

@@ -10,10 +10,10 @@ const nextConfig: NextConfig = {
   output: "standalone",
   // Don't advertise the framework in every response.
   poweredByHeader: false,
-  // No gzip from Node. When a server action redirects, Next fetches the next
-  // page from itself and passes that response on with its gzip label but an
-  // already unpacked body, so the browser can't read it and the form hangs on
-  // "Saving…". Traefik can compress in front of the app instead.
+  // No gzip from Node. With it on, a server action that redirects (Next
+  // streams the next page from itself inside the same response) left browser
+  // tests stuck on "Saving…"; the exact cause in Next isn't confirmed. Pages go
+  // out uncompressed until compression is set up in Traefik and checked there.
   compress: false,
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isProd) }];

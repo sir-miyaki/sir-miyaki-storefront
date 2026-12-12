@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { requireAdmin } from "@/lib/platform";
-import { trialEndsAt } from "@/lib/billing";
+import { shownTrialEnd } from "@/lib/billing";
 import { PLANS, formatRand, getPlan } from "@/lib/plans";
 import { getStoreDetail } from "@/lib/crm/queries";
 import { storeIdSchema } from "@/lib/crm/stores";
@@ -144,7 +144,7 @@ export default async function CrmStorePage({
               </div>
               <div>
                 <dt className={ui.statLabel}>Trial ends</dt>
-                <dd style={{ margin: 0 }}>{formatDate(trialEndsAt(sub))}</dd>
+                <dd style={{ margin: 0 }}>{formatDate(shownTrialEnd(sub))}</dd>
               </div>
               <div>
                 <dt className={ui.statLabel}>Card added</dt>
@@ -206,7 +206,7 @@ export default async function CrmStorePage({
                   Extend trial
                 </p>
                 <p className={ui.hint} style={{ margin: 0 }}>
-                  Moves the trial end to 7 days after {formatDate(trialEndsAt(sub))} (or after today, if it already
+                  Moves the trial end to 7 days after {formatDate(shownTrialEnd(sub))} (or after today, if it already
                   ended).
                   {sub.cardAddedAt ? " PayFast's first charge date doesn't move by itself." : ""}
                 </p>
