@@ -1,0 +1,11 @@
+# ZAP baseline rule overrides for Kgosi staging: rule id, action, note.
+# Actions: IGNORE, INFO, WARN, FAIL. Rules not listed use ZAP defaults (WARN).
+10038	FAIL	Content Security Policy header not set
+10020	FAIL	Anti-clickjacking header missing
+10021	FAIL	X-Content-Type-Options missing
+10035	FAIL	Strict-Transport-Security missing
+10037	FAIL	Server leaks X-Powered-By
+10010	FAIL	Cookie without HttpOnly
+10011	FAIL	Cookie without Secure
+10054	WARN	Cookie without SameSite
+10055	WARN	CSP weakness (unsafe-inline is known and tracked)

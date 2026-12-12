@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Staging checks: headers, HTTPS, ZAP and a gentle load test (2026-12-12)
+
+- New `Staging checks` workflow (`.github/workflows/staging-checks.yml`) that
+  tests staging.kgosi.shop only, never kgosi.shop. It runs once when a change
+  to it reaches `develop` (after that commit's deploy has really updated
+  staging), weekly at 03:00 on Sunday once it is on `main`, and by hand.
+- Headers and HTTPS (`tests/staging/check-headers.sh`): security headers,
+  staging refuses visitors without its door login, plain HTTP redirects to
+  HTTPS, TLS 1.0 and 1.1 are refused and TLS 1.2 works, and the certificate
+  has at least 14 days left.
+- OWASP ZAP baseline: a 2-minute crawl with passive checks only. Form handling
+  is switched off, so it never submits a form or writes anything.
+- Gentle k6 load test (`tests/staging/load.js`): at most 5 simulated shoppers
+  for about 3 minutes, page reads only, never follows a redirect, blocked from
+  the live store, and it stops early if pages slow down or fail. It starts
+  only after the ZAP crawl ends, so the two never load the server together.
+- The door login comes from the existing GitHub secret and is masked; the ZAP
+  report is checked for it before upload.
+
 ### End-to-end browser tests (2026-12-12)
 
 - New `E2E` check on every pull request and push to `develop` and `main`

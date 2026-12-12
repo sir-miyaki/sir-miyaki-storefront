@@ -1,0 +1,168 @@
+# Kgosi — security and load checks against STAGING ONLY.
+#
+#   Headers  HTTPS setup and security headers (tests/staging/check-headers.sh)
+#   ZAP      OWASP ZAP baseline: a 2-minute crawl plus passive checks. It only
+#            follows links and reads pages: form handling is switched off, so
+#            it never submits a form or sends a POST.
+#   Load     a gentle k6 run (tests/staging/load.js): at most 5 simulated
+#            shoppers for about 3 minutes, reads only, stops early on strain.
+#            It starts only after the ZAP crawl has finished.
+#
+# Staging and the live store share one small server, so these never target
+# kgosi.shop and stay light. They run once after a change to them reaches
+# develop (after staging has finished redeploying), weekly early on Sunday
+# (scans only, once this file is on the default branch), and by hand.
+
+name: Staging checks
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "tests/staging/**"
+      - ".github/workflows/staging-checks.yml"
+  schedule:
+    - cron: "0 1 * * 0" # Sunday 03:00 SAST, the quietest hour
+  workflow_dispatch:
+    inputs:
+      load:
+        description: "Also run the gentle load test"
+        type: boolean
+        default: true
+
+concurrency:
+  group: staging-checks
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET: https://staging.kgosi.shop
+  STAGING_USER: ${{ vars.STAGING_USER || 'kgosi' }}
+  ZAP_IMAGE: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+  K6_IMAGE: grafana/k6:1.8.3@sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08
+
+jobs:
+  wait-for-deploy:
+    name: Wait for staging to finish deploying
+    if: github.repository == 'sir-miyaki/sir-miyaki-storefront'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for staging to be up to date
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # On a push, wait for this commit's own deploy to develop and make
+          # sure it really redeployed staging (the deploy job can be skipped).
+          # On a schedule or by hand, wait for any develop deploy in progress.
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?event=push&branch=develop&per_page=1"
+          [ "$EVENT" = push ] && api="$api&head_sha=$GITHUB_SHA"
+          for i in $(seq 1 80); do
+            if ! run=$(gh api "$api" --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"'); then
+              echo "GitHub API call failed; trying again in 30 seconds"
+              sleep 30; continue
+            fi
+            echo "deploy run: $run"
+            set -- $run
+            if [ "${2:-}" = completed ]; then
+              [ "$EVENT" = push ] || exit 0
+              if [ "$3" != success ]; then
+                echo "::error::The staging deploy did not succeed; not testing it."; exit 1
+              fi
+              job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" \
+                --jq '.jobs[] | select(.name == "Deploy to VPS") | .conclusion')
+              if [ "$job" = success ]; then exit 0; fi
+              echo "::error::The deploy job ended '${job:-missing}', so staging was not updated. Not testing an old version."
+              exit 1
+            fi
+            if [ "${1:-null}" = null ] && [ "$EVENT" != push ]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Timed out waiting for the staging deploy."; exit 1
+
+  headers:
+    name: Headers and HTTPS
+    needs: wait-for-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Check staging
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: bash tests/staging/check-headers.sh
+
+  zap:
+    name: ZAP baseline
+    needs: wait-for-deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Scan staging (passive, 2-minute crawl, no forms)
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: |
+          pass="$(printf '%s' "$STAGING_PASSWORD" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          test -n "$pass" || { echo "::error::STAGING_PASSWORD secret is not set"; exit 1; }
+          echo "::add-mask::$pass"
+          ZAP_AUTH_HEADER_VALUE="Basic $(printf '%s:%s' "$STAGING_USER" "$pass" | base64 -w0)"
+          echo "::add-mask::$ZAP_AUTH_HEADER_VALUE"
+          export ZAP_AUTH_HEADER_VALUE
+          mkdir -p zap && cp tests/staging/zap-rules.tsv zap/ && chmod 777 zap
+          # Values passed by name only, so they never show in the process list.
+          set +e
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=Authorization -e ZAP_AUTH_HEADER_VALUE \
+            -e ZAP_AUTH_HEADER_SITE=staging.kgosi.shop \
+            "$ZAP_IMAGE" zap-baseline.py -t "$TARGET" -m 2 -I \
+            -c zap-rules.tsv -r zap-report.html -J zap-report.json \
+            -z "-config spider.postform=false -config spider.processform=false -config spider.thread=1"
+          status=$?
+          set -e
+          # Never upload a report that holds the door password.
+          if grep -rqF -e "$pass" -e "$ZAP_AUTH_HEADER_VALUE" zap/; then
+            rm -f zap/zap-report.html zap/zap-report.json
+            echo "::error::The ZAP report contained the staging password, so it was deleted."
+            exit 1
+          fi
+          exit "$status"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: zap-report
+          path: |
+            zap/zap-report.html
+            zap/zap-report.json
+          retention-days: 30
+          if-no-files-found: ignore
+
+  load:
+    name: Gentle load test
+    needs: [wait-for-deploy, headers, zap]
+    # Runs once the ZAP crawl has finished, whatever ZAP found, so the two
+    # never load the server at the same time.
+    if: >-
+      always() && needs.wait-for-deploy.result == 'success' && needs.headers.result == 'success' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.load))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Load test staging (max 5 shoppers, about 3 minutes)
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: |
+          test -n "$STAGING_PASSWORD" || { echo "::error::STAGING_PASSWORD secret is not set"; exit 1; }
+          docker run --rm -i -e STAGING_PASSWORD -e STAGING_USER "$K6_IMAGE" run - < tests/staging/load.js
