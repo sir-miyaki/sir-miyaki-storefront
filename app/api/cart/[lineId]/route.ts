@@ -5,7 +5,7 @@
 // cart from the catalogue (BACKEND.md §2) and persists the reconciled lines.
 
 import { NextRequest, NextResponse } from "next/server";
-import { ok, fail } from "@/lib/http";
+import { ok, fail, readJson, BodyTooLargeError, tooLarge } from "@/lib/http";
 import { CartQtyPatchSchema, DeliveryIdSchema } from "@/lib/schemas";
 import {
   CART_COOKIE,
@@ -49,8 +49,9 @@ export async function PATCH(
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJson(req);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) return tooLarge();
     return fail("VALIDATION", "Request body must be valid JSON.", 400);
   }
 

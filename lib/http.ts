@@ -39,3 +39,57 @@ export function fail(
   };
   return NextResponse.json(body, { status });
 }
+
+/**
+ * Largest JSON body any API route accepts. The biggest real request is a
+ * checkout with 50 cart lines, a few kilobytes; anything far beyond that is
+ * either a mistake or an attempt to make the server burn memory and CPU.
+ */
+export const MAX_JSON_BYTES = 32 * 1024;
+
+/** Thrown by readJson when a request body is over the size cap. */
+export class BodyTooLargeError extends Error {
+  constructor() {
+    super("Request body is too large");
+    this.name = "BodyTooLargeError";
+  }
+}
+
+/**
+ * Read and parse a JSON request body, refusing it once it passes `maxBytes`.
+ * Unlike `req.json()`, it stops reading as soon as the cap is passed, so a
+ * huge body is never held in memory or handed to the validator. Throws
+ * BodyTooLargeError when over the cap, and SyntaxError for an empty or
+ * invalid body (the same as `req.json()`).
+ */
+export async function readJson(req: Request, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > maxBytes) throw new BodyTooLargeError();
+  if (!req.body) throw new SyntaxError("Request body is empty");
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      throw new BodyTooLargeError();
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+/** 413 response for a body over MAX_JSON_BYTES. */
+export function tooLarge(): NextResponse<ApiError> {
+  return fail("PAYLOAD_TOO_LARGE", "Request body is too large.", 413);
+}
