@@ -238,7 +238,7 @@ export const SM_LOOKS: SMLook[] = [
 export const SM_DROPS: SMDrop[] = [
   {
     id: "d003", n: "003", title: "Concrete Bloom", status: "upcoming",
-    window: "Opens 27 Jun 2026 · 18:00 SAST", pieces: "Numbered to 90",
+    window: "Opens 31 Mar 2027 · 18:00 SAST", pieces: "Numbered to 90",
     blurb: "Washed greys and a single bloom of colour. Our first foray into mid-weight nylon.",
     image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=80",
     target: Date.now() + (21 * 86400000),

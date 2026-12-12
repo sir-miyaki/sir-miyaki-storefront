@@ -3,6 +3,7 @@
 // Verbatim copy. Mobile-first: columns wrap (flex-wrap) and stack on phones.
 import Link from "next/link";
 import { Kicker } from "../ui/Kicker";
+import { getBrand } from "@/lib/brand";
 
 interface FooterLink {
   label: string;
@@ -46,6 +47,7 @@ const COLUMNS: FooterColumn[] = [
 const legalLink = { textDecoration: "none" } as const;
 
 export function Footer() {
+  const brand = getBrand();
   return (
     <footer style={{ padding: "48px 28px 32px", borderTop: "1px solid var(--border-default)" }}>
       <div
@@ -58,7 +60,7 @@ export function Footer() {
         }}
       >
         <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>
-          Sir Miyaki
+          {brand.name}
         </div>
         {COLUMNS.map((col) => (
           <div key={col.heading} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -91,7 +93,7 @@ export function Footer() {
           borderTop: "1px solid var(--border-default)",
         }}
       >
-        <Kicker style={{ fontSize: 10 }}>© 2026 Sir Miyaki · Johannesburg</Kicker>
+        <Kicker style={{ fontSize: 10 }}>© 2026 {brand.name} · Johannesburg</Kicker>
         <div style={{ display: "flex", gap: 16 }}>
           <Link href="/policy/privacy" style={legalLink}>
             <Kicker style={{ fontSize: 10 }}>POPIA</Kicker>

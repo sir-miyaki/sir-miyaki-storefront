@@ -5,9 +5,10 @@
 // route file just sets metadata and mounts the controller.
 import type { Metadata } from "next";
 import { AccountScreen } from "./AccountScreen";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Account — Sir Miyaki",
+  title: brandTitle("Account"),
   description:
     "Sign in for first access to every drop. View your orders, addresses, and details.",
 };

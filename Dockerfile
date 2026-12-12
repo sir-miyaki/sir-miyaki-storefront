@@ -1,0 +1,56 @@
+# syntax=docker/dockerfile:1.7
+# Sir Miyaki storefront — production image.
+#
+# Two targets are built from this file:
+#   app      → the Next.js server (standalone output), what Traefik routes to.
+#   migrate  → a one-shot job that runs `prisma migrate deploy` (and, on request,
+#              the seed) before the app starts. See deploy/docker-compose.yml.
+#
+# Debian slim (not Alpine) so Prisma's query engine finds OpenSSL 3 without extra
+# binaryTargets.
+
+ARG NODE_VERSION=22
+
+# ── deps: full install (dev deps included; the build and the migrator need them)
+FROM node:${NODE_VERSION}-bookworm-slim AS deps
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+# ── build: generate the Prisma client and build Next.js
+FROM deps AS build
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+# Placeholder only: pages render per request (force-dynamic in app/layout.tsx),
+# so the build never connects to a database.
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
+# Next 15.5 crashes when Google Fonts returns a font URL with no extension;
+# see scripts/patch-next-font-ext.cjs. Remove once on Next 16.
+RUN node scripts/patch-next-font-ext.cjs && npx prisma generate && npm run build
+
+# ── migrate: prisma CLI + schema + migrations + seed (one-shot job)
+FROM deps AS migrate
+COPY prisma ./prisma
+COPY prisma.config.ts tsconfig.json ./
+COPY lib ./lib
+RUN npx prisma generate
+ENV NODE_ENV=production
+CMD ["npx", "prisma", "migrate", "deploy"]
+
+# ── app: minimal runtime from Next's standalone output
+FROM node:${NODE_VERSION}-bookworm-slim AS app
+RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 --gid nodejs nextjs
+COPY --from=build --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=build --chown=nextjs:nodejs /app/.next/static ./.next/static
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]

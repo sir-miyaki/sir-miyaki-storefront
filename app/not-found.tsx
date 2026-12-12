@@ -5,9 +5,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Page not found — Sir Miyaki",
+  title: brandTitle("Page not found"),
 };
 
 export default function NotFound() {

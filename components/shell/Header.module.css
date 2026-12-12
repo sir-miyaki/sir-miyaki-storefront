@@ -134,3 +134,15 @@
         margin-left: 0;
     }
 }
+
+/* Brand marks: Sir Miyaki wordmark by default; the Kgosi seal on the Kgosi store. */
+.logoSeal {
+    display: none;
+    height: 44px;
+    width: auto;
+}
+:global(html[data-brand="kgosi"]) .logoWord { display: none; }
+:global(html[data-brand="kgosi"]) .logoSeal { display: block; }
+@media (min-width: 721px) {
+    .logoSeal { height: 52px; }
+}

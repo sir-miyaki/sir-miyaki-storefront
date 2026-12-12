@@ -180,6 +180,69 @@
     background: var(--bg-page);
 }
 
+/* -----------------------------------------------------------------------
+   Kgosi house brand: "Bone and Forest". Same layout, fonts and type scale as
+   Sir Miyaki; only colour changes. Applied when <html data-brand="kgosi">
+   (STORE_BRAND=kgosi). html[data-brand] outranks [data-theme] so these win.
+   Bone #F3EEE4 · Ink #1E2A24 · Forest #1F4D3A · Line #A8874A
+   Accent #D4B97A · Sale #8A3B2E · Metal #B8954F
+   The dark-theme palette names (--ink-*, --bone-*) are re-pointed so any
+   component that uses them directly stays readable on the light canvas.
+   ----------------------------------------------------------------------- */
+html[data-brand="kgosi"] {
+    --ink-950: #F3EEE4;
+    --ink-900: #ECE5D8;
+    --ink-850: #E5DCCB;
+    --ink-800: #DDD2BE;
+    --ink-700: #CBBC9E;
+    --bone-50: #1E2A24;
+    --bone-300: #3A4740;
+    --grey-500: #6E746C;
+    --crimson: #8A3B2E;
+    --crimson-bright: #A24A3B;
+    --crimson-deep: #6C2C22;
+    --forest: #1F4D3A;
+    --forest-hover: #2A6249;
+    --forest-deep: #163A2B;
+    --line: #A8874A;
+    --accent-gold: #D4B97A;
+    --metal: #B8954F;
+    --primary: var(--forest);
+    --primary-hover: var(--forest-hover);
+    --primary-active: var(--forest-deep);
+    --accent: var(--line);
+    --bg-page: var(--ink-950);
+    --bg-surface: var(--ink-900);
+    --bg-raised: var(--ink-850);
+    --bg-topbar: var(--ink-950);
+    --bg-sidebar: var(--ink-900);
+    --bg-footer: var(--ink-950);
+    --fg-display: #1E2A24;
+    --fg-heading: #1E2A24;
+    --fg-body: #3A4740;
+    --fg-muted: #6E746C;
+    --fg-secondary: #6E746C;
+    --fg-on-dark: #F3EEE4;
+    --fg-link: #1E2A24;
+    --fg-on-primary: #F3EEE4;
+    --border-default: rgba(30, 42, 36, 0.12);
+    --border-strong: rgba(168, 135, 74, 0.6);
+    --border-focus: var(--forest);
+    --border-error: var(--crimson);
+    --positive-600: #2E7D4F;
+    --warning-600: #A87420;
+    --negative-600: #8A3B2E;
+    --info-600: #2F5E8C;
+    --shadow-1: 0 1px 0 rgba(30, 42, 36, 0.05);
+    --shadow-2: 0 8px 24px rgba(30, 42, 36, 0.12);
+    --shadow-3: 0 18px 50px rgba(30, 42, 36, 0.18);
+    --focus-ring: 0 0 0 2px rgba(31, 77, 58, 0.45);
+    --gradient-hero: radial-gradient(at 18% 0%, rgba(212, 185, 122, 0.35) 0%, transparent 45%), radial-gradient(at 100% 100%, rgba(31, 77, 58, 0.18) 0%, transparent 55%), var(--ink-950);
+    --gradient-soft: radial-gradient(at 50% 0%, rgba(212, 185, 122, 0.22) 0%, transparent 60%), var(--ink-950);
+    color: var(--fg-body);
+    background: var(--bg-page);
+}
+
 /* ==========================================================================
    Element defaults
    ========================================================================== */

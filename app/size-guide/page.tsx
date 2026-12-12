@@ -6,9 +6,10 @@
 import type { Metadata } from "next";
 import { Kicker } from "@/components/ui";
 import { PageHead } from "@/app/_components/PageHead";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Size guide — Sir Miyaki",
+  title: brandTitle("Size guide"),
   description:
     "Our cuts run boxy with a dropped shoulder. Between sizes? Size down for a cleaner line, up for volume.",
 };

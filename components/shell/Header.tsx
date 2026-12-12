@@ -9,6 +9,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SMIcon } from "../ui/SMIcon";
+import { KgosiSeal } from "../brand/KgosiSeal";
 import styles from "./Header.module.css";
 
 const NAV_LINKS: Array<{ label: string; href: string }> = [
@@ -47,7 +48,10 @@ export function Header({ cartCount = 0, wishCount = 0, onBag }: HeaderProps) {
         </nav>
 
         <Link href="/" className={styles.logo}>
-          Sir&nbsp;Miyaki
+          {/* Both brand marks render; CSS shows the one that matches
+              <html data-brand> (Sir Miyaki by default, Kgosi when STORE_BRAND=kgosi). */}
+          <span className={styles.logoWord}>Sir&nbsp;Miyaki</span>
+          <KgosiSeal className={styles.logoSeal} />
         </Link>
 
         <div className={styles.icons}>
