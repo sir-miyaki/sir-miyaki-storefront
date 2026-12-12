@@ -13,6 +13,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (`readJson` in `lib/http.ts`). The largest real request, a 50-line checkout,
   is a few kilobytes. This stops a single request from making the server hold
   or validate a huge payload.
+- Cart changes (add, change quantity, remove) now have a per-address limit
+  too: 300 in 10 minutes, roomy enough for shoppers on a shared mobile
+  address (`LIMITS.cart` in `lib/rate-limit.ts`).
 - The zod advisory on very large lists is now covered by that cap, so its
   exception in `.github/audit-allowlist.json` is reworded and runs to
   2027-01-31. Upgrading to zod 4 still removes it for good.

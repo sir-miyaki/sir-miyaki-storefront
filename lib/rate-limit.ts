@@ -24,6 +24,8 @@ export const LIMITS = {
   register: { limit: 20, windowMs: 60 * 60_000 },
   checkout: { limit: 60, windowMs: 10 * 60_000 },
   signup: { limit: 20, windowMs: 10 * 60_000 },
+  /** Cart changes (add, change quantity, remove): generous, as shoppers click a lot. */
+  cart: { limit: 300, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

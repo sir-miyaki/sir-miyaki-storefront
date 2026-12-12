@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { ok, fail, readJson, BodyTooLargeError, tooLarge } from "@/lib/http";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { CartLineOpSchema, DeliveryIdSchema } from "@/lib/schemas";
 import {
   CART_COOKIE,
@@ -54,6 +55,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimited(req, "cart", LIMITS.cart);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await readJson(req);

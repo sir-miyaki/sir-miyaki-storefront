@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { ok, fail, readJson, BodyTooLargeError, tooLarge } from "@/lib/http";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { CartQtyPatchSchema, DeliveryIdSchema } from "@/lib/schemas";
 import {
   CART_COOKIE,
@@ -45,6 +46,8 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ lineId: string }> }
 ) {
+  const limited = rateLimited(req, "cart", LIMITS.cart);
+  if (limited) return limited;
   const { lineId } = await params;
 
   let body: unknown;
@@ -74,6 +77,8 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ lineId: string }> }
 ) {
+  const limited = rateLimited(req, "cart", LIMITS.cart);
+  if (limited) return limited;
   const { lineId } = await params;
   const stored = readCart(req);
   const next = removeLine(stored, lineId);

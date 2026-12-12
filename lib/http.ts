@@ -59,10 +59,12 @@ export class BodyTooLargeError extends Error {
  * Read and parse a JSON request body, refusing it once it passes `maxBytes`.
  * Unlike `req.json()`, it stops reading as soon as the cap is passed, so a
  * huge body is never held in memory or handed to the validator. Throws
- * BodyTooLargeError when over the cap, and SyntaxError for an empty or
- * invalid body (the same as `req.json()`).
+ * BodyTooLargeError when over the cap, and a SyntaxError for an empty or
+ * invalid body, as `req.json()` does.
  */
 export async function readJson(req: Request, maxBytes = MAX_JSON_BYTES): Promise<unknown> {
+  // A missing, invalid or negative Content-Length is ignored on purpose: the
+  // byte count below enforces the cap whatever the header says.
   const declared = Number(req.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > maxBytes) throw new BodyTooLargeError();
   if (!req.body) throw new SyntaxError("Request body is empty");

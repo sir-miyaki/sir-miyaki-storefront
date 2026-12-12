@@ -6,10 +6,10 @@
  * hold or validate a huge payload (this also covers the zod advisory about
  * very large lists).
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { readJson, BodyTooLargeError, MAX_JSON_BYTES, tooLarge } from "@/lib/http";
-import { resetRateLimits } from "@/lib/rate-limit";
+import { resetRateLimits, LIMITS } from "@/lib/rate-limit";
 import { POST as login } from "@/app/api/auth/login/route";
 import { POST as register } from "@/app/api/auth/register/route";
 import { POST as addToCart } from "@/app/api/cart/route";
@@ -31,17 +31,22 @@ function jsonReq(body: string, method = "POST") {
   });
 }
 
-/** A body sent in chunks with no Content-Length, as a streaming client would. */
+/** A body sent in chunks with no Content-Length, as a streaming client would.
+ *  highWaterMark 0 means the stream only produces a chunk when the reader asks,
+ *  so `sent` shows exactly how far readJson read. */
 function streamedReq(totalBytes: number, chunk = 4096) {
   let sent = 0;
-  const stream = new ReadableStream<Uint8Array>({
+  const stream = new ReadableStream<Uint8Array>(
+    {
     pull(controller) {
       if (sent >= totalBytes) return controller.close();
       const n = Math.min(chunk, totalBytes - sent);
       sent += n;
       controller.enqueue(new Uint8Array(n).fill(0x20));
     },
-  });
+    },
+    new CountQueuingStrategy({ highWaterMark: 0 }),
+  );
   return {
     req: new Request(URL_BASE, { method: "POST", body: stream, duplex: "half" } as RequestInit),
     sent: () => sent,
@@ -83,7 +88,7 @@ describe("readJson", () => {
   it("stops reading a streamed body soon after the cap, without Content-Length", async () => {
     const { req, sent } = streamedReq(10 * MAX_JSON_BYTES);
     await expect(readJson(req)).rejects.toBeInstanceOf(BodyTooLargeError);
-    expect(sent()).toBeLessThan(MAX_JSON_BYTES + 3 * 4096);
+    expect(sent()).toBeLessThanOrEqual(MAX_JSON_BYTES + 4096);
   });
 
   it("honours a smaller cap when one is given", async () => {
@@ -126,10 +131,43 @@ describe("API routes refuse oversized bodies with 413", () => {
     expect(body.error.code).toBe("PAYLOAD_TOO_LARGE");
   });
 
-  it("still answers invalid JSON with 400", async () => {
-    const res = await checkout(jsonReq("{broken"));
+  const JSON_A = "Invalid JSON body";
+  const JSON_B = "Request body must be valid JSON.";
+  const invalid: Array<[string, () => Promise<Response>, string]> = [
+    ["POST /api/auth/login", () => login(jsonReq("{broken")), JSON_A],
+    ["POST /api/auth/register", () => register(jsonReq("{broken")), JSON_A],
+    ["POST /api/cart", () => addToCart(jsonReq("{broken")), JSON_B],
+    [
+      "PATCH /api/cart/:lineId",
+      () => patchLine(jsonReq("{broken", "PATCH"), { params: Promise.resolve({ lineId: "l1" }) }),
+      JSON_B,
+    ],
+    ["POST /api/checkout", () => checkout(jsonReq("{broken")), JSON_B],
+    ["POST /api/newsletter", () => newsletter(jsonReq("{broken")), JSON_A],
+    ["POST /api/waitlist", () => waitlist(jsonReq("{broken")), JSON_A],
+  ];
+
+  it.each(invalid)("%s still answers invalid JSON with its usual 400", async (_n, call, message) => {
+    const res = await call();
     expect(res.status).toBe(400);
-    const res2 = await login(jsonReq("{broken"));
-    expect(res2.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "VALIDATION", message } });
+  });
+});
+
+describe("cart changes are rate limited per address", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("answers 429 once an address passes the cart limit", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    const body = () => jsonReq(oversized());
+    // Oversized bodies are refused before any cart work, but still count.
+    for (let i = 0; i < LIMITS.cart.limit; i++) {
+      expect((await addToCart(body())).status).toBe(413);
+    }
+    expect((await addToCart(body())).status).toBe(429);
+    const patch = await patchLine(jsonReq(oversized(), "PATCH"), {
+      params: Promise.resolve({ lineId: "l1" }),
+    });
+    expect(patch.status).toBe(429);
   });
 });
