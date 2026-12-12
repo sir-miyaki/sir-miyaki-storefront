@@ -25,6 +25,7 @@ import {
 } from "@/components/ui";
 import type { DropPhase, SMProduct } from "@/components/ui";
 import { SM_API, SM_SIZES } from "@/lib/sm-api";
+import { galleryFor } from "@/lib/demo-gallery";
 import { useCart } from "@/app/cart/CartProvider";
 import styles from "./Pdp.module.css";
 
@@ -198,7 +199,7 @@ export function Pdp({ id }: { id: string }) {
     );
   }
 
-  const images = [product.image, product.hoverImage].filter(Boolean) as string[];
+  const images = galleryFor(product);
   const phase: DropPhase = product.soldOut ? "soldout" : "live";
 
   // Add to the SHARED server cart, then open the global drawer (server enforces

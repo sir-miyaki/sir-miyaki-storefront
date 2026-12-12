@@ -5,6 +5,53 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Demo content pass (2026-12-12)
+
+Wording
+- The Kgosi store no longer shows Sir Miyaki by name. Page descriptions
+  (journal, drops, search, wishlist, about), the about page manifesto, the
+  lookbook production credit, the policy pages, the contact email
+  (hello@kgosi.shop) and the stockists' online row now follow the active
+  brand. A new `brandCopy()` helper in `lib/brand.ts` does the swap. With no
+  `STORE_BRAND` set, Sir Miyaki copy is unchanged.
+
+Photos
+- Three demo products showed the wrong item. Each now has matching photos,
+  in `prisma/seed.ts` and the mock catalogue in `lib/sm-api.ts`:
+  - Ronin Cargo Pant: was chinos, now cargo pants.
+  - Static Crew Knit: was a tee, now a crew-neck knit.
+  - Grid Beanie: was a rail of tees, now a beanie.
+- Product pages can show extra demo photos after the main and hover photo
+  (`lib/demo-gallery.ts`). The knit and the beanie get one more each.
+- A data-only migration (`20261212120000_demo_photo_swap`) updates the live
+  catalogue on the next deploy. It changes a row only while it still holds the
+  old demo photo, so an owner's own photo is never overwritten.
+- Sources, all free to use under the Unsplash License
+  (https://unsplash.com/license):
+  - Cargo pant: sammy swae, https://unsplash.com/photos/OIjxUaEU-qg ;
+    Miguel Carraça, https://unsplash.com/photos/5NPdRwt7BsQ
+  - Crew knit: Yuliia Pakhomova, https://unsplash.com/photos/g3AwbdZut70 ;
+    Valna Studio, https://unsplash.com/photos/mU88MlEFcoU ;
+    Meg MacDonald, https://unsplash.com/photos/9cxiJMMUJZ4
+  - Beanie: charlesdeluvio, https://unsplash.com/photos/kVg2DQTAK7c ;
+    Patrick Tomasso, https://unsplash.com/photos/6emL3nplOD4 ;
+    Salah Regouane, https://unsplash.com/photos/02EfS5OzzP0
+
+Runway video
+- New "In motion" band on the home page with a short runway loop, between
+  the manifesto and the product grid. "Watch the film" in the hero now scrolls
+  to it.
+- It is a muted, looping, inline MP4 with a poster, not a GIF, so it costs far
+  less data. It loads only when it scrolls near the screen, pauses when it
+  leaves, and has a Pause button. Visitors with reduced motion or data saver
+  switched on see the still poster instead (`components/ui/RunwayLoop.tsx`).
+- Source: "Fashion Model Walking in the Runway" by cottonbro studio on Pexels,
+  free under the Pexels License (https://www.pexels.com/license/):
+  https://www.pexels.com/video/fashion-model-walking-in-the-runway-9512048/
+- The clip is linked from Pexels (506x960 copy first, full-size file as a
+  fallback). Self-hosting a small copy later would make it load faster.
+- New tests: `__tests__/demo-content.test.tsx`.
+
 ### Mobile-friendly pass (2026-12-12)
 
 - Product cards now link to their product page, so a tap on the home page or

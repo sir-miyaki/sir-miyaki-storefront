@@ -13,11 +13,11 @@
 import type { Metadata } from "next";
 import { SM_API } from "@/lib/sm-api";
 import { SearchOverlay } from "./SearchOverlay";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("Search"),
-  description: "Search the Sir Miyaki collection by name or chapter.",
+  description: `Search the ${getBrand().name} collection by name or chapter.`,
 };
 
 export default async function SearchPage() {

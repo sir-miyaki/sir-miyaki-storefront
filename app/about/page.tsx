@@ -6,12 +6,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kicker, SMButton, SMIcon } from "@/components/ui";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("About"),
   description:
-    "Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind. Made in Johannesburg.",
+    `${getBrand().name} began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind. Made in Johannesburg.`,
 };
 
 const MANIFESTO = [
@@ -88,8 +88,8 @@ export default function AboutPage() {
             margin: "0 0 28px",
           }}
         >
-          Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make
-          more than we could stand behind.
+          {getBrand().name} began with a refusal — to chase the calendar, to follow the hype, to
+          make more than we could stand behind.
         </p>
         {MANIFESTO.map((p, i) => (
           <p

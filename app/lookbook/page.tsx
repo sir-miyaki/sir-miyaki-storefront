@@ -106,7 +106,7 @@ export default function LookbookPage() {
           }}
         >
           Photography — K. Mokoena · Styling — Studio · Location — Maboneng Precinct, JHB ·<br />
-          Models — Themba, Naledi, Sipho · Production — Sir Miyaki
+          Models — Themba, Naledi, Sipho · Production — {getBrand().name}
         </p>
         <ShopLooksCta href={SHOP_HREF} />
       </section>

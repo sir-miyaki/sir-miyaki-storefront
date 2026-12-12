@@ -7,12 +7,21 @@ export type BrandId = "miyaki" | "kgosi";
 export interface Brand {
   id: BrandId;
   name: string;
+  /** Studio email shown on the contact page. */
+  email: string;
+  /** Online store name shown on the stockists list. */
+  site: string;
 }
 
 const BRANDS: Record<BrandId, Brand> = {
-  miyaki: { id: "miyaki", name: "Sir Miyaki" },
-  kgosi: { id: "kgosi", name: "Kgosi" },
+  miyaki: { id: "miyaki", name: "Sir Miyaki", email: "studio@sirmiyaki.co.za", site: "sirmiyaki.co.za" },
+  kgosi: { id: "kgosi", name: "Kgosi", email: "hello@kgosi.shop", site: "kgosi.shop" },
 };
+
+/** Swap the default brand's name in shared copy for the active brand's. */
+export function brandCopy(text: string): string {
+  return text.split("Sir Miyaki").join(getBrand().name);
+}
 
 export function getBrand(): Brand {
   const id = (process.env.STORE_BRAND ?? "").trim().toLowerCase();

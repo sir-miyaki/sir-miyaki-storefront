@@ -106,7 +106,13 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
             <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>
               Shop the drop
             </SMButton>
-            <SMButton variant="outline" size="lg">
+            <SMButton
+              variant="outline"
+              size="lg"
+              onClick={() =>
+                document.getElementById("runway")?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
               Watch the film
             </SMButton>
           </div>
