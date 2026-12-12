@@ -2,13 +2,7 @@
   {
     "id": "GHSA-mrhx-c7xc-m3w5",
     "package": "zod",
-    "reason": "Memory use when validating oversized collections. Fixed only in zod 4 (a breaking upgrade). Every array we validate has a .max(), and a request-body size cap on the API routes follows in the next change. Upgrade to zod 4 tracked.",
-    "expires": "2027-01-31"
-  },
-  {
-    "id": "GHSA-ggr8-5vv4-36mx",
-    "package": "deepmerge-ts",
-    "reason": "Pinned by @prisma/config (Prisma 6), which only merges Prisma's own config at build and migrate time, never shopper input. Fixed in Prisma 7 (a breaking upgrade).",
-    "expires": "2027-01-31"
+    "reason": "Memory exhaustion when zod validates a very large list against a size limit, for example the checkout's items list. Fixed only in zod 4 (a breaking upgrade). Mitigation: a request-body size cap on every API route lands in the next change, so an oversized list is rejected before zod sees it. Plan the zod 4 upgrade.",
+    "expires": "2026-12-31"
   }
 ]

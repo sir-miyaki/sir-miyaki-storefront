@@ -12,13 +12,38 @@ const BLOCKING = new Set(["high", "critical"]);
 const allow = JSON.parse(readFileSync(new URL("../.github/audit-allowlist.json", import.meta.url), "utf8"));
 const today = new Date().toISOString().slice(0, 10);
 
+// Every exception needs an advisory id, the package, a reason and a real expiry
+// date no more than 6 months out, so nothing is waved through for good.
+const maxExpiry = new Date(Date.now() + 183 * 864e5).toISOString().slice(0, 10);
+for (const a of allow) {
+  const ok =
+    /^GHSA-[\w-]+$/.test(a?.id ?? "") &&
+    typeof a.package === "string" && a.package &&
+    typeof a.reason === "string" && a.reason.length >= 20 &&
+    /^\d{4}-\d{2}-\d{2}$/.test(a.expires ?? "") && a.expires <= maxExpiry;
+  if (!ok) {
+    console.error("Invalid allowlist entry (needs id, package, reason and an expires date within 6 months): " + JSON.stringify(a));
+    process.exit(2);
+  }
+}
+
 let raw;
 try {
   raw = execFileSync("npm", ["audit", "--omit=dev", "--json"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 } catch (err) {
   raw = err.stdout; // npm audit exits non-zero when it finds anything
 }
-const report = JSON.parse(raw);
+let report;
+try {
+  report = JSON.parse(raw);
+} catch {
+  console.error("npm audit did not return JSON; failing so the check is not skipped silently.\n" + String(raw).slice(0, 2000));
+  process.exit(2);
+}
+if (report.error || typeof report.vulnerabilities !== "object") {
+  console.error("npm audit failed: " + JSON.stringify(report.error ?? report).slice(0, 2000));
+  process.exit(2);
+}
 
 const found = new Map();
 for (const [pkg, v] of Object.entries(report.vulnerabilities ?? {})) {

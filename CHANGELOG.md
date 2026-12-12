@@ -8,35 +8,40 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ### Security scans, coverage and Dependabot (2026-12-12)
 
 - New `Security` check on every pull request, push and Monday morning
-  (`.github/workflows/security.yml`): npm audit of the packages the live app
-  ships, gitleaks over the whole git history, Semgrep (JavaScript, TypeScript,
-  React, Next.js and OWASP Top 10 rules), and Trivy over the repository and the
-  built production image. Each fails the check on a high or critical finding.
-  Tools run from pinned Docker images, not third-party actions.
+  (`.github/workflows/security.yml`):
+  - npm audit of the packages the live app ships, failing on high or critical
+    advisories (`scripts/audit-check.mjs`);
+  - gitleaks over the whole git history;
+  - Semgrep (JavaScript, TypeScript, React, Next.js, OWASP Top 10 and secrets
+    rules), failing on rules marked ERROR;
+  - Trivy over the repository and over the built production image, failing on
+    high or critical findings;
+  - a run of the migrate image against a throwaway database, to prove the
+    migrations and seed work as the non-root user.
+  Tools run from Docker images pinned by digest, and checkouts don't keep the
+  GitHub token.
 - Dependabot (`.github/dependabot.yml`) opens weekly update pull requests into
-  develop for npm packages, GitHub Actions and the Docker base image.
+  develop for npm packages, GitHub Actions and the Node base image in the
+  `Dockerfile`, waiting 7 days after each release. The scanner images in
+  `security.yml` are updated by hand.
 - Tests now run with coverage in CI (`npm run test:coverage`), the totals show
   on each run's summary page, and the HTML report is kept for 14 days.
-- New dev tools for the next steps: `@vitest/coverage-v8`, `@playwright/test`
-  (end-to-end tests) and Stryker (mutation tests).
-- Coverage floor: CI now fails if coverage drops below what it measured today
+- Coverage floor: CI fails if coverage drops below what it measured today
   (94% statements and lines, 90% branches, 88% functions). The goal is 100%;
   raise the floor as tests are added (`vitest.config.ts`).
 - Fixes from the first scan run:
-  - Updated `postcss` (and with it `nanoid` and `source-map-js`) and `effect`
-    through `overrides` in `package.json`.
-  - The production image now installs Debian's latest security updates, and the
-    migrate job runs as the unprivileged `node` user instead of root
-    (`Dockerfile`).
-  - GitHub Actions are pinned to exact commits, and Dependabot waits 7 days
-    before proposing a new release.
-- Two accepted findings, each with an expiry of 2027-01-31
-  (`.github/audit-allowlist.json`, `.trivyignore`, checked by
-  `scripts/audit-check.mjs`):
-  - `zod` (memory use on oversized lists): fixed only in zod 4. Our lists all
-    have a maximum, and a request size cap follows.
-  - `deepmerge-ts`: used only by Prisma 6 to read its own config. Fixed in
-    Prisma 7.
+  - Updated `postcss` (and with it `nanoid` and `source-map-js`), `effect` and
+    `deepmerge-ts` through `overrides` in `package.json`.
+  - The production image installs Debian's security updates and no longer
+    contains npm, npx, corepack or yarn, which the server never uses. The
+    updates are picked up when the image is rebuilt without its build cache or
+    the base image changes.
+  - The migrate job runs as the unprivileged `node` user instead of root.
+  - GitHub Actions are pinned to exact commits.
+- One accepted finding, expiring 2026-12-31
+  (`.github/audit-allowlist.json`): `zod` can use a lot of memory checking a
+  very large list against a size limit. Only zod 4 fixes it. The request size
+  cap in the next change stops oversized lists before zod sees them.
 
 ### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
 
