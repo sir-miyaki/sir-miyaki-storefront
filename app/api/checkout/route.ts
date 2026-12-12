@@ -13,10 +13,15 @@ import { ok, fail } from "@/lib/http";
 import { CheckoutSchema } from "@/lib/schemas";
 import { createCheckout } from "@/lib/order";
 import { getSessionCustomerId } from "@/lib/auth";
+import { ORDER_ACCESS_COOKIE, grantOrderAccess } from "@/lib/order-access";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimited(req, "checkout", LIMITS.checkout);
+  if (limited) return limited;
+
   let body: unknown;
   try {
     body = await req.json();
@@ -37,5 +42,14 @@ export async function POST(req: NextRequest) {
     return fail(result.code, result.message, result.status, result.details);
   }
 
-  return ok(result.order, 201);
+  // Let this browser (and otherwise only the signed-in owner) reopen the order.
+  // The order is already saved and stock taken, so a cookie problem must not
+  // turn into an error that makes the shopper pay twice.
+  const res = ok(result.order, 201);
+  try {
+    await grantOrderAccess(res, req.cookies.get(ORDER_ACCESS_COOKIE)?.value, result.order.id);
+  } catch (err) {
+    console.error("[checkout] could not set order access cookie", err);
+  }
+  return res;
 }

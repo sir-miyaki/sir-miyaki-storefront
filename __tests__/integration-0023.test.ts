@@ -113,6 +113,8 @@ async function checkout(payload: unknown) {
   const body = await res.json();
   if (res.status === 201 && body?.id) {
     createdOrderIds.add(body.id);
+    const access = res.cookies.get("kg_order_access")?.value;
+    if (access) orderAccess.set(body.id, access);
     for (const line of body.items ?? []) {
       const v = await prisma.variant.findFirst({
         where: { productId: line.productId, size: line.size },
@@ -123,10 +125,17 @@ async function checkout(payload: unknown) {
   }
   return { status: res.status, body };
 }
+// Checkout hands the placing browser a kg_order_access cookie; the order read
+// requires it (or the owner's session).
+const orderAccess = new Map<string, string>();
 async function orderGet(id: string) {
-  const res = await getOrder(new NextRequest(`http://test.local/api/order/${id}`), {
-    params: Promise.resolve({ id }),
-  });
+  const token = orderAccess.get(id);
+  const res = await getOrder(
+    new NextRequest(`http://test.local/api/order/${id}`, {
+      headers: token ? { cookie: `kg_order_access=${token}` } : {},
+    }),
+    { params: Promise.resolve({ id }) },
+  );
   return { status: res.status, body: await res.json() };
 }
 async function stockOf(productId: string, size: string): Promise<number> {

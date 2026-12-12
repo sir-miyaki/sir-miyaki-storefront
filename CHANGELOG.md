@@ -5,6 +5,37 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
+
+Fixes from the security review. Nothing changes for shoppers who use the site
+normally.
+
+- Order privacy (high): `GET /api/order/:id` used to show any order (name,
+  email, phone, address) to anyone who typed its number, and order numbers were
+  `SM-` plus 5 digits, so all of them could be tried in minutes. Now only the
+  browser that placed the order (checkout sets a signed, httpOnly
+  `kg_order_access` cookie scoped to `/api/order`) or the signed-in owner can
+  read it; everyone else gets the same "Order not found" as a made-up number.
+  New order numbers are `SM-` plus 10 random characters (`lib/order-access.ts`,
+  `lib/order.ts`).
+- Session secret (medium): the app no longer falls back to the built-in
+  development secret in production. Without a real `AUTH_SECRET` it refuses to
+  sign or check sessions instead of letting anyone forge one (`lib/auth.ts`).
+  Staging and live already set it.
+- Rate limits (medium): sign-in (per address, plus wrong passwords per
+  account), sign-up, checkout, newsletter and waitlist now answer 429 "Too many
+  requests" when hammered (`lib/rate-limit.ts`). Per-address limits are roomy
+  because many phone users share one address. Only failed sign-ins count
+  against an account, so nobody can lock a customer out.
+- Security headers (medium): every page now sends a content security policy,
+  HSTS (live only), `X-Frame-Options: DENY`, `nosniff`, a strict referrer
+  policy and a permissions policy, and stops announcing Next.js
+  (`lib/security-headers.ts`, `next.config.ts`).
+- Input limits (low): emails, names, addresses, passwords, product ids, sizes,
+  quantities and basket length now have maximum sizes (`lib/schemas.ts`).
+- Tests: `__tests__/security-hardening.test.ts`, plus order-access cases in
+  `__tests__/checkout-api.test.ts`.
+
 ### Shop search, categories, filters and grid / list (2026-12-12)
 
 Browsing
