@@ -26,7 +26,7 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
    | Secret | Value |
    | --- | --- |
    | `VPS_HOST` | the VPS host name or IP |
-   | `VPS_USER` | `deploy` |
+   | `VPS_USER` | `deploy` (`root` until [deploy-user.md](deploy-user.md) step 7) |
    | `VPS_SSH_KEY` | contents of the private key `kgosi-deploy` |
    | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan <VPS_HOST>` (check the fingerprint) |
    | `POSTGRES_PASSWORD` | a long random password (`openssl rand -base64 32`) |
