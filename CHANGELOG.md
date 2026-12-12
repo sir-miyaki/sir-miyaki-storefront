@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Deploys move off the root login (2026-12-12)
+
+- New guide `deploy/deploy-user.md`: steps to make a separate `deploy`
+  account on the VPS that logs in only with its own key, marked `restrict` so
+  it can't open a terminal session or forward ports. Staging switches first
+  through the `staging` environment's secrets while the live store keeps
+  deploying as root, so it can be undone by deleting two secrets. The last step
+  closes root SSH, after a personal admin login has been checked.
+- The deploy now warns when it still logs in as root.
+- `deploy/README.md` points to the guide for the one-time setup.
+- Nothing changed on the server: the steps are for the owner to run, and no
+  key goes anywhere but GitHub's secrets page.
+
 ### Mutation testing on the money and sign-in code (2026-12-12)
 
 - New `Mutation tests` workflow (`.github/workflows/mutation.yml`) runs
