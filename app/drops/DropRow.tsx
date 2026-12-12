@@ -54,7 +54,7 @@ export function DropRow({ drop, flip }: DropRowProps) {
           top: 16,
           left: 18,
           fontFamily: "var(--font-mono)",
-          fontSize: 56,
+          fontSize: "clamp(40px, 8vw, 56px)",
           fontWeight: 500,
           color: "var(--fg-on-dark)",
           mixBlendMode: "difference",
@@ -76,7 +76,7 @@ export function DropRow({ drop, flip }: DropRowProps) {
       <h2
         style={{
           fontFamily: "var(--font-display)",
-          fontSize: 44,
+          fontSize: "clamp(32px, 6.2vw, 44px)",
           color: "var(--fg-heading)",
           margin: "0 0 14px",
           lineHeight: 1,

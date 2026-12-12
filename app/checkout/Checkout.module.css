@@ -6,7 +6,7 @@
    prefers-reduced-motion. */
 
 .section {
-  padding: 12px 28px 80px;
+  padding: 12px var(--gutter) 80px;
   max-width: 1100px;
   margin: 0 auto;
 }
@@ -35,11 +35,22 @@
   position: sticky;
   bottom: 0;
   z-index: 5;
-  margin: 24px -28px -80px; /* bleed to section edges on phones */
-  padding: 16px 28px calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: 24px calc(-1 * var(--gutter)) -80px; /* bleed to section edges on phones */
+  padding: 16px var(--gutter) calc(16px + env(safe-area-inset-bottom, 0px));
   background: color-mix(in srgb, var(--bg-page) 92%, transparent);
   backdrop-filter: blur(8px);
   border-top: 1px solid var(--border-default);
+}
+
+/* Step body: indented under the step number from 460px up; full width on
+   small phones so paired fields (first/last name) keep usable widths. */
+.stepBody {
+  padding-left: 0;
+}
+@media (min-width: 460px) {
+  .stepBody {
+    padding-left: 38px;
+  }
 }
 
 @media (min-width: 720px) {

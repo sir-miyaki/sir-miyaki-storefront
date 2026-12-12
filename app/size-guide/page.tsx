@@ -31,7 +31,7 @@ export default function SizeGuidePage() {
         title="Size guide"
         sub="Our cuts run boxy with a dropped shoulder. Between sizes? Size down for a cleaner line, up for volume."
       />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 760, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 760, margin: "0 auto" }}>
         <div style={{ overflowX: "auto" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 360 }}>
             <thead>

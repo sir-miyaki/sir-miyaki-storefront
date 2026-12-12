@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main>
-      <section style={{ padding: "120px 28px", textAlign: "center" }}>
+      <section style={{ padding: "120px var(--gutter)", textAlign: "center" }}>
         <div
           style={{
             fontFamily: "var(--font-display)",

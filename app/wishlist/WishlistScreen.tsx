@@ -49,7 +49,7 @@ export function WishlistScreen() {
   return (
     <main>
       {/* PageHead (ported from account.jsx) */}
-      <section style={{ padding: "48px 28px 0" }}>
+      <section style={{ padding: "48px var(--gutter) 0" }}>
         <div style={{ maxWidth: 1100, margin: "0 auto" }}>
           <Kicker style={{ display: "block", marginBottom: 14 }}>
             Saved — {list.length} piece{list.length === 1 ? "" : "s"}
@@ -68,7 +68,7 @@ export function WishlistScreen() {
         </div>
       </section>
 
-      <section style={{ padding: "32px 28px 80px" }}>
+      <section style={{ padding: "32px var(--gutter) 80px" }}>
         {loadError ? (
           <div style={{ textAlign: "center", padding: "48px 0" }}>
             <Kicker style={{ display: "block", marginBottom: 16 }}>

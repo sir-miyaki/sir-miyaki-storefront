@@ -11,12 +11,12 @@ import type { Metadata } from "next";
 import { SM_API } from "@/lib/sm-api";
 import { Kicker } from "@/components/ui";
 import { DropRow } from "./DropRow";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("The Drops"),
   description:
-    "The Sir Miyaki release calendar. Each chapter is cut once and numbered. When a drop sells through, it's archived — never restocked.",
+    `The ${getBrand().name} release calendar. Each chapter is cut once and numbered. When a drop sells through, it's archived — never restocked.`,
 };
 
 export default async function DropsPage() {

@@ -18,7 +18,7 @@ import styles from "./Cart.module.css";
  *  exists yet; copy is verbatim for the empty + filled headings). */
 function PageHead({ kicker, title }: { kicker: string; title: string }) {
   return (
-    <section style={{ padding: "48px 28px 0" }}>
+    <section style={{ padding: "48px var(--gutter) 0" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
         <Kicker style={{ display: "block", marginBottom: 14 }}>{kicker}</Kicker>
         <h1

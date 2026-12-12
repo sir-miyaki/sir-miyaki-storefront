@@ -56,7 +56,7 @@ export function AccountScreen() {
       <main>
         <section
           style={{
-            padding: "120px 28px",
+            padding: "120px var(--gutter)",
             textAlign: "center",
             minHeight: "40vh",
           }}

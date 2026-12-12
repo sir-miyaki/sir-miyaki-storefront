@@ -1,9 +1,10 @@
 // Sir Miyaki — product card with hover image-swap, mono price, stock tags.
 // Ported from designs/components/commerce.jsx. Hover-swap gated to non-touch by
 // the prefers-reduced-motion global rule (transition) + hover capability.
+// Links to /product/:id so a tap opens the piece even without an onOpen handler.
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Price } from "./Price";
 import { Tag } from "./Tag";
 import { Kicker } from "./Kicker";
@@ -16,15 +17,27 @@ export interface ProductCardProps {
 
 export function ProductCard({ product, onOpen }: ProductCardProps) {
   const [hover, setHover] = useState(false);
+  // On phones a tap fires mouseenter too; remember the touch so a tap opens the
+  // product instead of swapping the photo first.
+  const touched = useRef(false);
   const soldOut = !!product.soldOut;
   return (
     <a
-      href="#"
+      href={`/product/${encodeURIComponent(product.id)}`}
       onClick={(e) => {
-        e.preventDefault();
-        onOpen?.(product);
+        // With a handler (app-router push, wishlist) the caller navigates;
+        // without one the real link opens the product page.
+        if (onOpen) {
+          e.preventDefault();
+          onOpen(product);
+        }
       }}
-      onMouseEnter={() => setHover(true)}
+      onTouchStart={() => {
+        touched.current = true;
+      }}
+      onMouseEnter={() => {
+        if (!touched.current) setHover(true);
+      }}
       onMouseLeave={() => setHover(false)}
       style={{
         display: "flex",

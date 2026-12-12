@@ -9,6 +9,7 @@
 import { Hero } from "./(home)/Hero";
 import { Manifesto } from "./(home)/Manifesto";
 import { ProductGrid } from "./(home)/ProductGrid";
+import { RunwayBand } from "./(home)/RunwayBand";
 import { Newsletter } from "@/components/shell";
 import { SM_API, type SMDrop } from "@/lib/sm-api";
 
@@ -37,6 +38,7 @@ export default async function HomePage() {
     <>
       <Hero dropTarget={dropTarget} dropLabel={dropLabel} />
       <Manifesto />
+      <RunwayBand />
       <ProductGrid products={products} />
       <Newsletter />
     </>

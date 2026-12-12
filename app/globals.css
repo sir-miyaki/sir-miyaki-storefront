@@ -189,6 +189,13 @@
    The dark-theme palette names (--ink-*, --bone-*) are re-pointed so any
    component that uses them directly stays readable on the light canvas.
    ----------------------------------------------------------------------- */
+/* Staging-only banner colours (components/shell/StagingBanner). Hazard yellow
+   with black text on both brands, so the test site never looks like the store. */
+:root {
+  --staging-bg: #f5c400;
+  --staging-fg: #111111;
+}
+
 html[data-brand="kgosi"] {
     --ink-950: #F3EEE4;
     --ink-900: #ECE5D8;
@@ -374,6 +381,21 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     background: var(--bg-page);
 }
 .sm-app__main { flex: 1 1 auto; }
+
+/* ── Phone layout (mobile-friendly pass) ──────────────────────────────────
+   --gutter is the page's side padding: 28px from 460px up (unchanged desktop
+   look), 20px on small phones so content gets more room. */
+:root { --gutter: 28px; }
+@media (max-width: 459px) {
+    :root { --gutter: 20px; }
+}
+@media (max-width: 719px) {
+    /* iOS Safari zooms the page when a focused field is under 16px. */
+    input, select, textarea { font-size: 16px !important; }
+    /* Nothing may push the page sideways on a phone. clip keeps sticky bars. */
+    html, body { overflow-x: clip; }
+    img, video { max-width: 100%; }
+}
 
 /* Visually-hidden scrollbar for the mobile nav strip */
 .sm-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }

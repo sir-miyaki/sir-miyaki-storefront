@@ -3,11 +3,11 @@
 // (product ids in localStorage) per the prototype — no backend endpoint yet.
 import type { Metadata } from "next";
 import { WishlistScreen } from "./WishlistScreen";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("Wishlist"),
-  description: "Your saved Sir Miyaki pieces.",
+  description: `Your saved ${getBrand().name} pieces.`,
 };
 
 export default function WishlistPage() {

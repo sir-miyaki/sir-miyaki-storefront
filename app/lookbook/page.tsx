@@ -89,7 +89,7 @@ export default function LookbookPage() {
       {/* Credits + CTA */}
       <section
         style={{
-          padding: "40px 28px 80px",
+          padding: "40px var(--gutter) 80px",
           borderTop: "1px solid var(--border-default)",
           textAlign: "center",
         }}
@@ -106,7 +106,7 @@ export default function LookbookPage() {
           }}
         >
           Photography — K. Mokoena · Styling — Studio · Location — Maboneng Precinct, JHB ·<br />
-          Models — Themba, Naledi, Sipho · Production — Sir Miyaki
+          Models — Themba, Naledi, Sipho · Production — {getBrand().name}
         </p>
         <ShopLooksCta href={SHOP_HREF} />
       </section>

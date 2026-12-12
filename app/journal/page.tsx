@@ -6,12 +6,12 @@
 import type { Metadata } from "next";
 import { SM_API } from "@/lib/sm-api";
 import { JournalFeed } from "./JournalFeed";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("The Journal"),
   description:
-    "Notes from the studio. Process, people and the thinking behind each Sir Miyaki release — published when there's something worth saying.",
+    `Notes from the studio. Process, people and the thinking behind each ${getBrand().name} release — published when there's something worth saying.`,
 };
 
 export default async function JournalPage() {

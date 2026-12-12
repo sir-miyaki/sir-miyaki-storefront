@@ -26,7 +26,7 @@ export function ProductGrid({ products, onOpen }: ProductGridProps) {
   const list = useMemo(() => filterProducts(products, cat), [products, cat]);
 
   return (
-    <section style={{ padding: "64px 28px" }}>
+    <section style={{ padding: "64px var(--gutter)" }}>
       <div
         style={{
           display: "flex",

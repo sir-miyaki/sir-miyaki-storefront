@@ -11,7 +11,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SM_POLICIES } from "@/lib/sm-api";
 import { PageHead } from "@/app/_components/PageHead";
-import { brandTitle } from "@/lib/brand";
+import { brandCopy, brandTitle } from "@/lib/brand";
 
 export function generateStaticParams() {
   return Object.keys(SM_POLICIES).map((slug) => ({ slug }));
@@ -27,7 +27,7 @@ export async function generateMetadata({
   if (!policy) return { title: brandTitle("Not found") };
   return {
     title: brandTitle(`${policy.title}`),
-    description: policy.sections[0]?.[1]?.slice(0, 155),
+    description: brandCopy(policy.sections[0]?.[1] ?? "").slice(0, 155),
   };
 }
 
@@ -43,7 +43,7 @@ export default async function PolicyPage({
   return (
     <main>
       <PageHead kicker={policy.kicker} title={policy.title} />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 720, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 720, margin: "0 auto" }}>
         {policy.sections.map(([h, b], i) => (
           <div
             key={i}
@@ -68,7 +68,7 @@ export default async function PolicyPage({
                 margin: 0,
               }}
             >
-              {b}
+              {brandCopy(b)}
             </p>
           </div>
         ))}

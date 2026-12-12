@@ -3,7 +3,7 @@
 // Max-price + Clear. Pure presentational — state lives in the page.
 "use client";
 
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Kicker, SMIcon } from "@/components/ui";
 
 export interface FilterBlockOption {
@@ -121,6 +121,8 @@ export interface FilterRailProps {
   onToggleAvail: (v: string) => void;
   onMaxPrice: (v: number) => void;
   onClear: () => void;
+  /** Extra control at the end of the heading row (the mobile drawer's close). */
+  trailing?: ReactNode;
 }
 
 export function FilterRail({
@@ -133,6 +135,7 @@ export function FilterRail({
   onToggleAvail,
   onMaxPrice,
   onClear,
+  trailing,
 }: FilterRailProps) {
   return (
     <div>
@@ -145,11 +148,14 @@ export function FilterRail({
         }}
       >
         <Kicker>Filter{activeCount > 0 ? ` · ${activeCount}` : ""}</Kicker>
-        {activeCount > 0 && (
-          <button type="button" onClick={onClear} style={linkBtn}>
-            Clear
-          </button>
-        )}
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {activeCount > 0 && (
+            <button type="button" onClick={onClear} style={linkBtn}>
+              Clear
+            </button>
+          )}
+          {trailing}
+        </div>
       </div>
 
       <FilterBlock

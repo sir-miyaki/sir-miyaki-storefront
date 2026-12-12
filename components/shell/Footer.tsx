@@ -49,7 +49,7 @@ const legalLink = { textDecoration: "none" } as const;
 export function Footer() {
   const brand = getBrand();
   return (
-    <footer style={{ padding: "48px 28px 32px", borderTop: "1px solid var(--border-default)" }}>
+    <footer style={{ padding: "48px var(--gutter) 32px", borderTop: "1px solid var(--border-default)" }}>
       <div
         style={{
           display: "flex",

@@ -6,6 +6,7 @@
 
 import type { ReactNode } from "react";
 import { Kicker, SMIcon } from "@/components/ui";
+import styles from "./Checkout.module.css";
 
 export interface CheckoutFieldProps {
   label: string;
@@ -130,7 +131,7 @@ export function CheckoutStep({ n, title, children, done, active, onEdit }: Check
           </button>
         )}
       </div>
-      {active && <div style={{ paddingLeft: 38 }}>{children}</div>}
+      {active && <div className={styles.stepBody}>{children}</div>}
     </div>
   );
 }

@@ -15,7 +15,7 @@ export function PageHead({ kicker, title, sub }: PageHeadProps) {
   return (
     <section
       style={{
-        padding: "56px 28px 32px",
+        padding: "56px var(--gutter) 32px",
         borderBottom: "1px solid var(--border-default)",
         maxWidth: 1100,
         margin: "0 auto",

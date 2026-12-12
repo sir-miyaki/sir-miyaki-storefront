@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 import { Kicker, SMIcon } from "@/components/ui";
 import { PageHead } from "@/app/_components/PageHead";
 import { ContactForm } from "./ContactForm";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("Contact"),
@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 };
 
 const DETAILS: [string, string, string][] = [
-  ["mail", "Email", "studio@sirmiyaki.co.za"],
+  ["mail", "Email", getBrand().email],
   ["call", "Phone", "+27 11 000 0000"],
   ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"],
   ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"],
@@ -30,7 +30,7 @@ export default function ContactPage() {
         title="Say hello"
         sub="Questions on sizing, orders or wholesale — we read every message and reply within one working day."
       />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 1100, margin: "0 auto" }}>
         <div className="sm-contact-grid">
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             {DETAILS.map(([ic, k, v]) => (

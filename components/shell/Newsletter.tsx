@@ -12,7 +12,7 @@ export function Newsletter() {
   const [done, setDone] = useState(false);
 
   return (
-    <section style={{ padding: "72px 28px", textAlign: "center" }}>
+    <section style={{ padding: "72px var(--gutter)", textAlign: "center" }}>
       <Kicker style={{ display: "block", marginBottom: 16 }}>The list</Kicker>
       <h2 style={{ fontFamily: "var(--font-display)", fontSize: 36, color: "var(--fg-heading)", margin: "0 0 12px" }}>
         Early access to every drop
@@ -37,6 +37,7 @@ export function Newsletter() {
             aria-label="Email address"
             style={{
               flex: 1,
+              minWidth: 0,
               height: 48,
               padding: "0 16px",
               background: "var(--bg-surface)",

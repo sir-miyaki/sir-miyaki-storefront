@@ -6,7 +6,7 @@
 import type { Metadata } from "next";
 import { Kicker, Tag } from "@/components/ui";
 import { PageHead } from "@/app/_components/PageHead";
-import { brandTitle } from "@/lib/brand";
+import { brandTitle, getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: brandTitle("Stockists"),
@@ -18,7 +18,7 @@ const STOCKISTS: { city: string; name: string; addr: string; note: string }[] = 
   { city: "Cape Town", name: "Unknown Union", addr: "Cavendish, Claremont", note: "Selected drops" },
   { city: "Durban", name: "Glasshouse", addr: "Florida Road", note: "Core line" },
   { city: "Pretoria", name: "Cool Runnings", addr: "Brooklyn Mall", note: "Accessories" },
-  { city: "Online", name: "sirmiyaki.co.za", addr: "Ships nationwide", note: "Full range + drops" },
+  { city: "Online", name: getBrand().site, addr: "Ships nationwide", note: "Full range + drops" },
 ];
 
 export default function StockistsPage() {
@@ -29,7 +29,7 @@ export default function StockistsPage() {
         title="Stockists"
         sub="Stocked in five locations across South Africa, plus the full range online."
       />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 760, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 760, margin: "0 auto" }}>
         {STOCKISTS.map((s) => (
           <div
             key={s.name}

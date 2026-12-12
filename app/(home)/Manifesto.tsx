@@ -7,7 +7,7 @@ export function Manifesto() {
   return (
     <section
       style={{
-        padding: "80px 28px",
+        padding: "80px var(--gutter)",
         borderTop: "1px solid var(--border-default)",
         borderBottom: "1px solid var(--border-default)",
       }}

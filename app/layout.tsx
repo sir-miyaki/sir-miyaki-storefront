@@ -12,10 +12,12 @@ import { CookieBanner } from "@/app/_components/CookieBanner";
 // isomorphic SM_API seam renders server components straight from Postgres (0023).
 import "@/lib/server-data";
 import { getBrand } from "@/lib/brand";
+import { searchRobots } from "@/lib/env";
+import { StagingBanner } from "@/components/shell/StagingBanner";
 
 export function generateMetadata(): Metadata {
   const brand = getBrand();
-  return brand.id === "kgosi"
+  const meta: Metadata = brand.id === "kgosi"
     ? {
         title: "Kgosi",
         description: "Kgosi — limited, numbered pieces, cut and finished in Johannesburg.",
@@ -25,6 +27,9 @@ export function generateMetadata(): Metadata {
         description:
           "Sir Miyaki — numbered, limited streetwear drops from Johannesburg.",
       };
+  // The staging site asks search engines not to index or follow it.
+  const robots = searchRobots();
+  return robots ? { ...meta, robots } : meta;
 }
 
 // Every screen reads live stock, prices and drop status from Postgres, so render
@@ -47,6 +52,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             available on every route (spec 0023 shell wiring). */}
         <CartProvider>
           <div className="sm-app">
+            {/* Shows only on the staging site (APP_ENV=staging). */}
+            <StagingBanner />
             <AnnouncementBar />
             <HeaderConnected />
             <main className="sm-app__main">{children}</main>
