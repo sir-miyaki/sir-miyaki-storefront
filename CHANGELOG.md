@@ -18,9 +18,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   secret in `.gitleaksignore`.
 - After loading a page, the browser tests also wait for the page's own
   background requests to finish before using a form.
-- The old single-shop pages now redirect with a relative address. Behind the
-  staging proxy the absolute address pointed at `localhost`, so `/shop` and
-  the other old pages led nowhere.
+- The old single-shop pages now redirect to the site's configured public
+  address (`https://staging.kgosi.shop/kgosi-demo-streetwear` on staging).
+  Behind the staging proxy they pointed at `localhost`, so `/shop` and the
+  other old pages led nowhere. The address never comes from the request's
+  own or forwarded host, so it can't be forged.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

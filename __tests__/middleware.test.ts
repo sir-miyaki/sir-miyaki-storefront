@@ -4,7 +4,7 @@
  * request with x-kgosi-path. Plus the pure route helpers (lib/routes.ts) and
  * safeNext (lib/platform.ts), which keeps sign-in links on this site.
  */
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { NextRequest } from "next/server";
 
 // lib/platform reads the session through Better Auth and next/headers; neither
@@ -37,6 +37,15 @@ function forwardedPath(res: Response): string | null {
 }
 
 describe("middleware: old single-store pages", () => {
+  // The redirect goes to the configured public address, not the request's.
+  const PUBLIC = "https://public.kgosi.example";
+  beforeEach(() => {
+    vi.stubEnv("BETTER_AUTH_URL", PUBLIC);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   const pages = [
     "/shop",
     "/shop/tees",
@@ -60,14 +69,24 @@ describe("middleware: old single-store pages", () => {
     it(`${page} redirects 308 to the streetwear demo store`, () => {
       const res = run(page);
       expect(res.status).toBe(308);
-      expect(res.headers.get("location")).toBe(`/${STREETWEAR_DEMO_SLUG}`);
+      expect(res.headers.get("location")).toBe(`${PUBLIC}/${STREETWEAR_DEMO_SLUG}`);
     });
   }
 
   it("drops the query string on the redirect", () => {
     const res = run("/shop?category=drop002&next=https://evil.example");
     expect(res.status).toBe(308);
-    expect(res.headers.get("location")).toBe("/kgosi-demo-streetwear");
+    expect(res.headers.get("location")).toBe(`${PUBLIC}/kgosi-demo-streetwear`);
+  });
+
+  it("ignores the request's own and forwarded host", () => {
+    const res = middleware(
+      new NextRequest("http://localhost:3100/shop", {
+        headers: { host: "evil.example", "x-forwarded-host": "evil.example", "x-forwarded-proto": "http" },
+      }),
+    );
+    expect(res.status).toBe(308);
+    expect(res.headers.get("location")).toBe(`${PUBLIC}/kgosi-demo-streetwear`);
   });
 
   it("covers every legacy page prefix", () => {
