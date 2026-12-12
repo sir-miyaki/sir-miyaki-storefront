@@ -2,7 +2,7 @@
   {
     "id": "GHSA-mrhx-c7xc-m3w5",
     "package": "zod",
-    "reason": "Memory exhaustion when zod validates a very large list against a size limit, for example the checkout's items list. Fixed only in zod 4 (a breaking upgrade). Mitigation: a request-body size cap on every API route lands in the next change, so an oversized list is rejected before zod sees it. Plan the zod 4 upgrade.",
-    "expires": "2026-12-31"
+    "reason": "Memory exhaustion when zod validates a very large list against a size limit, for example the checkout's items list. Fixed only in zod 4 (a breaking upgrade). Mitigated: every API route refuses JSON bodies over 32 KB before parsing (readJson in lib/http.ts), so an oversized list never reaches zod. Plan the zod 4 upgrade.",
+    "expires": "2027-01-31"
   }
 ]

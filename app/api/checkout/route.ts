@@ -9,7 +9,7 @@
 // boundary (stubbed); we persist only fulfilment data (POPIA §3.7).
 
 import type { NextRequest } from "next/server";
-import { ok, fail } from "@/lib/http";
+import { ok, fail, readJson, BodyTooLargeError, tooLarge } from "@/lib/http";
 import { CheckoutSchema } from "@/lib/schemas";
 import { createCheckout } from "@/lib/order";
 import { getSessionCustomerId } from "@/lib/auth";
@@ -24,8 +24,9 @@ export async function POST(req: NextRequest) {
 
   let body: unknown;
   try {
-    body = await req.json();
-  } catch {
+    body = await readJson(req);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) return tooLarge();
     return fail("VALIDATION", "Request body must be valid JSON.", 400);
   }
 
