@@ -13,6 +13,7 @@ export const test = base.extend({
     // instead of tripping when the whole suite signs up from one machine.
     const ip = `10.${rand255()}.${rand255()}.${rand255()}`;
     await page.setExtraHTTPHeaders({ "x-real-ip": ip });
+    trackRequests(page);
     await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), async (button) => {
       await button.click();
     });
@@ -43,10 +44,50 @@ export async function waitForHydration(page: Page) {
       Object.keys(el).some((key) => key.startsWith("__reactFiber$")),
     ),
   );
-  // Forms sent within a few hundred milliseconds of the page loading could
-  // stay on "Saving…" in CI even though the server had answered; letting the
-  // page's own requests (link prefetches) finish first avoids that.
-  await page.waitForLoadState("networkidle");
+  await waitForQuiet(page);
+}
+
+/** Requests to this site that have started and not finished, per page. */
+const inFlight = new WeakMap<Page, Set<object>>();
+
+function trackRequests(page: Page) {
+  const open = new Set<object>();
+  inFlight.set(page, open);
+  const done = (request: object) => open.delete(request);
+  page.on("request", (request) => {
+    // Only this site's own requests: outside hosts (fonts, photos) may never
+    // answer in CI, and a link that redirects elsewhere can stay pending.
+    if (sameOrigin(page, request.url())) open.add(request);
+  });
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+}
+
+function sameOrigin(page: Page, url: string): boolean {
+  try {
+    return new URL(url).origin === new URL(page.url()).origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Forms sent within a few hundred milliseconds of the page loading could stay
+ * on "Saving…" in CI even though the server had answered. Wait until the
+ * page's own requests (link prefetches) have been quiet for 300 ms, for at
+ * most 5 seconds. Unlike Playwright's "networkidle" this never fails a test:
+ * a request that stays pending only costs the 5 seconds.
+ */
+async function waitForQuiet(page: Page, quietMs = 300, maxMs = 5_000) {
+  const open = inFlight.get(page);
+  if (!open) return;
+  const deadline = Date.now() + maxMs;
+  let quietSince = Date.now();
+  while (Date.now() < deadline) {
+    if (open.size > 0) quietSince = Date.now();
+    else if (Date.now() - quietSince >= quietMs) return;
+    await page.waitForTimeout(50);
+  }
 }
 
 function rand255() {

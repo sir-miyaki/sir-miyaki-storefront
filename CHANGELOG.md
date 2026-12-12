@@ -16,8 +16,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The secrets scan no longer flags the made-up PayFast token in the cancel
   test: the token is now plainly fake and the old finding is listed as not a
   secret in `.gitleaksignore`.
-- After loading a page, the browser tests also wait for the page's own
-  background requests to finish before using a form.
+- After loading a page, the browser tests also wait (at most 5 seconds) for
+  the page's own background requests to go quiet before using a form.
+- The "Back to the collection" button on the 404 page now goes straight to the
+  streetwear demo store instead of the old `/shop` address, which only
+  redirected and left the browser's background load of it hanging.
 - The old single-shop pages now redirect to the site's configured public
   address (`https://staging.kgosi.shop/kgosi-demo-streetwear` on staging).
   Behind the staging proxy they pointed at `localhost`, so `/shop` and the
