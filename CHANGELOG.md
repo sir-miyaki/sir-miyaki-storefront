@@ -5,6 +5,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### End-to-end browser tests (2026-12-12)
+
+- New `E2E` check on every pull request and push to `develop` and `main`
+  (`.github/workflows/e2e.yml`). It builds the production server, starts it
+  against a throwaway Postgres with the seeded catalogue, and drives a real
+  Chromium at desktop and phone sizes with Playwright.
+- The journeys covered (`e2e/`): browsing, search and 404s; product pages and
+  sold-out items; a full checkout with the confirmation page, and a second
+  browser that can't open that order; missing contact details at checkout;
+  creating an account, signing out and back in, and a wrong password that
+  gets the same answer for a real and an unknown email; security headers, no
+  CSP errors in the browser, order ids that can't be guessed, account data that needs a
+  session, and request bodies over 32 KB refused.
+- Run them locally with `npm run test:e2e` (steps in `e2e/README.md`). The
+  config refuses any address that isn't this machine, so they can't run
+  against staging or the live store.
+
 ### Secret scan checks only the change under test (2026-12-12)
 
 - On a pull request, the gitleaks check now scans the whole history of the
