@@ -37,11 +37,15 @@ COPY prisma.config.ts tsconfig.json ./
 COPY lib ./lib
 RUN npx prisma generate
 ENV NODE_ENV=production
+# Run the one-shot job as the image's unprivileged `node` user, not root.
+USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 # ── app: minimal runtime from Next's standalone output
 FROM node:${NODE_VERSION}-bookworm-slim AS app
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
+# Pull Debian's latest security fixes; the base image can lag behind them.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+  && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 ENV NODE_ENV=production \

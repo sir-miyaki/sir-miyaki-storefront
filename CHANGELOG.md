@@ -19,6 +19,24 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   on each run's summary page, and the HTML report is kept for 14 days.
 - New dev tools for the next steps: `@vitest/coverage-v8`, `@playwright/test`
   (end-to-end tests) and Stryker (mutation tests).
+- Coverage floor: CI now fails if coverage drops below what it measured today
+  (94% statements and lines, 90% branches, 88% functions). The goal is 100%;
+  raise the floor as tests are added (`vitest.config.ts`).
+- Fixes from the first scan run:
+  - Updated `postcss` (and with it `nanoid` and `source-map-js`) and `effect`
+    through `overrides` in `package.json`.
+  - The production image now installs Debian's latest security updates, and the
+    migrate job runs as the unprivileged `node` user instead of root
+    (`Dockerfile`).
+  - GitHub Actions are pinned to exact commits, and Dependabot waits 7 days
+    before proposing a new release.
+- Two accepted findings, each with an expiry of 2027-01-31
+  (`.github/audit-allowlist.json`, `.trivyignore`, checked by
+  `scripts/audit-check.mjs`):
+  - `zod` (memory use on oversized lists): fixed only in zod 4. Our lists all
+    have a maximum, and a request size cap follows.
+  - `deepmerge-ts`: used only by Prisma 6 to read its own config. Fixed in
+    Prisma 7.
 
 ### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
 

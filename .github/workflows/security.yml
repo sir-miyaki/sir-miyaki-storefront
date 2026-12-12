@@ -44,12 +44,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
       - name: Audit the packages the live app ships (fails on high or critical)
-        run: npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-check.mjs
       - name: Audit everything, including test and build tools (report only)
         if: always()
         run: npm audit --audit-level=critical || echo "::warning::npm audit found issues in dev tools; see the log"
@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
       - name: Scan the whole git history for secrets
@@ -72,7 +72,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Static analysis
         run: |
           docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
@@ -88,7 +88,7 @@ jobs:
             --config p/javascript --config p/typescript --config p/react \
             --config p/nextjs --config p/owasp-top-ten --config p/secrets \
             --exclude designs --metrics off || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: semgrep
@@ -100,11 +100,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Scan the repository (packages, secrets, Dockerfile)
         run: |
           docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
             fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /src/.trivyignore \
             --skip-dirs /src/node_modules --skip-dirs /src/designs \
             --exit-code 1 /src
 
@@ -113,12 +114,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Build the production image (not pushed anywhere)
         run: docker build --target app -t kgosi-app:scan .
       - name: Scan the image
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" \
             -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
             image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /src/.trivyignore \
             --exit-code 1 kgosi-app:scan

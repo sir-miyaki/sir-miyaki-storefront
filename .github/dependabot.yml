@@ -1,6 +1,8 @@
 # Dependabot opens pull requests into develop when a dependency has a security
 # fix or a new version. They go through the same tests, scans and review as
 # any other change before they reach develop, and to main only with a yes.
+# Each waits 7 days after a release, so a hijacked version is usually pulled
+# before we'd ever install it.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -15,6 +17,8 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    cooldown:
+      default-days: 7
     labels: [dependencies]
 
   - package-ecosystem: github-actions
@@ -24,6 +28,8 @@ updates:
       interval: weekly
       day: monday
       timezone: Africa/Johannesburg
+    cooldown:
+      default-days: 7
     labels: [dependencies]
 
   - package-ecosystem: docker
@@ -33,4 +39,6 @@ updates:
       interval: weekly
       day: monday
       timezone: Africa/Johannesburg
+    cooldown:
+      default-days: 7
     labels: [dependencies]

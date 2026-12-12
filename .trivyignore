@@ -1,0 +1,7 @@
+# Accepted findings, each with an expiry so it gets looked at again.
+# Same list as .github/audit-allowlist.json; keep the two in step.
+
+# deepmerge-ts (GHSA-ggr8-5vv4-36mx), pinned by @prisma/config in Prisma 6.
+# Only merges Prisma's own config at build and migrate time, never shopper
+# input. Fixed by moving to Prisma 7.
+CVE-2026-40345 exp:2027-01-31
