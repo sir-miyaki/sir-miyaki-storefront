@@ -13,6 +13,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   belongs to React, so they no longer send a form while the page is still
   loading. Two tests (owner trial, CRM create store) passed only on retry
   before this.
+- The secrets scan no longer flags the made-up PayFast token in the cancel
+  test: the token is now plainly fake and the old finding is listed as not a
+  secret in `.gitleaksignore`.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
