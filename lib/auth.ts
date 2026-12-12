@@ -15,12 +15,20 @@ export const SESSION_COOKIE = "sm_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
 const BCRYPT_ROUNDS = 10;
 
-// Dev fallback keeps the flow working without extra env wiring; production
-// MUST set AUTH_SECRET. The secret only signs the session token (it never
-// touches passwords, which are bcrypt-hashed).
-const secretKey = new TextEncoder().encode(
-  process.env.AUTH_SECRET ?? "kgosi-dev-session-secret-change-me"
-);
+// Dev fallback keeps the flow working without extra env wiring. Production
+// fails closed: with no AUTH_SECRET (or the public dev string) anyone could
+// forge a session, so signing and verifying refuse to run. The secret only
+// signs tokens (it never touches passwords, which are bcrypt-hashed). Read
+// lazily so `next build` never needs the secret.
+export const DEV_AUTH_SECRET = "kgosi-dev-session-secret-change-me";
+
+export function sessionSecret(env: NodeJS.ProcessEnv = process.env): Uint8Array {
+  const secret = env.AUTH_SECRET?.trim();
+  if (env.NODE_ENV === "production" && (!secret || secret === DEV_AUTH_SECRET)) {
+    throw new Error("AUTH_SECRET must be set to a long random value in production");
+  }
+  return new TextEncoder().encode(secret || DEV_AUTH_SECRET);
+}
 
 // ─────────────────────────── Passwords ───────────────────────────
 
@@ -46,7 +54,7 @@ export async function createSessionToken(customerId: string): Promise<string> {
     .setSubject(customerId)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
-    .sign(secretKey);
+    .sign(sessionSecret());
 }
 
 /** Verify a session JWT; returns the customer id or null when invalid/expired. */
@@ -55,7 +63,9 @@ export async function readSessionToken(
 ): Promise<string | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, sessionSecret(), {
+      algorithms: ["HS256"],
+    });
     return typeof payload.sub === "string" ? payload.sub : null;
   } catch {
     return null;

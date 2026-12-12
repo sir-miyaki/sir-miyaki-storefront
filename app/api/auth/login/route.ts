@@ -8,6 +8,7 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { LoginSchema } from "@/lib/schemas";
 import { verifyPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
 import { customerSelect, serializeCustomer } from "@/lib/customer";
@@ -16,6 +17,9 @@ const INVALID = () =>
   fail("INVALID_CREDENTIALS", "Incorrect email or password", 401);
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimited(req, "login", LIMITS.login);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
     raw = await req.json();
@@ -30,6 +34,10 @@ export async function POST(req: NextRequest) {
 
   const { email, password } = parsed.data;
   const normalizedEmail = email.toLowerCase();
+
+  // Also cap guesses per account, so spreading them over many IPs doesn't help.
+  const perAccount = rateLimited(req, "login-email", LIMITS.loginEmail, normalizedEmail);
+  if (perAccount) return perAccount;
 
   // Fetch the hash separately from the public shape so passwordHash never
   // escapes this handler.

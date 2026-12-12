@@ -11,7 +11,31 @@
 
 import { z } from "zod";
 
-const email = z.string().trim().min(1, "Email is required").email("Enter a valid email");
+// Upper bounds on every free-text field keep oversized payloads (and the
+// database rows they would create) out. Generous for real people.
+export const MAX = {
+  email: 254,
+  name: 100,
+  phone: 40,
+  addr: 200,
+  field: 120,
+  id: 64,
+  size: 16,
+  qty: 99,
+  lines: 50,
+  password: 128,
+} as const;
+
+const email = z
+  .string()
+  .trim()
+  .min(1, "Email is required")
+  .max(MAX.email, "Email is too long")
+  .email("Enter a valid email");
+const id = z.string().trim().min(1).max(MAX.id);
+const size = z.string().trim().min(1).max(MAX.size);
+const qty = z.number().int().positive().max(MAX.qty);
+const text = (max: number) => z.string().trim().min(1).max(max);
 
 // ─────────────────────────── Product query ───────────────────────────
 // GET /api/products?category=&sort=&maxPrice=&inStock=  (all optional)
@@ -55,15 +79,15 @@ export type ArticleQuery = z.infer<typeof ArticleQuerySchema>;
 // Client sends identity + qty only; the server resolves price + stock from DB.
 
 export const CartLineOpSchema = z.object({
-  productId: z.string().trim().min(1),
-  size: z.string().trim().min(1),
-  qty: z.number().int().positive(),
+  productId: id,
+  size,
+  qty,
 });
 export type CartLineOp = z.infer<typeof CartLineOpSchema>;
 
 // PATCH sets a quantity (0 → caller may delete the line).
 export const CartQtyPatchSchema = z.object({
-  qty: z.number().int().min(0),
+  qty: z.number().int().min(0).max(MAX.qty),
 });
 export type CartQtyPatch = z.infer<typeof CartQtyPatchSchema>;
 
@@ -73,31 +97,31 @@ export type CartQtyPatch = z.infer<typeof CartQtyPatchSchema>;
 
 export const ContactSchema = z.object({
   email,
-  phone: z.string().trim().min(1, "Phone is required"),
+  phone: z.string().trim().min(1, "Phone is required").max(MAX.phone),
 });
 
 export const ShipSchema = z.object({
-  first: z.string().trim().min(1),
-  last: z.string().trim().min(1),
-  addr: z.string().trim().min(1),
-  city: z.string().trim().min(1),
-  code: z.string().trim().min(1),
-  province: z.string().trim().min(1),
+  first: text(MAX.name),
+  last: text(MAX.name),
+  addr: text(MAX.addr),
+  city: text(MAX.field),
+  code: text(MAX.size),
+  province: text(MAX.field),
 });
 
 export const DeliveryIdSchema = z.enum(["standard", "express", "collect"]);
 
 export const CheckoutItemSchema = z.object({
-  id: z.string().trim().min(1), // product id
-  size: z.string().trim().min(1),
-  qty: z.number().int().positive(),
+  id, // product id
+  size,
+  qty,
 });
 
 export const CheckoutSchema = z.object({
   contact: ContactSchema,
   ship: ShipSchema,
   delivery: DeliveryIdSchema,
-  items: z.array(CheckoutItemSchema).min(1, "Cart is empty"),
+  items: z.array(CheckoutItemSchema).min(1, "Cart is empty").max(MAX.lines, "Too many lines"),
 });
 export type CheckoutPayload = z.infer<typeof CheckoutSchema>;
 
@@ -108,8 +132,8 @@ export type CheckoutPayload = z.infer<typeof CheckoutSchema>;
 export const WaitlistSchema = z
   .object({
     email,
-    dropId: z.string().trim().min(1).optional(),
-    productId: z.string().trim().min(1).optional(),
+    dropId: id.optional(),
+    productId: id.optional(),
   })
   .refine((v) => v.dropId != null || v.productId != null, {
     message: "A dropId or productId is required",
@@ -124,22 +148,22 @@ export type NewsletterPayload = z.infer<typeof NewsletterSchema>;
 
 export const AuthSchema = z.object({
   email,
-  password: z.string().min(8, "Password must be at least 8 characters"),
-  name: z.string().trim().min(1).optional(),
+  password: z.string().min(8, "Password must be at least 8 characters").max(MAX.password),
+  name: text(MAX.name).optional(),
 });
 export type AuthPayload = z.infer<typeof AuthSchema>;
 
 // POST /api/auth/login  { email, password }
 export const LoginSchema = z.object({
   email,
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, "Password is required").max(MAX.password),
 });
 export type LoginPayload = z.infer<typeof LoginSchema>;
 
 // POST /api/auth/register  { name, email, password } — name required on signup.
 export const RegisterSchema = z.object({
-  name: z.string().trim().min(1, "Name is required"),
+  name: z.string().trim().min(1, "Name is required").max(MAX.name),
   email,
-  password: z.string().min(8, "Password must be at least 8 characters"),
+  password: z.string().min(8, "Password must be at least 8 characters").max(MAX.password),
 });
 export type RegisterPayload = z.infer<typeof RegisterSchema>;
