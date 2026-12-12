@@ -1,4 +1,4 @@
-// Sir Miyaki — database seed (spec 0003).
+// Kgosi — database seed (spec 0003).
 // Ports the prototype's mock catalogue verbatim and reshapes it to the schema
 // (BACKEND.md §4): flat SM_SIZES → per-Variant stock rows; drops get totalPieces;
 // articles get a body placeholder. Idempotent via upsert (safe to re-run).

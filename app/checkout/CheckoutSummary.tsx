@@ -1,4 +1,4 @@
-// Sir Miyaki — Checkout order summary (spec 0017).
+// Kgosi — Checkout order summary (spec 0017).
 // Ported verbatim from the <aside> order summary in CheckoutPage
 // (designs/components/checkout.jsx). Bound to the server-authoritative cart lines
 // (spec 0016). The delivery choice drives the displayed shipping line exactly as

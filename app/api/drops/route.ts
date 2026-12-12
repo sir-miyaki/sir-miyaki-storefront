@@ -1,4 +1,4 @@
-// Sir Miyaki — GET /api/drops (spec 0005).
+// Kgosi — GET /api/drops (spec 0005).
 // Serves the drops calendar in the SM_API.getDrops() shape (BACKEND.md §1 Drop,
 // §2). No input — returns the full release calendar. Status (drop phase) is the
 // authoritative DB value; the AddToCart phase mapping (teaser/notify/live/

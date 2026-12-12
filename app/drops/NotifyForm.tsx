@@ -1,4 +1,4 @@
-// Sir Miyaki — "Notify me" waitlist capture for an upcoming drop (spec 0018).
+// Kgosi — "Notify me" waitlist capture for an upcoming drop (spec 0018).
 // Ported from the drops.jsx upcoming branch (DropCountdown + voltage "Notify me").
 // The prototype shows a single voltage button; here it reveals an email field so
 // the capture actually posts { email, dropId } to the waitlist endpoint (0010).

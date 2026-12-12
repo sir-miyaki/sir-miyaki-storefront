@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# Sir Miyaki storefront — production image.
+# Kgosi storefront — production image.
 #
 # Two targets are built from this file:
 #   app      → the Next.js server (standalone output), what Traefik routes to.

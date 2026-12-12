@@ -1,4 +1,4 @@
-// Sir Miyaki — Account endpoint (spec 0009).
+// Kgosi — Account endpoint (spec 0009).
 // GET /api/account (auth required) → the signed-in Customer with orders[] +
 //   addresses[] (BACKEND.md §1 shape). 401 when not signed in.
 // This is the POPIA §3.7 "access" surface — the customer reads exactly the

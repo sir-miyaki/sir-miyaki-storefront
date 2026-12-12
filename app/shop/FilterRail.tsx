@@ -1,4 +1,4 @@
-// Sir Miyaki — Collection (PLP) filter rail. Ported from designs/components/
+// Kgosi — Collection (PLP) filter rail. Ported from designs/components/
 // collection.jsx (FilterBlock + the rail markup). Category / Availability /
 // Max-price + Clear. Pure presentational — state lives in the page.
 "use client";

@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal article reader, route /journal/:id (spec 0019).
+// Kgosi — Journal article reader, route /journal/:id (spec 0019).
 // Verbatim port of ArticleDetail from designs/components/journal.jsx: back link,
 // centred hero (kicker · title · byline of author / date / read), full-bleed
 // image, body prose with a pull-quote, and a "Keep reading" rail of 3 related

@@ -1,4 +1,4 @@
-// Sir Miyaki — swappable contact-capture helper (spec 0022).
+// Kgosi — swappable contact-capture helper (spec 0022).
 //
 // The prototype's ContactPage captures the form purely client-side (sets a
 // "sent" state). There is no dedicated contact endpoint in the seam yet, so we

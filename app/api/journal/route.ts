@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal feed endpoint (spec 0006).
+// Kgosi — Journal feed endpoint (spec 0006).
 // GET /api/journal?category=  → Article[]  (SM_API.getArticles shape).
 // Mirrors the prototype's filter: "All"/absent returns every article, else the
 // feed is narrowed to a single category. Body is omitted from the feed (the

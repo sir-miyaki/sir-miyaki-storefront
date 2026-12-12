@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Sir Miyaki · Streetwear Storefront — Venus DS</title>
+<title>Kgosi · Streetwear Storefront — Venus DS</title>
 <link rel="stylesheet" href="colors_and_type.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=block" />
 <style>
@@ -47,7 +47,7 @@
 </style>
 </head>
 <body>
-  <div id="root" data-theme="miyaki"></div>
+  <div id="root" data-theme="base"></div>
 
   <script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
@@ -59,7 +59,7 @@
 
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — commerce atoms & molecules.
+// Kgosi — commerce atoms & molecules.
 // Dark cinematic editorial streetwear. Consumes ONLY semantic --ds tokens,
 // so the whole kit retones if you swap [data-theme]. Exported on window.
 
@@ -333,7 +333,7 @@ Object.assign(window, { SMcx, SMIcon, Price, SMButton, Kicker, DropCountdown, Si
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Data layer. Single source of truth for taxonomy + the seam where
+// Kgosi — Data layer. Single source of truth for taxonomy + the seam where
 // a backend plugs in. Components read categories/filters from HERE, never inline.
 // Swap the bodies of SM_API.* with fetch() calls and the whole UI goes live.
 
@@ -422,7 +422,7 @@ Object.assign(window, {
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — storefront page compositions. Composes commerce.jsx atoms.
+// Kgosi — storefront page compositions. Composes commerce.jsx atoms.
 
 /* ── Product catalogue (mock) ─────────────────────────────────────────── */
 const SM_PRODUCTS = [
@@ -459,7 +459,7 @@ const Header = ({ cartCount, onCart, onNav, active, onSearch, onAccount, wishCou
           ))}
         </nav>
         <a href="#" onClick={(e) => { e.preventDefault(); onNav?.("home"); }} style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", textDecoration: "none", letterSpacing: "0.02em", lineHeight: 1 }}>
-          Sir&nbsp;Miyaki
+          Kgosi
         </a>
         <div style={{ display: "flex", gap: 8, flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
           <button onClick={onSearch} style={iconBtnSM}><SMIcon name="search" size={20} /></button>
@@ -582,7 +582,7 @@ const Footer = ({ onNav }) => {
   return (
   <footer style={{ padding: "48px 28px 32px", borderTop: "1px solid var(--border-default)" }}>
     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 32, marginBottom: 40 }}>
-      <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>Sir Miyaki</div>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>Kgosi</div>
       {cols.map((col) => (
         <div key={col.h} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <Kicker style={{ marginBottom: 4 }}>{col.h}</Kicker>
@@ -591,7 +591,7 @@ const Footer = ({ onNav }) => {
       ))}
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 24, borderTop: "1px solid var(--border-default)" }}>
-      <Kicker style={{ fontSize: 10 }}>© 2026 Sir Miyaki · Johannesburg</Kicker>
+      <Kicker style={{ fontSize: 10 }}>© 2026 Kgosi · Johannesburg</Kicker>
       <div style={{ display: "flex", gap: 16 }}>
         <a href="#" onClick={go("privacy")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>POPIA</Kicker></a>
         <a href="#" onClick={go("terms")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>Terms</Kicker></a>
@@ -607,7 +607,7 @@ Object.assign(window, { SM_PRODUCTS, SM_SIZES, AnnouncementBar, Header, Hero, Pr
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Product detail page + Cart drawer.
+// Kgosi — Product detail page + Cart drawer.
 
 /* ── Product gallery (thumbnails + main) ──────────────────────────────── */
 const ProductGallery = ({ images, soldOut }) => {
@@ -776,7 +776,7 @@ Object.assign(window, { ProductGallery, ProductDetail, CartDrawer });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Collection / PLP. Filterable, sortable catalogue. Reuses ProductCard.
+// Kgosi — Collection / PLP. Filterable, sortable catalogue. Reuses ProductCard.
 
 // Extend the base catalogue with a few more pieces + filterable metadata.
 const SM_CATALOGUE = [
@@ -912,7 +912,7 @@ Object.assign(window, { SM_CATALOGUE, CollectionPage });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Journal (editorial). Feed + article reader. Theme-agnostic.
+// Kgosi — Journal (editorial). Feed + article reader. Theme-agnostic.
 
 const SM_ARTICLES = [
   {
@@ -1116,7 +1116,7 @@ Object.assign(window, { SM_ARTICLES, JournalPage, ArticleDetail });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Lookbook (editorial masonry + shoppable looks). Theme-agnostic.
+// Kgosi — Lookbook (editorial masonry + shoppable looks). Theme-agnostic.
 
 const SM_LOOKS = [
   { id: "l1", n: "01", title: "First Light", credit: "Shadow Cell Hoodie · Ronin Cargo", image: "https://images.unsplash.com/photo-1551232864-3f0890e580d9?w=900&q=80", span: "tall" },
@@ -1159,7 +1159,7 @@ const LookbookPage = ({ onShop }) => {
         <Kicker style={{ display: "block", marginBottom: 18 }}>Credits</Kicker>
         <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.9, margin: "0 auto 28px", maxWidth: 520 }}>
           Photography — K. Mokoena · Styling — Studio · Location — Maboneng Precinct, JHB ·<br/>
-          Models — Themba, Naledi, Sipho · Production — Sir Miyaki
+          Models — Themba, Naledi, Sipho · Production — Kgosi
         </p>
         <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the looks</SMButton>
       </section>
@@ -1207,7 +1207,7 @@ Object.assign(window, { SM_LOOKS, LookbookPage, LookTile });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Drops index. Chaptered release calendar. Theme-agnostic.
+// Kgosi — Drops index. Chaptered release calendar. Theme-agnostic.
 
 const SM_DROPS = [
   {
@@ -1307,7 +1307,7 @@ Object.assign(window, { SM_DROPS, DropsPage, DropRow });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Account set: shared Field, AuthPage, AccountDashboard, OrderConfirmation.
+// Kgosi — Account set: shared Field, AuthPage, AccountDashboard, OrderConfirmation.
 
 /* Shared form field (mono label, square input) — exported for reuse */
 const SMField = ({ label, type = "text", value, onChange, placeholder, full = true }) => (
@@ -1481,7 +1481,7 @@ Object.assign(window, { SMField, PageHead, AuthPage, AccountDashboard, OrderConf
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Conversion set: CartPage, SearchOverlay, WishlistPage.
+// Kgosi — Conversion set: CartPage, SearchOverlay, WishlistPage.
 
 /* ── Full cart page ───────────────────────────────────────────────────── */
 const CartPage = ({ items, onQty, onRemove, onShop, onCheckout }) => {
@@ -1512,7 +1512,7 @@ const CartPage = ({ items, onQty, onRemove, onShop, onCheckout }) => {
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                     <div>
                       <div style={{ fontFamily: "var(--font-sans)", fontSize: 15, fontWeight: 600, color: "var(--fg-heading)" }}>{it.name}</div>
-                      <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>Size {it.size} · {it.collection || "Sir Miyaki"}</Kicker>
+                      <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>Size {it.size} · {it.collection || "Kgosi"}</Kicker>
                     </div>
                     <Price amount={it.price * it.qty} size={15} />
                   </div>
@@ -1635,7 +1635,7 @@ Object.assign(window, { CartPage, SearchOverlay, WishlistPage });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Checkout. Real multi-step flow: contact → shipping → delivery → payment.
+// Kgosi — Checkout. Real multi-step flow: contact → shipping → delivery → payment.
 // Mock validation + order summary. onPlace(order) fires the confirmation.
 
 const DELIVERY_OPTS = [
@@ -1833,7 +1833,7 @@ Object.assign(window, { CheckoutPage, DELIVERY_OPTS });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Content set: AboutPage, ContactPage, StockistsPage, SizeGuidePage.
+// Kgosi — Content set: AboutPage, ContactPage, StockistsPage, SizeGuidePage.
 
 /* ── About / Brand story ──────────────────────────────────────────────── */
 const AboutPage = ({ onShop }) => (
@@ -1850,7 +1850,7 @@ const AboutPage = ({ onShop }) => (
 
     <section style={{ padding: "64px 28px", maxWidth: 720, margin: "0 auto" }}>
       <p style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", lineHeight: 1.4, margin: "0 0 28px" }}>
-        Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.
+        Kgosi began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.
       </p>
       {[
         "Every piece is cut to a line, dyed to a shadow, numbered and released once. When a drop sells through it is archived, never restocked. What's left is a small, honest record of the work.",
@@ -1887,7 +1887,7 @@ const ContactPage = () => {
       <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 48 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            {[["mail", "Email", "studio@sirmiyaki.co.za"], ["call", "Phone", "+27 11 000 0000"], ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"], ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"]].map(([ic, k, v]) => (
+            {[["mail", "Email", "hello@kgosi.shop"], ["call", "Phone", "+27 11 000 0000"], ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"], ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"]].map(([ic, k, v]) => (
               <div key={k} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                 <SMIcon name={ic} size={20} color="var(--primary)" />
                 <div><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>{k}</Kicker><span style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-heading)" }}>{v}</span></div>
@@ -1922,7 +1922,7 @@ const StockistsPage = () => {
     { city: "Cape Town", name: "Unknown Union", addr: "Cavendish, Claremont", note: "Selected drops" },
     { city: "Durban", name: "Glasshouse", addr: "Florida Road", note: "Core line" },
     { city: "Pretoria", name: "Cool Runnings", addr: "Brooklyn Mall", note: "Accessories" },
-    { city: "Online", name: "sirmiyaki.co.za", addr: "Ships nationwide", note: "Full range + drops" },
+    { city: "Online", name: "kgosi.shop", addr: "Ships nationwide", note: "Full range + drops" },
   ];
   return (
     <main>
@@ -1980,7 +1980,7 @@ Object.assign(window, { AboutPage, ContactPage, StockistsPage, SizeGuidePage });
   </script>
 
   <script type="text/babel" data-presets="react">
-// Sir Miyaki — Legal/utility set: PolicyPage (Shipping/Returns/FAQ/Privacy/Terms), CookieBanner, NotFound.
+// Kgosi — Legal/utility set: PolicyPage (Shipping/Returns/FAQ/Privacy/Terms), CookieBanner, NotFound.
 
 const SM_POLICIES = {
   shipping: {
@@ -2005,7 +2005,7 @@ const SM_POLICIES = {
   privacy: {
     kicker: "Legal", title: "Privacy notice",
     sections: [
-      ["POPIA", "Sir Miyaki processes your personal information in line with the Protection of Personal Information Act (POPIA). We collect only what we need to fulfil your order and improve your experience."],
+      ["POPIA", "Kgosi processes your personal information in line with the Protection of Personal Information Act (POPIA). We collect only what we need to fulfil your order and improve your experience."],
       ["What we collect", "Name, contact details, delivery address, and order history. Payment details are handled by our gateway (PayFast) and never touch our servers."],
       ["Your rights", "You may request access to, correction of, or deletion of your data at any time by emailing the studio. Our Information Officer is registered with the Information Regulator."],
       ["Cookies", "We use essential cookies to run the store and, with your consent, analytics cookies to understand traffic. Manage these any time via cookie settings."],
@@ -2695,7 +2695,7 @@ Object.assign(window, {
       };
 
       return (
-        <div data-theme="miyaki" style={{ background: "var(--bg-page)", color: "var(--fg-body)", minHeight: "100vh", ...themeVars }}>
+        <div data-theme="base" style={{ background: "var(--bg-page)", color: "var(--fg-body)", minHeight: "100vh", ...themeVars }}>
           {t.announce && <AnnouncementBar />}
           <Header cartCount={cartCount} wishCount={wish.length} onCart={() => nav("cart")} onNav={go} active={activeNav}
             onSearch={() => setSearchOpen(true)} onAccount={() => go("account")} />

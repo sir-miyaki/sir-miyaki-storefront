@@ -9,7 +9,7 @@
 /* Meridian theme */
 @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap');
-/* Sir Miyaki / streetwear theme */
+/* Kgosi / streetwear theme */
 @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&display=swap');
 /* Icons */
@@ -295,13 +295,12 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
    you need by overriding the same semantic contract.
    ========================================================================== */
 
-/* ── Theme: Sir Miyaki ──────────────────────────────────────────────────
+/* ── Theme: base ──────────────────────────────────────────────────
    Dark cinematic editorial streetwear. Near-black canvas, off-white type,
    crimson used sparingly as voltage. Instrument Serif display / Archivo body /
    JetBrains Mono metadata. Tight 2px radius.
    ----------------------------------------------------------------------- */
-[data-theme="miyaki"],
-[data-theme="sirmiyaki"] {
+[data-theme="base"] {
     /* Base palette */
     --ink-950:   #0d0d0d;   /* canvas */
     --ink-900:   #121212;   /* surface */
@@ -348,7 +347,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     --negative-600: #e23535;
     --info-600:     #5b8def;
 
-    /* Typography — the locked Sir Miyaki roles */
+    /* Typography — the locked Kgosi roles */
     --font-display: 'Instrument Serif', Georgia, serif;
     --font-sans:    'Archivo', system-ui, sans-serif;
     --font-mono:    'JetBrains Mono', ui-monospace, monospace;
@@ -393,14 +392,14 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
     background: var(--bg-page);
 }
 
-/* In the Sir Miyaki theme, the serif display wants a touch more line + italic
+/* In the Kgosi theme, the serif display wants a touch more line + italic
    affordance, and mono metadata is the workhorse for labels. */
-[data-theme="miyaki"] h1, [data-theme="sirmiyaki"] h1,
-[data-theme="miyaki"] h2, [data-theme="sirmiyaki"] h2 {
+[data-theme="base"] h1,
+[data-theme="base"] h2 {
     font-weight: var(--weight-normal);   /* Instrument Serif is single-weight */
     line-height: 1.0;
 }
-[data-theme="miyaki"] .eyebrow, [data-theme="sirmiyaki"] .eyebrow {
+[data-theme="base"] .eyebrow {
     font-family: var(--font-mono);
     font-weight: 500;
     color: var(--fg-muted);

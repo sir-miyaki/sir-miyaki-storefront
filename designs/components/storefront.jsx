@@ -1,4 +1,4 @@
-// Sir Miyaki — storefront page compositions. Composes commerce.jsx atoms.
+// Kgosi — storefront page compositions. Composes commerce.jsx atoms.
 
 /* ── Product catalogue (mock) ─────────────────────────────────────────── */
 const SM_PRODUCTS = [
@@ -35,7 +35,7 @@ const Header = ({ cartCount, onCart, onNav, active, onSearch, onAccount, wishCou
           ))}
         </nav>
         <a href="#" onClick={(e) => { e.preventDefault(); onNav?.("home"); }} style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", textDecoration: "none", letterSpacing: "0.02em", lineHeight: 1 }}>
-          Sir&nbsp;Miyaki
+          Kgosi
         </a>
         <div style={{ display: "flex", gap: 8, flex: 1, justifyContent: "flex-end", alignItems: "center" }}>
           <button onClick={onSearch} style={iconBtnSM}><SMIcon name="search" size={20} /></button>
@@ -158,7 +158,7 @@ const Footer = ({ onNav }) => {
   return (
   <footer style={{ padding: "48px 28px 32px", borderTop: "1px solid var(--border-default)" }}>
     <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 32, marginBottom: 40 }}>
-      <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>Sir Miyaki</div>
+      <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>Kgosi</div>
       {cols.map((col) => (
         <div key={col.h} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <Kicker style={{ marginBottom: 4 }}>{col.h}</Kicker>
@@ -167,7 +167,7 @@ const Footer = ({ onNav }) => {
       ))}
     </div>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12, paddingTop: 24, borderTop: "1px solid var(--border-default)" }}>
-      <Kicker style={{ fontSize: 10 }}>© 2026 Sir Miyaki · Johannesburg</Kicker>
+      <Kicker style={{ fontSize: 10 }}>© 2026 Kgosi · Johannesburg</Kicker>
       <div style={{ display: "flex", gap: 16 }}>
         <a href="#" onClick={go("privacy")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>POPIA</Kicker></a>
         <a href="#" onClick={go("terms")} style={{ textDecoration: "none" }}><Kicker style={{ fontSize: 10 }}>Terms</Kicker></a>

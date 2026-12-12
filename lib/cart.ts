@@ -1,4 +1,4 @@
-// Sir Miyaki — server-side cart (spec 0007).
+// Kgosi — server-side cart (spec 0007).
 // The 0002 schema intentionally has NO Cart model: a cart is stateless and
 // fully recomputed from the catalogue on every request (BACKEND.md §2). We
 // persist only the line *identities* (productId + size + qty) in a session

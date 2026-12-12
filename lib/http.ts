@@ -1,4 +1,4 @@
-// Sir Miyaki — HTTP response helpers (spec 0011).
+// Kgosi — HTTP response helpers (spec 0011).
 // One source for the API response convention (CLAUDE.md / BACKEND.md §2):
 //   success → the contract shape returned directly (Product, Order, { ok: true } …)
 //   error   → { error: { code, message, details? } } with the right HTTP status.

@@ -1,4 +1,4 @@
-// Sir Miyaki — Account set: shared Field, AuthPage, AccountDashboard, OrderConfirmation.
+// Kgosi — Account set: shared Field, AuthPage, AccountDashboard, OrderConfirmation.
 
 /* Shared form field (mono label, square input) — exported for reuse */
 const SMField = ({ label, type = "text", value, onChange, placeholder, full = true }) => (

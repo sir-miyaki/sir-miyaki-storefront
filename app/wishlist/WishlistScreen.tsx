@@ -1,4 +1,4 @@
-// Sir Miyaki — Wishlist screen, route /wishlist (spec 0020).
+// Kgosi — Wishlist screen, route /wishlist (spec 0020).
 // Verbatim port of WishlistPage from designs/components/conversion.jsx: a
 // PageHead ("Saved — N pieces" / "Wishlist"), an empty state ("Nothing saved
 // yet" → Browse the collection), and a ProductCard grid where each card carries

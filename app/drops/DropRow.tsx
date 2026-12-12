@@ -1,4 +1,4 @@
-// Sir Miyaki — a single chapter row on the Drops calendar (spec 0018).
+// Kgosi — a single chapter row on the Drops calendar (spec 0018).
 // Verbatim port of DropRow + STATUS_META from designs/components/drops.jsx.
 // Alternating 1fr | 1fr split (flip on odd rows); stacks image-over-copy on
 // mobile via the .sm-drop-row grid rule in page.tsx. Status treatments:

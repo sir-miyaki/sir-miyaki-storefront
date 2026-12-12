@@ -1,4 +1,4 @@
-// Sir Miyaki — Product detail page + Cart drawer.
+// Kgosi — Product detail page + Cart drawer.
 
 /* ── Product gallery (thumbnails + main) ──────────────────────────────── */
 const ProductGallery = ({ images, soldOut }) => {

@@ -1,4 +1,4 @@
-// Sir Miyaki — Drops calendar, route /drops (spec 0018).
+// Kgosi — Drops calendar, route /drops (spec 0018).
 // Verbatim port of DropsPage from designs/components/drops.jsx: a masthead
 // ("Release calendar" / "The Drops") + chronological chapter rows, each alternating
 // 1fr | 1fr (DropRow handles flip + status treatment). Data binds to

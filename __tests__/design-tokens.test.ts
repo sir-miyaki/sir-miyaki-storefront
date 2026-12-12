@@ -22,15 +22,15 @@ const stripComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 const DESIGN_CSS = stripComments(read("designs/colors_and_type.css"));
 const GLOBALS = stripComments(read("app/globals.css"));
 
-/** Extract the [data-theme="miyaki"] declaration block from a CSS source. */
-function miyakiBlock(css: string): string {
+/** Extract the [data-theme="base"] declaration block from a CSS source. */
+function themeBlock(css: string): string {
   // Find the SELECTOR occurrence (followed by , or whitespace then {), not a
-  // descendant rule like `[data-theme="miyaki"] h1 {`.
-  const re = /\[data-theme="miyaki"\]\s*(,|\{)/g;
+  // descendant rule like `[data-theme="base"] h1 {`.
+  const re = /\[data-theme="base"\]\s*(,|\{)/g;
   const m = re.exec(css);
-  expect(m, 'expected a [data-theme="miyaki"] selector').not.toBeNull();
+  expect(m, 'expected a [data-theme="base"] selector').not.toBeNull();
   const start = (m as RegExpExecArray).index;
-  expect(start, "expected a [data-theme=\"miyaki\"] selector").toBeGreaterThan(-1);
+  expect(start, "expected a [data-theme=\"base\"] selector").toBeGreaterThan(-1);
   const open = css.indexOf("{", start);
   // walk to the matching close brace
   let depth = 0;
@@ -56,9 +56,9 @@ function tokenMap(block: string): Record<string, string> {
   return out;
 }
 
-describe("AC1 — globals.css mirrors the [data-theme=miyaki] token contract", () => {
-  const designTokens = tokenMap(miyakiBlock(DESIGN_CSS));
-  const appTokens = tokenMap(miyakiBlock(GLOBALS));
+describe("AC1 — globals.css mirrors the [data-theme=base] token contract", () => {
+  const designTokens = tokenMap(themeBlock(DESIGN_CSS));
+  const appTokens = tokenMap(themeBlock(GLOBALS));
 
   // The locked palette + semantic + radius + status tokens that screens read.
   const CONTRACT_TOKENS = [
@@ -85,7 +85,7 @@ describe("AC1 — globals.css mirrors the [data-theme=miyaki] token contract", (
   ];
 
   it.each(CONTRACT_TOKENS)("token %s is present and equals the design value", (token) => {
-    expect(appTokens[token], `${token} missing from globals.css miyaki block`).toBeDefined();
+    expect(appTokens[token], `${token} missing from globals.css base block`).toBeDefined();
     expect(
       appTokens[token],
       `${token} mismatch — globals.css="${appTokens[token]}" vs colors_and_type.css="${designTokens[token]}"`,
@@ -99,9 +99,8 @@ describe("AC1 — globals.css mirrors the [data-theme=miyaki] token contract", (
     expect(appTokens["--radius-md"]).toBe("2px");
   });
 
-  it("includes both the miyaki and sirmiyaki theme selectors", () => {
-    expect(GLOBALS).toMatch(/\[data-theme="miyaki"\]/);
-    expect(GLOBALS).toMatch(/\[data-theme="sirmiyaki"\]/);
+  it("uses the base theme selector", () => {
+    expect(GLOBALS).toMatch(/\[data-theme="base"\]/);
   });
 
   it("ships a prefers-reduced-motion global kill-switch", () => {

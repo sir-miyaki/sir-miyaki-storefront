@@ -1,4 +1,4 @@
-// Sir Miyaki — drop-aware add-to-cart (teaser / notify / live / soldout).
+// Kgosi — drop-aware add-to-cart (teaser / notify / live / soldout).
 // Ported from designs/components/commerce.jsx. README §Interactions:
 //   teaser  → "Locked — drops soon"
 //   notify  → "Notify me" (waitlist)

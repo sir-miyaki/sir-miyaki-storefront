@@ -1,4 +1,4 @@
-// Sir Miyaki — Data layer. Single source of truth for taxonomy + the seam where
+// Kgosi — Data layer. Single source of truth for taxonomy + the seam where
 // a backend plugs in. Components read categories/filters from HERE, never inline.
 // Swap the bodies of SM_API.* with fetch() calls and the whole UI goes live.
 

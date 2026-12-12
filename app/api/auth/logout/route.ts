@@ -1,4 +1,4 @@
-// Sir Miyaki — Logout endpoint (spec 0009).
+// Kgosi — Logout endpoint (spec 0009).
 // POST /api/auth/logout → clears the session cookie. Always { ok: true }
 // (idempotent: logging out with no session is fine).
 

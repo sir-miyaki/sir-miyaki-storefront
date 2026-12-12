@@ -17,7 +17,7 @@ Drives the Frontend specs ([`0012`](../../../specs/0012-design-system-and-shell.
 
 ## Porting rules
 1. **Fidelity**: layout, structure, and **copy are verbatim** from the prototype (e.g. the home headline's italic-crimson "armour"). No paraphrasing.
-2. **Tokens only**: style via the `miyaki` semantic tokens (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, …). **No hard-coded hex.** App root carries `data-theme="miyaki"`.
+2. **Tokens only**: style via the `base` semantic tokens (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, …). **No hard-coded hex.** App root carries `data-theme="base"`.
 3. **Mobile-first**: author base styles for ~360px, then layer breakpoints at **460px** and **720px** per the README per-surface behavior (e.g. grids 1→2→3-up; filter rail → bottom sheet; sticky checkout CTA on phones). **44×44px** min hit targets.
 4. **Type/icons**: Instrument Serif / Archivo / JetBrains Mono; Material Symbols Outlined. Fluid `clamp()` sizes.
 5. **Motion**: easing `cubic-bezier(0.4,0,0.2,1)`; gate reveals/hover-swaps on `prefers-reduced-motion`.

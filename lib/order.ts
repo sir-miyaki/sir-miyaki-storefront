@@ -1,4 +1,4 @@
-// Sir Miyaki — Checkout / Order assembly (spec 0008).
+// Kgosi — Checkout / Order assembly (spec 0008).
 // Turns a validated checkout payload into a confirmed Order with
 // server-recomputed totals, a final per-variant stock re-check, and drop-phase
 // enforcement (BACKEND.md §2, §3.2/3.3/3.4). The catalogue is the single source

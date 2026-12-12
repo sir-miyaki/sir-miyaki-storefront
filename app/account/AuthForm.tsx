@@ -1,4 +1,4 @@
-// Sir Miyaki — split-screen auth (login / register toggle), route /account.
+// Kgosi — split-screen auth (login / register toggle), route /account.
 // Verbatim port of AuthPage from designs/components/account.jsx: a brand pane
 // (image + "First access to every drop.") beside the form pane (Sign in / Create
 // tab strip, fields, "Forgot password?", submit, email-link, POPIA note).

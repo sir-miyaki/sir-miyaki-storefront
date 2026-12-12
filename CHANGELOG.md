@@ -5,6 +5,108 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-12: second release to kgosi.shop, kept closed
+
+This release puts the security patch on the live server and keeps kgosi.shop
+closed to visitors until sign-in (Better Auth) is built. The live door password
+described below is built but not switched on, because the closed setting comes
+first. Staging keeps its door password.
+
+### Live deploys again, with kgosi.shop kept closed (2026-12-12)
+
+- Deploys to the live server work again, but kgosi.shop stays closed to
+  visitors until sign-in is built. The app runs on the server with no public
+  route, so the address answers "not found". Set `PROD_OFFLINE` to `false`
+  to open it.
+- The live smoke test now checks that kgosi.shop is closed.
+- The password hash for the locked sites is now hidden in the deploy log too.
+
+### Humanizer writing guide (2026-12-12)
+
+- New `docs/writing/humanizer/SKILL.md`: an unchanged copy of the open-source
+  humanizer guide (blader/humanizer, version 4.0.0, MIT licence, by Siqi
+  Chen), which lists the signs of AI-sounding writing and how to rewrite them.
+  The licence and copyright notice sit beside it in
+  `docs/writing/humanizer/LICENSE`.
+- New `docs/writing/README.md`: all Kgosi marketing and product copy is checked
+  against the guide before it ships, and it says where the copy came from and
+  how to update it.
+- `CLAUDE.md` points to the rule under Conventions, so agents working in the
+  repo follow it too.
+- No site copy changed. The Kgosi marketing site will be written with the guide.
+
+### Security: Next.js 15.5.29 and sharp 0.35.6 (2026-12-12)
+
+- Next.js goes from 15.5.19 to 15.5.29, the newest 15.5 release. It carries
+  every 15.5 security fix published since 15.5.19: the August, September,
+  October and November 2026 Next.js security releases. That includes the
+  critical remote code execution flaws in image optimization (AVIF in
+  August, SVG on glibc Linux in October, CVE-2026-96889), the image
+  optimization request forgery and cache fixes (September), and the cache and
+  SVG-check fixes (November).
+- sharp, the image library Next.js uses to resize pictures, is now a direct
+  dependency at 0.35.6. Next.js 15.5.29 still accepts sharp 0.34, so without
+  this the lockfile kept the unsafe 0.34.5. The October advisory asks for
+  sharp 0.35.5 or later on Linux.
+- eslint-config-next moves to 15.5.29 to match.
+- The build-time font patch (`scripts/patch-next-font-ext.cjs`) still applies:
+  the line it replaces is unchanged in Next 15.5.29.
+- Only Next.js, its SWC and env packages, sharp and its platform packages
+  changed in the lockfile (plus two tiny helper bumps, fastq and semver).
+
+### Login fix for the password-locked sites (2026-12-12)
+
+- The workflow now trims spaces and line breaks from around the password
+  secret before hashing it, so a pasted password with a stray space still
+  matches what you type.
+- The user name also works with a capital first letter (for example `Kgosi`
+  as well as `kgosi`), because phones often capitalise it.
+
+### Kgosi only: old brand name removed (2026-12-12)
+
+- The store now shows only the Kgosi name. The old prototype brand is gone
+  from the code: the brand switch in `lib/brand.ts` serves Kgosi alone (the
+  red/black default brand, its studio email and web address are removed, and
+  `STORE_BRAND` no longer changes the brand), the header shows only the Kgosi
+  seal, and the site title, description, privacy (POPIA) wording, contact
+  email, stockists row and lookbook credit all say Kgosi on every server.
+- The base theme selector on `<html>` is now `data-theme="base"` (it was
+  named after the old brand). Colours still come from the Kgosi palette via
+  `data-brand="kgosi"`.
+- Code comments, README, CLAUDE.md, BACKEND.md, specs, design prototypes and
+  the `.claude` agent notes now say Kgosi. The `brandCopy()` helper is gone,
+  since there is no second name to swap.
+- `STORE_BRAND` defaults to `kgosi` in the workflow and compose file.
+- New test `__tests__/brand-name.test.ts` fails if the old name comes back in
+  `app/`, `components/`, `lib/`, `prisma/` or `public/`.
+- Left as they are on purpose, to change with the repository and organisation
+  rename: the GitHub organisation and repository names, the npm package name,
+  the production folder, compose project, Traefik router and database volume
+  on the VPS (`/docker/sir-miyaki`, `sir-miyaki_pgdata`), the default Postgres
+  user and database names, and the CI test database name. Renaming those now
+  would point the live store at a new, empty database.
+
+### Passwords on staging and the live store (2026-12-12)
+
+- staging.kgosi.shop and kgosi.shop (with www) now ask for a user name and
+  password before they show anything, while the store is still being built.
+  It is Traefik basic auth on each site's HTTPS router, added by a new
+  override file, `deploy/docker-compose.locked.yml`.
+- Each site has its own login: staging from the secret `STAGING_PASSWORD`
+  (user `STAGING_USER`, default `kgosi`), the live store from the secret
+  `PROD_SITE_PASSWORD` (user `PROD_USER`, default `kgosi-live`). The workflow
+  turns the password into a hash at deploy time; neither is stored in the
+  repository. Until a site's secret exists, it is locked with a throwaway
+  password.
+- The live store stays locked until the variable `PROD_LOCKED` is set to
+  `false`. While locked, it also asks search engines to stay out (new
+  `SITE_PRIVATE` setting: `robots.txt` disallows everything and pages carry
+  `noindex, nofollow`), as staging always does.
+- The deploy smoke test now checks that a locked site refuses visitors without
+  the password and opens with it.
+
 ## 2026-12-12: first release from develop to kgosi.shop
 
 Everything below went live on kgosi.shop together. The staging banner and

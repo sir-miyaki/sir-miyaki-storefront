@@ -1,5 +1,5 @@
 ---
-description: Scaffold a new Sir Miyaki spec from the template and register it in the index. Usage: /spec-new <title>
+description: Scaffold a new Kgosi spec from the template and register it in the index. Usage: /spec-new <title>
 ---
 
 # /spec-new — author a new spec

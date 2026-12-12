@@ -1,4 +1,4 @@
-// Sir Miyaki — shared SERVER-SIDE data reads (spec 0023 integration).
+// Kgosi — shared SERVER-SIDE data reads (spec 0023 integration).
 //
 // SERVER-ONLY. Imports prisma — never import this from a client component. The
 // isomorphic seam (lib/sm-api.ts) loads it via dynamic import() only inside its

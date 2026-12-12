@@ -1,4 +1,4 @@
-// Sir Miyaki — Register endpoint (spec 0009).
+// Kgosi — Register endpoint (spec 0009).
 // POST /api/auth/register  { name, email, password }
 //   → creates a Customer (bcrypt-hashed password, never plaintext), starts a
 //     session (httpOnly cookie), and returns the public Customer shape.

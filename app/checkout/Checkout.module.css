@@ -1,4 +1,4 @@
-/* Sir Miyaki — Checkout (spec 0017). Ported from CheckoutPage in
+/* Kgosi — Checkout (spec 0017). Ported from CheckoutPage in
    designs/components/checkout.jsx. Mobile-first: base ~360px is a single column
    (steps first, the order summary stacks below) with the "Place order" CTA stuck
    to the bottom of the viewport on phones. Layers up at 720px to the prototype's

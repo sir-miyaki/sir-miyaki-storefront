@@ -1,4 +1,4 @@
-// Sir Miyaki — Auth helpers (spec 0009).
+// Kgosi — Auth helpers (spec 0009).
 // Single source for password hashing + stateless session handling, reused by
 // the auth/account route handlers. Sessions are signed JWTs carried in an
 // httpOnly, secure (in prod), SameSite=Lax cookie — never readable from JS,
@@ -19,7 +19,7 @@ const BCRYPT_ROUNDS = 10;
 // MUST set AUTH_SECRET. The secret only signs the session token (it never
 // touches passwords, which are bcrypt-hashed).
 const secretKey = new TextEncoder().encode(
-  process.env.AUTH_SECRET ?? "sir-miyaki-dev-session-secret-change-me"
+  process.env.AUTH_SECRET ?? "kgosi-dev-session-secret-change-me"
 );
 
 // ─────────────────────────── Passwords ───────────────────────────

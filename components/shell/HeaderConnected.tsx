@@ -1,4 +1,4 @@
-// Sir Miyaki — cart-connected header (spec 0023 shell wiring).
+// Kgosi — cart-connected header (spec 0023 shell wiring).
 //
 // Bridges the global <CartProvider> to the presentational <Header>: it reads the
 // live item count for the bag badge and opens the global cart drawer when the bag

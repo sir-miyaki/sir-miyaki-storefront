@@ -1,4 +1,4 @@
-// Sir Miyaki — Legal/utility set: PolicyPage (Shipping/Returns/FAQ/Privacy/Terms), CookieBanner, NotFound.
+// Kgosi — Legal/utility set: PolicyPage (Shipping/Returns/FAQ/Privacy/Terms), CookieBanner, NotFound.
 
 const SM_POLICIES = {
   shipping: {
@@ -23,7 +23,7 @@ const SM_POLICIES = {
   privacy: {
     kicker: "Legal", title: "Privacy notice",
     sections: [
-      ["POPIA", "Sir Miyaki processes your personal information in line with the Protection of Personal Information Act (POPIA). We collect only what we need to fulfil your order and improve your experience."],
+      ["POPIA", "Kgosi processes your personal information in line with the Protection of Personal Information Act (POPIA). We collect only what we need to fulfil your order and improve your experience."],
       ["What we collect", "Name, contact details, delivery address, and order history. Payment details are handled by our gateway (PayFast) and never touch our servers."],
       ["Your rights", "You may request access to, correction of, or deletion of your data at any time by emailing the studio. Our Information Officer is registered with the Information Regulator."],
       ["Cookies", "We use essential cookies to run the store and, with your consent, analytics cookies to understand traffic. Manage these any time via cookie settings."],

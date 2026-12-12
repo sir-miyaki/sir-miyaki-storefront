@@ -1,4 +1,4 @@
-# Deploying Sir Miyaki to the Hostinger VPS
+# Deploying Kgosi to the Hostinger VPS
 
 The `CI / Deploy` workflow (`.github/workflows/deploy.yml`) tests every pull
 request, and on every push to `main` it builds two images, pushes them to GitHub
@@ -46,8 +46,8 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
    | Variable | Value |
    | --- | --- |
    | `DEPLOY_ENABLED` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. |
-   | `APP_DOMAIN` | e.g. `sirmiyaki.srv2011552.hstgr.cloud`, or your own domain once its DNS A record points at the VPS (`www.` is served too) |
-   | `STORE_BRAND` | optional: `miyaki` (default, red/black) or `kgosi` (Bone and Forest) |
+   | `APP_DOMAIN` | e.g. `kgosi.shop`, or any domain once its DNS A record points at the VPS (`www.` is served too) |
+   | `STORE_BRAND` | optional, defaults to `kgosi` (Bone and Forest), the only brand today |
    | `POSTGRES_USER` | optional, default `sirmiyaki` |
    | `POSTGRES_DB` | optional, default `sir_miyaki` |
 
@@ -77,6 +77,36 @@ never sets `APP_ENV=staging`, so it shows neither.
 
 DNS: an A record `staging` → the VPS IP, and a CNAME `www.staging` → `staging`
 (Traefik asks Let's Encrypt for both names).
+
+## Passwords on both sites
+
+Both sites ask for a login (Traefik basic auth on the HTTPS router, from
+`deploy/docker-compose.locked.yml`, which the workflow layers on when a site is
+locked), and while locked they ask search engines to stay out (`SITE_PRIVATE`).
+
+| | Production (kgosi.shop) | Staging |
+| --- | --- | --- |
+| Locked | while the variable `PROD_LOCKED` is not `false` | always |
+| Password secret | `PROD_SITE_PASSWORD` | `STAGING_PASSWORD` |
+| User name variable | `PROD_USER` (default `kgosi-live`) | `STAGING_USER` (default `kgosi`) |
+
+Set each password secret yourself (Settings → Secrets and variables → Actions),
+then re-run that site's deploy. Until a password secret exists, its site is
+locked with a throwaway password nobody knows. To open the live store to the
+public later, set `PROD_LOCKED` to `false` and re-run the `main` deploy.
+
+## Live store closed to visitors
+
+Until shopper and owner sign-in (Better Auth) is built, kgosi.shop is deployed
+but closed. While the variable `PROD_OFFLINE` is not `false`, the workflow
+layers on `deploy/docker-compose.offline.yml`, which sets `traefik.enable=false`
+on the app. The app, database and data keep running on the server, but Traefik
+has no route to them, so kgosi.shop and www.kgosi.shop answer 404. The deploy's
+smoke test checks that it answers 404 rather than the store.
+
+To open it later: set the repository variable `PROD_OFFLINE` to `false` and
+re-run the `main` deploy. It then comes up behind the door password unless
+`PROD_LOCKED` is also `false`.
 
 To fill the staging database the first time, run the workflow by hand on the
 `develop` branch with **seed** ticked.

@@ -1,4 +1,4 @@
-// Sir Miyaki — quantity stepper. Ported from designs/components/commerce.jsx.
+// Kgosi — quantity stepper. Ported from designs/components/commerce.jsx.
 "use client";
 
 import { SMIcon } from "./SMIcon";

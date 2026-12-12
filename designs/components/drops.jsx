@@ -1,4 +1,4 @@
-// Sir Miyaki — Drops index. Chaptered release calendar. Theme-agnostic.
+// Kgosi — Drops index. Chaptered release calendar. Theme-agnostic.
 
 const SM_DROPS = [
   {

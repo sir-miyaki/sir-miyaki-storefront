@@ -1,4 +1,4 @@
-// Sir Miyaki — inventory helpers (spec 0011).
+// Kgosi — inventory helpers (spec 0011).
 // Stock is tracked per size/Variant (BACKEND.md §3.4). A product with every
 // size at 0 is soldOut. Before confirming an order, re-validate each line's
 // requested qty against current Variant.stock and reject/adjust if a size sold

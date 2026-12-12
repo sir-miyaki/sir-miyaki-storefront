@@ -1,4 +1,4 @@
-// Sir Miyaki — wishlist state (spec 0020).
+// Kgosi — wishlist state (spec 0020).
 //
 // CLIENT-SIDE ONLY. There is no backend wishlist endpoint yet (SM_CONFIG.api has
 // no wishlist path), so saved pieces are a list of product ids persisted to

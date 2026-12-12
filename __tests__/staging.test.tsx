@@ -7,7 +7,7 @@ import { render, cleanup } from "@testing-library/react";
 import fs from "node:fs";
 import path from "node:path";
 
-import { getAppEnv, isStaging, searchRobots } from "@/lib/env";
+import { getAppEnv, isStaging, isPrivateSite, searchRobots } from "@/lib/env";
 import { StagingBanner, STAGING_BANNER_TEXT } from "@/components/shell/StagingBanner";
 import robots from "@/app/robots";
 
@@ -60,6 +60,14 @@ describe("search engines", () => {
     expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
     expect(searchRobots()).toEqual({ index: false, follow: false });
   });
+
+  it("keeps crawlers out of production while it is locked", () => {
+    vi.stubEnv("SITE_PRIVATE", "true");
+    expect(isStaging()).toBe(false);
+    expect(isPrivateSite()).toBe(true);
+    expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
+    expect(searchRobots()).toEqual({ index: false, follow: false });
+  });
 });
 
 describe("deploy wiring", () => {
@@ -76,5 +84,32 @@ describe("deploy wiring", () => {
     expect(workflow).toContain("dir=/docker/kgosi-staging; stack=kgosi-staging");
     expect(workflow).toContain("dir=/docker/sir-miyaki; stack=sir-miyaki");
     expect(workflow).toContain('STG_PG: ${{ secrets.STAGING_POSTGRES_PASSWORD }}');
+  });
+
+  it("locks staging always and production unless PROD_LOCKED is false", () => {
+    const locked = fs.readFileSync(path.join(root, "deploy/docker-compose.locked.yml"), "utf8");
+    expect(locked).toContain("basicauth.users=${SITE_BASIC_AUTH:?set SITE_BASIC_AUTH}");
+    expect(compose).not.toContain("basicauth");
+    expect(compose).toContain("SITE_PRIVATE: ${SITE_PRIVATE:-false}");
+    expect(workflow).toContain('lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD');
+    expect(workflow).toContain('lock "${PROD_USER:-kgosi-live}" "$PROD_PASS" PROD_SITE_PASSWORD');
+    expect(workflow).toContain('if [ "${PROD_LOCKED:-true}" = "false" ]; then');
+    expect(workflow).toContain("files=docker-compose.yml:docker-compose.locked.yml; private=true");
+    expect(workflow).toContain("scp deploy/docker-compose.yml deploy/docker-compose.locked.yml");
+    // No password or hash is kept in the repository.
+    expect(locked).not.toMatch(/\$apr1\$/);
+    expect(workflow).not.toMatch(/\$apr1\$/);
+  });
+
+  it("keeps production closed to visitors unless PROD_OFFLINE is false", () => {
+    const offline = fs.readFileSync(path.join(root, "deploy/docker-compose.offline.yml"), "utf8");
+    expect(offline).toContain("traefik.enable=false");
+    expect(workflow).toContain('if [ "${PROD_OFFLINE:-true}" != "false" ]; then');
+    expect(workflow).toContain("files=docker-compose.yml:docker-compose.offline.yml");
+    expect(workflow).toContain("deploy/docker-compose.offline.yml deploy/.env");
+    expect(workflow).toContain('if [ "${OFFLINE}" = "true" ]; then');
+    // Only production can be kept offline; staging always deploys behind its password.
+    const develop = workflow.slice(workflow.indexOf("            develop)"));
+    expect(develop.slice(0, develop.indexOf(";;"))).not.toContain("offline=true");
   });
 });

@@ -1,4 +1,4 @@
-// Sir Miyaki — free-shipping progress bar toward R1500. Copy ported VERBATIM
+// Kgosi — free-shipping progress bar toward R1500. Copy ported VERBATIM
 // from the CartDrawer in designs/components/pdp.jsx. Progress is display-only,
 // derived from the SERVER-authoritative subtotal; the actual shipping figure on
 // the order summary still comes from the cart API response.

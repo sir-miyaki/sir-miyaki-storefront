@@ -1,4 +1,4 @@
-// Sir Miyaki — Product detail (PDP) client surface.
+// Kgosi — Product detail (PDP) client surface.
 // Ported from designs/components/pdp.jsx (ProductGallery, AccordionRow,
 // ProductDetail). Binds to SM_API.getProduct(id) for the piece and
 // SM_API.getProducts for the related rail (real endpoints, spec 0023).

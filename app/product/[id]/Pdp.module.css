@@ -1,4 +1,4 @@
-/* Sir Miyaki — PDP responsive layout.
+/* Kgosi — PDP responsive layout.
    Inline styles (ported from designs/components/pdp.jsx) handle the token-driven
    look; this module carries only what inline styles can't: the mobile-first
    breakpoints (base ~360px → 460 → 720) for the gallery/info stack. */

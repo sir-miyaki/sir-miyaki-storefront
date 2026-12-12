@@ -1,4 +1,4 @@
-// Sir Miyaki — Cart line endpoint (spec 0007).
+// Kgosi — Cart line endpoint (spec 0007).
 //   PATCH  /api/cart/:lineId  { qty } → set qty (0 removes); re-checks stock
 //   DELETE /api/cart/:lineId          → remove the line
 // :lineId is the de-dupe key `productId-size`. Every response recomputes the

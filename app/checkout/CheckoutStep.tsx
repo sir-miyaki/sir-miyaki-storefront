@@ -1,4 +1,4 @@
-// Sir Miyaki — Checkout step + field atoms (spec 0017).
+// Kgosi — Checkout step + field atoms (spec 0017).
 // Ported verbatim from CheckoutStep + CheckoutField in
 // designs/components/checkout.jsx. Semantic tokens only; the active error border
 // uses --primary (the prototype's voltage), and inline error text is mono.
