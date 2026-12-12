@@ -54,6 +54,33 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
 5. **Environment** `production` (Settings → Environments) is created by the first
    run; add yourself as a required reviewer there if you want to approve each deploy.
 
+## Staging (develop → staging.kgosi.shop)
+
+Every push to `develop` deploys a separate staging copy of the store, so changes
+can be checked before they go from `develop` to `main`.
+
+| | Production | Staging |
+| --- | --- | --- |
+| Branch | `main` | `develop` |
+| Address | `APP_DOMAIN` (kgosi.shop) | `STAGING_DOMAIN` (staging.kgosi.shop) |
+| Folder on the VPS | `/docker/sir-miyaki` | `/docker/kgosi-staging` |
+| Compose project | `sir-miyaki` | `kgosi-staging` |
+| Database volume | `sir-miyaki_pgdata` | `kgosi-staging_pgdata` |
+| Secrets | `POSTGRES_PASSWORD`, `AUTH_SECRET` | `STAGING_POSTGRES_PASSWORD`, `STAGING_AUTH_SECRET` |
+| Brand | `STORE_BRAND` | `STAGING_STORE_BRAND` (default `kgosi`) |
+| `APP_ENV` | `production` | `staging` |
+
+On staging, `APP_ENV=staging` shows a yellow "Test site, not live" banner on
+every page, and the site asks search engines not to index it (`robots.txt`
+disallows everything and every page carries `noindex, nofollow`). Production
+never sets `APP_ENV=staging`, so it shows neither.
+
+DNS: an A record `staging` → the VPS IP, and a CNAME `www.staging` → `staging`
+(Traefik asks Let's Encrypt for both names).
+
+To fill the staging database the first time, run the workflow by hand on the
+`develop` branch with **seed** ticked.
+
 ## First deploy
 
 Run the workflow by hand (Actions → CI / Deploy → Run workflow) with **seed**

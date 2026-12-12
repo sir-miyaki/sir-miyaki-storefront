@@ -5,6 +5,28 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Staging site (2026-12-12)
+
+- Every push to `develop` now deploys a separate staging copy of the store to
+  staging.kgosi.shop, on the same VPS. It has its own folder
+  (`/docker/kgosi-staging`), compose project, Postgres database and volume,
+  secrets and HTTPS route, so it never touches the live store or its data.
+  Pushes to `main` still deploy kgosi.shop as before.
+- Staging shows a yellow banner on every page: "Test site, not live. Orders are
+  not real and nothing is charged." It appears only when `APP_ENV=staging`,
+  which only the staging stack sets (`components/shell/StagingBanner.tsx`,
+  `lib/env.ts`).
+- Staging asks search engines to stay out: a new `robots.txt` (`app/robots.ts`)
+  disallows everything on staging and allows crawlers on production, and every
+  staging page carries `noindex, nofollow`.
+- Images built from `develop` get the moving tag `staging`; only `main` moves
+  `latest`.
+- The compose file takes `STACK_NAME` (default `sir-miyaki`, so production keeps
+  its project, volume and Traefik router names) and `APP_ENV`.
+- New repository settings: `STAGING_DOMAIN`, `STAGING_STORE_BRAND`,
+  `STAGING_POSTGRES_PASSWORD`, `STAGING_AUTH_SECRET`.
+- New tests: `__tests__/staging.test.tsx`.
+
 ### Demo content pass (2026-12-12)
 
 Wording

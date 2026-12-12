@@ -2,8 +2,13 @@
 #
 #   pull request → test + build the images (nothing is pushed or deployed),
 #                  for pull requests into main or develop
-#   push to main → test, push images to GHCR, deploy to the Hostinger VPS
-#   manual run   → same as main, with an optional one-time catalogue seed
+#   push to main    → test, push images to GHCR, deploy production (APP_DOMAIN)
+#   push to develop → test, push images to GHCR, deploy staging (STAGING_DOMAIN)
+#   manual run      → same as a push to that branch, with an optional catalogue seed
+#
+# Production and staging are separate stacks on the same VPS: their own folder,
+# compose project, Postgres database and volume, secrets and Traefik route.
+# A develop push never touches the production stack or its data.
 #
 # Deploy needs these repository secrets (Settings → Secrets and variables → Actions):
 #   VPS_HOST            server host name or IP
@@ -12,10 +17,13 @@
 #   VPS_KNOWN_HOSTS     output of `ssh-keyscan <VPS_HOST>`, so the host key is pinned
 #   POSTGRES_PASSWORD   production database password
 #   AUTH_SECRET         long random string used to sign session cookies
+#   STAGING_POSTGRES_PASSWORD, STAGING_AUTH_SECRET   the same, for staging only
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
 #   STORE_BRAND         optional: miyaki (default) or kgosi
+#   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
+#   STAGING_STORE_BRAND optional, defaults to kgosi
 #   POSTGRES_USER       optional, defaults to sirmiyaki
 #   POSTGRES_DB         optional, defaults to sir_miyaki
 
@@ -25,7 +33,7 @@ on:
   pull_request:
     branches: [main, develop]
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
     inputs:
       seed:
@@ -108,10 +116,12 @@ jobs:
         id: names
         run: |
           repo="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          # Moving tag: `latest` for main, `staging` for develop and anything else.
+          if [ "${GITHUB_REF_NAME}" = main ]; then ch=latest; else ch=staging; fi
           echo "app=${repo}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
           echo "migrate=${repo}-migrate:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
-          echo "app_latest=${repo}:latest" >> "$GITHUB_OUTPUT"
-          echo "migrate_latest=${repo}-migrate:latest" >> "$GITHUB_OUTPUT"
+          echo "app_latest=${repo}:${ch}" >> "$GITHUB_OUTPUT"
+          echo "migrate_latest=${repo}-migrate:${ch}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -150,35 +160,66 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: build
-    # Off until the server is set up: set the repository variable
-    # DEPLOY_ENABLED=true once the secrets below exist.
-    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    # main deploys production, develop deploys staging. Off until the server is
+    # set up: set the repository variable DEPLOY_ENABLED=true once the secrets exist.
+    if: >-
+      github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' &&
+      (github.ref_name == 'main' || github.ref_name == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment:
-      name: production
-      url: https://${{ vars.APP_DOMAIN }}
+      name: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+      url: https://${{ github.ref_name == 'main' && vars.APP_DOMAIN || vars.STAGING_DOMAIN }}
     permissions:
       contents: read
       packages: read
     concurrency:
-      group: deploy-production
+      group: deploy-${{ github.ref_name == 'main' && 'production' || 'staging' }}
       cancel-in-progress: false
     env:
-      REMOTE_DIR: /docker/sir-miyaki
       APP_IMAGE: ${{ needs.build.outputs.app_image }}
       MIGRATE_IMAGE: ${{ needs.build.outputs.migrate_image }}
-      DOMAIN: ${{ vars.APP_DOMAIN }}
-      STORE_BRAND: ${{ vars.STORE_BRAND || 'miyaki' }}
       POSTGRES_USER: ${{ vars.POSTGRES_USER || 'sirmiyaki' }}
       POSTGRES_DB: ${{ vars.POSTGRES_DB || 'sir_miyaki' }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
       VPS_HOST: ${{ secrets.VPS_HOST }}
       VPS_USER: ${{ secrets.VPS_USER }}
       RUN_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
     steps:
       - uses: actions/checkout@v4
+
+      # Picks every per-target value in one place, from the branch, so a
+      # production deploy can never pick up a staging setting or the reverse.
+      - name: Pick target (main → production, develop → staging)
+        env:
+          PROD_DOMAIN: ${{ vars.APP_DOMAIN }}
+          PROD_BRAND: ${{ vars.STORE_BRAND }}
+          PROD_PG: ${{ secrets.POSTGRES_PASSWORD }}
+          PROD_AUTH: ${{ secrets.AUTH_SECRET }}
+          STG_DOMAIN: ${{ vars.STAGING_DOMAIN }}
+          STG_BRAND: ${{ vars.STAGING_STORE_BRAND }}
+          STG_PG: ${{ secrets.STAGING_POSTGRES_PASSWORD }}
+          STG_AUTH: ${{ secrets.STAGING_AUTH_SECRET }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main)
+              target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
+              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH" ;;
+            develop)
+              target=staging; dir=/docker/kgosi-staging; stack=kgosi-staging
+              domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH" ;;
+            *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
+          esac
+          {
+            echo "TARGET=${target}"
+            echo "REMOTE_DIR=${dir}"
+            echo "STACK_NAME=${stack}"
+            echo "APP_ENV=${target}"
+            echo "DOMAIN=${domain}"
+            echo "STORE_BRAND=${brand}"
+            echo "POSTGRES_PASSWORD=${pg}"
+            echo "AUTH_SECRET=${auth}"
+          } >> "$GITHUB_ENV"
+          echo "Deploying ${target} to ${domain:-<no domain set>}"
 
       - name: Check deploy settings
         run: |
@@ -212,6 +253,8 @@ jobs:
           {
             echo "APP_IMAGE=${APP_IMAGE}"
             echo "MIGRATE_IMAGE=${MIGRATE_IMAGE}"
+            echo "STACK_NAME=${STACK_NAME}"
+            echo "APP_ENV=${APP_ENV}"
             echo "DOMAIN=${DOMAIN}"
             echo "STORE_BRAND=${STORE_BRAND}"
             echo "POSTGRES_USER=${POSTGRES_USER}"
