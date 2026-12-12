@@ -25,7 +25,7 @@ type Errors = Record<string, string>;
 
 function PageHead({ kicker, title }: { kicker: string; title: string }) {
   return (
-    <section style={{ padding: "48px 28px 0" }}>
+    <section style={{ padding: "48px var(--gutter) 0" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
         <Kicker style={{ display: "block", marginBottom: 14 }}>{kicker}</Kicker>
         <h1
@@ -67,7 +67,7 @@ export function CheckoutPageView() {
       <main>
         <section
           style={{
-            padding: "40px 28px 80px",
+            padding: "40px var(--gutter) 80px",
             maxWidth: 1100,
             margin: "0 auto",
           }}
@@ -82,7 +82,7 @@ export function CheckoutPageView() {
     return (
       <main>
         <PageHead kicker="Checkout" title="Nothing to check out" />
-        <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+        <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 1100, margin: "0 auto" }}>
           <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={goShop}>
             Back to the collection
           </SMButton>
@@ -150,7 +150,7 @@ export function CheckoutPageView() {
     <main>
       <section
         style={{
-          padding: "40px 28px 12px",
+          padding: "40px var(--gutter) 12px",
           maxWidth: 1100,
           margin: "0 auto",
           display: "flex",

@@ -29,7 +29,7 @@ export default function StockistsPage() {
         title="Stockists"
         sub="Stocked in five locations across South Africa, plus the full range online."
       />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 760, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 760, margin: "0 auto" }}>
         {STOCKISTS.map((s) => (
           <div
             key={s.name}

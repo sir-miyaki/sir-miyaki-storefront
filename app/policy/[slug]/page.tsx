@@ -43,7 +43,7 @@ export default async function PolicyPage({
   return (
     <main>
       <PageHead kicker={policy.kicker} title={policy.title} />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 720, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 720, margin: "0 auto" }}>
         {policy.sections.map(([h, b], i) => (
           <div
             key={i}

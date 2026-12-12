@@ -241,7 +241,7 @@ export function Pdp({ id }: { id: string }) {
             <h1
               style={{
                 fontFamily: "var(--font-display)",
-                fontSize: 48,
+                fontSize: "clamp(36px, 6.7vw, 48px)",
                 color: "var(--fg-heading)",
                 margin: "0 0 14px",
                 lineHeight: 1,

@@ -61,7 +61,7 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
       <div
         style={{
           position: "relative",
-          padding: "0 28px 56px",
+          padding: "0 var(--gutter) 56px",
           width: "100%",
           display: "flex",
           justifyContent: "space-between",

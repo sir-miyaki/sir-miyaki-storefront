@@ -48,7 +48,7 @@ export function OrderConfirmationView({ id }: { id: string }) {
   if (loading) {
     return (
       <main>
-        <section style={{ padding: "80px 28px", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
+        <section style={{ padding: "80px var(--gutter)", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
           <Kicker style={{ display: "block" }}>Loading your order…</Kicker>
         </section>
       </main>
@@ -58,7 +58,7 @@ export function OrderConfirmationView({ id }: { id: string }) {
   if (error || !order) {
     return (
       <main>
-        <section style={{ padding: "80px 28px", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
+        <section style={{ padding: "80px var(--gutter)", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
           <Kicker style={{ display: "block", marginBottom: 14 }} color="var(--primary)">
             Order not found
           </Kicker>
@@ -101,7 +101,7 @@ export function OrderConfirmationView({ id }: { id: string }) {
 
   return (
     <main>
-      <section style={{ padding: "80px 28px", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
+      <section style={{ padding: "80px var(--gutter)", textAlign: "center", maxWidth: 560, margin: "0 auto" }}>
         <span
           style={{
             display: "inline-flex",
@@ -122,7 +122,7 @@ export function OrderConfirmationView({ id }: { id: string }) {
         <h1
           style={{
             fontFamily: "var(--font-display)",
-            fontSize: 48,
+            fontSize: "clamp(36px, 6.7vw, 48px)",
             color: "var(--fg-heading)",
             margin: "0 0 16px",
             lineHeight: 1,

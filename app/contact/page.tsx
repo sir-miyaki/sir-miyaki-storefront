@@ -30,7 +30,7 @@ export default function ContactPage() {
         title="Say hello"
         sub="Questions on sizing, orders or wholesale — we read every message and reply within one working day."
       />
-      <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
+      <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 1100, margin: "0 auto" }}>
         <div className="sm-contact-grid">
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
             {DETAILS.map(([ic, k, v]) => (

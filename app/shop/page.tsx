@@ -87,7 +87,7 @@ export default function CollectionPage() {
 
   const activeCount = cats.size + avail.size + (maxPrice < 3000 ? 1 : 0);
 
-  const rail = (
+  const railFor = (trailing?: React.ReactNode) => (
     <FilterRail
       cats={cats}
       avail={avail}
@@ -98,6 +98,7 @@ export default function CollectionPage() {
       onToggleAvail={toggle(setAvail)}
       onMaxPrice={setMaxPrice}
       onClear={clearAll}
+      trailing={trailing}
     />
   );
 
@@ -113,7 +114,7 @@ export default function CollectionPage() {
 
       <div className={styles.layout}>
         {/* Inline (desktop) sticky rail */}
-        <aside className={styles.railInline}>{rail}</aside>
+        <aside className={styles.railInline}>{railFor()}</aside>
 
         {/* Grid column */}
         <div>
@@ -190,8 +191,9 @@ export default function CollectionPage() {
             onClick={() => setDrawerOpen(false)}
           />
           <div className={styles.drawer} role="dialog" aria-label="Filters">
-            <div className={styles.drawerHead}>
-              <Kicker>Filter</Kicker>
+            {/* One heading row: the rail's own "Filter" title carries the close
+                button, so the drawer no longer shows "Filter" twice. */}
+            {railFor(
               <button
                 type="button"
                 className={styles.drawerClose}
@@ -201,9 +203,8 @@ export default function CollectionPage() {
                 <span className="material-symbols-outlined" aria-hidden="true">
                   close
                 </span>
-              </button>
-            </div>
-            {rail}
+              </button>,
+            )}
             <div className={styles.drawerDone}>
               <SMButton variant="solid" full onClick={() => setDrawerOpen(false)}>
                 Show {list.length} result{list.length === 1 ? "" : "s"}

@@ -375,6 +375,21 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 }
 .sm-app__main { flex: 1 1 auto; }
 
+/* ── Phone layout (mobile-friendly pass) ──────────────────────────────────
+   --gutter is the page's side padding: 28px from 460px up (unchanged desktop
+   look), 20px on small phones so content gets more room. */
+:root { --gutter: 28px; }
+@media (max-width: 459px) {
+    :root { --gutter: 20px; }
+}
+@media (max-width: 719px) {
+    /* iOS Safari zooms the page when a focused field is under 16px. */
+    input, select, textarea { font-size: 16px !important; }
+    /* Nothing may push the page sideways on a phone. clip keeps sticky bars. */
+    html, body { overflow-x: clip; }
+    img, video { max-width: 100%; }
+}
+
 /* Visually-hidden scrollbar for the mobile nav strip */
 .sm-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .sm-noscrollbar::-webkit-scrollbar { display: none; }

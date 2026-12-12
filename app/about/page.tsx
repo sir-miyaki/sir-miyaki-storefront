@@ -58,7 +58,7 @@ export default function AboutPage() {
             background: "linear-gradient(to top, var(--bg-page) 4%, transparent 60%)",
           }}
         />
-        <div style={{ position: "relative", padding: "0 28px 44px" }}>
+        <div style={{ position: "relative", padding: "0 var(--gutter) 44px" }}>
           <Kicker style={{ display: "block", marginBottom: 14 }}>
             Est. 2026 · Johannesburg
           </Kicker>
@@ -78,7 +78,7 @@ export default function AboutPage() {
         </div>
       </section>
 
-      <section style={{ padding: "64px 28px", maxWidth: 720, margin: "0 auto" }}>
+      <section style={{ padding: "64px var(--gutter)", maxWidth: 720, margin: "0 auto" }}>
         <p
           style={{
             fontFamily: "var(--font-display)",
@@ -110,7 +110,7 @@ export default function AboutPage() {
       {/* Pillars */}
       <section
         className="sm-about-pillars-wrap"
-        style={{ padding: "0 28px 64px", maxWidth: 1100, margin: "0 auto" }}
+        style={{ padding: "0 var(--gutter) 64px", maxWidth: 1100, margin: "0 auto" }}
       >
         <div className="sm-about-pillars">
           {PILLARS.map(([ic, t, b]) => (

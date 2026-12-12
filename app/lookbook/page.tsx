@@ -89,7 +89,7 @@ export default function LookbookPage() {
       {/* Credits + CTA */}
       <section
         style={{
-          padding: "40px 28px 80px",
+          padding: "40px var(--gutter) 80px",
           borderTop: "1px solid var(--border-default)",
           textAlign: "center",
         }}
