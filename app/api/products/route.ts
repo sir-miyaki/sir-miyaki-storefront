@@ -6,7 +6,7 @@
 // + data.jsx):
 //   - category narrows by the canonical bucket (categoryOf): drop002|core|access;
 //     "all"/absent returns everything.
-//   - sort: featured (seed order) | low | high | name.
+//   - sort: featured (seed order) | newest | low | high | name.
 //   - maxPrice: ceiling on integer ZAR price.
 //   - inStock=true excludes soldOut products.
 // Derived `soldOut` (all sizes at 0) is recomputed from variants and `compareAt`
@@ -18,6 +18,7 @@ import prisma from "@/lib/db";
 import { ok, fail } from "@/lib/http";
 import { ProductQuerySchema } from "@/lib/schemas";
 import { isProductSoldOut } from "@/lib/stock";
+import { sortSizes } from "@/lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,12 @@ export async function GET(req: NextRequest) {
 
   let products = rows.map((p) => {
     const { variants, ...rest } = p;
-    return { ...rest, soldOut: isProductSoldOut(variants) };
+    return {
+      ...rest,
+      // Sizes still in stock, so the shop can filter by size without variants[].
+      sizes: sortSizes(variants.filter((v) => v.stock > 0).map((v) => v.size)),
+      soldOut: isProductSoldOut(variants),
+    };
   });
 
   // inStock=true excludes sold-out products (mirrors collection.jsx `avail`).
@@ -72,6 +78,8 @@ export async function GET(req: NextRequest) {
     products.sort((a, b) => b.price - a.price);
   } else if (sort === "name") {
     products.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (sort === "newest") {
+    products.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   return ok(products);

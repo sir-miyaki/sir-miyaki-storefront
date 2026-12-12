@@ -155,12 +155,12 @@ export const SM_JOURNAL_CATEGORIES: SMTaxonomyOption[] = [
 
 /* Product catalogue (mock) — designs/index.html / storefront.jsx */
 export const SM_PRODUCTS: SMProduct[] = [
-  { id: "p1", name: "Shadow Cell Hoodie", collection: "Drop 002 · Shadow Cell", price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=700&q=80", tag: "New", lowStock: 4 },
-  { id: "p2", name: "Ronin Cargo Pant", collection: "Core", price: 1490, image: "https://images.unsplash.com/photo-1766575696324-5b65330f23c2?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1511794322962-129ddbd0af38?w=700&q=80" },
-  { id: "p3", name: "Meridian Tee — Bone", collection: "Core", price: 690, compareAt: 890, image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", tag: "Sale", tagTone: "voltage" },
-  { id: "p4", name: "Cell Division Jacket", collection: "Drop 002 · Shadow Cell", price: 2950, image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", soldOut: true },
-  { id: "p5", name: "Static Crew Knit", collection: "Core", price: 1290, image: "https://images.unsplash.com/photo-1773747310662-e7cc9e681226?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1574201635302-388dd92a4c3f?w=700&q=80" },
-  { id: "p6", name: "Grid Beanie", collection: "Accessories", price: 390, image: "https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1611587475726-51e2958c96fc?w=700&q=80", lowStock: 2 },
+  { id: "p1", name: "Shadow Cell Hoodie", type: "hoodies", createdAt: "2026-06-02", collection: "Drop 002 · Shadow Cell", price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=700&q=80", tag: "New", lowStock: 4 },
+  { id: "p2", name: "Ronin Cargo Pant", type: "pants", createdAt: "2026-03-20", collection: "Core", price: 1490, image: "https://images.unsplash.com/photo-1766575696324-5b65330f23c2?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1511794322962-129ddbd0af38?w=700&q=80" },
+  { id: "p3", name: "Meridian Tee — Bone", type: "tees", createdAt: "2026-03-14", collection: "Core", price: 690, compareAt: 890, image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", tag: "Sale", tagTone: "voltage" },
+  { id: "p4", name: "Cell Division Jacket", type: "jackets", createdAt: "2026-05-30", collection: "Drop 002 · Shadow Cell", price: 2950, image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", soldOut: true },
+  { id: "p5", name: "Static Crew Knit", type: "hoodies", createdAt: "2026-04-10", collection: "Core", price: 1290, image: "https://images.unsplash.com/photo-1773747310662-e7cc9e681226?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1574201635302-388dd92a4c3f?w=700&q=80" },
+  { id: "p6", name: "Grid Beanie", type: "hats", createdAt: "2026-04-02", collection: "Accessories", price: 390, image: "https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1611587475726-51e2958c96fc?w=700&q=80", lowStock: 2 },
 ];
 
 /* Size/stock grid (mock) — designs/index.html / storefront.jsx */
@@ -171,15 +171,18 @@ export const SM_SIZES: SMSize[] = [
 
 /* Full catalogue (mock) — designs/index.html / collection.jsx.
    Derives `cat` for SM_PRODUCTS the same way the prototype does, then appends
-   the collection-only pieces p7–p9. */
+   the collection-only pieces p7–p9, then the footwear and bag demo pieces
+   (p9a, p9b) that fill the Footwear and Bags categories. */
 export const SM_CATALOGUE: SMProduct[] = [
   ...SM_PRODUCTS.map((p) => ({
     ...p,
     cat: p.collection.includes("Drop") ? "drop002" : p.collection.includes("Access") ? "access" : "core",
   })),
-  { id: "p7", name: "Ronin Shell Jacket", collection: "Core", cat: "core", price: 2290, image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80" },
-  { id: "p8", name: "Cell Cap — Bone", collection: "Accessories", cat: "access", price: 450, image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", tag: "New" },
-  { id: "p9", name: "Shadow Cell Short", collection: "Drop 002 · Shadow Cell", cat: "drop002", price: 990, image: "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", lowStock: 3 },
+  { id: "p7", name: "Ronin Shell Jacket", type: "jackets", createdAt: "2026-04-24", collection: "Core", cat: "core", price: 2290, image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80" },
+  { id: "p8", name: "Cell Cap — Bone", type: "hats", createdAt: "2026-06-05", collection: "Accessories", cat: "access", price: 450, image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", tag: "New" },
+  { id: "p9", name: "Shadow Cell Short", type: "shorts", createdAt: "2026-05-28", collection: "Drop 002 · Shadow Cell", cat: "drop002", price: 990, image: "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", lowStock: 3 },
+  { id: "p9a", name: "Court Low Sneaker", type: "sneakers", createdAt: "2026-12-10", collection: "Core", cat: "core", price: 1690, image: "https://images.unsplash.com/photo-1780824946973-ab4e10ec90f6?w=700&q=80", tag: "New", tagTone: "voltage" },
+  { id: "p9b", name: "Canvas Carry Tote", type: "bags", createdAt: "2026-12-11", collection: "Accessories", cat: "access", price: 790, image: "https://images.unsplash.com/photo-1572196223922-d8b7e0ab0b4d?w=700&q=80", tag: "New", tagTone: "voltage" },
 ];
 
 /* Journal articles (mock) — designs/index.html / journal.jsx */

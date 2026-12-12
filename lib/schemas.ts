@@ -17,7 +17,7 @@ const email = z.string().trim().min(1, "Email is required").email("Enter a valid
 // GET /api/products?category=&sort=&maxPrice=&inStock=  (all optional)
 
 export const ProductCategorySchema = z.enum(["drop002", "core", "access", "all"]);
-export const ProductSortSchema = z.enum(["featured", "low", "high", "name"]);
+export const ProductSortSchema = z.enum(["featured", "newest", "low", "high", "name"]);
 
 export const ProductQuerySchema = z.object({
   category: ProductCategorySchema.optional(),

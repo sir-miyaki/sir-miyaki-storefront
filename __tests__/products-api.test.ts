@@ -8,7 +8,7 @@
  * Drives the route handlers directly (imports the GET exports and invokes them
  * with a NextRequest / params promise), asserting status + JSON body shape
  * against BACKEND.md §1/§2 and the §3 business rules. Runs against the seeded
- * TEST DB (sir_miyaki_test: 9 products p1–p9, 45 variants, p4 all-zero soldOut,
+ * TEST DB (sir_miyaki_test: 11 products p1–p9 + p9a/p9b, 51 variants, p4 all-zero soldOut,
  * p3 on sale price 690 < compareAt 890). Test files only — never edits impl.
  *
  * Source-of-truth cross-checks (read-only):
@@ -42,17 +42,18 @@ async function callDetail(id: string) {
 }
 
 // Canonical seed expectations (transcribed from prisma/seed.ts → the contract).
-const ALL_IDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"];
+const ALL_IDS = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p9a", "p9b"];
 const CAT: Record<string, string> = {
   p1: "drop002", p2: "core", p3: "core", p4: "drop002", p5: "core",
-  p6: "access", p7: "core", p8: "access", p9: "drop002",
+  p6: "access", p7: "core", p8: "access", p9: "drop002", p9a: "core", p9b: "access",
 };
 const PRICE: Record<string, number> = {
   p1: 1850, p2: 1490, p3: 690, p4: 2950, p5: 1290, p6: 390, p7: 2290, p8: 450, p9: 990,
+  p9a: 1690, p9b: 790,
 };
 const DROP002_IDS = ["p1", "p4", "p9"];
-const CORE_IDS = ["p2", "p3", "p5", "p7"];
-const ACCESS_IDS = ["p6", "p8"];
+const CORE_IDS = ["p2", "p3", "p5", "p7", "p9a"];
+const ACCESS_IDS = ["p6", "p8", "p9b"];
 
 const DB_URL = process.env.DATABASE_URL || "";
 
@@ -70,15 +71,15 @@ afterAll(async () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AC1 — list returns all 9 seeded products with the correct shape (no variants);
+// AC1 — list returns all 11 seeded products with the correct shape (no variants);
 //        category filter narrows correctly, counts consistent with categoryOf.
 // ─────────────────────────────────────────────────────────────────────────────
-describe("AC1 — list returns 9 products; category filter narrows correctly", () => {
-  it("GET /api/products → 200 with exactly 9 products", async () => {
+describe("AC1 — list returns 11 products; category filter narrows correctly", () => {
+  it("GET /api/products → 200 with exactly 11 products", async () => {
     const { status, body } = await callList();
     expect(status).toBe(200);
     expect(Array.isArray(body)).toBe(true);
-    expect(body).toHaveLength(9);
+    expect(body).toHaveLength(11);
     expect(body.map((p: { id: string }) => p.id).sort()).toEqual([...ALL_IDS]);
   });
 
@@ -108,29 +109,29 @@ describe("AC1 — list returns 9 products; category filter narrows correctly", (
     expect(body.map((p: { id: string }) => p.id).sort()).toEqual([...DROP002_IDS]);
   });
 
-  it("?category=core returns only the 4 core products (p2,p3,p5,p7)", async () => {
+  it("?category=core returns only the 5 core products (p2,p3,p5,p7,p9a)", async () => {
     const { body } = await callList("?category=core");
     expect(body.map((p: { id: string }) => p.id).sort()).toEqual([...CORE_IDS]);
   });
 
-  it("?category=access returns only the 2 accessories (p6,p8)", async () => {
+  it("?category=access returns only the 3 accessories (p6,p8,p9b)", async () => {
     const { body } = await callList("?category=access");
     expect(body.map((p: { id: string }) => p.id).sort()).toEqual([...ACCESS_IDS]);
   });
 
-  it("?category=all returns the full 9 (mirrors filterProducts 'all' passthrough)", async () => {
+  it("?category=all returns the full 11 (mirrors filterProducts 'all' passthrough)", async () => {
     const { body } = await callList("?category=all");
-    expect(body).toHaveLength(9);
+    expect(body).toHaveLength(11);
   });
 
-  it("category counts are consistent with categoryOf (3 + 4 + 2 = 9, no overlap)", async () => {
+  it("category counts are consistent with categoryOf (3 + 5 + 3 = 11, no overlap)", async () => {
     const drop = (await callList("?category=drop002")).body.map((p: { id: string }) => p.id);
     const core = (await callList("?category=core")).body.map((p: { id: string }) => p.id);
     const access = (await callList("?category=access")).body.map((p: { id: string }) => p.id);
-    expect(drop.length + core.length + access.length).toBe(9);
+    expect(drop.length + core.length + access.length).toBe(11);
     // mutually exclusive buckets
     const union = new Set([...drop, ...core, ...access]);
-    expect(union.size).toBe(9);
+    expect(union.size).toBe(11);
     // each product's bucket matches the canonical categoryOf
     const all = (await callList()).body;
     for (const p of all) expect(p.cat).toBe(CAT[p.id]);
@@ -161,7 +162,7 @@ describe("AC2 — sort / maxPrice / inStock applied server-side", () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
   });
 
-  it("sort=featured returns deterministic catalogue (seed) order p1..p9", async () => {
+  it("sort=featured returns deterministic catalogue (seed) order p1..p9, p9a, p9b", async () => {
     const { body } = await callList("?sort=featured");
     expect(body.map((p: { id: string }) => p.id)).toEqual([...ALL_IDS]);
   });
@@ -186,8 +187,33 @@ describe("AC2 — sort / maxPrice / inStock applied server-side", () => {
     const { body } = await callList("?inStock=true");
     const ids = body.map((p: { id: string }) => p.id);
     expect(ids).not.toContain("p4");
-    expect(body).toHaveLength(8);
+    expect(body).toHaveLength(10);
     for (const p of body) expect(p.soldOut).toBe(false);
+  });
+
+  it("sort=newest puts the most recently added products first", async () => {
+    const { status, body } = await callList("?sort=newest");
+    expect(status).toBe(200);
+    const times = body.map((p: { createdAt: string }) => Date.parse(p.createdAt));
+    expect(times.every((t: number) => Number.isFinite(t))).toBe(true);
+    expect(times).toEqual([...times].sort((x, y) => y - x));
+    // The two newest demo products (added Dec 2026) lead the list.
+    expect(body.slice(0, 2).map((p: { id: string }) => p.id)).toEqual(["p9b", "p9a"]);
+  });
+
+  it("list items carry their product type and the sizes still in stock", async () => {
+    const { body } = await callList();
+    const byId = Object.fromEntries(body.map((p: { id: string }) => [p.id, p]));
+    expect(byId.p3.type).toBe("tees");
+    expect(byId.p9a.type).toBe("sneakers");
+    expect(byId.p9b.type).toBe("bags");
+    // p1: XS5 S2 M8 L0 XL3 → L is out of stock.
+    expect(byId.p1.sizes).toEqual(["XS", "S", "M", "XL"]);
+    // Sneaker: UK 10 is out of stock; shoe sizes sort by number.
+    expect(byId.p9a.sizes).toEqual(["UK 6", "UK 7", "UK 8", "UK 9"]);
+    expect(byId.p9b.sizes).toEqual(["One size"]);
+    // Sold-out p4 has no sizes on offer.
+    expect(byId.p4.sizes).toEqual([]);
   });
 
   it("without inStock the sold-out p4 is still listed (no implicit filtering)", async () => {

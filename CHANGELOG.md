@@ -5,6 +5,53 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Shop search, categories, filters and grid / list (2026-12-12)
+
+Browsing
+- The shop (`/shop`) now has department links (All, Clothing, Footwear,
+  Accessories) and, inside a department, product-type chips (T-Shirts,
+  Hoodies & Knits, Jackets, Pants, Shorts, Sneakers, Hats & Caps, Bags).
+- A search box narrows the products as you type. It looks at the name, the
+  collection, the product type and the department.
+- New filters: Size (only the sizes still in stock show) next to the existing
+  Collection (was "Category"), Availability and Max price. There is no colour
+  filter yet, because the products don't record a colour.
+- Sort gains Newest, beside Featured, price low to high, price high to low and
+  name.
+- A grid / list switch. Phones now get a 2-up grid like most shops; the list
+  view shows one product per row with a small photo.
+- Filters, search, sort and layout live in the address
+  (`?q=&category=&type=&collection=&avail=&size=&max=&sort=&view=`), so a
+  filtered view can be shared as a link and the back button steps back through
+  earlier filters.
+- Accessibility: the result count is announced to screen readers, the chips and
+  layout buttons say whether they're on, every control is at least 44px, and
+  Escape closes the mobile filter drawer.
+- Code: `lib/catalog.ts` (taxonomy and browse helpers), `app/shop/page.tsx`,
+  `app/shop/FilterRail.tsx`, `app/shop/Collection.module.css`, and a `layout`
+  option on `components/ui/ProductCard.tsx`.
+
+Data
+- Products gain a `type` and a `createdAt` (migration
+  `20261212150000_shop_categories`). The migration also gives the nine existing
+  demo products their types and dates, so staging and live pick them up without
+  a re-seed.
+- `GET /api/products` returns each product's type, added date and in-stock
+  sizes, and takes `sort=newest`.
+- Two demo products so the new departments aren't empty: Court Low Sneaker
+  (UK 6 to UK 10) and Canvas Carry Tote (one size). The product page now shows a
+  product's own sizes instead of always XS to XL.
+- Free photos from Unsplash (Unsplash License): the sneaker by Jordan Hou, the
+  tote by He's Her Lobster.
+
+Tests
+- New: `__tests__/catalog.test.ts`, plus shop browsing tests in
+  `__tests__/collection-plp.test.tsx`, API tests for `sort=newest` and sizes,
+  and seed tests for the two new products. Catalogue counts in older tests move
+  from 9 products / 45 variants to 11 / 51.
+- `vitest.setup.ts` resets the page address after each browser test so one
+  test's filters can't leak into the next.
+
 ## 2026-12-12: passwords on kgosi.shop and staging
 
 ### Passwords on staging and the live store (2026-12-12)

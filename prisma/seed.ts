@@ -45,7 +45,7 @@ const drops = [
   },
 ];
 
-/* ── Products (p1–p9) ──────────────────────────────────────────────────
+/* ── Products (p1–p9, plus footwear p9a and bag p9b) ──────────────────────────────────────────────────
    p1–p6 from SM_PRODUCTS, p7–p9 added in SM_CATALOGUE. `cat` is the bucket
    collection.jsx derives (Drop→drop002, Access→access, else core). dropId links
    the Shadow Cell pieces to the live Drop 002. */
@@ -53,19 +53,26 @@ type SeedProduct = {
   id: string; name: string; collection: string; cat: Category;
   price: number; compareAt?: number; image: string; hoverImage?: string;
   tag?: string; tagTone?: string; lowStock?: number; soldOut?: boolean;
-  dropId?: string;
+  dropId?: string; type: string; createdAt: string;
+  /** Sizes and stock for pieces that don't use the shared XS–XL grid. */
+  sizes?: { label: string; stock: number }[];
 };
 
 const products: SeedProduct[] = [
-  { id: "p1", name: "Shadow Cell Hoodie", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=700&q=80", tag: "New", lowStock: 4, dropId: "d002" },
-  { id: "p2", name: "Ronin Cargo Pant", collection: "Core", cat: Category.core, price: 1490, image: "https://images.unsplash.com/photo-1766575696324-5b65330f23c2?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1511794322962-129ddbd0af38?w=700&q=80" },
-  { id: "p3", name: "Meridian Tee — Bone", collection: "Core", cat: Category.core, price: 690, compareAt: 890, image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", tag: "Sale", tagTone: "voltage" },
-  { id: "p4", name: "Cell Division Jacket", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 2950, image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", soldOut: true, dropId: "d002" },
-  { id: "p5", name: "Static Crew Knit", collection: "Core", cat: Category.core, price: 1290, image: "https://images.unsplash.com/photo-1773747310662-e7cc9e681226?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1574201635302-388dd92a4c3f?w=700&q=80" },
-  { id: "p6", name: "Grid Beanie", collection: "Accessories", cat: Category.access, price: 390, image: "https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1611587475726-51e2958c96fc?w=700&q=80", lowStock: 2 },
-  { id: "p7", name: "Ronin Shell Jacket", collection: "Core", cat: Category.core, price: 2290, image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80" },
-  { id: "p8", name: "Cell Cap — Bone", collection: "Accessories", cat: Category.access, price: 450, image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", tag: "New" },
-  { id: "p9", name: "Shadow Cell Short", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 990, image: "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", lowStock: 3, dropId: "d002" },
+  { id: "p1", name: "Shadow Cell Hoodie", type: "hoodies", createdAt: "2026-06-02", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 1850, image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1620799140408-edc6dcb6d633?w=700&q=80", tag: "New", lowStock: 4, dropId: "d002" },
+  { id: "p2", name: "Ronin Cargo Pant", type: "pants", createdAt: "2026-03-20", collection: "Core", cat: Category.core, price: 1490, image: "https://images.unsplash.com/photo-1766575696324-5b65330f23c2?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1511794322962-129ddbd0af38?w=700&q=80" },
+  { id: "p3", name: "Meridian Tee — Bone", type: "tees", createdAt: "2026-03-14", collection: "Core", cat: Category.core, price: 690, compareAt: 890, image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", tag: "Sale", tagTone: "voltage" },
+  { id: "p4", name: "Cell Division Jacket", type: "jackets", createdAt: "2026-05-30", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 2950, image: "https://images.unsplash.com/photo-1551028719-00167b16eac5?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80", soldOut: true, dropId: "d002" },
+  { id: "p5", name: "Static Crew Knit", type: "hoodies", createdAt: "2026-04-10", collection: "Core", cat: Category.core, price: 1290, image: "https://images.unsplash.com/photo-1773747310662-e7cc9e681226?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1574201635302-388dd92a4c3f?w=700&q=80" },
+  { id: "p6", name: "Grid Beanie", type: "hats", createdAt: "2026-04-02", collection: "Accessories", cat: Category.access, price: 390, image: "https://images.unsplash.com/photo-1543610892-0b1f7e6d8ac1?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1611587475726-51e2958c96fc?w=700&q=80", lowStock: 2 },
+  { id: "p7", name: "Ronin Shell Jacket", type: "jackets", createdAt: "2026-04-24", collection: "Core", cat: Category.core, price: 2290, image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1544022613-e87ca75a784a?w=700&q=80" },
+  { id: "p8", name: "Cell Cap — Bone", type: "hats", createdAt: "2026-06-05", collection: "Accessories", cat: Category.access, price: 450, image: "https://images.unsplash.com/photo-1588850561407-ed78c282e89b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1576871337622-98d48d1cf531?w=700&q=80", tag: "New" },
+  { id: "p9", name: "Shadow Cell Short", type: "shorts", createdAt: "2026-05-28", collection: "Drop 002 · Shadow Cell", cat: Category.drop002, price: 990, image: "https://images.unsplash.com/photo-1591195853828-11db59a44f6b?w=700&q=80", hoverImage: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=700&q=80", lowStock: 3, dropId: "d002" },
+  // Footwear and bag demo pieces (free Unsplash photos, credits in CHANGELOG.md).
+  { id: "p9a", name: "Court Low Sneaker", type: "sneakers", createdAt: "2026-12-10", collection: "Core", cat: Category.core, price: 1690, image: "https://images.unsplash.com/photo-1780824946973-ab4e10ec90f6?w=700&q=80", tag: "New", tagTone: "voltage",
+    sizes: [{ label: "UK 6", stock: 3 }, { label: "UK 7", stock: 5 }, { label: "UK 8", stock: 6 }, { label: "UK 9", stock: 4 }, { label: "UK 10", stock: 0 }] },
+  { id: "p9b", name: "Canvas Carry Tote", type: "bags", createdAt: "2026-12-11", collection: "Accessories", cat: Category.access, price: 790, image: "https://images.unsplash.com/photo-1572196223922-d8b7e0ab0b4d?w=700&q=80", tag: "New", tagTone: "voltage",
+    sizes: [{ label: "One size", stock: 12 }] },
 ];
 
 // Flat size template the prototype shares across products (SM_SIZES).
@@ -107,13 +114,14 @@ async function main() {
       compareAt: p.compareAt ?? null, image: p.image, hoverImage: p.hoverImage ?? null,
       tag: p.tag ?? null, tagTone: p.tagTone ?? null, lowStock: p.lowStock ?? null,
       soldOut: p.soldOut ?? false, dropId: p.dropId ?? null,
+      type: p.type, createdAt: new Date(p.createdAt),
     };
     await prisma.product.upsert({ where: { id: p.id }, create: { id: p.id, ...data }, update: data });
 
     // Reshape the flat SM_SIZES into per-variant stock rows. A product flagged
     // soldOut (p4) has every size at 0 so the "Sold out" treatment is real.
-    for (const s of SM_SIZES) {
-      const variantId = `${p.id}-${s.label}`;
+    for (const s of p.sizes ?? SM_SIZES) {
+      const variantId = `${p.id}-${s.label.replace(/\s+/g, "")}`;
       const stock = p.soldOut ? 0 : s.stock;
       const variant = { id: variantId, size: s.label, stock, sku: variantId.toUpperCase(), productId: p.id };
       await prisma.variant.upsert({ where: { id: variantId }, create: variant, update: { size: variant.size, stock, sku: variant.sku, productId: p.id } });

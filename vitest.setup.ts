@@ -43,3 +43,9 @@ import "@testing-library/jest-dom/vitest";
 // Dynamic import: a static import would hoist above the env setup and bind Prisma
 // to the wrong database.
 await import("@/lib/server-data");
+
+// The shop keeps its filters in the URL (history.pushState). Reset the URL after
+// each jsdom test so one test's filters never leak into the next render.
+if (typeof window !== "undefined") {
+  afterEach(() => window.history.replaceState(null, "", "/"));
+}
