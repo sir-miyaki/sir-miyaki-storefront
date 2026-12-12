@@ -5,6 +5,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Mutation testing on the money and sign-in code (2026-12-12)
+
+- New `Mutation tests` workflow (`.github/workflows/mutation.yml`) runs
+  Stryker (`stryker.config.mjs`) on the code that handles orders, order
+  access, sign-in, the cart, stock, prices, shipping, rate limits and request
+  reading. Stryker plants small deliberate bugs in that code and checks that
+  a test catches each one; the ones no test catches show where the tests are
+  thin.
+- It runs weekly early on Sunday, by hand, and once when its own setup
+  changes. It reports a score per file in the run summary and an HTML report,
+  and does not block merges yet. Once the first score is known, it becomes
+  the floor.
+- Run it locally with `npm run test:mutation` (needs the test database, like
+  `npm test`). Adds `@stryker-mutator/core` and
+  `@stryker-mutator/vitest-runner` as dev dependencies.
+
 ### End-to-end browser tests (2026-12-12)
 
 - New `E2E` check on every pull request and push to `develop` and `main`
