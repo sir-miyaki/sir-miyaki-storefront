@@ -25,8 +25,12 @@ export default {
   coverageAnalysis: "perTest",
   // The suite shares one test database, so mutants run one at a time.
   concurrency: 1,
-  timeoutMS: 30_000,
-  reporters: ["clear-text", "progress", "html", "json"],
+  // Added to each test's normal run time (times 1.5) before a mutant counts
+  // as stuck.
+  timeoutMS: 10_000,
+  // Mutants in values set once at start-up would need every test to rerun.
+  ignoreStatic: true,
+  reporters: ["clear-text", "dots", "html", "json"],
   htmlReporter: { fileName: "reports/mutation/index.html" },
   jsonReporter: { fileName: "reports/mutation/mutation.json" },
   // Report only for now. Once the first score is known, set `break` to it so

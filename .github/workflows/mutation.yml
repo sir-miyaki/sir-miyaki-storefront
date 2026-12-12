@@ -1,10 +1,15 @@
 # Kgosi — mutation testing (Stryker) on checkout, orders, sign-in, cart, stock,
-# rate limits and request reading. Slow, so it runs weekly, by hand, and once
-# when its own setup changes; it reports a score and does not block merges.
+# rate limits and request-size limits. Slow, so it runs weekly, by hand, on a
+# pull request that changes its setup, and once when that reaches develop. It
+# reports a score and does not fail on a low score yet.
 
 name: Mutation tests
 
 on:
+  pull_request:
+    paths:
+      - "stryker.config.mjs"
+      - ".github/workflows/mutation.yml"
   push:
     branches: [develop]
     paths:
@@ -16,7 +21,8 @@ on:
 
 concurrency:
   group: mutation
-  cancel-in-progress: true
+  # A long weekly run is never cut short by a newer one.
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -64,6 +70,9 @@ jobs:
           npx prisma migrate deploy
           npx prisma db seed
       - name: Run Stryker
+        env:
+          # Same as `npm test`: rate limits stay off in tests.
+          NODE_ENV: test
         run: npm run test:mutation
       - name: Mutation score
         if: always()
@@ -73,16 +82,18 @@ jobs:
             const p = "reports/mutation/mutation.json";
             if (!fs.existsSync(p)) { console.log("No report"); process.exit(0); }
             const r = JSON.parse(fs.readFileSync(p, "utf8"));
-            const rows = ["### Mutation score", "", "| File | Killed | Survived | No coverage | Score |", "|---|---|---|---|---|"];
-            let K = 0, T = 0;
-            for (const [file, f] of Object.entries(r.files)) {
+            const rows = ["### Mutation score", "", "| File | Caught | Survived | No coverage | Score |", "|---|---|---|---|---|"];
+            const pct = (k, t) => (t ? `${((100 * k) / t).toFixed(1)}%` : "n/a");
+            let K = 0, S = 0, N = 0;
+            for (const [file, f] of Object.entries(r.files ?? {})) {
               const c = { Killed: 0, Survived: 0, NoCoverage: 0, Timeout: 0 };
               for (const m of f.mutants) c[m.status] = (c[m.status] ?? 0) + 1;
-              const killed = c.Killed + c.Timeout, total = killed + c.Survived + c.NoCoverage;
-              K += killed; T += total;
-              rows.push(`| ${file} | ${killed} | ${c.Survived} | ${c.NoCoverage} | ${total ? ((100 * killed) / total).toFixed(1) : "n/a"}% |`);
+              // Caught = killed by a test or made a test time out (the Stryker score).
+              const caught = c.Killed + c.Timeout;
+              K += caught; S += c.Survived; N += c.NoCoverage;
+              rows.push(`| ${file} | ${caught} | ${c.Survived} | ${c.NoCoverage} | ${pct(caught, caught + c.Survived + c.NoCoverage)} |`);
             }
-            rows.push(`| **All** | ${K} | | | **${T ? ((100 * K) / T).toFixed(1) : "n/a"}%** |`);
+            rows.push(`| **All** | ${K} | ${S} | ${N} | **${pct(K, K + S + N)}** |`);
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n") + "\n");
             console.log(rows.join("\n"));
           '
