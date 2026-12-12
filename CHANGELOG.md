@@ -52,6 +52,10 @@ Runway video
   fallback). Self-hosting a small copy later would make it load faster.
 - New tests: `__tests__/demo-content.test.tsx`.
 
+CI
+- Pull requests into `develop` now run the same tests and image build as
+  pull requests into `main`. Nothing is pushed or deployed from them.
+
 ### Mobile-friendly pass (2026-12-12)
 
 - Product cards now link to their product page, so a tap on the home page or

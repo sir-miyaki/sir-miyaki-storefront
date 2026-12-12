@@ -1,6 +1,7 @@
 # Sir Miyaki storefront — test, build and deploy.
 #
-#   pull request → test + build the images (nothing is pushed or deployed)
+#   pull request → test + build the images (nothing is pushed or deployed),
+#                  for pull requests into main or develop
 #   push to main → test, push images to GHCR, deploy to the Hostinger VPS
 #   manual run   → same as main, with an optional one-time catalogue seed
 #
@@ -22,7 +23,7 @@ name: CI / Deploy
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, develop]
   push:
     branches: [main]
   workflow_dispatch:
