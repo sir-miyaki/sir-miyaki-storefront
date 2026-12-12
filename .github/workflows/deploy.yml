@@ -20,6 +20,8 @@
 #   STAGING_POSTGRES_PASSWORD, STAGING_AUTH_SECRET   the same, for staging only
 #   STAGING_PASSWORD    password that opens the staging site (you set it yourself;
 #                       until it exists, staging is locked with a throwaway one)
+#   PROD_SITE_PASSWORD  password that opens the live site while it is locked (you
+#                       set it yourself; until it exists, a throwaway one locks it)
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
@@ -27,6 +29,8 @@
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
 #   STAGING_STORE_BRAND optional, defaults to kgosi
 #   STAGING_USER        optional user name for the staging password, defaults to kgosi
+#   PROD_LOCKED         the live site is password-locked unless this is `false`
+#   PROD_USER           optional user name for the live password, defaults to kgosi-live
 #   POSTGRES_USER       optional, defaults to sirmiyaki
 #   POSTGRES_DB         optional, defaults to sir_miyaki
 
@@ -204,26 +208,40 @@ jobs:
           STG_AUTH: ${{ secrets.STAGING_AUTH_SECRET }}
           STG_USER: ${{ vars.STAGING_USER }}
           STG_PASS: ${{ secrets.STAGING_PASSWORD }}
+          PROD_LOCKED: ${{ vars.PROD_LOCKED }}
+          PROD_USER: ${{ vars.PROD_USER }}
+          PROD_PASS: ${{ secrets.PROD_SITE_PASSWORD }}
         run: |
+          # Put the site behind a password (Traefik basic auth, layered on with
+          # docker-compose.locked.yml) and ask search engines to stay out.
+          # Fails closed: with no password secret set, the site is locked with a
+          # password nobody knows, rather than left open.
+          lock() {
+            site_user="$1"; site_pass="$2"
+            if [ -z "$site_pass" ]; then
+              site_pass=$(openssl rand -hex 24)
+              echo "::warning::$3 is not set, so ${target} is locked. Add that secret and re-run."
+            fi
+            echo "::add-mask::${site_pass}"
+            users="${site_user}:$(openssl passwd -apr1 "$site_pass")"
+            files=docker-compose.yml:docker-compose.locked.yml; private=true
+          }
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
               domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH"
-              files=docker-compose.yml; site_user=""; site_pass=""; users="" ;;
+              # Locked while the store is being built. Set the variable
+              # PROD_LOCKED to "false" to open it to the public.
+              if [ "${PROD_LOCKED:-true}" = "false" ]; then
+                files=docker-compose.yml; site_user=""; site_pass=""; users=""; private=false
+              else
+                lock "${PROD_USER:-kgosi-live}" "$PROD_PASS" PROD_SITE_PASSWORD
+              fi ;;
             develop)
               target=staging; dir=/docker/kgosi-staging; stack=kgosi-staging
               domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH"
-              # Staging sits behind a password (Traefik basic auth, staging only).
-              files=docker-compose.yml:docker-compose.staging.yml
-              site_user="${STG_USER:-kgosi}"; site_pass="$STG_PASS"
-              if [ -z "$site_pass" ]; then
-                # Fail closed: lock staging with a password nobody knows until
-                # STAGING_PASSWORD is set, rather than leaving it open.
-                site_pass=$(openssl rand -hex 24)
-                echo "::warning::STAGING_PASSWORD is not set, so staging is locked. Add that secret and re-run."
-              fi
-              echo "::add-mask::${site_pass}"
-              users="${site_user}:$(openssl passwd -apr1 "$site_pass")" ;;
+              # Staging is always behind its own password.
+              lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD ;;
             *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
           esac
           {
@@ -239,6 +257,7 @@ jobs:
             echo "SITE_USER=${site_user}"
             echo "SITE_PASS=${site_pass}"
             echo "BASIC_AUTH_USERS=${users}"
+            echo "SITE_PRIVATE=${private}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
 
@@ -284,13 +303,14 @@ jobs:
             echo "AUTH_SECRET=${AUTH_SECRET}"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
-            if [ -n "${BASIC_AUTH_USERS}" ]; then echo "STAGING_BASIC_AUTH='${BASIC_AUTH_USERS}'"; fi
+            echo "SITE_PRIVATE=${SITE_PRIVATE}"
+            if [ -n "${BASIC_AUTH_USERS}" ]; then echo "SITE_BASIC_AUTH='${BASIC_AUTH_USERS}'"; fi
           } > deploy/.env
 
       - name: Copy compose file and .env
         run: |
           ssh vps "mkdir -p '${REMOTE_DIR}' && chmod 700 '${REMOTE_DIR}'"
-          scp deploy/docker-compose.yml deploy/docker-compose.staging.yml deploy/.env "vps:${REMOTE_DIR}/"
+          scp deploy/docker-compose.yml deploy/docker-compose.locked.yml deploy/.env "vps:${REMOTE_DIR}/"
           rm -f deploy/.env
 
       - name: Pull images and restart
@@ -334,7 +354,7 @@ jobs:
           auth=()
           if [ -n "${SITE_PASS}" ]; then
             auth=(-u "${SITE_USER}:${SITE_PASS}")
-            # Without the password, staging must refuse (401).
+            # Without the password, a locked site must refuse (401).
             for i in $(seq 1 20); do
               code=$(curl -s -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
               [ "$code" = "401" ] && { echo "Password required: https://${DOMAIN}/"; break; }

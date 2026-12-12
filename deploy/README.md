@@ -78,12 +78,22 @@ never sets `APP_ENV=staging`, so it shows neither.
 DNS: an A record `staging` → the VPS IP, and a CNAME `www.staging` → `staging`
 (Traefik asks Let's Encrypt for both names).
 
-Staging asks for a password (Traefik basic auth, from
-`deploy/docker-compose.staging.yml`, which only the staging stack loads). Set
-the repository secret `STAGING_PASSWORD` to the password you want, and
-optionally the variable `STAGING_USER` (default `kgosi`), then re-run the
-staging deploy. Until `STAGING_PASSWORD` exists, staging is locked with a
-throwaway password nobody knows.
+## Passwords on both sites
+
+Both sites ask for a login (Traefik basic auth on the HTTPS router, from
+`deploy/docker-compose.locked.yml`, which the workflow layers on when a site is
+locked), and while locked they ask search engines to stay out (`SITE_PRIVATE`).
+
+| | Production (kgosi.shop) | Staging |
+| --- | --- | --- |
+| Locked | while the variable `PROD_LOCKED` is not `false` | always |
+| Password secret | `PROD_SITE_PASSWORD` | `STAGING_PASSWORD` |
+| User name variable | `PROD_USER` (default `kgosi-live`) | `STAGING_USER` (default `kgosi`) |
+
+Set each password secret yourself (Settings → Secrets and variables → Actions),
+then re-run that site's deploy. Until a password secret exists, its site is
+locked with a throwaway password nobody knows. To open the live store to the
+public later, set `PROD_LOCKED` to `false` and re-run the `main` deploy.
 
 To fill the staging database the first time, run the workflow by hand on the
 `develop` branch with **seed** ticked.

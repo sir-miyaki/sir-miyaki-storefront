@@ -5,18 +5,24 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-### Staging password (2026-12-12)
+### Passwords on staging and the live store (2026-12-12)
 
-- staging.kgosi.shop now asks for a user name and password before it shows
-  anything. It is Traefik basic auth on the staging router only, added by a new
-  override file, `deploy/docker-compose.staging.yml`, which production never
-  loads. kgosi.shop stays open as before.
-- The password comes from the repository secret `STAGING_PASSWORD` (user name
-  from the variable `STAGING_USER`, default `kgosi`). The workflow turns it into
-  a password hash at deploy time; neither is stored in the repository. Until
-  that secret exists, staging is locked with a throwaway password.
-- The deploy smoke test now checks that staging refuses visitors without the
-  password and opens with it.
+- staging.kgosi.shop and kgosi.shop (with www) now ask for a user name and
+  password before they show anything, while the store is still being built.
+  It is Traefik basic auth on each site's HTTPS router, added by a new
+  override file, `deploy/docker-compose.locked.yml`.
+- Each site has its own login: staging from the secret `STAGING_PASSWORD`
+  (user `STAGING_USER`, default `kgosi`), the live store from the secret
+  `PROD_SITE_PASSWORD` (user `PROD_USER`, default `kgosi-live`). The workflow
+  turns the password into a hash at deploy time; neither is stored in the
+  repository. Until a site's secret exists, it is locked with a throwaway
+  password.
+- The live store stays locked until the variable `PROD_LOCKED` is set to
+  `false`. While locked, it also asks search engines to stay out (new
+  `SITE_PRIVATE` setting: `robots.txt` disallows everything and pages carry
+  `noindex, nofollow`), as staging always does.
+- The deploy smoke test now checks that a locked site refuses visitors without
+  the password and opens with it.
 
 ## 2026-12-12: first release from develop to kgosi.shop
 

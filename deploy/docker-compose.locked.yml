@@ -1,0 +1,15 @@
+# Password lock, layered on docker-compose.yml with
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.locked.yml
+# The deploy workflow writes that into the server .env when a site is locked:
+# staging always, production while PROD_LOCKED is not "false".
+#
+# Puts the whole site behind a password with Traefik basic auth on its HTTPS
+# router. SITE_BASIC_AUTH is "user:<apr1 hash>", written by the workflow from
+# a repository secret; no password or hash is stored in the repository.
+
+services:
+  app:
+    labels:
+      - traefik.http.routers.${STACK_NAME:?set STACK_NAME}.middlewares=${STACK_NAME}-auth
+      - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.users=${SITE_BASIC_AUTH:?set SITE_BASIC_AUTH}
+      - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.realm=Kgosi
