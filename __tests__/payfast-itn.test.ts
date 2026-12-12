@@ -173,9 +173,11 @@ describe("order ITN", () => {
     expect(still.status).toBe("pending_payment");
     expect(still.paidAt).toBeNull();
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productA.id } })).stock).toBe(5);
+    // Notices with a bad signature aren't kept; the signed ones that failed later checks are.
     const events = await prisma.paymentEvent.findMany({ where: { refId: order.reference } });
-    expect(events).toHaveLength(cases.length);
+    expect(events).toHaveLength(cases.filter(([reason]) => reason !== "bad_signature").length);
     expect(events.every((e) => !e.valid)).toBe(true);
+    expect(events.map((e) => e.reason).sort()).toEqual(["not_confirmed", "wrong_amount", "wrong_merchant"]);
   });
 
   it("a valid FAILED notice fails a pending order", async () => {
@@ -219,7 +221,7 @@ describe("subscription ITN", () => {
           ["item_name", "Kgosi Starter plan"],
           ["amount_gross", amount],
           ["merchant_id", PLATFORM.id],
-          ["token", "dc0521d3-55fe-269b-fa00-b647310d760f"],
+          ["token", "test-token-0000-0000-000000000001"],
         ],
         PLATFORM.pass,
       );
@@ -232,7 +234,7 @@ describe("subscription ITN", () => {
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
     expect(sub.status).toBe("trialing");
     expect(sub.cardAddedAt).toBeInstanceOf(Date);
-    expect(sub.payfastToken).toBe("dc0521d3-55fe-269b-fa00-b647310d760f");
+    expect(sub.payfastToken).toBe("test-token-0000-0000-000000000001");
     const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
     expect(mails).toHaveLength(2);
     expect(mails.map((m) => m.kind).sort()).toEqual(["trial_reminder", "trial_terms"]);
@@ -243,6 +245,49 @@ describe("subscription ITN", () => {
     expect(after.status).toBe("cancelled");
     expect(after.cancelledBy).toBe("payfast");
     expect(after.cancelledAt).toBeInstanceOf(Date);
+  });
+
+  it("a card that lands after the owner cancelled stays cancelled and is stopped at PayFast", async () => {
+    const s = await prisma.store.create({
+      data: {
+        slug: `itn-late-${suffix}`,
+        name: "ITN late card shop",
+        subscription: {
+          create: {
+            plan: "starter",
+            status: "cancelled",
+            cancelledAt: new Date(),
+            cancelledBy: "owner",
+            amountCents: 57500,
+            trialEndsAt: new Date(Date.now() + 14 * 86_400_000),
+          },
+        },
+      },
+    });
+    storeIds.push(s.id);
+    const calls: string[] = [];
+    const fetcher: Fetcher = vi.fn(async (url: string) => {
+      calls.push(url);
+      return { ok: true, text: async () => (url.includes("/subscriptions/") ? "{}" : "VALID") };
+    });
+    const pairs = signed(
+      [
+        ["m_payment_id", `s_${s.id}`],
+        ["pf_payment_id", "2000002"],
+        ["payment_status", "COMPLETE"],
+        ["item_name", "Kgosi Starter plan"],
+        ["amount_gross", "0.00"],
+        ["merchant_id", PLATFORM.id],
+        ["token", "test-token-0000-0000-000000000002"],
+      ],
+      PLATFORM.pass,
+    );
+    expect(await handleItn(pairs, { fetcher })).toMatchObject({ valid: true, applied: "card_added" });
+    const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    expect(sub.status).toBe("cancelled");
+    expect(sub.cardAddedAt).toBeInstanceOf(Date);
+    expect(calls.some((u) => u.includes("/subscriptions/test-token-0000-0000-000000000002/cancel"))).toBe(true);
+    expect(await prisma.emailOutbox.count({ where: { storeId: s.id } })).toBe(0);
   });
 });
 
@@ -263,9 +308,8 @@ describe("ITN route", () => {
     );
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("");
-    const event = await prisma.paymentEvent.findFirstOrThrow({ where: { refId: ref } });
-    expect(event).toMatchObject({ kind: "unknown", valid: false });
-    expect(event.payload).toEqual({ m_payment_id: ref, payment_status: "COMPLETE" });
+    // An unsigned notice for an unknown reference leaves nothing in the database.
+    expect(await prisma.paymentEvent.count({ where: { refId: ref } })).toBe(0);
   });
 
   it("keeps the posted order of fields", () => {

@@ -36,6 +36,10 @@ function payloadOf(pairs: Array<[string, string]>): Prisma.InputJsonObject {
 }
 
 const TOKEN_RE = /^[A-Za-z0-9-]{8,64}$/;
+
+/** Reasons that mean the notice never passed the signature check. */
+const UNSIGNED_REASONS = new Set(["bad_signature", "unknown_reference", "unknown_order", "unknown_subscription", "no_merchant"]);
+let droppedNotices = 0;
 const STORE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
 export async function handleItn(
@@ -55,6 +59,13 @@ export async function handleItn(
     outcome = { kind: "unknown", refId: mPaymentId.slice(0, 100), valid: false, reason: "unknown_reference", applied: "none" };
   }
 
+  // Only notices that passed the signature check are kept, so anyone posting
+  // junk to this address can't fill the database.
+  if (UNSIGNED_REASONS.has(outcome.reason)) {
+    droppedNotices += 1;
+    if (droppedNotices % 100 === 1) console.warn(`payfast itn: ignored ${droppedNotices} unsigned or unknown notice(s)`);
+    return outcome;
+  }
   await prisma.paymentEvent.create({
     data: {
       kind: outcome.kind,
@@ -141,7 +152,7 @@ async function handleSubscription(
   if (status === "COMPLETE") {
     if (!sub.cardAddedAt) {
       const token = get("token").trim();
-      await cardAdded(storeId, TOKEN_RE.test(token) ? token : null);
+      await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher);
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
     await chargeSucceeded(storeId);

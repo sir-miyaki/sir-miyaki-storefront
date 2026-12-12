@@ -59,6 +59,39 @@ Setup needed
   and STAGING_PAYFAST_PASSPHRASE from a PayFast sandbox account. Until then,
   test payments stay off on staging.
 
+Review fixes
+- Sign-in links only send people to paths on this site; tabs and other hidden
+  characters can no longer turn a path into a link to another site.
+- If an owner cancels before PayFast confirms their card, the plan stays
+  cancelled and the PayFast subscription is stopped, so they aren't charged.
+- A trial whose first charge never arrives stops taking orders 3 days after
+  the trial ends. A paid or complimentary plan isn't affected.
+- The CRM can't change the plan or trial of a store whose card is already on
+  file with PayFast, since PayFast would still charge the old amount and date.
+- Sign-in accepts the www address too, which the server already answers on.
+- Only one person can claim the staging admin role, even if two press Claim at
+  once.
+- Payment notices that fail the signature check are no longer saved, so junk
+  posted to the notice address can't fill the database. Store checkout is
+  rate-limited per address and per store.
+- Every /api address now runs through the routing checks, so the closed old
+  APIs can't be reached by adding a file ending like .js.
+- A sample PayFast token in a test was swapped for an obviously fake one, and
+  the old commit's secret-scan finding is listed in `.gitleaksignore`.
+
+Known limits
+- Claim links don't yet check that the person owns the email address.
+- Cancelling a paid plan closes the store at once rather than at the end of
+  the paid month.
+
+### Secret scan checks only the change under test (2026-12-12)
+
+- On a pull request, the gitleaks check now scans the whole history of the
+  change merged onto its base branch, not every branch in the repository.
+  Before, a finding on one branch failed the check on every other pull
+  request. Pushes, the weekly run and manual runs still scan every branch, so
+  a secret pushed to a branch with no pull request is still found.
+
 ### Request size cap on the API (2026-12-12)
 
 - Every API route that reads JSON (sign-in, register, cart, checkout,

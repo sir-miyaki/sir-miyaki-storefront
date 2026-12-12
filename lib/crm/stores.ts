@@ -120,6 +120,11 @@ class SlugTaken extends Error {}
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
+/** PayFast already holds this store's charge amount and date, and changing
+ *  only our copy would charge the owner something we don't show them. */
+const CARD_ON_FILE =
+  "This store's card is on file with PayFast, so its plan and first charge date can't be changed here yet. Cancel the plan and have the owner sign up again instead.";
+
 async function requireSub(storeId: string) {
   return prisma.storeSubscription.findUnique({ where: { storeId } });
 }
@@ -128,6 +133,9 @@ async function requireSub(storeId: string) {
 export async function changePlan(storeId: string, plan: string): Promise<ActionResult> {
   if (!isPlanId(plan)) return { ok: false, error: "Unknown plan." };
   const p = getPlan(plan as PlanId);
+  const sub = await requireSub(storeId);
+  if (!sub) return { ok: false, error: "This store has no plan." };
+  if (sub.payfastToken) return { ok: false, error: CARD_ON_FILE };
   const res = await prisma.storeSubscription.updateMany({
     where: { storeId },
     data: { plan: p.id, amountCents: p.priceCents },
@@ -139,6 +147,7 @@ export async function changePlan(storeId: string, plan: string): Promise<ActionR
 export async function extendTrial(storeId: string, now = new Date()): Promise<ActionResult & { trialEndsAt?: Date }> {
   const sub = await requireSub(storeId);
   if (!sub) return { ok: false, error: "This store has no plan." };
+  if (sub.payfastToken) return { ok: false, error: CARD_ON_FILE };
   const base = Math.max(trialEndsAt(sub).getTime(), now.getTime());
   const next = new Date(base + TRIAL_EXTENSION_DAYS * DAY);
   await prisma.storeSubscription.update({ where: { storeId }, data: { trialEndsAt: next } });

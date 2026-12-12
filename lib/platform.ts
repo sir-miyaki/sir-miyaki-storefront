@@ -26,8 +26,17 @@ export async function getViewer(): Promise<Viewer | null> {
 
 /** Only same-site paths, so a sign-in link can't bounce people elsewhere. */
 export function safeNext(next: string | null | undefined, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
-  if (/[\r\n]/.test(next)) return fallback;
+  if (!next || next.length > 2000 || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  // Tabs and other control characters are dropped by browsers, so "/\t/evil.com"
+  // would become "//evil.com". Refuse any of them.
+  if (/[\u0000-\u001f\u007f]/.test(next)) return fallback;
+  try {
+    // Resolve against a made-up origin: anything that leaves it isn't a path here.
+    const here = new URL("https://kgosi.invalid");
+    if (new URL(next, here).origin !== here.origin) return fallback;
+  } catch {
+    return fallback;
+  }
   return next;
 }
 
@@ -52,9 +61,14 @@ export async function adminClaimOpen(): Promise<boolean> {
   return admins === 0;
 }
 
+/** Any fixed number; it only has to match between claims. */
+const ADMIN_CLAIM_LOCK = 4_710_001;
+
 export async function claimAdmin(viewer: Viewer): Promise<boolean> {
   if (!isStaging()) return false;
   return prisma.$transaction(async (tx) => {
+    // One claim at a time: two people pressing Claim together can't both win.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_CLAIM_LOCK})`;
     const admins = await tx.user.count({ where: { role: "kgosi_admin" } });
     if (admins > 0) return false;
     await tx.user.update({ where: { id: viewer.id }, data: { role: "kgosi_admin" } });

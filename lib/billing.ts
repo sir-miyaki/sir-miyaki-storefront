@@ -18,11 +18,14 @@ import {
   centsToAmount,
   platformMerchant,
   trialCardMode,
+  type Fetcher,
   type PayfastForm,
 } from "@/lib/payfast";
 
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
+/** Days after the trial ends that a store still takes orders while the first charge is pending. */
+export const TRIAL_GRACE_DAYS = 3;
 
 export type SubState = "pending_card" | "trialing" | "active" | "cancelled";
 
@@ -43,7 +46,10 @@ export function formatDay(d: Date): string {
 export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscription | null, now = new Date()): boolean {
   if (store.status !== "open" || !sub) return false;
   if (sub.complimentary) return true;
-  if (sub.status === "trialing" || sub.status === "active") return true;
+  if (sub.status === "active") return true;
+  // A trial whose first charge never came through stops taking orders a few
+  // days after it ends (PayFast retries a failed charge for a few days).
+  if (sub.status === "trialing") return trialEndsAt(sub).getTime() + TRIAL_GRACE_DAYS * DAY > now.getTime();
   // A cancelled plan keeps the store open until the trial it already had ends.
   if (sub.status === "cancelled") return trialEndsAt(sub).getTime() > now.getTime();
   return false;
@@ -98,10 +104,18 @@ async function ownerEmails(storeId: string): Promise<string[]> {
 
 /** PayFast confirmed the card (verified ITN). Starts the trial clock and
  *  queues the trial terms email and the reminder. */
-export async function cardAdded(storeId: string, token: string | null): Promise<void> {
+export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
   if (!sub || sub.cardAddedAt) return;
   const now = new Date();
+  if (sub.status === "cancelled") {
+    // The owner cancelled before PayFast told us the card went on file. Keep
+    // the plan cancelled and stop PayFast's subscription so nothing is charged.
+    await prisma.storeSubscription.update({ where: { storeId }, data: { cardAddedAt: now, payfastToken: token } });
+    const creds = platformMerchant();
+    if (token && creds) await payfastCancel(creds, token, fetcher);
+    return;
+  }
   const updated = await prisma.storeSubscription.update({
     where: { storeId },
     data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null },

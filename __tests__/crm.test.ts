@@ -166,6 +166,20 @@ describe("plan and store changes", () => {
     expect((await changePlan("no-such-store", "middle")).ok).toBe(false);
   });
 
+  it("won't change the plan or trial once PayFast holds the card", async () => {
+    const { storeId } = await makeStore();
+    await prisma.storeSubscription.update({
+      where: { storeId },
+      data: { payfastToken: "test-token-0000-0000-000000000003", cardAddedAt: new Date(), status: "trialing" },
+    });
+    const before = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
+    expect((await changePlan(storeId, "middle")).ok).toBe(false);
+    expect((await extendTrial(storeId)).ok).toBe(false);
+    const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
+    expect(after.plan).toBe(before.plan);
+    expect(after.trialEndsAt?.getTime()).toBe(before.trialEndsAt?.getTime());
+  });
+
   it("extendTrial adds 7 days", async () => {
     const { storeId } = await makeStore();
     const before = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });

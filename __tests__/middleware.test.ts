@@ -141,10 +141,17 @@ describe("middleware: Kgosi pages and APIs pass through", () => {
   });
 
   it("skips static assets in its matcher", () => {
-    const re = new RegExp(`^${config.matcher[0]}$`);
+    const re = new RegExp(`^${config.matcher[1]}$`);
     expect(re.test("/pricing")).toBe(true);
     expect(re.test("/_next/static/chunk.js")).toBe(false);
     expect(re.test("/logo.png")).toBe(false);
+  });
+
+  it("always runs on /api, even with a file extension on the end", () => {
+    expect(config.matcher[0]).toBe("/api/:path*");
+    for (const p of ["/api/cart/x.js", "/api/checkout/x.png", "/api/auth/login.css"]) {
+      expect(run(p, { method: "POST" }).status, p).toBe(410);
+    }
   });
 });
 
@@ -202,6 +209,10 @@ describe("lib/platform: safeNext", () => {
       "javascript:alert(1)",
       "/ok\r\nSet-Cookie: x=1",
       "/ok\nx",
+      "/\t/evil.example",
+      "/\u0000/evil.example",
+      "/\u007f/evil.example",
+      "/" + "a".repeat(2001),
     ]) {
       expect(safeNext(bad as string | null | undefined, "/fallback"), String(bad)).toBe("/fallback");
     }

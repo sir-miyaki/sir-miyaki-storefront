@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
-import { authSecret, publicUrl } from "@/lib/secret";
+import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -15,7 +15,7 @@ export const auth = betterAuth({
   baseURL: base,
   basePath: "/api/kauth",
   secret: authSecret(),
-  trustedOrigins: [base],
+  trustedOrigins: trustedOrigins(base),
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,

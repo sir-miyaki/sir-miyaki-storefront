@@ -69,10 +69,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Scan the whole git history for secrets
+      - name: Scan git history for secrets
+        # A pull request scans the whole history of the change merged onto its
+        # base, so another branch's finding can't fail it. Pushes, the weekly
+        # run and manual runs scan every branch, so a secret pushed to a branch
+        # with no pull request is still found.
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && 'HEAD' || '--all' }}
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
-            git /repo --redact --no-banner --verbose --exit-code 1
+            git /repo --log-opts="$LOG_OPTS" --redact --no-banner --verbose --exit-code 1
 
   code:
     name: Code (Semgrep)

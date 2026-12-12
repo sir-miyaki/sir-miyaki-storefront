@@ -27,3 +27,16 @@ export function publicUrl(): string {
   if (domain) return `https://${domain}`;
   return "http://localhost:3000";
 }
+
+/** The site answers on its own name and on www, so sign-in accepts both. */
+export function trustedOrigins(url: string): string[] {
+  const origins = [url];
+  try {
+    const u = new URL(url);
+    const host = u.hostname.startsWith("www.") ? u.hostname.slice(4) : `www.${u.hostname}`;
+    if (!["localhost", "127.0.0.1"].includes(u.hostname)) origins.push(`${u.protocol}//${host}${u.port ? `:${u.port}` : ""}`);
+  } catch {
+    // publicUrl() always gives a full URL; keep the one origin if not.
+  }
+  return origins;
+}
