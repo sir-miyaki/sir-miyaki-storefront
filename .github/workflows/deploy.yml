@@ -29,6 +29,7 @@
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
 #   STAGING_STORE_BRAND optional, defaults to kgosi
 #   STAGING_USER        optional user name for the staging password, defaults to kgosi
+#   PROD_OFFLINE        the live site is closed to visitors (no route) unless this is `false`
 #   PROD_LOCKED         the live site is password-locked unless this is `false`
 #   PROD_USER           optional user name for the live password, defaults to kgosi-live
 #   POSTGRES_USER       optional, defaults to sirmiyaki
@@ -211,6 +212,7 @@ jobs:
           PROD_LOCKED: ${{ vars.PROD_LOCKED }}
           PROD_USER: ${{ vars.PROD_USER }}
           PROD_PASS: ${{ secrets.PROD_SITE_PASSWORD }}
+          PROD_OFFLINE: ${{ vars.PROD_OFFLINE }}
         run: |
           # Put the site behind a password (Traefik basic auth, layered on with
           # docker-compose.locked.yml) and ask search engines to stay out.
@@ -228,19 +230,27 @@ jobs:
             fi
             echo "::add-mask::${site_pass}"
             hash=$(openssl passwd -apr1 "$site_pass")
+            # Keep the hash out of the job log too.
+            echo "::add-mask::${hash}"
             users="${site_user}:${hash}"
             # Phones often capitalise the first letter, so "Kgosi" works too.
             cap="${site_user^}"
             if [ "$cap" != "$site_user" ]; then users="${users},${cap}:${hash}"; fi
             files=docker-compose.yml:docker-compose.locked.yml; private=true
           }
+          offline=false
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
               domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-kgosi}"; pg="$PROD_PG"; auth="$PROD_AUTH"
-              # Locked while the store is being built. Set the variable
-              # PROD_LOCKED to "false" to open it to the public.
-              if [ "${PROD_LOCKED:-true}" = "false" ]; then
+              # Closed to visitors until sign-in (Better Auth) is built: the app
+              # is deployed and runs, but Traefik gets no route to it, so
+              # kgosi.shop answers 404. Set the variable PROD_OFFLINE to "false"
+              # to give it a route again.
+              if [ "${PROD_OFFLINE:-true}" != "false" ]; then
+                files=docker-compose.yml:docker-compose.offline.yml; site_user=""; site_pass=""; users=""; private=true; offline=true
+              # Once routed, it stays behind a password unless PROD_LOCKED is "false".
+              elif [ "${PROD_LOCKED:-true}" = "false" ]; then
                 files=docker-compose.yml; site_user=""; site_pass=""; users=""; private=false
               else
                 lock "${PROD_USER:-kgosi-live}" "$PROD_PASS" PROD_SITE_PASSWORD
@@ -266,8 +276,10 @@ jobs:
             echo "SITE_PASS=${site_pass}"
             echo "BASIC_AUTH_USERS=${users}"
             echo "SITE_PRIVATE=${private}"
+            echo "OFFLINE=${offline}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
+          if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
 
       - name: Check deploy settings
         run: |
@@ -318,7 +330,7 @@ jobs:
       - name: Copy compose file and .env
         run: |
           ssh vps "mkdir -p '${REMOTE_DIR}' && chmod 700 '${REMOTE_DIR}'"
-          scp deploy/docker-compose.yml deploy/docker-compose.locked.yml deploy/.env "vps:${REMOTE_DIR}/"
+          scp deploy/docker-compose.yml deploy/docker-compose.locked.yml deploy/docker-compose.offline.yml deploy/.env "vps:${REMOTE_DIR}/"
           rm -f deploy/.env
 
       - name: Pull images and restart
@@ -359,6 +371,18 @@ jobs:
 
       - name: Smoke test
         run: |
+          # A site kept offline must not serve the store: Traefik has no route,
+          # so it answers 404 (with its own certificate, hence -k for this check).
+          # The app itself was already checked healthy on the server above.
+          if [ "${OFFLINE}" = "true" ]; then
+            for i in $(seq 1 20); do
+              code=$(curl -sk -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
+              [ "$code" = "404" ] && { echo "Closed to visitors: https://${DOMAIN}/ answers 404"; exit 0; }
+              echo "Waiting for https://${DOMAIN}/ to close (got ${code})"; sleep 15
+            done
+            echo "::error::https://${DOMAIN}/ is still reachable (got ${code})"
+            exit 1
+          fi
           auth=()
           if [ -n "${SITE_PASS}" ]; then
             auth=(-u "${SITE_USER}:${SITE_PASS}")

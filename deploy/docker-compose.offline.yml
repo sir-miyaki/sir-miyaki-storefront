@@ -1,0 +1,8 @@
+# Keeps a site closed to visitors while its app keeps running.
+# The workflow layers this on for production while PROD_OFFLINE is not "false".
+# Traefik only routes containers with traefik.enable=true, so with this the
+# domain answers 404, and the app, database and data stay as they are.
+services:
+  app:
+    labels:
+      - traefik.enable=false
