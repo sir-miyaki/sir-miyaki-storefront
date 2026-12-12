@@ -69,10 +69,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Scan the whole git history for secrets
+      - name: Scan this change's whole git history for secrets
+        # Only history reachable from the commit under test (for a pull
+        # request, the change merged onto its base). Without this, gitleaks
+        # reads every branch the checkout fetched, and one branch's finding
+        # would fail every other pull request.
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
-            git /repo --redact --no-banner --verbose --exit-code 1
+            git /repo --log-opts="HEAD" --redact --no-banner --verbose --exit-code 1
 
   code:
     name: Code (Semgrep)

@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Secret scan checks only the change under test (2026-12-12)
+
+- The gitleaks check now scans the git history of the commit being tested
+  (for a pull request, the change merged onto `develop`), not every branch in
+  the repository. Before, a finding on one branch failed the check on every
+  other pull request. Each branch's own pull request still scans its full
+  history, so nothing goes unchecked.
+
 ### Request size cap on the API (2026-12-12)
 
 - Every API route that reads JSON (sign-in, register, cart, checkout,
