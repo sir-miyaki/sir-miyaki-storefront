@@ -16,7 +16,7 @@ if (!process.env.DATABASE_URL || !/sir_miyaki_test/.test(process.env.DATABASE_UR
 // Stub them so any component that pulls in the font wiring (e.g. app/layout.tsx)
 // renders in jsdom/node tests. A Proxy returns a font-descriptor stub for ANY
 // font name, so new fonts added later need no test changes.
-import { vi } from "vitest";
+import { vi, afterEach } from "vitest";
 const fontStub = () => ({
   className: "font-mock",
   variable: "--font-mock",
