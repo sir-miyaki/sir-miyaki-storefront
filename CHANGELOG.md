@@ -15,11 +15,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   sold-out items; a full checkout with the confirmation page, and a second
   browser that can't open that order; missing contact details at checkout;
   creating an account, signing out and back in, and a wrong password that
-  doesn't reveal whether the email exists; security headers, no CSP errors in
-  the browser, order ids that can't be guessed, account data that needs a
+  gets the same answer for a real and an unknown email; security headers, no
+  CSP errors in the browser, order ids that can't be guessed, account data that needs a
   session, and request bodies over 32 KB refused.
-- Run them locally with `npm run test:e2e` (steps in `e2e/README.md`). They
-  never run against staging or the live store.
+- Run them locally with `npm run test:e2e` (steps in `e2e/README.md`). The
+  config refuses any address that isn't this machine, so they can't run
+  against staging or the live store.
 
 ### Request size cap on the API (2026-12-12)
 

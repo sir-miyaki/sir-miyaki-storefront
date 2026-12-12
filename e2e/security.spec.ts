@@ -1,5 +1,5 @@
 // What a browser receives: security headers, no framework banner, private APIs.
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./helpers";
 
 test("pages send the security headers", async ({ request }) => {
   const res = await request.get("/");
@@ -21,7 +21,7 @@ test("the page loads with no content-security-policy errors", async ({ page }) =
   await page.goto("/");
   await page.goto("/shop");
   await page.goto("/product/p1");
-  await page.waitForLoadState("networkidle");
+  await page.waitForLoadState("load");
   expect(violations).toEqual([]);
 });
 

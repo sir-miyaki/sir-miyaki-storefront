@@ -1,6 +1,5 @@
 // The main buying journey, and that an order stays private to its buyer.
-import { test, expect } from "@playwright/test";
-import { addToBag } from "./helpers";
+import { test, expect, addToBag } from "./helpers";
 
 test("a shopper buys a beanie and sees the confirmation; a stranger can't", async ({ page, browser }) => {
   await addToBag(page, "p6", "XS");
