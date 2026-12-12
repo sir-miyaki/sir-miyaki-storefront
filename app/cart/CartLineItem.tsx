@@ -1,4 +1,4 @@
-// Sir Miyaki — a single cart line. Ported from the CartPage row in
+// Kgosi — a single cart line. Ported from the CartPage row in
 // designs/components/conversion.jsx: thumb, name, size, QuantityStepper, line
 // price, remove. Edits route through the provider (server recompute). The line
 // price = unit price × qty (display-only; the server owns subtotal/total).

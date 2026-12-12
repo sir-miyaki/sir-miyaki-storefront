@@ -1,4 +1,4 @@
-// Sir Miyaki — Home product grid. Ported from designs/components/storefront.jsx
+// Kgosi — Home product grid. Ported from designs/components/storefront.jsx
 // (ProductGrid). Category chips with live counts; ProductCard grid is
 // mobile-first responsive (1-up phone / 2-up tablet / 3-up desktop) via CSS
 // module. Bound to data via SM_API.getProducts (mock until 0023).

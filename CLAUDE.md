@@ -1,10 +1,10 @@
-# CLAUDE.md — Sir Miyaki
+# CLAUDE.md — Kgosi
 
-Operating manual for building the Sir Miyaki storefront. Read this first, every session.
+Operating manual for building the Kgosi storefront. Read this first, every session.
 
 ## What this project is
 
-Sir Miyaki is a dark, cinematic-editorial **e-commerce storefront** for a Johannesburg streetwear label that sells **numbered, limited "drops"** (cut once, numbered, sold through, then archived — never restocked). That one rule drives most of the UI: countdowns, "notify me", "sold out", low-stock indicators. Sales are in **South African Rand (ZAR)**, shipping within South Africa.
+Kgosi is a dark, cinematic-editorial **e-commerce storefront** for a Johannesburg streetwear label that sells **numbered, limited "drops"** (cut once, numbered, sold through, then archived — never restocked). That one rule drives most of the UI: countdowns, "notify me", "sold out", low-stock indicators. Sales are in **South African Rand (ZAR)**, shipping within South Africa.
 
 This repo is a **spec-driven handoff**. The work is to recreate the finished prototype as a real, full-stack app, driven by the specs in [`/specs`](specs/README.md).
 
@@ -48,7 +48,7 @@ From [BACKEND.md](BACKEND.md) §3:
 From [README.md](README.md):
 
 - **Mobile-first.** Author base styles for ~360px, layer breakpoints upward at **460px** and **720px**. (Phone <460 = 1-col; tablet 460–720 = 2-up; desktop >720 = full multi-column.)
-- **Mirror the `miyaki` token contract** from [`colors_and_type.css`](designs/colors_and_type.css). Apply via `data-theme="miyaki"` on the app root. Components read **only semantic tokens** (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, …) — never hard-coded hex.
+- **Mirror the `base` token contract** from [`colors_and_type.css`](designs/colors_and_type.css). Apply via `data-theme="base"` on the app root. Components read **only semantic tokens** (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, …) — never hard-coded hex.
 - **Type**: Instrument Serif (display), Archivo (body/buttons), JetBrains Mono (prices/sizes/eyebrows/countdown). Fluid `clamp()` sizes.
 - **Icons**: Material Symbols Outlined. **Self-host** all fonts for production (prototype uses Google Fonts CDN).
 - **Copy is verbatim** from the prototype. **44×44px** min hit targets. Honor `prefers-reduced-motion`. Easing `cubic-bezier(0.4,0,0.2,1)`.

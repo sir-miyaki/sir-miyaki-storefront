@@ -15,7 +15,7 @@ Stand up the Next.js + TypeScript + Prisma + Zod + Vitest project so every later
 ## Contract / data
 Produce at the repo root:
 - `package.json` with scripts: `dev`, `build`, `start`, `test`, `lint`, `db:migrate` (`prisma migrate dev`), `db:seed` (`prisma db seed`), `db:studio`.
-- `next.config.*`, `tsconfig.json`, `app/` (App Router) with a root `layout.tsx` (sets `<html data-theme="miyaki">`) and a placeholder `page.tsx`.
+- `next.config.*`, `tsconfig.json`, `app/` (App Router) with a root `layout.tsx` (sets `<html data-theme="base">`) and a placeholder `page.tsx`.
 - `prisma/schema.prisma` with the Postgres datasource + generator only (models come in 0002). `prisma.config` / seed hook pointing at `prisma/seed.ts`.
 - A shared Prisma client singleton at `lib/db.ts`.
 - `lib/` directory for shared helpers (filled by 0011).
@@ -26,7 +26,7 @@ Produce at the repo root:
 ## Acceptance criteria
 - [x] `npm install` succeeds; `package.json` has all scripts above.
 - [x] `npm run dev` serves the placeholder page at `/`.
-- [x] Root layout applies `data-theme="miyaki"` on `<html>`.
+- [x] Root layout applies `data-theme="base"` on `<html>`.
 - [x] `npx prisma validate` passes against the datasource.
 - [x] `npm test` runs the (empty) Vitest suite without error.
 - [x] `.env.example` and `.gitignore` present; no real secrets committed.

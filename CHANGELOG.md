@@ -5,6 +5,30 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi only: old brand name removed (2026-12-12)
+
+- The store now shows only the Kgosi name. The old prototype brand is gone
+  from the code: the brand switch in `lib/brand.ts` serves Kgosi alone (the
+  red/black default brand, its studio email and web address are removed, and
+  `STORE_BRAND` no longer changes the brand), the header shows only the Kgosi
+  seal, and the site title, description, privacy (POPIA) wording, contact
+  email, stockists row and lookbook credit all say Kgosi on every server.
+- The base theme selector on `<html>` is now `data-theme="base"` (it was
+  named after the old brand). Colours still come from the Kgosi palette via
+  `data-brand="kgosi"`.
+- Code comments, README, CLAUDE.md, BACKEND.md, specs, design prototypes and
+  the `.claude` agent notes now say Kgosi. The `brandCopy()` helper is gone,
+  since there is no second name to swap.
+- `STORE_BRAND` defaults to `kgosi` in the workflow and compose file.
+- New test `__tests__/brand-name.test.ts` fails if the old name comes back in
+  `app/`, `components/`, `lib/`, `prisma/` or `public/`.
+- Left as they are on purpose, to change with the repository and organisation
+  rename: the GitHub organisation and repository names, the npm package name,
+  the production folder, compose project, Traefik router and database volume
+  on the VPS (`/docker/sir-miyaki`, `sir-miyaki_pgdata`), the default Postgres
+  user and database names, and the CI test database name. Renaming those now
+  would point the live store at a new, empty database.
+
 ## 2026-12-12: passwords on kgosi.shop and staging
 
 ### Passwords on staging and the live store (2026-12-12)

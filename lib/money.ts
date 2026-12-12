@@ -1,4 +1,4 @@
-// Sir Miyaki — money helper (spec 0011).
+// Kgosi — money helper (spec 0011).
 // All money is integer ZAR, no decimals. Single source for formatting so every
 // endpoint and screen renders amounts identically (BACKEND.md §3.1).
 // Config mirrors SM_CONFIG in designs/components/data.jsx:

@@ -1,4 +1,4 @@
-// Sir Miyaki — Login endpoint (spec 0009).
+// Kgosi — Login endpoint (spec 0009).
 // POST /api/auth/login  { email, password }
 //   → verifies credentials, starts a session (httpOnly cookie), returns the
 //     public Customer shape.

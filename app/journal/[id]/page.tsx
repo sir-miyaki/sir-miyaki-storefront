@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal article reader, route /journal/:id (spec 0019).
+// Kgosi — Journal article reader, route /journal/:id (spec 0019).
 // Server component resolves the article by id through the journal seam
 // (getArticle — mock today, real GET /api/journal/:id in 0023) plus its 3
 // related articles, then hands them to the reader surface. Unknown ids render a

@@ -1,4 +1,4 @@
-// Sir Miyaki — client-side account/auth data layer (spec 0020).
+// Kgosi — client-side account/auth data layer (spec 0020).
 //
 // Small, swappable fetch helpers for the auth + account endpoints (spec 0009).
 // Screens (app/account) call THESE — never lib/auth.ts (server-only). Each

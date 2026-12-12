@@ -1,4 +1,4 @@
-// Sir Miyaki — size selector with per-size stock state.
+// Kgosi — size selector with per-size stock state.
 // Ported from designs/components/commerce.jsx. Sold-out sizes are disabled +
 // crossed out; low stock (<=3) shows a dot + "Only N left" line.
 "use client";

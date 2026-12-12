@@ -7,7 +7,7 @@ import { render, cleanup, waitFor } from "@testing-library/react";
 import fs from "node:fs";
 import path from "node:path";
 
-import { brandCopy, getBrand } from "@/lib/brand";
+import { getBrand } from "@/lib/brand";
 import { galleryFor } from "@/lib/demo-gallery";
 import { SM_CATALOGUE } from "@/lib/sm-api";
 import { RunwayLoop, RUNWAY_CLIP, prefersStill } from "@/components/ui/RunwayLoop";
@@ -22,19 +22,12 @@ const root = path.resolve(__dirname, "..");
 const seed = fs.readFileSync(path.join(root, "prisma/seed.ts"), "utf8");
 
 describe("brand wording", () => {
-  it("keeps Sir Miyaki copy unchanged by default", () => {
-    expect(getBrand().name).toBe("Sir Miyaki");
-    expect(brandCopy("Orders from Sir Miyaki ship in 2 days.")).toBe(
-      "Orders from Sir Miyaki ship in 2 days.",
-    );
-  });
-
-  it("swaps the name for the Kgosi brand", () => {
-    vi.stubEnv("STORE_BRAND", "kgosi");
-    expect(brandCopy("Orders from Sir Miyaki ship in 2 days.")).toBe(
-      "Orders from Kgosi ship in 2 days.",
-    );
+  it("serves Kgosi, whatever STORE_BRAND is set to", () => {
+    expect(getBrand().name).toBe("Kgosi");
+    vi.stubEnv("STORE_BRAND", "other");
+    expect(getBrand().name).toBe("Kgosi");
     expect(getBrand().email).toBe("hello@kgosi.shop");
+    expect(getBrand().site).toBe("kgosi.shop");
   });
 });
 

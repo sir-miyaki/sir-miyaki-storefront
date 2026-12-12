@@ -1,4 +1,4 @@
-// Sir Miyaki — editorial square button with voltage variants.
+// Kgosi — editorial square button with voltage variants.
 // Ported from designs/components/commerce.jsx. Client component (hover state).
 "use client";
 

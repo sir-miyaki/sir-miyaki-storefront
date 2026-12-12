@@ -1,4 +1,4 @@
-// Sir Miyaki — Content set: AboutPage, ContactPage, StockistsPage, SizeGuidePage.
+// Kgosi — Content set: AboutPage, ContactPage, StockistsPage, SizeGuidePage.
 
 /* ── About / Brand story ──────────────────────────────────────────────── */
 const AboutPage = ({ onShop }) => (
@@ -15,7 +15,7 @@ const AboutPage = ({ onShop }) => (
 
     <section style={{ padding: "64px 28px", maxWidth: 720, margin: "0 auto" }}>
       <p style={{ fontFamily: "var(--font-display)", fontSize: 26, color: "var(--fg-heading)", lineHeight: 1.4, margin: "0 0 28px" }}>
-        Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.
+        Kgosi began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.
       </p>
       {[
         "Every piece is cut to a line, dyed to a shadow, numbered and released once. When a drop sells through it is archived, never restocked. What's left is a small, honest record of the work.",
@@ -52,7 +52,7 @@ const ContactPage = () => {
       <section style={{ padding: "32px 28px 80px", maxWidth: 1100, margin: "0 auto" }}>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 48 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-            {[["mail", "Email", "studio@sirmiyaki.co.za"], ["call", "Phone", "+27 11 000 0000"], ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"], ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"]].map(([ic, k, v]) => (
+            {[["mail", "Email", "hello@kgosi.shop"], ["call", "Phone", "+27 11 000 0000"], ["schedule", "Hours", "Mon–Fri · 09:00–17:00 SAST"], ["location_on", "Studio", "12 Fox Street, Maboneng, Johannesburg"]].map(([ic, k, v]) => (
               <div key={k} style={{ display: "flex", gap: 14, alignItems: "flex-start" }}>
                 <SMIcon name={ic} size={20} color="var(--primary)" />
                 <div><Kicker style={{ fontSize: 10, display: "block", marginBottom: 4 }}>{k}</Kicker><span style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-heading)" }}>{v}</span></div>
@@ -87,7 +87,7 @@ const StockistsPage = () => {
     { city: "Cape Town", name: "Unknown Union", addr: "Cavendish, Claremont", note: "Selected drops" },
     { city: "Durban", name: "Glasshouse", addr: "Florida Road", note: "Core line" },
     { city: "Pretoria", name: "Cool Runnings", addr: "Brooklyn Mall", note: "Accessories" },
-    { city: "Online", name: "sirmiyaki.co.za", addr: "Ships nationwide", note: "Full range + drops" },
+    { city: "Online", name: "kgosi.shop", addr: "Ships nationwide", note: "Full range + drops" },
   ];
   return (
     <main>

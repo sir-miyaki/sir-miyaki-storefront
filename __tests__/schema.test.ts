@@ -267,8 +267,8 @@ describe("verify plan — live round-trip against the test DB", () => {
   const P = "test0002-product";
   const D = "test0002-drop";
   const ORD = "test0002-order";
-  const CUST_EMAIL = "test0002@miyaki.test";
-  const NL_EMAIL = "test0002-nl@miyaki.test";
+  const CUST_EMAIL = "test0002@kgosi.test";
+  const NL_EMAIL = "test0002-nl@kgosi.test";
 
   async function cleanup() {
     await prisma.waitlistEntry.deleteMany({
@@ -469,10 +469,10 @@ describe("verify plan — live round-trip against the test DB", () => {
 
   it("WaitlistEntry attaches to a Drop or a Product; Newsletter email is unique", async () => {
     const wDrop = await prisma.waitlistEntry.create({
-      data: { email: "w@miyaki.test", dropId: D },
+      data: { email: "w@kgosi.test", dropId: D },
     });
     const wProd = await prisma.waitlistEntry.create({
-      data: { email: "w2@miyaki.test", productId: P },
+      data: { email: "w2@kgosi.test", productId: P },
     });
     expect(wDrop.dropId).toBe(D);
     expect(wProd.productId).toBe(P);

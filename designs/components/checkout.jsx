@@ -1,4 +1,4 @@
-// Sir Miyaki — Checkout. Real multi-step flow: contact → shipping → delivery → payment.
+// Kgosi — Checkout. Real multi-step flow: contact → shipping → delivery → payment.
 // Mock validation + order summary. onPlace(order) fires the confirmation.
 
 const DELIVERY_OPTS = [

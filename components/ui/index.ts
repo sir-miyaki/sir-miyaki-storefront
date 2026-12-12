@@ -1,4 +1,4 @@
-// Sir Miyaki — atom library barrel. The reusable commerce atoms ported from
+// Kgosi — atom library barrel. The reusable commerce atoms ported from
 // designs/components/commerce.jsx, consumed by every screen spec (0013–0022).
 export { SMIcon, type SMIconProps } from "./SMIcon";
 export { Price, type PriceProps } from "./Price";

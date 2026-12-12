@@ -1,4 +1,4 @@
-/* Sir Miyaki — Collection (PLP) responsive layout.
+/* Kgosi — Collection (PLP) responsive layout.
    Mobile-first: base ~360px = single column, rail behind a filter button →
    drawer. Breakpoints layer up at 460px (2-up grid) and 720px (sticky rail +
    3-up grid), matching README §Responsive contract. */

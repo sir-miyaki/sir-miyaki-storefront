@@ -1,4 +1,4 @@
-/* Sir Miyaki — Header responsive contract (README §Header).
+/* Kgosi — Header responsive contract (README §Header).
    Mobile-first: base ~360px. The bar wraps — row 1 = [logo] … [icon cluster],
    row 2 = nav links as a horizontally-scrollable, centered strip (hidden
    scrollbar). At >720px: desktop layout [nav links] · [logo centered] · [icons].
@@ -135,14 +135,12 @@
     }
 }
 
-/* Brand marks: Sir Miyaki wordmark by default; the Kgosi seal on the Kgosi store. */
+/* Brand mark: the Kgosi seal. */
 .logoSeal {
-    display: none;
+    display: block;
     height: 44px;
     width: auto;
 }
-:global(html[data-brand="kgosi"]) .logoWord { display: none; }
-:global(html[data-brand="kgosi"]) .logoSeal { display: block; }
 @media (min-width: 721px) {
     .logoSeal { height: 52px; }
 }

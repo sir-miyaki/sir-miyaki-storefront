@@ -1,4 +1,4 @@
-// Sir Miyaki — POPIA cookie consent banner (spec 0022). Ported from the
+// Kgosi — POPIA cookie consent banner (spec 0022). Ported from the
 // CookieBanner in designs/components/legal.jsx, hardened for production POPIA
 // opt-in:
 //   • Essential always on (and locked); Analytics + Marketing default OFF.

@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal feed article card (horizontal: thumb | text).
+// Kgosi — Journal feed article card (horizontal: thumb | text).
 // Verbatim port of ArticleCard from designs/components/journal.jsx. The
 // prototype's onClick(onOpen) becomes a real Next <Link> to /journal/:id.
 // Mobile (README §Journal): horizontal cards stack image-over-text.

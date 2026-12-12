@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal helpers (spec 0006).
+// Kgosi — Journal helpers (spec 0006).
 // One place for the Article ↔ API mapping: the Prisma enum member `Drop002`
 // is stored/displayed as "Drop 002" (data.jsx SM_JOURNAL_CATEGORIES), and the
 // DB stores dates ISO but the prototype renders them as "02 Jun 2026".

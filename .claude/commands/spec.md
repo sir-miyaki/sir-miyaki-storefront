@@ -1,5 +1,5 @@
 ---
-description: Build a single Sir Miyaki spec end-to-end via a dev + test agent pair. Usage: /spec <id>
+description: Build a single Kgosi spec end-to-end via a dev + test agent pair. Usage: /spec <id>
 ---
 
 # /spec — build one spec (dev + test pair)

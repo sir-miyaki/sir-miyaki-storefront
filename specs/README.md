@@ -1,6 +1,6 @@
-# Specs — Sir Miyaki
+# Specs — Kgosi
 
-Spec-driven build of the Sir Miyaki storefront. Each spec is an **atomic, executable unit of work** with a fixed shape, a status, and dependencies. Build them with `/spec <id>`, the whole app with `/build-app`, and check progress with `/spec-status`.
+Spec-driven build of the Kgosi storefront. Each spec is an **atomic, executable unit of work** with a fixed shape, a status, and dependencies. Build them with `/spec <id>`, the whole app with `/build-app`, and check progress with `/spec-status`.
 
 Read [`../CLAUDE.md`](../CLAUDE.md) first — it holds the stack decision, the integration seam, and the global business/frontend rules every spec inherits.
 

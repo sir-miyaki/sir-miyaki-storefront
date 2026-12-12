@@ -1,4 +1,4 @@
-// Sir Miyaki — Lookbook tile (editorial masonry cell). Ported verbatim from
+// Kgosi — Lookbook tile (editorial masonry cell). Ported verbatim from
 // LookTile in designs/components/lookbook.jsx: image with hover zoom, mono
 // number watermark, and a hover credit bar exposing the "Shop" affordance.
 // Client component (local hover state). The whole tile is a link into the shop

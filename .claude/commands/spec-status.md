@@ -1,5 +1,5 @@
 ---
-description: Show Sir Miyaki spec progress and recommend the next spec to build.
+description: Show Kgosi spec progress and recommend the next spec to build.
 ---
 
 # /spec-status — progress dashboard

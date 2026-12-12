@@ -98,9 +98,9 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
       expect(res.status).toBe(200);
       const html = await res.text();
       // Verbatim placeholder copy from app/page.tsx.
-      expect(html).toMatch(/Sir Miyaki/);
+      expect(html).toMatch(/Kgosi/);
       // Root layout applies the theme attribute on <html> (AC3, served form).
-      expect(html).toMatch(/data-theme="miyaki"/);
+      expect(html).toMatch(/data-theme="base"/);
     },
     180_000,
   );

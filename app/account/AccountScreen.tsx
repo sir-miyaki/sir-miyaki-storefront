@@ -1,4 +1,4 @@
-// Sir Miyaki — Account screen controller, route /account (spec 0020).
+// Kgosi — Account screen controller, route /account (spec 0020).
 // Owns the signed-in/out state: on mount it calls GET /api/account; a 401 (not
 // signed in) gracefully renders the AuthForm, a 200 renders the AccountDashboard
 // fed by the live Customer. Sign in/register lifts the Customer up here; sign

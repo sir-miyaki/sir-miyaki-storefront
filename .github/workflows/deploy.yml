@@ -1,4 +1,4 @@
-# Sir Miyaki storefront — test, build and deploy.
+# Kgosi storefront — test, build and deploy.
 #
 #   pull request → test + build the images (nothing is pushed or deployed),
 #                  for pull requests into main or develop
@@ -25,7 +25,7 @@
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
-#   STORE_BRAND         optional: miyaki (default) or kgosi
+#   STORE_BRAND         optional, defaults to kgosi (the only store brand today)
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
 #   STAGING_STORE_BRAND optional, defaults to kgosi
 #   STAGING_USER        optional user name for the staging password, defaults to kgosi
@@ -229,7 +229,7 @@ jobs:
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
-              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH"
+              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-kgosi}"; pg="$PROD_PG"; auth="$PROD_AUTH"
               # Locked while the store is being built. Set the variable
               # PROD_LOCKED to "false" to open it to the public.
               if [ "${PROD_LOCKED:-true}" = "false" ]; then

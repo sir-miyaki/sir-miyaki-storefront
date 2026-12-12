@@ -1,4 +1,4 @@
-// Sir Miyaki — cart context provider (spec 0016).
+// Kgosi — cart context provider (spec 0016).
 //
 // Holds the server-authoritative cart state + the global drawer open flag, and
 // exposes mutations that all route through lib/cart-client (the swappable seam,

@@ -1,4 +1,4 @@
-// Sir Miyaki — Stockists, route /stockists (spec 0022). Verbatim port of
+// Kgosi — Stockists, route /stockists (spec 0022). Verbatim port of
 // StockistsPage from designs/components/content.jsx: a masthead + a list of the
 // five stockists (city / name / address / note tag), each on a bottom-bordered
 // row. Server component; copy verbatim; mobile-first (the row wraps naturally

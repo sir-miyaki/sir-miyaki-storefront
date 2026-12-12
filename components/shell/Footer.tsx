@@ -1,4 +1,4 @@
-// Sir Miyaki — site footer. Ported from designs/components/storefront.jsx,
+// Kgosi — site footer. Ported from designs/components/storefront.jsx,
 // re-bound to the BACKEND.md §2 route map (policy slugs under /policy/:slug).
 // Verbatim copy. Mobile-first: columns wrap (flex-wrap) and stack on phones.
 import Link from "next/link";

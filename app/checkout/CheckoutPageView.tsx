@@ -1,4 +1,4 @@
-// Sir Miyaki — /checkout flow (spec 0017). Ported from CheckoutPage in
+// Kgosi — /checkout flow (spec 0017). Ported from CheckoutPage in
 // designs/components/checkout.jsx: contact → shipping → delivery → payment, with
 // per-step inline validation and a sticky order summary. Bound to the
 // server-authoritative cart (spec 0016, via useCart) and to the checkout seam

@@ -1,4 +1,4 @@
-// Sir Miyaki — ZAR price, mono numerals, optional strikethrough sale.
+// Kgosi — ZAR price, mono numerals, optional strikethrough sale.
 // Ported from designs/components/commerce.jsx. Formatting reuses the shared
 // money helper (lib/money.ts, spec 0011) so amounts render identically to the
 // backend (BACKEND.md §3.1 — R{n.toLocaleString("en-ZA")}).

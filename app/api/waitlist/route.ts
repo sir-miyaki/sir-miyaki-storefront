@@ -1,4 +1,4 @@
-// Sir Miyaki — Waitlist ("Notify me") endpoint (spec 0010).
+// Kgosi — Waitlist ("Notify me") endpoint (spec 0010).
 // POST /api/waitlist  { email, dropId?, productId? } → { ok: true }
 // Captures a drop/product waitlist entry from the drop-aware AddToCart `notify`
 // phase and the drops page. POPIA (§3.7): we store only the email + the drop or

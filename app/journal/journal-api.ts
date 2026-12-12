@@ -1,4 +1,4 @@
-// Sir Miyaki — journal detail seam shim (route-local).
+// Kgosi — journal detail seam shim (route-local).
 //
 // Converged onto the canonical seam in spec 0023: SM_API.getArticle(id) now hits
 // the real GET /api/journal/:id (DB-direct on the server, fetch() on the client)

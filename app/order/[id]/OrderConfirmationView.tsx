@@ -1,4 +1,4 @@
-// Sir Miyaki — /order/:id confirmation (spec 0017). Ported from OrderConfirmation
+// Kgosi — /order/:id confirmation (spec 0017). Ported from OrderConfirmation
 // in designs/components/account.jsx, re-bound to the persisted Order returned by
 // GET /api/order/:id (spec 0008) via the swappable checkout-client seam. Centered
 // success: check ring, "Order SM-XXXXX · Confirmed", "Thank you.", the receipt

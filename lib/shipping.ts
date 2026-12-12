@@ -1,4 +1,4 @@
-// Sir Miyaki — shipping & totals (spec 0011).
+// Kgosi — shipping & totals (spec 0011).
 // Single source for the money math (BACKEND.md §3.2):
 //   freeShipThreshold = 1500, flatShipping = 95.
 //   standard: free at/above R1500 subtotal, else R95.

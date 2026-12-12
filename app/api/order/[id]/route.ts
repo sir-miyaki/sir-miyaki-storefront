@@ -1,4 +1,4 @@
-// Sir Miyaki — Order confirmation reader (spec 0008).
+// Kgosi — Order confirmation reader (spec 0008).
 //   GET /api/order/:id → Order (BACKEND.md §2 shape); 404 if unknown.
 // Backs the /order/:id confirmation screen. Returns the persisted Order with its
 // recomputed totals + snapshotted line items. Only fulfilment data is stored —

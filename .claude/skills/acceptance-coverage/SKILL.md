@@ -1,7 +1,7 @@
 ---
 name: acceptance-coverage
 description: >-
-  Turn a Sir Miyaki spec's acceptance criteria + Test/verify plan into a complete
+  Turn a Kgosi spec's acceptance criteria + Test/verify plan into a complete
   test matrix — one or more runnable tests per criterion, across lib/backend/
   frontend/integration layers — and a pass/fail report that gates the spec as
   "done". The core method for the spec-tester agent.
