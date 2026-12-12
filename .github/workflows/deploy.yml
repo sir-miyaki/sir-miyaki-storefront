@@ -378,6 +378,20 @@ jobs:
           echo "::error::Site did not answer 200 at https://${DOMAIN}/"
           exit 1
 
+      - name: Disk report (read-only)
+        # Shows what is using space on the server. Reads only: it deletes nothing.
+        continue-on-error: true
+        run: |
+          ssh vps bash -s <<'REMOTE'
+          echo "== Disk =="; df -h /
+          echo "== Top folders under / =="; du -xh -d1 / 2>/dev/null | sort -h | tail -n 12
+          echo "== Docker =="; docker system df
+          echo "== Docker volumes =="; docker system df -v | sed -n '/VOLUME NAME/,/^$/p'
+          echo "== Inside /var/lib/docker =="; du -xh -d1 /var/lib/docker 2>/dev/null | sort -h | tail -n 8
+          echo "== App folders =="; du -sh /docker/* 2>/dev/null | sort -h
+          echo "== Largest under /var and /root =="; du -xh -d2 /var /root 2>/dev/null | sort -h | tail -n 10
+          REMOTE
+
       - name: Clean up SSH key
         if: always()
         run: rm -rf ~/.ssh

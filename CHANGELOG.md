@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Disk report on every deploy (2026-12-12)
+
+- Each deploy now ends with a read-only disk report in its log: free space,
+  the biggest folders, Docker images, containers and volumes, and the app
+  folders. It deletes nothing.
+
 ### Security: Next.js 15.5.29 and sharp 0.35.6 (2026-12-12)
 
 - Next.js goes from 15.5.19 to 15.5.29, the newest 15.5 release. It carries
