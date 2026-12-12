@@ -1,0 +1,74 @@
+# Deploying Sir Miyaki to the Hostinger VPS
+
+The `CI / Deploy` workflow (`.github/workflows/deploy.yml`) tests every pull
+request, and on every push to `main` it builds two images, pushes them to GitHub
+Container Registry (GHCR) and starts them on the VPS behind the Traefik that is
+already running there.
+
+```
+push to main ─► test (Postgres service) ─► build app + migrate images ─► GHCR
+                                                     │
+                                                     ▼
+                           ssh to VPS: /docker/sir-miyaki/docker-compose.yml
+                           db (Postgres 16) ─► migrate (prisma migrate deploy) ─► app (Next.js :3000)
+                                                                                     ▲
+                                                           Traefik (HTTPS, Let's Encrypt)
+```
+
+## One-time setup (nothing below has been done yet)
+
+1. **Deploy user on the VPS.** A dedicated user that can run Docker, so the
+   workflow never logs in as root:
+   ```bash
+   adduser --disabled-password --gecos "" deploy
+   usermod -aG docker deploy
+   mkdir -p /docker/sir-miyaki && chown deploy:deploy /docker/sir-miyaki
+   ```
+   Note: membership of the `docker` group is effectively root on that machine.
+2. **SSH key for GitHub Actions.** On your own computer:
+   ```bash
+   ssh-keygen -t ed25519 -f sir-miyaki-deploy -C "github-actions sir-miyaki" -N ""
+   ```
+   Put `sir-miyaki-deploy.pub` in `/home/deploy/.ssh/authorized_keys` on the VPS.
+3. **Repository secrets** (Settings → Secrets and variables → Actions → Secrets):
+
+   | Secret | Value |
+   | --- | --- |
+   | `VPS_HOST` | the VPS host name or IP |
+   | `VPS_USER` | `deploy` |
+   | `VPS_SSH_KEY` | contents of the private key `sir-miyaki-deploy` |
+   | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan <VPS_HOST>` (check the fingerprint) |
+   | `POSTGRES_PASSWORD` | a long random password (`openssl rand -base64 32`) |
+   | `AUTH_SECRET` | a long random string (`openssl rand -base64 48`) |
+
+4. **Repository variables** (same page → Variables):
+
+   | Variable | Value |
+   | --- | --- |
+   | `DEPLOY_ENABLED` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. |
+   | `APP_DOMAIN` | e.g. `sirmiyaki.srv2011552.hstgr.cloud`, or your own domain once its DNS A record points at the VPS |
+   | `POSTGRES_USER` | optional, default `sirmiyaki` |
+   | `POSTGRES_DB` | optional, default `sir_miyaki` |
+
+5. **Environment** `production` (Settings → Environments) is created by the first
+   run; add yourself as a required reviewer there if you want to approve each deploy.
+
+## First deploy
+
+Run the workflow by hand (Actions → CI / Deploy → Run workflow) with **seed**
+ticked, so the empty database gets the catalogue, drops and journal. The seed is
+idempotent, but it also creates a demo customer (`mia@example.com`, no usable
+password); leave **seed** off for later runs.
+
+## Day to day
+
+- Merge to `main` → live a few minutes later.
+- Roll back: re-run the deploy job of an earlier successful run (images are
+  tagged by commit), or set `APP_IMAGE`/`MIGRATE_IMAGE` in
+  `/docker/sir-miyaki/.env` to an older tag and `docker compose up -d`.
+- Logs: `cd /docker/sir-miyaki && docker compose logs -f app`.
+- Database data lives in the `sir-miyaki_pgdata` Docker volume; back it up with
+  `docker compose exec db pg_dump -U sirmiyaki sir_miyaki > backup.sql`.
+
+PayFast keys are not wired yet; add them as secrets and to `deploy/.env` in the
+workflow when the checkout integration lands.

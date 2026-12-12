@@ -18,6 +18,12 @@ export const metadata: Metadata = {
     "Sir Miyaki — numbered, limited streetwear drops from Johannesburg.",
 };
 
+// Every screen reads live stock, prices and drop status from Postgres, so render
+// per request. Without this, `next build` prerenders pages like `/` at build time
+// (needing a database inside the image build) and then serves stale catalogue
+// data until the next deploy.
+export const dynamic = "force-dynamic";
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="miyaki" className={fontVariables}>
