@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Login fix for the password-locked sites (2026-12-12)
+
+- The workflow now trims spaces and line breaks from around the password
+  secret before hashing it, so a pasted password with a stray space still
+  matches what you type.
+- The user name also works with a capital first letter (for example `Kgosi`
+  as well as `kgosi`), because phones often capitalise it.
+
 ### Kgosi only: old brand name removed (2026-12-12)
 
 - The store now shows only the Kgosi name. The old prototype brand is gone

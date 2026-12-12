@@ -218,12 +218,20 @@ jobs:
           # password nobody knows, rather than left open.
           lock() {
             site_user="$1"; site_pass="$2"
+            # Drop spaces and line breaks a paste can leave around the secret,
+            # so the password you type matches the one that gets hashed.
+            site_pass="${site_pass#"${site_pass%%[![:space:]]*}"}"
+            site_pass="${site_pass%"${site_pass##*[![:space:]]}"}"
             if [ -z "$site_pass" ]; then
               site_pass=$(openssl rand -hex 24)
               echo "::warning::$3 is not set, so ${target} is locked. Add that secret and re-run."
             fi
             echo "::add-mask::${site_pass}"
-            users="${site_user}:$(openssl passwd -apr1 "$site_pass")"
+            hash=$(openssl passwd -apr1 "$site_pass")
+            users="${site_user}:${hash}"
+            # Phones often capitalise the first letter, so "Kgosi" works too.
+            cap="${site_user^}"
+            if [ "$cap" != "$site_user" ]; then users="${users},${cap}:${hash}"; fi
             files=docker-compose.yml:docker-compose.locked.yml; private=true
           }
           case "${GITHUB_REF_NAME}" in
