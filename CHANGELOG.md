@@ -5,11 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-### Disk report on every deploy (2026-12-12)
+### Humanizer writing guide (2026-12-12)
 
-- Each deploy now ends with a read-only disk report in its log: free space,
-  the biggest folders, Docker images, containers and volumes, and the app
-  folders. It deletes nothing.
+- New `docs/writing/humanizer/SKILL.md`: an unchanged copy of the open-source
+  humanizer guide (blader/humanizer, version 4.0.0, MIT licence, by Siqi
+  Chen), which lists the signs of AI-sounding writing and how to rewrite them.
+  The licence and copyright notice sit beside it in
+  `docs/writing/humanizer/LICENSE`.
+- New `docs/writing/README.md`: all Kgosi marketing and product copy is checked
+  against the guide before it ships, and it says where the copy came from and
+  how to update it.
+- `CLAUDE.md` points to the rule under Conventions, so agents working in the
+  repo follow it too.
+- No site copy changed. The Kgosi marketing site will be written with the guide.
 
 ### Security: Next.js 15.5.29 and sharp 0.35.6 (2026-12-12)
 

@@ -60,6 +60,7 @@ From [README.md](README.md):
 - **Money helper + shipping calc + drop-phase + stock helpers** live in one shared module (`lib/`) and are reused everywhere (see spec `0011`). Do not re-implement inline.
 - **Tests** assert status + body shape + the business-rule edge cases (sold-out size, sub-R1500 shipping, drop-phase rejection).
 - **Commands** (after scaffold): `npm run dev`, `npm test`, `npm run db:migrate`, `npm run db:seed`.
+- **Copy**: before any marketing or product copy ships, check it against the humanizer guide and rewrite what it flags. See [`docs/writing/README.md`](docs/writing/README.md).
 
 ## Spec-driven workflow
 
