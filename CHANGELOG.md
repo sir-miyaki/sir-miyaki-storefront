@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+Nothing yet.
+
+## 2026-12-12: second release to kgosi.shop, kept closed
+
+This release puts the security patch on the live server and keeps kgosi.shop
+closed to visitors until sign-in (Better Auth) is built. The live door password
+described below is built but not switched on, because the closed setting comes
+first. Staging keeps its door password.
+
 ### Live deploys again, with kgosi.shop kept closed (2026-12-12)
 
 - Deploys to the live server work again, but kgosi.shop stays closed to
@@ -78,8 +87,6 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   on the VPS (`/docker/sir-miyaki`, `sir-miyaki_pgdata`), the default Postgres
   user and database names, and the CI test database name. Renaming those now
   would point the live store at a new, empty database.
-
-## 2026-12-12: passwords on kgosi.shop and staging
 
 ### Passwords on staging and the live store (2026-12-12)
 
