@@ -1,5 +1,5 @@
 ---
-description: Build the entire Sir Miyaki app end-to-end, running each spec through a dev + test agent pair in dependency order.
+description: Build the entire Kgosi app end-to-end, running each spec through a dev + test agent pair in dependency order.
 ---
 
 # /build-app — end-to-end orchestrator

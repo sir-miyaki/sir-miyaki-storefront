@@ -1,4 +1,4 @@
-// Sir Miyaki — commerce atoms & molecules.
+// Kgosi — commerce atoms & molecules.
 // Dark cinematic editorial streetwear. Consumes ONLY semantic --ds tokens,
 // so the whole kit retones if you swap [data-theme]. Exported on window.
 

@@ -1,4 +1,4 @@
-// Sir Miyaki — Newsletter sign-up endpoint (spec 0010).
+// Kgosi — Newsletter sign-up endpoint (spec 0010).
 // POST /api/newsletter  { email } → { ok: true }
 // Backs the footer "Join" capture. POPIA (§3.7): opt-in, store only the email.
 // The Newsletter.email column is @unique, so a repeat sign-up is idempotent —

@@ -1,4 +1,4 @@
-// Sir Miyaki — /cart page surface. Ported from CartPage in
+// Kgosi — /cart page surface. Ported from CartPage in
 // designs/components/conversion.jsx, re-bound to the shared CartProvider so the
 // page + drawer share one server-authoritative cart. Mobile-first: items first,
 // summary stacks below, checkout CTA sticky to the bottom on phones; at 720px it

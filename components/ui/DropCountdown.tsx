@@ -1,4 +1,4 @@
-// Sir Miyaki — drop countdown, mono digits, teaser→live at zero.
+// Kgosi — drop countdown, mono digits, teaser→live at zero.
 // Ported from designs/components/commerce.jsx. Client component (interval tick).
 "use client";
 

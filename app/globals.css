@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Sir Miyaki — global token contract + element defaults.
+   Kgosi — global token contract + element defaults.
 
-   Mirrors the [data-theme="miyaki"] block of designs/colors_and_type.css
+   Mirrors the [data-theme="base"] block of designs/colors_and_type.css
    EXACTLY (semantic tokens only). Components read ONLY semantic tokens
    (--primary, --bg-page, --fg-heading, --font-display, --radius-md, …).
    The font-family vars are wired by next/font (see app/fonts.ts) which sets
@@ -82,12 +82,11 @@
     --font-icons: 'Material Symbols Outlined', 'Material Icons';
 }
 
-/* ── Theme: Sir Miyaki ──────────────────────────────────────────────────
+/* ── Theme: base ──────────────────────────────────────────────────
    Dark cinematic editorial streetwear. Near-black canvas, off-white type,
    crimson used sparingly as voltage. Mirrors colors_and_type.css verbatim.
    ----------------------------------------------------------------------- */
-[data-theme="miyaki"],
-[data-theme="sirmiyaki"] {
+[data-theme="base"] {
     /* Base palette */
     --ink-950: #0d0d0d;   /* canvas */
     --ink-900: #121212;   /* surface */
@@ -134,7 +133,7 @@
     --negative-600: #e23535;
     --info-600: #5b8def;
 
-    /* Typography — the locked Sir Miyaki roles.
+    /* Typography — the locked Kgosi roles.
        The 'Instrument Serif' / 'Archivo' / 'JetBrains Mono' families are
        provided by next/font and exposed as --font-instrument-serif etc.;
        we keep the same semantic role names the prototype uses. */
@@ -182,7 +181,7 @@
 
 /* -----------------------------------------------------------------------
    Kgosi house brand: "Bone and Forest". Same layout, fonts and type scale as
-   Sir Miyaki; only colour changes. Applied when <html data-brand="kgosi">
+   the base theme; only colour changes. Applied when <html data-brand="kgosi">
    (STORE_BRAND=kgosi). html[data-brand] outranks [data-theme] so these win.
    Bone #F3EEE4 · Ink #1E2A24 · Forest #1F4D3A · Line #A8874A
    Accent #D4B97A · Sale #8A3B2E · Metal #B8954F
@@ -331,14 +330,14 @@ code, .mono {
 a { color: var(--fg-link, currentColor); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 2px; }
 
-/* In the Sir Miyaki theme, the serif display is single-weight; mono carries
+/* In the Kgosi theme, the serif display is single-weight; mono carries
    metadata labels. Mirrors colors_and_type.css. */
-[data-theme="miyaki"] h1, [data-theme="sirmiyaki"] h1,
-[data-theme="miyaki"] h2, [data-theme="sirmiyaki"] h2 {
+[data-theme="base"] h1,
+[data-theme="base"] h2 {
     font-weight: var(--weight-normal);
     line-height: 1.0;
 }
-[data-theme="miyaki"] .eyebrow, [data-theme="sirmiyaki"] .eyebrow {
+[data-theme="base"] .eyebrow {
     font-family: var(--font-mono);
     font-weight: 500;
     color: var(--fg-muted);

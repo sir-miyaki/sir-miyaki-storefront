@@ -1,4 +1,4 @@
-// Sir Miyaki — Search, route /search (spec 0021, README §12).
+// Kgosi — Search, route /search (spec 0021, README §12).
 // Hosts the spotlight SearchOverlay. The product pool is fetched once through
 // the SM_API seam (mock now, real /api/products fetch in spec 0023) and handed
 // to the overlay, which filters it client-side by name + collection.

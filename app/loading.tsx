@@ -1,4 +1,4 @@
-// Sir Miyaki — global route loading affordance (spec 0023).
+// Kgosi — global route loading affordance (spec 0023).
 // Shown by the App Router while a server segment streams its DB-backed data
 // (home, drops, journal, search, …). A slim, on-brand placeholder; semantic
 // tokens only, honors prefers-reduced-motion via the pulse keyframes guard.

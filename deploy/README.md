@@ -1,4 +1,4 @@
-# Deploying Sir Miyaki to the Hostinger VPS
+# Deploying Kgosi to the Hostinger VPS
 
 The `CI / Deploy` workflow (`.github/workflows/deploy.yml`) tests every pull
 request, and on every push to `main` it builds two images, pushes them to GitHub
@@ -46,8 +46,8 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
    | Variable | Value |
    | --- | --- |
    | `DEPLOY_ENABLED` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. |
-   | `APP_DOMAIN` | e.g. `sirmiyaki.srv2011552.hstgr.cloud`, or your own domain once its DNS A record points at the VPS (`www.` is served too) |
-   | `STORE_BRAND` | optional: `miyaki` (default, red/black) or `kgosi` (Bone and Forest) |
+   | `APP_DOMAIN` | e.g. `kgosi.shop`, or any domain once its DNS A record points at the VPS (`www.` is served too) |
+   | `STORE_BRAND` | optional, defaults to `kgosi` (Bone and Forest), the only brand today |
    | `POSTGRES_USER` | optional, default `sirmiyaki` |
    | `POSTGRES_DB` | optional, default `sir_miyaki` |
 

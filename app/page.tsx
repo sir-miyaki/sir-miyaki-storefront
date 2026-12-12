@@ -1,4 +1,4 @@
-// Sir Miyaki — Home (route `/`). Composed from the storefront.jsx prototype:
+// Kgosi — Home (route `/`). Composed from the storefront.jsx prototype:
 // full-bleed Hero with a glass DropCountdown, Manifesto band, ProductGrid with
 // category chips, and the Newsletter band. AnnouncementBar / Header / Footer are
 // provided by app/layout.tsx — do NOT re-add them here.

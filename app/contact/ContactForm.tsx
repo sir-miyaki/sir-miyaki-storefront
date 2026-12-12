@@ -1,4 +1,4 @@
-// Sir Miyaki — contact form (spec 0022). Verbatim port of the form half of
+// Kgosi — contact form (spec 0022). Verbatim port of the form half of
 // ContactPage from designs/components/content.jsx. The prototype's SMField is
 // ported inline (Kicker label + tokened input). On submit it posts via the
 // swappable `sendContact` helper, then shows the "Message sent" state — exactly

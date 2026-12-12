@@ -1,4 +1,4 @@
-// Sir Miyaki — Cart collection endpoint (spec 0007).
+// Kgosi — Cart collection endpoint (spec 0007).
 //   GET  /api/cart            → { lines, subtotal, shipping, total }
 //   POST /api/cart  { productId, size, qty } → add/increment, returns the cart
 // Maps to SM_CONFIG.api.cart. The cart is stateless: line identities live in a

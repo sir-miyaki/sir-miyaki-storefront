@@ -1,4 +1,4 @@
-// Sir Miyaki — Zod request schemas (spec 0011).
+// Kgosi — Zod request schemas (spec 0011).
 // One source of input validation for the API (CLAUDE.md: "Validate every input
 // with Zod"). Field shapes mirror the prototype's forms/queries:
 //   contact { email, phone } + ship { first, last, addr, city, code, province }

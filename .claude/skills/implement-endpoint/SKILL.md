@@ -1,7 +1,7 @@
 ---
 name: implement-endpoint
 description: >-
-  Canonical recipe for a Sir Miyaki API route handler: Zod-validate input,
+  Canonical recipe for a Kgosi API route handler: Zod-validate input,
   recompute prices/totals from the DB, enforce stock + drop-phase server-side,
   return the BACKEND.md §2 shape and the standard error shape, at the exact
   SM_CONFIG.api path. Use for specs 0004–0010 or any new backend endpoint.

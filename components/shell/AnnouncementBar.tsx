@@ -1,4 +1,4 @@
-// Sir Miyaki — announcement bar. Ported from designs/components/storefront.jsx.
+// Kgosi — announcement bar. Ported from designs/components/storefront.jsx.
 // Verbatim copy.
 import { Kicker } from "../ui/Kicker";
 

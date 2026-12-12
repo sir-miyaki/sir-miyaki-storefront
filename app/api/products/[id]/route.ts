@@ -1,4 +1,4 @@
-// Sir Miyaki — Product detail endpoint (spec 0004).
+// Kgosi — Product detail endpoint (spec 0004).
 // GET /api/products/:id  → Product (with variants[]); 404 if missing.
 // Maps to SM_API.getProduct(id) at SM_CONFIG.api.product.
 //

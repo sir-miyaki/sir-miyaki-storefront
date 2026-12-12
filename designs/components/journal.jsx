@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal (editorial). Feed + article reader. Theme-agnostic.
+// Kgosi — Journal (editorial). Feed + article reader. Theme-agnostic.
 
 const SM_ARTICLES = [
   {

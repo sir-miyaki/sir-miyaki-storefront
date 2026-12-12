@@ -1,4 +1,4 @@
-// Sir Miyaki — font wiring.
+// Kgosi — font wiring.
 // Self-hosts the three locked type roles + Material Symbols Outlined via
 // next/font/google (Next downloads + serves the font files itself at build,
 // replacing the prototype's Google Fonts CDN @import). Each font exposes a CSS

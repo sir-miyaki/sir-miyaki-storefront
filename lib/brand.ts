@@ -1,8 +1,8 @@
-// Store brand switch. One codebase serves more than one storefront: the
-// default is Sir Miyaki (red/black); STORE_BRAND=kgosi serves the Kgosi house
-// brand (Bone and Forest). Read on the server at request time (the root layout
-// is force-dynamic), so one Docker image can run either brand.
-export type BrandId = "miyaki" | "kgosi";
+// Store brand. Kgosi is the house brand ("Bone and Forest") and the only
+// brand this codebase serves today. Client stores will come from the
+// multi-store platform later, not from a build-time switch, so STORE_BRAND is
+// no longer read here.
+export type BrandId = "kgosi";
 
 export interface Brand {
   id: BrandId;
@@ -13,22 +13,13 @@ export interface Brand {
   site: string;
 }
 
-const BRANDS: Record<BrandId, Brand> = {
-  miyaki: { id: "miyaki", name: "Sir Miyaki", email: "studio@sirmiyaki.co.za", site: "sirmiyaki.co.za" },
-  kgosi: { id: "kgosi", name: "Kgosi", email: "hello@kgosi.shop", site: "kgosi.shop" },
-};
-
-/** Swap the default brand's name in shared copy for the active brand's. */
-export function brandCopy(text: string): string {
-  return text.split("Sir Miyaki").join(getBrand().name);
-}
+const KGOSI: Brand = { id: "kgosi", name: "Kgosi", email: "hello@kgosi.shop", site: "kgosi.shop" };
 
 export function getBrand(): Brand {
-  const id = (process.env.STORE_BRAND ?? "").trim().toLowerCase();
-  return id === "kgosi" ? BRANDS.kgosi : BRANDS.miyaki;
+  return KGOSI;
 }
 
-/** Page title helper: "Account" -> "Account — Sir Miyaki" (or "— Kgosi"). */
+/** Page title helper: "Account" -> "Account — Kgosi". */
 export function brandTitle(page: string): string {
   return `${page} — ${getBrand().name}`;
 }

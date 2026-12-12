@@ -1,4 +1,4 @@
-// Sir Miyaki — eyebrow / mono label. Ported from designs/components/commerce.jsx.
+// Kgosi — eyebrow / mono label. Ported from designs/components/commerce.jsx.
 import type { CSSProperties, ReactNode } from "react";
 
 export interface KickerProps {

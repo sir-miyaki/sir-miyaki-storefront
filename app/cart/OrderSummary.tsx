@@ -1,4 +1,4 @@
-// Sir Miyaki — order summary card. Ported from the <aside> summary in
+// Kgosi — order summary card. Ported from the <aside> summary in
 // designs/components/conversion.jsx (CartPage). Subtotal / shipping / total all
 // come from the SERVER cart response — the client never recomputes money. The
 // "Secure checkout" CTA is rendered separately so it can be hoisted into the

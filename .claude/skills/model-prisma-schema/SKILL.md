@@ -1,7 +1,7 @@
 ---
 name: model-prisma-schema
 description: >-
-  Translate the Sir Miyaki domain model (BACKEND.md §1 interfaces) into Prisma
+  Translate the Kgosi domain model (BACKEND.md §1 interfaces) into Prisma
   models, relations, enums, and a migration. Use for spec 0002 (database schema)
   or whenever a new entity/field from the domain model needs to be added to
   prisma/schema.prisma.

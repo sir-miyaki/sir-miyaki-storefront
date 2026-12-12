@@ -1,4 +1,4 @@
-// Sir Miyaki — Home hero. Ported verbatim from designs/components/storefront.jsx
+// Kgosi — Home hero. Ported verbatim from designs/components/storefront.jsx
 // (Hero). Full-bleed (min 600px), glass DropCountdown card ticking to the
 // live/upcoming drop target. Semantic tokens only; copy verbatim.
 "use client";

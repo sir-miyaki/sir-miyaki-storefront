@@ -1,4 +1,4 @@
-// Sir Miyaki — Collection (PLP), route `/shop`. Ported from
+// Kgosi — Collection (PLP), route `/shop`. Ported from
 // designs/components/collection.jsx (CollectionPage + FilterBlock). Browse +
 // filter the full catalogue, mobile-first. Binds to SM_API.getProducts() (the
 // integration seam; spec 0023 swaps the mock body for a real fetch). All

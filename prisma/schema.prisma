@@ -1,4 +1,4 @@
-// Sir Miyaki — Prisma schema.
+// Kgosi — Prisma schema.
 // Spec 0002: full domain model translated from BACKEND.md §1.
 // Money fields are Int (integer ZAR, no decimals). Enums mirror the §1 union types.
 

@@ -1,4 +1,4 @@
-// Sir Miyaki — Collection / PLP. Filterable, sortable catalogue. Reuses ProductCard.
+// Kgosi — Collection / PLP. Filterable, sortable catalogue. Reuses ProductCard.
 
 // Extend the base catalogue with a few more pieces + filterable metadata.
 const SM_CATALOGUE = [

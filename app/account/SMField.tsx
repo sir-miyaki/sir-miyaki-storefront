@@ -1,4 +1,4 @@
-// Sir Miyaki — shared form field (mono label, square input).
+// Kgosi — shared form field (mono label, square input).
 // Verbatim port of SMField from designs/components/account.jsx. Semantic tokens
 // only; the input is 46px tall (the prototype height) and labels are mono Kickers.
 "use client";

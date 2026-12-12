@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal feed, route /journal (spec 0019).
+// Kgosi — Journal feed, route /journal (spec 0019).
 // Server component fetches the editorial feed via the seam (SM_API.getArticles,
 // mock today; real fetch in 0023) and hands it to the client feed surface,
 // which owns the category filter + featured split. Ported from JournalPage in

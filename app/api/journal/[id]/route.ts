@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal article reader endpoint (spec 0006).
+// Kgosi — Journal article reader endpoint (spec 0006).
 // GET /api/journal/:id → Article (with full `body`); 404 if missing.
 
 import type { NextRequest } from "next/server";

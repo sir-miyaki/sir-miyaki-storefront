@@ -1,4 +1,4 @@
-// Sir Miyaki — site header. Ported from designs/components/storefront.jsx and
+// Kgosi — site header. Ported from designs/components/storefront.jsx and
 // re-bound to the BACKEND.md §2 route map via next/link + active-route
 // highlighting. Responsive collapse handled in Header.module.css (README
 // §Header): ≤720px wraps to [logo|icons] + scrollable nav strip; >720px is the
@@ -48,9 +48,6 @@ export function Header({ cartCount = 0, wishCount = 0, onBag }: HeaderProps) {
         </nav>
 
         <Link href="/" className={styles.logo}>
-          {/* Both brand marks render; CSS shows the one that matches
-              <html data-brand> (Sir Miyaki by default, Kgosi when STORE_BRAND=kgosi). */}
-          <span className={styles.logoWord}>Sir&nbsp;Miyaki</span>
           <KgosiSeal className={styles.logoSeal} />
         </Link>
 

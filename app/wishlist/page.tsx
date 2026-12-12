@@ -1,4 +1,4 @@
-// Sir Miyaki — Wishlist, route /wishlist (spec 0020).
+// Kgosi — Wishlist, route /wishlist (spec 0020).
 // Saved-pieces grid with remove + empty state. Wishlist is client/local state
 // (product ids in localStorage) per the prototype — no backend endpoint yet.
 import type { Metadata } from "next";

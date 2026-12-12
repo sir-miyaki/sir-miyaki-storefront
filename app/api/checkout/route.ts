@@ -1,4 +1,4 @@
-// Sir Miyaki — Checkout endpoint (spec 0008).
+// Kgosi — Checkout endpoint (spec 0008).
 //   POST /api/checkout  { contact, ship, delivery, items } → Order
 // Maps to SM_CONFIG.api.checkout / SM_API.createCheckout. The server validates
 // the payload (Zod), recomputes subtotal/shipping/total from catalogue prices +

@@ -1,4 +1,4 @@
-// Sir Miyaki — newsletter sign-up band. Ported from
+// Kgosi — newsletter sign-up band. Ported from
 // designs/components/storefront.jsx. Verbatim copy. Client component (local
 // email + done state; no network wiring yet).
 "use client";

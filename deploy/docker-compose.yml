@@ -1,4 +1,4 @@
-# Sir Miyaki storefront — one stack for the Hostinger VPS, used twice:
+# Kgosi storefront — one stack for the Hostinger VPS, used twice:
 #   production  /docker/sir-miyaki      STACK_NAME=sir-miyaki     APP_ENV=production
 #   staging     /docker/kgosi-staging   STACK_NAME=kgosi-staging  APP_ENV=staging
 # Each copy gets its own compose project, so its own database volume, network
@@ -15,7 +15,7 @@
 # Variables (from .env, written by the workflow):
 #   APP_IMAGE, MIGRATE_IMAGE        ghcr.io/... image refs pinned to a commit
 #   DOMAIN                          public host name, e.g. kgosi.shop (www.<DOMAIN> is served too)
-#   STORE_BRAND                     miyaki (default) or kgosi
+#   STORE_BRAND                     kgosi (default; the only brand today)
 #   STACK_NAME                      compose project and Traefik name (default sir-miyaki)
 #   APP_ENV                         production (default) or staging: staging shows a
 #                                   "test site" banner and asks search engines to stay out
@@ -58,8 +58,8 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sir_miyaki}?schema=public
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
-      # Which storefront this server runs: miyaki (default) or kgosi.
-      STORE_BRAND: ${STORE_BRAND:-miyaki}
+      # Which storefront this server runs (kgosi is the only one today).
+      STORE_BRAND: ${STORE_BRAND:-kgosi}
       # production (default) or staging.
       APP_ENV: ${APP_ENV:-production}
       # true while the site is behind a password: search engines are asked to stay out.

@@ -1,4 +1,4 @@
-// Sir Miyaki — cart drawer (right slide-over). Ported from the CartDrawer in
+// Kgosi — cart drawer (right slide-over). Ported from the CartDrawer in
 // designs/components/pdp.jsx, re-bound to the shared CartProvider so it mirrors
 // the /cart page content. Totals are server-authoritative; the drawer only
 // displays them. 420px / max 92vw, scrim + slide transition (Cart.module.css),

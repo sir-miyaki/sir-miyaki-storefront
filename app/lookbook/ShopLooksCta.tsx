@@ -1,4 +1,4 @@
-// Sir Miyaki — "Shop the looks" CTA for the lookbook credits block. Ported from
+// Kgosi — "Shop the looks" CTA for the lookbook credits block. Ported from
 // the SMButton in LookbookPage (designs/components/lookbook.jsx). The prototype
 // wired `onClick={onShop}`; here it routes to the PLP via next/router, keeping
 // the SMButton atom (solid · lg · arrow_forward) verbatim.

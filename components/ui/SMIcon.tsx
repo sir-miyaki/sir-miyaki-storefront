@@ -1,4 +1,4 @@
-// Sir Miyaki — Material Symbols icon. Ported from designs/components/commerce.jsx.
+// Kgosi — Material Symbols icon. Ported from designs/components/commerce.jsx.
 import type { CSSProperties } from "react";
 
 export interface SMIconProps {
