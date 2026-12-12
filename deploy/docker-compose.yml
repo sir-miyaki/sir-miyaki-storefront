@@ -1,7 +1,10 @@
-# Sir Miyaki storefront — production stack for the Hostinger VPS.
+# Sir Miyaki storefront — one stack for the Hostinger VPS, used twice:
+#   production  /docker/sir-miyaki      STACK_NAME=sir-miyaki     APP_ENV=production
+#   staging     /docker/kgosi-staging   STACK_NAME=kgosi-staging  APP_ENV=staging
+# Each copy gets its own compose project, so its own database volume, network
+# and Traefik router names. The production copy keeps the names it always had.
 #
-# Lives on the server at /docker/sir-miyaki/docker-compose.yml (so it also shows
-# in Hostinger's Docker manager). The GitHub "Deploy" workflow copies this file
+# Each copy also shows in Hostinger's Docker manager. The GitHub "Deploy" workflow copies this file
 # there, writes the .env beside it, and runs `docker compose up -d`.
 #
 # Traefik is already running on the VPS (/docker/traefik) in host network mode
@@ -13,10 +16,13 @@
 #   APP_IMAGE, MIGRATE_IMAGE        ghcr.io/... image refs pinned to a commit
 #   DOMAIN                          public host name, e.g. kgosi.shop (www.<DOMAIN> is served too)
 #   STORE_BRAND                     miyaki (default) or kgosi
+#   STACK_NAME                      compose project and Traefik name (default sir-miyaki)
+#   APP_ENV                         production (default) or staging: staging shows a
+#                                   "test site" banner and asks search engines to stay out
 #   POSTGRES_USER/PASSWORD/DB       database credentials
 #   AUTH_SECRET                     session signing secret (lib/auth.ts)
 
-name: sir-miyaki
+name: ${STACK_NAME:-sir-miyaki}
 
 services:
   db:
@@ -52,6 +58,8 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
       # Which storefront this server runs: miyaki (default) or kgosi.
       STORE_BRAND: ${STORE_BRAND:-miyaki}
+      # production (default) or staging.
+      APP_ENV: ${APP_ENV:-production}
     depends_on:
       db:
         condition: service_healthy
@@ -65,15 +73,16 @@ services:
       retries: 5
     labels:
       - traefik.enable=true
-      - traefik.http.routers.sir-miyaki.rule=Host(`${DOMAIN:?set DOMAIN}`) || Host(`www.${DOMAIN}`)
-      - traefik.http.routers.sir-miyaki.entrypoints=websecure
-      - traefik.http.routers.sir-miyaki.tls.certresolver=letsencrypt
-      - traefik.http.services.sir-miyaki.loadbalancer.server.port=3000
-      - traefik.http.routers.sir-miyaki-http.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
-      - traefik.http.routers.sir-miyaki-http.entrypoints=web
-      - traefik.http.routers.sir-miyaki-http.middlewares=sir-miyaki-redirect
-      - traefik.http.middlewares.sir-miyaki-redirect.redirectscheme.scheme=https
-      - traefik.http.middlewares.sir-miyaki-redirect.redirectscheme.permanent=true
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}.rule=Host(`${DOMAIN:?set DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}.entrypoints=websecure
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}.tls.certresolver=letsencrypt
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}.service=${STACK_NAME:-sir-miyaki}
+      - traefik.http.services.${STACK_NAME:-sir-miyaki}.loadbalancer.server.port=3000
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.entrypoints=web
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.middlewares=${STACK_NAME:-sir-miyaki}-redirect
+      - traefik.http.middlewares.${STACK_NAME:-sir-miyaki}-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.${STACK_NAME:-sir-miyaki}-redirect.redirectscheme.permanent=true
 
 volumes:
   pgdata:
