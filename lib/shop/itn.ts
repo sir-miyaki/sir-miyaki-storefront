@@ -59,11 +59,17 @@ export async function handleItn(
     outcome = { kind: "unknown", refId: mPaymentId.slice(0, 100), valid: false, reason: "unknown_reference", applied: "none" };
   }
 
-  // Only notices that passed the signature check are kept, so anyone posting
-  // junk to this address can't fill the database.
-  if (UNSIGNED_REASONS.has(outcome.reason)) {
-    droppedNotices += 1;
-    if (droppedNotices % 100 === 1) console.warn(`payfast itn: ignored ${droppedNotices} unsigned or unknown notice(s)`);
+  // Only notices that passed every check are kept, so anyone posting junk to
+  // this address can't fill the database (a merchant with no passphrase has a
+  // signature anyone can work out). Signed notices that failed a later check
+  // are logged by reason, without their contents.
+  if (!outcome.valid) {
+    if (!UNSIGNED_REASONS.has(outcome.reason)) {
+      console.warn(`payfast itn: refused a signed ${outcome.kind} notice (${outcome.reason})`);
+    } else {
+      droppedNotices += 1;
+      if (droppedNotices % 100 === 1) console.warn(`payfast itn: ignored ${droppedNotices} unsigned or unknown notice(s)`);
+    }
     return outcome;
   }
   await prisma.paymentEvent.create({

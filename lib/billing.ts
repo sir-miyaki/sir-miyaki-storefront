@@ -108,18 +108,32 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
   if (!sub || sub.cardAddedAt) return;
   const now = new Date();
-  if (sub.status === "cancelled") {
-    // The owner cancelled before PayFast told us the card went on file. Keep
-    // the plan cancelled and stop PayFast's subscription so nothing is charged.
-    await prisma.storeSubscription.update({ where: { storeId }, data: { cardAddedAt: now, payfastToken: token } });
-    const creds = platformMerchant();
-    if (token && creds) await payfastCancel(creds, token, fetcher);
-    return;
-  }
-  const updated = await prisma.storeSubscription.update({
-    where: { storeId },
+  // Only a plan that is still waiting for its card and isn't cancelled starts
+  // the trial. The condition is in the update itself, so an owner who cancels
+  // at the same moment can't be revived.
+  const started = await prisma.storeSubscription.updateMany({
+    where: { storeId, cardAddedAt: null, status: { not: "cancelled" } },
     data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null },
   });
+  if (started.count === 0) {
+    // The owner cancelled before PayFast told us the card went on file. Keep
+    // the plan cancelled and stop PayFast's subscription so nothing is charged.
+    const stopped = await prisma.storeSubscription.updateMany({
+      where: { storeId, cardAddedAt: null, status: "cancelled" },
+      data: { cardAddedAt: now, payfastToken: token },
+    });
+    if (stopped.count === 0) return;
+    const creds = platformMerchant();
+    let ok = false;
+    try {
+      ok = token !== null && creds !== null && (await payfastCancel(creds, token, fetcher));
+    } catch {
+      ok = false;
+    }
+    if (!ok) console.error(`billing: couldn't stop the PayFast subscription for cancelled store ${storeId}; cancel it in PayFast by hand`);
+    return;
+  }
+  const updated = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
   const end = trialEndsAt(updated);
   const terms = trialTerms(updated);
   const cancelLink = `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
@@ -153,7 +167,13 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
 
 /** A monthly charge went through (verified ITN). */
 export async function chargeSucceeded(storeId: string): Promise<void> {
-  await prisma.storeSubscription.update({ where: { storeId }, data: { status: "active" } });
+  // A cancelled plan stays cancelled even if PayFast still charged it; that
+  // charge needs a refund, so it is flagged for the Kgosi team.
+  const res = await prisma.storeSubscription.updateMany({
+    where: { storeId, status: { not: "cancelled" } },
+    data: { status: "active" },
+  });
+  if (res.count === 0) console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
 }
 
 export type CancelResult = { ok: true; payfastCancelled: boolean | null } | { ok: false; reason: string };

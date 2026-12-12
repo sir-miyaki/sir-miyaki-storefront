@@ -137,7 +137,7 @@ export async function changePlan(storeId: string, plan: string): Promise<ActionR
   if (!sub) return { ok: false, error: "This store has no plan." };
   if (sub.payfastToken) return { ok: false, error: CARD_ON_FILE };
   const res = await prisma.storeSubscription.updateMany({
-    where: { storeId },
+    where: { storeId, payfastToken: null },
     data: { plan: p.id, amountCents: p.priceCents },
   });
   return res.count === 1 ? { ok: true } : { ok: false, error: "This store has no plan." };
@@ -150,7 +150,8 @@ export async function extendTrial(storeId: string, now = new Date()): Promise<Ac
   if (sub.payfastToken) return { ok: false, error: CARD_ON_FILE };
   const base = Math.max(trialEndsAt(sub).getTime(), now.getTime());
   const next = new Date(base + TRIAL_EXTENSION_DAYS * DAY);
-  await prisma.storeSubscription.update({ where: { storeId }, data: { trialEndsAt: next } });
+  const res = await prisma.storeSubscription.updateMany({ where: { storeId, payfastToken: null }, data: { trialEndsAt: next } });
+  if (res.count === 0) return { ok: false, error: CARD_ON_FILE };
   return { ok: true, trialEndsAt: next };
 }
 

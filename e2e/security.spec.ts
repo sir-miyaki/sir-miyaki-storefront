@@ -1,0 +1,69 @@
+// What a browser receives: security headers, no framework banner, closed APIs,
+// private pages behind sign-in.
+import { test, expect, DEMO } from "./helpers";
+
+test("pages send the security headers", async ({ request }) => {
+  for (const path of ["/", `/${DEMO}`]) {
+    const res = await request.get(path);
+    const h = res.headers();
+    expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+    expect(h["content-security-policy"]).toContain("object-src 'none'");
+    expect(h["x-frame-options"]).toBe("DENY");
+    expect(h["x-content-type-options"]).toBe("nosniff");
+    expect(h["referrer-policy"]).toBe("strict-origin-when-cross-origin");
+    expect(h["strict-transport-security"]).toContain("max-age=");
+    expect(h["x-powered-by"]).toBeUndefined();
+  }
+});
+
+test("pages load with no content-security-policy errors", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (m) => {
+    if (m.type() === "error" && /Content Security Policy/i.test(m.text())) violations.push(m.text());
+  });
+  for (const path of ["/", "/pricing", `/${DEMO}`, `/${DEMO}/p/grid-beanie`, "/signup"]) {
+    await page.goto(path);
+    await page.waitForLoadState("load");
+  }
+  expect(violations).toEqual([]);
+});
+
+test("orders can't be read by guessing references", async ({ request }) => {
+  for (const ref of ["KG-2222222222", "KG-ABCDEFGHJK", "SM-0000000000", "../../etc"]) {
+    const res = await request.get(`/${DEMO}/order/${encodeURIComponent(ref)}`);
+    expect(res.status()).toBe(404);
+  }
+});
+
+test("the old single-shop APIs stay closed", async ({ request }) => {
+  for (const path of ["/api/checkout", "/api/order/SM-0000000000", "/api/account", "/api/checkout/x.js"]) {
+    const res = await request.get(path);
+    expect(res.status()).toBe(410);
+  }
+});
+
+test("the dashboard and CRM need a signed-in account", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard/);
+  await page.goto("/crm");
+  await expect(page).toHaveURL(/\/signin\?next=%2Fcrm/);
+});
+
+test("sign-in links can't send people to another site", async ({ page }) => {
+  await page.goto("/signin?next=https://evil.example/steal");
+  const signUpLink = page.getByRole("link", { name: "Start a free trial" });
+  const href = (await signUpLink.getAttribute("href")) ?? "";
+  expect(href.startsWith("/signup")).toBe(true);
+  expect(href).not.toContain("evil");
+});
+
+test("a wrong password is refused without saying whether the email exists", async ({ page }) => {
+  await page.goto("/signin?next=/dashboard");
+  await page.getByLabel("Email", { exact: true }).fill(`nobody-${Date.now()}@example.com`);
+  await page.getByLabel("Password", { exact: true }).fill("not the password at all");
+  const button = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect(page.locator("#signin-error")).toBeVisible();
+  await expect(page).toHaveURL(/\/signin/);
+});

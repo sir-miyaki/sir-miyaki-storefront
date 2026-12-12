@@ -173,11 +173,8 @@ describe("order ITN", () => {
     expect(still.status).toBe("pending_payment");
     expect(still.paidAt).toBeNull();
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productA.id } })).stock).toBe(5);
-    // Notices with a bad signature aren't kept; the signed ones that failed later checks are.
-    const events = await prisma.paymentEvent.findMany({ where: { refId: order.reference } });
-    expect(events).toHaveLength(cases.filter(([reason]) => reason !== "bad_signature").length);
-    expect(events.every((e) => !e.valid)).toBe(true);
-    expect(events.map((e) => e.reason).sort()).toEqual(["not_confirmed", "wrong_amount", "wrong_merchant"]);
+    // Only notices that pass every check are kept.
+    expect(await prisma.paymentEvent.count({ where: { refId: order.reference } })).toBe(0);
   });
 
   it("a valid FAILED notice fails a pending order", async () => {
@@ -245,6 +242,13 @@ describe("subscription ITN", () => {
     expect(after.status).toBe("cancelled");
     expect(after.cancelledBy).toBe("payfast");
     expect(after.cancelledAt).toBeInstanceOf(Date);
+
+    // A charge that still arrives for a cancelled plan doesn't bring it back.
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid });
+    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } })).status).toBe("cancelled");
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   it("a card that lands after the owner cancelled stays cancelled and is stopped at PayFast", async () => {

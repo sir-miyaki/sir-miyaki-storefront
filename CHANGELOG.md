@@ -71,18 +71,43 @@ Review fixes
 - Sign-in accepts the www address too, which the server already answers on.
 - Only one person can claim the staging admin role, even if two press Claim at
   once.
-- Payment notices that fail the signature check are no longer saved, so junk
-  posted to the notice address can't fill the database. Store checkout is
-  rate-limited per address and per store.
+- Only payment notices that pass every check are saved, so junk posted to the
+  notice address can't fill the database. Store checkout is rate-limited per
+  address and per store.
+- A charge that arrives for a cancelled plan doesn't reopen it. It's logged so
+  the charge can be refunded.
 - Every /api address now runs through the routing checks, so the closed old
   APIs can't be reached by adding a file ending like .js.
 - A sample PayFast token in a test was swapped for an obviously fake one, and
   the old commit's secret-scan finding is listed in `.gitleaksignore`.
+- The browser tests in `e2e/` now walk the Kgosi platform instead of the old
+  single shop: the marketing pages, a demo store's cart and checkout up to the
+  hand-over to PayFast (answered by the test, never reached), an owner's free
+  trial with a product and a cancel, and a complimentary store made in the CRM.
+  The E2E check starts the server in PayFast sandbox mode with made-up merchant
+  values and `APP_ENV=staging`.
 
 Known limits
 - Claim links don't yet check that the person owns the email address.
 - Cancelling a paid plan closes the store at once rather than at the end of
   the paid month.
+
+### End-to-end browser tests (2026-12-12)
+
+- New `E2E` check on every pull request and push to `develop` and `main`
+  (`.github/workflows/e2e.yml`). It builds the production server, starts it
+  against a throwaway Postgres with the seeded catalogue, and drives a real
+  Chromium at desktop and phone sizes with Playwright.
+- The journeys covered (`e2e/`): browsing, search and 404s; product pages and
+  sold-out items; a full checkout with the confirmation page, and a second
+  browser that can't open that order; missing contact details at checkout;
+  creating an account, signing out and back in, and a wrong password that
+  gets the same answer for a real and an unknown email; security headers, no
+  CSP errors in the browser, order ids that can't be guessed, account data that needs a
+  session, and request bodies over 32 KB refused.
+- Run them locally with `npm run test:e2e` (steps in `e2e/README.md`). The
+  config refuses any address that isn't this machine, so they can't run
+  against staging or the live store.
 
 ### Secret scan checks only the change under test (2026-12-12)
 
