@@ -1,6 +1,7 @@
 "use client";
 import { useActionState } from "react";
 import { ui } from "@/components/platform/AppShell";
+import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { FormState } from "@/lib/dashboard/forms";
 import type { SettingsView } from "@/lib/dashboard/settings";
 import { describedBy, FieldError, FormMessage, pick, SubmitButton } from "./FormBits";
@@ -24,6 +25,8 @@ export function SettingsForm({
   payout: string;
 }) {
   const [state, formAction] = useActionState(action, {} as FormState);
+  // New key per answer: the selects remount showing what was sent (see useRemountKey).
+  const formKey = useRemountKey(state);
 
   const field = (
     name: TextKey,
@@ -75,7 +78,7 @@ export function SettingsForm({
   const sandboxDefault = state.values ? state.values.usePlatformSandbox === "on" : view.usePlatformSandbox;
 
   return (
-    <form action={formAction} className={ui.form} noValidate>
+    <form key={formKey} action={formAction} className={ui.form} noValidate>
       <FormMessage state={state} />
 
       <fieldset className={ui.stack}>

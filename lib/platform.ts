@@ -86,10 +86,22 @@ function loadStore(slug: string) {
   return prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
 }
 
+/** Where a signed-out visitor comes back to: `path` when it is one of this
+ *  store's dashboard pages, else the store's overview. */
+export function storePagePath(slug: string, path?: string): string {
+  const home = `/dashboard/${slug}`;
+  if (!path) return home;
+  const next = safeNext(path, home);
+  // Check the resolved path, so "/dashboard/<slug>/../.." can't step out.
+  const { pathname } = new URL(next, "https://kgosi.invalid");
+  return pathname === home || pathname.startsWith(`${home}/`) ? next : home;
+}
+
 /** The signed-in person must be an owner (or staff, where allowed) of this
- *  store. Anyone else, the Kgosi team included, gets a 404. */
-export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["owner", "staff"]): Promise<StoreAccess> {
-  const viewer = await requireViewer(`/dashboard/${slug}`);
+ *  store. Anyone else, the Kgosi team included, gets a 404. `path` is the page
+ *  being opened, so signing in comes back to it rather than the overview. */
+export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["owner", "staff"], path?: string): Promise<StoreAccess> {
+  const viewer = await requireViewer(storePagePath(slug, path));
   const store = await loadStore(slug);
   if (!store) notFound();
   const member = await prisma.storeMember.findUnique({

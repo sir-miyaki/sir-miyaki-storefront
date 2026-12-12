@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { cardForm, formatDay, trialEndsAt, trialTerms } from "@/lib/billing";
+import { cardForm, formatDay, restartTrialIfStale, trialEndsAt, trialTerms } from "@/lib/billing";
 import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -18,8 +18,10 @@ type Search = { card?: string; cancel?: string; cancelled?: string; pf?: string;
 export default async function BillingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"]);
-  const sub = store.subscription;
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/billing`);
+  // A plan still waiting for its card gets its full trial from today, before
+  // the terms and the PayFast form below read the end date.
+  const sub = store.subscription ? await restartTrialIfStale(store.subscription) : null;
   const badge = subscriptionBadge(sub);
   const cancel = cancelPlanAction.bind(null, store.slug);
 

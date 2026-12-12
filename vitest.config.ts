@@ -30,7 +30,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       // Measured on 2026-12-12: 94.99% statements and lines, 90.27% branches,
       // 88.54% functions. Goal is 100%.
-      thresholds: { statements: 94, branches: 90, functions: 88, lines: 94 },
+      thresholds: { statements: 96, branches: 92, functions: 92, lines: 96 },
     },
     projects: [
       {
@@ -41,7 +41,7 @@ export default defineConfig({
           globals: true,
           environment: "node",
           include: ["**/*.test.ts"],
-          exclude: ["node_modules", ".next", "dist", "**/*.dom.test.ts"],
+          exclude: ["node_modules", ".next", "dist", ".stryker-tmp", "**/*.dom.test.ts"],
           setupFiles: ["./vitest.setup.ts"],
         },
       },
@@ -53,7 +53,7 @@ export default defineConfig({
           globals: true,
           environment: "jsdom",
           include: ["**/*.test.tsx", "**/*.dom.test.ts"],
-          exclude: ["node_modules", ".next", "dist"],
+          exclude: ["node_modules", ".next", "dist", ".stryker-tmp"],
           setupFiles: ["./vitest.setup.ts"],
         },
       },

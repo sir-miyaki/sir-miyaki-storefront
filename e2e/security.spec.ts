@@ -1,6 +1,6 @@
 // What a browser receives: security headers, no framework banner, closed APIs,
 // private pages behind sign-in.
-import { test, expect, DEMO } from "./helpers";
+import { test, expect, expectNotFound, DEMO } from "./helpers";
 
 test("pages send the security headers", async ({ request }) => {
   for (const path of ["/", `/${DEMO}`]) {
@@ -28,10 +28,10 @@ test("pages load with no content-security-policy errors", async ({ page }) => {
   expect(violations).toEqual([]);
 });
 
-test("orders can't be read by guessing references", async ({ request }) => {
+test("orders can't be read by guessing references", async ({ page }) => {
   for (const ref of ["KG-2222222222", "KG-ABCDEFGHJK", "SM-0000000000", "../../etc"]) {
-    const res = await request.get(`/${DEMO}/order/${encodeURIComponent(ref)}`);
-    expect(res.status()).toBe(404);
+    await expectNotFound(page, `/${DEMO}/order/${encodeURIComponent(ref)}`);
+    await expect(page.getByText(/Delivery address|Waiting for PayFast/)).toHaveCount(0);
   }
 });
 

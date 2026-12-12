@@ -1,6 +1,6 @@
 // The two sides of running Kgosi: a store owner opening and managing a store,
 // and the Kgosi team making and managing stores in the CRM.
-import { test, expect, signIn, signUp, uniqueEmail, uniqueSlug } from "./helpers";
+import { test, expect, expectNotFound, signIn, signUp, uniqueEmail, uniqueSlug } from "./helpers";
 
 const PASSWORD = "e2e owner password 1";
 
@@ -15,13 +15,18 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
 
   const slug = uniqueSlug("shop");
   await expect(page.getByRole("heading", { name: "Create your store" })).toBeVisible();
+  const create = page.getByRole("button", { name: "Create store" });
+  await expect(create).toBeEnabled();
   await page.getByLabel("Store name", { exact: true }).fill("E2E Candle Shop");
-  await page.getByLabel("Store address", { exact: true }).fill(slug);
+  const address = page.getByLabel("Store address", { exact: true });
+  await address.fill(slug);
+  // The address follows the name until it's typed in, so check ours stuck.
+  await expect(address).toHaveValue(slug);
   await expect(page.getByText(/14 days free/)).toBeVisible();
-  await page.getByRole("button", { name: "Create store" }).click();
+  await create.click();
 
   // Step 2: the card for after the trial, with the terms spelled out first.
-  await page.waitForURL(`**/dashboard/${slug}/billing`);
+  await page.waitForURL(`**/dashboard/${slug}/billing`, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Add your card" })).toBeVisible();
   await expect(page.getByText("R575").first()).toBeVisible();
   await expect(page.getByText(/Free trial ends/).first()).toBeVisible();
@@ -48,8 +53,9 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByText(/Your plan is cancelled\. Your store stays open until/)).toBeVisible();
 
   // Someone else's store and the CRM stay closed to this owner.
-  expect((await page.goto("/dashboard/kgosi-demo-streetwear"))?.status()).toBe(404);
-  expect((await page.goto("/crm/stores/new"))?.status()).toBe(404);
+  await expectNotFound(page, "/dashboard/kgosi-demo-streetwear");
+  await expect(page.getByText("Kgosi demo: Streetwear")).toHaveCount(0);
+  await expectNotFound(page, "/crm/stores/new");
 });
 
 test("the Kgosi admin makes a complimentary store in the CRM", async ({ page }) => {
@@ -59,11 +65,15 @@ test("the Kgosi admin makes a complimentary store in the CRM", async ({ page }) 
   const signedIn = await signIn(page, { ...admin, next: "/crm" });
   if (!signedIn) await signUp(page, { ...admin, next: "/crm" });
 
+  // The first time through, /crm offers to make this account the admin
+  // (staging only, while there is none); after that it shows the stores.
   const claim = page.getByRole("button", { name: "Make me the Kgosi admin" });
+  const stores = page.getByRole("heading", { level: 1, name: "Stores" });
+  await expect(claim.or(stores)).toBeVisible({ timeout: 20_000 });
   if (await claim.isVisible()) {
     await claim.click();
   }
-  await expect(page.getByRole("heading", { level: 1, name: "Stores" })).toBeVisible();
+  await expect(stores).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("link", { name: "Kgosi demo: Streetwear" }).first()).toBeVisible();
 
   const slug = uniqueSlug("crm");

@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"]);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings`);
   const action = saveSettingsAction.bind(null, store.slug);
 
   return (

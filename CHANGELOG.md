@@ -92,6 +92,62 @@ Known limits
 - Cancelling a paid plan closes the store at once rather than at the end of
   the paid month.
 
+Tests and checks, second round
+- About 280 new tests cover every dashboard, CRM and store page. Line coverage
+  is now about 97%, and the CI floor is raised to 96% of lines and statements
+  and 92% of branches and functions.
+- Store and dashboard forms keep the kind, plan and fonts that were picked
+  after an error, so the plan shown always matches the plan that is sent.
+- The 14-day trial counts from the day the owner opens the card step, so
+  adding the card late no longer shortens the trial or sends PayFast a past
+  first-charge date.
+- Signing in from a deep dashboard page (billing, an order, a product) returns
+  to that page instead of the store overview.
+- Stored PayFast details use full 16-byte AES-GCM tags, and a shortened tag is
+  refused.
+- `.npmrc` only installs package versions that have been public for at least
+  7 days (`min-release-age=7`), and says why `legacy-peer-deps` is still
+  needed (better-auth asks for zod 4 while the app uses zod 3).
+- Browser tests check not-found pages by their "not found" screen and noindex
+  tag, since Next.js streams them with status 200, and the owner and admin
+  journeys wait for each page to finish loading.
+
+### Mutation testing on the money and sign-in code (2026-12-12)
+
+- New `Mutation tests` workflow (`.github/workflows/mutation.yml`) runs
+  Stryker (`stryker.config.mjs`) on the code that handles orders, order
+  access, sign-in, the cart, stock, prices, shipping, rate limits and the
+  32 KB request-size limit. Stryker plants small deliberate bugs in that code and checks that
+  a test catches each one; the ones no test catches show where the tests are
+  thin.
+- It runs weekly early on Sunday, by hand, on a pull request that changes
+  its setup, and once when that reaches `develop`. It reports a score per
+  file in the run summary and an HTML report, and does not fail on a low
+  score yet. Once the first score is known, we'll set it as the floor
+  (`break` in `stryker.config.mjs`).
+- Run it locally with `npm run test:mutation` (Node 22 or newer and the test
+  database, like `npm test`). Adds `@stryker-mutator/core` and
+  `@stryker-mutator/vitest-runner` as dev dependencies.
+
+### Staging checks: headers, HTTPS, ZAP and a gentle load test (2026-12-12)
+
+- New `Staging checks` workflow (`.github/workflows/staging-checks.yml`) that
+  tests staging.kgosi.shop only, never kgosi.shop. It runs once when a change
+  to it reaches `develop` (after that commit's deploy has really updated
+  staging), weekly at 03:00 on Sunday once it is on `main`, and by hand.
+- Headers and HTTPS (`tests/staging/check-headers.sh`): security headers,
+  staging refuses visitors without its door login, plain HTTP redirects to
+  HTTPS, TLS 1.0 and 1.1 are refused and TLS 1.2 works, and the certificate
+  has at least 14 days left.
+- OWASP ZAP baseline: a 2-minute crawl with passive checks only. Form handling
+  is switched off, so it never submits a form or writes anything.
+- Gentle k6 load test (`tests/staging/load.js`): at most 5 simulated shoppers
+  for about 3 minutes, page reads only, never follows a redirect, blocked from
+  the live store, and it stops early if pages slow down or fail. It starts
+  only after the ZAP crawl ends, so the two never load the server together.
+- The door login comes from the existing GitHub secret and is masked; the ZAP
+  report is checked for it before upload.
+
 ### End-to-end browser tests (2026-12-12)
 
 - New `E2E` check on every pull request and push to `develop` and `main`

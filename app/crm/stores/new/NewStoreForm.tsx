@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import ui from "@/components/platform/platform.module.css";
+import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { CreateStoreState } from "@/lib/crm/forms";
 import { createStoreAction } from "../../actions";
 import { ClaimLinkNotice } from "../ClaimLinkNotice";
@@ -10,6 +11,8 @@ const initial: CreateStoreState = { status: "idle" };
 
 export function NewStoreForm({ plans, kinds }: { plans: Array<{ id: string; label: string }>; kinds: string[] }) {
   const [state, action, pending] = useActionState(createStoreAction, initial);
+  // New key per answer: the selects remount showing what was sent (see useRemountKey).
+  const formKey = useRemountKey(state);
 
   if (state.status === "created") {
     return (
@@ -38,7 +41,7 @@ export function NewStoreForm({ plans, kinds }: { plans: Array<{ id: string; labe
   const bool = (k: string) => v[k] === true;
 
   return (
-    <form action={action} className={ui.form} noValidate>
+    <form key={formKey} action={action} className={ui.form} noValidate>
       {errors.form ? (
         <p className={ui.error} role="alert">
           {errors.form}

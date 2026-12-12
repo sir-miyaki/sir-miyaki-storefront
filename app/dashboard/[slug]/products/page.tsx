@@ -19,7 +19,7 @@ export default async function ProductsPage({
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug);
+  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products`);
   const products = await listProducts(store.id);
   const plan = getPlan(store.subscription?.plan);
   const atLimit = plan.productLimit !== null && products.length >= plan.productLimit;

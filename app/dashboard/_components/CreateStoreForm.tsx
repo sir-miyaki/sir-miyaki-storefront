@@ -1,6 +1,7 @@
 "use client";
 import { useActionState, useState } from "react";
 import { ui } from "@/components/platform/AppShell";
+import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { FormState } from "@/lib/dashboard/forms";
 import { slugify } from "@/lib/routes";
 import { describedBy, FieldError, FormMessage, pick, SubmitButton } from "./FormBits";
@@ -32,11 +33,16 @@ export function CreateStoreForm({
   const [state, formAction] = useActionState(action, {} as FormState);
   const [slug, setSlug] = useState(() => pick(state, "slug", ""));
   const [slugTouched, setSlugTouched] = useState(false);
-  const [plan, setPlan] = useState(() => pick(state, "plan", defaultPlan));
+  const formKey = useRemountKey(state);
+  // The plan picked since the action last answered. Once it answers, the plan
+  // it hands back wins, so the select, the price and the trial text all show
+  // the plan the next submit would send.
+  const [picked, setPicked] = useState<{ state: FormState; plan: string } | null>(null);
+  const plan = picked && picked.state === state ? picked.plan : pick(state, "plan", defaultPlan);
   const chosen = plans.find((p) => p.id === plan) ?? plans[0];
 
   return (
-    <form action={formAction} className={ui.form} noValidate>
+    <form key={formKey} action={formAction} className={ui.form} noValidate>
       <FormMessage state={state} />
 
       <div className={ui.field}>
@@ -105,7 +111,13 @@ export function CreateStoreForm({
         <label className={ui.label} htmlFor="plan">
           Plan
         </label>
-        <select id="plan" name="plan" className={ui.select} value={plan} onChange={(e) => setPlan(e.target.value)}>
+        <select
+          id="plan"
+          name="plan"
+          className={ui.select}
+          defaultValue={chosen?.id}
+          onChange={(e) => setPicked({ state, plan: e.target.value })}
+        >
           {plans.map((p) => (
             <option key={p.id} value={p.id}>
               {p.name}, {p.price} a month

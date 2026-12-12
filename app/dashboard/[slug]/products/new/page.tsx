@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function NewProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { viewer, role, store } = await requireStoreAccess(slug);
+  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products/new`);
   const action = saveProductAction.bind(null, store.slug, null);
   return (
     <AppShell area={store.name} nav={storeNav(store.slug, role)} who={viewer.email}>

@@ -10,7 +10,7 @@
 //   paid month ends. Refunds within 30 days are handled by the Kgosi team.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plans";
+import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import {
   buildForm,
@@ -97,13 +97,42 @@ export function cardForm(store: Pick<Store, "id" | "slug" | "name">, sub: StoreS
   });
 }
 
+/** The free trial counts from the day the card is added. A plan still
+ *  waiting for its card whose stored end date is older than a full trial from
+ *  `now` is moved forward to that, so the date shown to the owner, the
+ *  billing_date sent to PayFast and the stored date all agree. Call it before
+ *  building cardForm or trialTerms for a pending plan. Returns the plan as it
+ *  now stands. */
+export async function restartTrialIfStale(sub: StoreSubscription, now = new Date()): Promise<StoreSubscription> {
+  if (sub.status !== "pending_card" || sub.cardAddedAt || sub.complimentary) return sub;
+  const fresh = trialEndFrom(now);
+  if (sub.trialEndsAt && sub.trialEndsAt.getTime() >= fresh.getTime()) return sub;
+  // The conditions are in the update itself, so a card that has just gone on
+  // file, or a cancel or comp made at the same moment, is never changed.
+  const moved = await prisma.storeSubscription.updateMany({
+    where: {
+      storeId: sub.storeId,
+      status: "pending_card",
+      cardAddedAt: null,
+      complimentary: false,
+      OR: [{ trialEndsAt: null }, { trialEndsAt: { lt: fresh } }],
+    },
+    data: { trialEndsAt: fresh },
+  });
+  if (moved.count > 0) return { ...sub, trialEndsAt: fresh };
+  // Something else changed the plan first: show what is stored now.
+  return (await prisma.storeSubscription.findUnique({ where: { storeId: sub.storeId } })) ?? sub;
+}
+
 async function ownerEmails(storeId: string): Promise<string[]> {
   const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, include: { user: true } });
   return owners.map((o) => o.user.email);
 }
 
-/** PayFast confirmed the card (verified ITN). Starts the trial clock and
- *  queues the trial terms email and the reminder. */
+/** PayFast confirmed the card (verified ITN). Moves the plan into its trial
+ *  and queues the trial terms email and the reminder. The trial end date is
+ *  left as it is: restartTrialIfStale set it when the owner opened the card
+ *  form, and PayFast already has it as the first billing date. */
 export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
   if (!sub || sub.cardAddedAt) return;
@@ -197,7 +226,8 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   return { ok: true, payfastCancelled };
 }
 
-/** New plan for a new store: trial dates set, waiting for the card. */
+/** New plan for a new store, waiting for the card. The trial end is a first
+ *  guess; restartTrialIfStale moves it forward if the card comes later. */
 export function newSubscriptionData(plan: string, now = new Date()) {
   const p = getPlan(plan);
   return {

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { viewer, role, store } = await requireStoreAccess(slug);
+  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/orders`);
   const orders = await listOrders(store.id);
 
   return (

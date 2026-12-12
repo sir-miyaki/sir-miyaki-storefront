@@ -76,3 +76,16 @@ export async function signIn(page: Page, opts: { email: string; password: string
   const refused = page.locator("#signin-error").waitFor({ timeout: 15_000 }).then(() => false, () => false);
   return Promise.race([moved, refused]);
 }
+
+/**
+ * A page that Kgosi refuses to show: the not-found screen and none of the
+ * thing asked for. Pages that load data stream behind the loading screen, so
+ * Next.js may already have sent a 200 status when it learns the page doesn't
+ * exist; the screen and the robots "noindex" tag are what count.
+ */
+export async function expectNotFound(page: Page, path: string) {
+  const res = await page.goto(path);
+  expect([200, 404]).toContain(res?.status());
+  await expect(page.getByText("This page sold out, or never existed")).toBeVisible();
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
+}

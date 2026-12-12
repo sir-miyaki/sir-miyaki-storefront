@@ -22,7 +22,7 @@ export default async function OrderPage({
 }) {
   const { slug, ref } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug);
+  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/orders/${encodeURIComponent(ref)}`);
   const order = await getOrder(store.id, ref);
   if (!order) notFound();
   const b = orderBadge(order.status);

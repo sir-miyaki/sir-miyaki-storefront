@@ -1,0 +1,106 @@
+# Kgosi — mutation testing (Stryker) on checkout, orders, sign-in, cart, stock,
+# rate limits and request-size limits. Slow, so it runs weekly, by hand, on a
+# pull request that changes its setup, and once when that reaches develop. It
+# reports a score and does not fail on a low score yet.
+
+name: Mutation tests
+
+on:
+  pull_request:
+    paths:
+      - "stryker.config.mjs"
+      - ".github/workflows/mutation.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "stryker.config.mjs"
+      - ".github/workflows/mutation.yml"
+  schedule:
+    - cron: "0 0 * * 0" # Sunday 02:00 SAST
+  workflow_dispatch:
+
+concurrency:
+  group: mutation
+  # A long weekly run is never cut short by a newer one.
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Stryker
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: sir_miyaki_test
+        # The suite expects the test DB on 127.0.0.1:5433 (vitest.setup.ts).
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway CI database; not a real credential.
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5433/sir_miyaki_test?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Create test .env
+        run: |
+          cp .env.example .env
+          sed -i "s#^DATABASE_URL=.*#DATABASE_URL=\"${DATABASE_URL}\"#" .env
+      - name: Migrate and seed the test database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+      - name: Run Stryker
+        env:
+          # Same as `npm test`: rate limits stay off in tests.
+          NODE_ENV: test
+        run: npm run test:mutation
+      - name: Mutation score
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "reports/mutation/mutation.json";
+            if (!fs.existsSync(p)) { console.log("No report"); process.exit(0); }
+            const r = JSON.parse(fs.readFileSync(p, "utf8"));
+            const rows = ["### Mutation score", "", "| File | Caught | Survived | No coverage | Score |", "|---|---|---|---|---|"];
+            const pct = (k, t) => (t ? `${((100 * k) / t).toFixed(1)}%` : "n/a");
+            let K = 0, S = 0, N = 0;
+            for (const [file, f] of Object.entries(r.files ?? {})) {
+              const c = { Killed: 0, Survived: 0, NoCoverage: 0, Timeout: 0 };
+              for (const m of f.mutants) c[m.status] = (c[m.status] ?? 0) + 1;
+              // Caught = killed by a test or made a test time out (the Stryker score).
+              const caught = c.Killed + c.Timeout;
+              K += caught; S += c.Survived; N += c.NoCoverage;
+              rows.push(`| ${file} | ${caught} | ${c.Survived} | ${c.NoCoverage} | ${pct(caught, caught + c.Survived + c.NoCoverage)} |`);
+            }
+            rows.push(`| **All** | ${K} | ${S} | ${N} | **${pct(K, K + S + N)}** |`);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, rows.join("\n") + "\n");
+            console.log(rows.join("\n"));
+          '
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: mutation-report
+          path: reports/mutation
+          retention-days: 30
+          if-no-files-found: ignore

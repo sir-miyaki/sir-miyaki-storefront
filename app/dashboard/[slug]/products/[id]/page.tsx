@@ -21,7 +21,7 @@ export default async function EditProductPage({
 }) {
   const { slug, id } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug);
+  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products/${encodeURIComponent(id)}`);
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) notFound();
   const product = await getProduct(store.id, id);
   if (!product) notFound();
