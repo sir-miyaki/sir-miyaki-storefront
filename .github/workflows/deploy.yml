@@ -311,6 +311,9 @@ jobs:
           for v in VPS_HOST VPS_USER POSTGRES_PASSWORD AUTH_SECRET DOMAIN; do
             if [ -z "${!v}" ]; then echo "::error::Missing setting: $v"; missing=1; fi
           done
+          if [ "$VPS_USER" = root ]; then
+            echo "::warning::Deploying ${TARGET} as root. Move it to the deploy account: deploy/deploy-user.md"
+          fi
           exit $missing
 
       - name: Set up SSH
