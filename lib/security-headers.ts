@@ -9,14 +9,17 @@
 // script-src keeps 'unsafe-inline' until we add per-request nonces.
 //
 // PayFast: its hosted checkout is a form POST to payfast.co.za (sandbox:
-// sandbox.payfast.co.za), so when payments go live add that host to
-// form-action, and to frame-src if the onsite (iframe) flow is used. Check
-// that Cross-Origin-Opener-Policy still lets its pop-up or redirect return.
+// sandbox.payfast.co.za), so both hosts are in form-action. Add frame-src only
+// if the onsite (iframe) flow is ever used.
+//
+// Store owners add product photos and logos by https address, from any host,
+// so img-src allows https: images (images can't run code).
 
 export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexels.com"];
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];
 export const STYLE_HOSTS = ["https://fonts.googleapis.com"];
 export const FONT_HOSTS = ["https://fonts.gstatic.com"];
+export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za"];
 
 export function contentSecurityPolicy(isProd: boolean): string {
   const directives: Record<string, string[]> = {
@@ -24,7 +27,7 @@ export function contentSecurityPolicy(isProd: boolean): string {
     // 'unsafe-eval' only in dev, where React Refresh needs it.
     "script-src": ["'self'", "'unsafe-inline'", ...(isProd ? [] : ["'unsafe-eval'"])],
     "style-src": ["'self'", "'unsafe-inline'", ...STYLE_HOSTS],
-    "img-src": ["'self'", "data:", "blob:", ...IMAGE_HOSTS],
+    "img-src": ["'self'", "data:", "blob:", ...IMAGE_HOSTS, "https:"],
     "media-src": ["'self'", "blob:", ...MEDIA_HOSTS, ...IMAGE_HOSTS],
     "font-src": ["'self'", "data:", ...FONT_HOSTS],
     "connect-src": ["'self'", ...(isProd ? [] : ["ws:"])],
@@ -32,7 +35,7 @@ export function contentSecurityPolicy(isProd: boolean): string {
     "frame-ancestors": ["'none'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'"],
+    "form-action": ["'self'", ...PAYMENT_FORM_HOSTS],
     "manifest-src": ["'self'"],
     "worker-src": ["'self'", "blob:"],
   };

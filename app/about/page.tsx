@@ -1,172 +1,104 @@
-// Kgosi — About / brand story, route /about (spec 0022). Verbatim port of
-// AboutPage from designs/components/content.jsx: a full-bleed opener, the
-// manifesto, three pillars, and a shop CTA (the prototype `onShop` becomes a
-// next/link to the collection). Server component; semantic tokens only;
-// mobile-first (pillars stack at base, 3-up at 720px).
+// Kgosi About page, route /about: what the name means, the vision, mission and
+// values, and how Kgosi fits next to the places a brand already sells.
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Kicker, SMButton, SMIcon } from "@/components/ui";
-import { brandTitle, getBrand } from "@/lib/brand";
+import { CONTACT_EMAIL, MarketingShell } from "@/components/marketing/MarketingShell";
+import { VALUES } from "@/components/marketing/Home";
+import styles from "@/components/marketing/marketing.module.css";
 
-export const metadata: Metadata = {
-  title: brandTitle("About"),
-  description:
-    `${getBrand().name} began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind. Made in Johannesburg.`,
-};
-
-const MANIFESTO = [
-  "Every piece is cut to a line, dyed to a shadow, numbered and released once. When a drop sells through it is archived, never restocked. What's left is a small, honest record of the work.",
-  "We cut, dye and finish in Johannesburg, working with a single mill and a team we know by name. Heavyweight cottons, technical nylons, tonal embroidery — built to outlast the season that made them.",
-];
-
-const PILLARS: [string, string, string][] = [
-  ["inventory_2", "Numbered runs", "80–120 pieces per chapter. Sold through, then archived."],
-  ["location_on", "Made in Joburg", "Cut, dyed and finished locally, end to end."],
-  ["bolt", "Built to last", "480gsm cottons and technical fabrics, made to outlive the hype."],
-];
+export const metadata: Metadata = { title: "About · Kgosi" };
 
 export default function AboutPage() {
   return (
-    <main>
-      {/* Full-bleed opener */}
-      <section
-        style={{
-          position: "relative",
-          height: 460,
-          overflow: "hidden",
-          display: "flex",
-          alignItems: "flex-end",
-        }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1500&q=80"
-          alt=""
-          style={{
-            position: "absolute",
-            inset: 0,
-            width: "100%",
-            height: "100%",
-            objectFit: "cover",
-            opacity: 0.6,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(to top, var(--bg-page) 4%, transparent 60%)",
-          }}
-        />
-        <div style={{ position: "relative", padding: "0 var(--gutter) 44px" }}>
-          <Kicker style={{ display: "block", marginBottom: 14 }}>
-            Est. 2026 · Johannesburg
-          </Kicker>
-          <h1
-            style={{
-              fontFamily: "var(--font-display)",
-              fontSize: "clamp(44px, 7vw, 88px)",
-              color: "var(--fg-heading)",
-              margin: 0,
-              lineHeight: 0.92,
-            }}
-          >
-            We make few
-            <br />
-            things, slowly.
+    <MarketingShell>
+      <section className={styles.hero} aria-labelledby="about-title">
+        <div className={`${styles.wrap} ${styles.prose}`}>
+          <p className={styles.eyebrow}>About</p>
+          <h1 id="about-title" className={styles.display}>
+            About Kgosi
           </h1>
-        </div>
-      </section>
-
-      <section style={{ padding: "64px var(--gutter)", maxWidth: 720, margin: "0 auto" }}>
-        <p
-          style={{
-            fontFamily: "var(--font-display)",
-            fontSize: 26,
-            color: "var(--fg-heading)",
-            lineHeight: 1.4,
-            margin: "0 0 28px",
-          }}
-        >
-          {getBrand().name} began with a refusal — to chase the calendar, to follow the hype, to
-          make more than we could stand behind.
-        </p>
-        {MANIFESTO.map((p, i) => (
-          <p
-            key={i}
-            style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: 16,
-              color: "var(--fg-body)",
-              lineHeight: 1.8,
-              margin: "0 0 24px",
-            }}
-          >
-            {p}
+          <p className={styles.lead}>
+            In Setswana, kgosi means chief. We picked the name because that&apos;s how we want every
+            owner to feel about their store: it&apos;s yours, and you make the calls.
           </p>
-        ))}
-      </section>
-
-      {/* Pillars */}
-      <section
-        className="sm-about-pillars-wrap"
-        style={{ padding: "0 var(--gutter) 64px", maxWidth: 1100, margin: "0 auto" }}
-      >
-        <div className="sm-about-pillars">
-          {PILLARS.map(([ic, t, b]) => (
-            <div
-              key={t}
-              style={{
-                padding: "24px 22px",
-                border: "1px solid var(--border-default)",
-                borderRadius: "var(--radius-md)",
-              }}
-            >
-              <SMIcon name={ic} size={24} color="var(--primary)" />
-              <h3
-                style={{
-                  fontFamily: "var(--font-display)",
-                  fontSize: 22,
-                  color: "var(--fg-heading)",
-                  margin: "14px 0 8px",
-                }}
-              >
-                {t}
-              </h3>
-              <p
-                style={{
-                  fontFamily: "var(--font-sans)",
-                  fontSize: 13,
-                  color: "var(--fg-body)",
-                  lineHeight: 1.6,
-                  margin: 0,
-                }}
-              >
-                {b}
-              </p>
-            </div>
-          ))}
-        </div>
-        <div style={{ textAlign: "center", marginTop: 48 }}>
-          <Link href="/shop" style={{ textDecoration: "none" }}>
-            <SMButton variant="solid" size="lg" iconAfter="arrow_forward">
-              Shop the collection
-            </SMButton>
-          </Link>
         </div>
       </section>
 
-      {/* Mobile-first: pillars stack at base, 3-up from 720px (prototype's desktop grid). */}
-      <style>{`
-        .sm-about-pillars {
-          display: grid;
-          grid-template-columns: minmax(0, 1fr);
-          gap: 24px;
-        }
-        @media (min-width: 720px) {
-          .sm-about-pillars { grid-template-columns: repeat(3, 1fr); }
-        }
-      `}</style>
-    </main>
+      <section className={styles.section}>
+        <div className={`${styles.wrap} ${styles.prose}`}>
+          <h2 className={styles.h2}>What Kgosi is</h2>
+          <p className={styles.text}>
+            Kgosi gives small South African businesses their own online store at kgosi.shop. You
+            pay one flat price a month. You keep what you sell. We don&apos;t take a percentage,
+            and we don&apos;t hold your money. It goes from your customer&apos;s PayFast payment
+            straight to your account.
+          </p>
+          <p className={styles.text}>
+            We started with clothing brands. The same store works for a home baker, a skincare
+            brand or someone selling candles from their garage.
+          </p>
+
+          <h2 className={styles.h2}>Vision</h2>
+          <p className={styles.text}>
+            A South Africa where a small brand can look as serious online as any big retailer, and
+            keep every rand it earns.
+          </p>
+
+          <h2 className={styles.h2}>Mission</h2>
+          <p className={styles.text}>
+            Kgosi gives small businesses their own online store for one flat monthly fee. We take no
+            cut of their sales. We build for how people here actually buy: in rand, through local
+            payments, and in WhatsApp chats.
+          </p>
+        </div>
+      </section>
+
+      <section className={`${styles.section} ${styles.sectionAlt}`} aria-labelledby="values-title">
+        <div className={styles.wrap}>
+          <h2 id="values-title" className={styles.h2}>
+            Values
+          </h2>
+          <ul className={`${styles.grid} ${styles.grid4}`}>
+            {VALUES.map((value) => (
+              <li key={value.title} className={styles.card}>
+                <h3 className={styles.h3}>{value.title}</h3>
+                <p className={styles.text}>{value.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className={styles.section}>
+        <div className={`${styles.wrap} ${styles.prose}`}>
+          <h2 className={styles.h2}>Next to what you already use</h2>
+          <p className={styles.text}>
+            Most brands already sell in more than one place: on Instagram, in WhatsApp chats, at
+            markets and through other shops. Kgosi is one more good option to add to that mix. Keep
+            everything that works for you, and use your Kgosi store as the place where customers
+            can browse everything and pay.
+          </p>
+          <p className={styles.text}>
+            We don&apos;t do marketing for you. Every store has one-tap share buttons for
+            Instagram, Facebook and WhatsApp, so you can post a product wherever your customers
+            are.
+          </p>
+
+          <h2 className={styles.h2}>Who we are</h2>
+          <p className={styles.text}>
+            Kgosi is a small, family-run business in Johannesburg. We built the store we&apos;d
+            want for ourselves, and our demo stores run on the same platform every Kgosi owner gets.
+          </p>
+
+          <h2 className={styles.h2}>Talk to us</h2>
+          <p className={styles.text}>
+            Questions? Write to us at{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className={styles.textLink}>
+              {CONTACT_EMAIL}
+            </a>
+            .
+          </p>
+        </div>
+      </section>
+    </MarketingShell>
   );
 }

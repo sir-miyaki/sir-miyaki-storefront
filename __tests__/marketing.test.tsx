@@ -1,0 +1,254 @@
+/**
+ * Kgosi marketing pages: home, pricing, about and refund policy.
+ *
+ * Checks the copy that must never drift from lib/plans.ts (prices, staff seat,
+ * trial and refund days), the demo store links, and a source scan for wording
+ * the founder ruled out.
+ */
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup, within } from "@testing-library/react";
+
+import { MarketingHome } from "@/components/marketing/Home";
+import PricingPage from "@/app/pricing/page";
+import AboutPage from "@/app/about/page";
+import RefundsPage from "@/app/refunds/page";
+import { PLANS } from "@/lib/plans";
+
+afterEach(() => {
+  cleanup();
+});
+
+const DEMOS = [
+  {
+    slug: "kgosi-demo-streetwear",
+    name: "Kgosi demo: Streetwear",
+    kind: "Streetwear",
+    tagline: "Tees, hoodies and caps.",
+  },
+  {
+    slug: "kgosi-demo-bakery",
+    name: "Kgosi demo: Bakery",
+    kind: "Bakery",
+    tagline: "Bread and cakes to order.",
+  },
+  {
+    slug: "kgosi-demo-beauty",
+    name: "Kgosi demo: Beauty",
+    kind: "Beauty",
+    tagline: "Skincare made in small batches.",
+  },
+];
+
+describe("MarketingHome", () => {
+  it("renders the tagline as the main heading", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    expect(h1).toHaveTextContent("Your store. Your rules.");
+  });
+
+  it("renders the four values", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    for (const value of [
+      "Your money stays yours.",
+      "Look the part.",
+      "Built for here.",
+      "Straight talk.",
+    ]) {
+      expect(screen.getByText(value)).toBeInTheDocument();
+    }
+  });
+
+  it("shows the three plan prices", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    for (const price of ["R575", "R1,035", "R1,725"]) {
+      expect(screen.getAllByText(price).length).toBeGreaterThan(0);
+    }
+    const pricingLinks = screen
+      .getAllByRole("link")
+      .filter((a) => a.getAttribute("href") === "/pricing");
+    expect(pricingLinks.length).toBeGreaterThan(0);
+  });
+
+  it("marks plans that aren't open yet as opening later", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const pro = screen.getByRole("heading", { name: "Pro" }).closest("li") as HTMLElement;
+    expect(within(pro).getByText("Opening later")).toBeInTheDocument();
+    const starter = screen.getByRole("heading", { name: "Starter" }).closest("li") as HTMLElement;
+    expect(within(starter).queryByText("Opening later")).toBeNull();
+  });
+
+  it("links each demo store card to its slug", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const section = document.getElementById("demo-stores");
+    expect(section).not.toBeNull();
+    const links = within(section as HTMLElement).getAllByRole("link");
+    const hrefs = links.map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/kgosi-demo-bakery");
+    expect(hrefs).toContain("/kgosi-demo-streetwear");
+    expect(hrefs).toContain("/kgosi-demo-beauty");
+    expect(within(section as HTMLElement).getByText("Kgosi demo: Bakery")).toBeInTheDocument();
+  });
+
+  it("shows a short line when there are no demo stores yet", () => {
+    render(<MarketingHome demos={[]} />);
+    expect(screen.getByText(/Demo stores are being set up/)).toBeInTheDocument();
+    const section = document.getElementById("demo-stores") as HTMLElement;
+    expect(within(section).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("has the how-it-works anchor and the trial call to action", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    expect(document.getElementById("how-it-works")).not.toBeNull();
+    const trial = screen
+      .getAllByRole("link", { name: "Start free trial" })
+      .map((a) => a.getAttribute("href"));
+    expect(trial).toContain("/signup");
+  });
+});
+
+describe("Pricing page", () => {
+  it("shows every plan with its price and a trial link", () => {
+    render(<PricingPage />);
+    for (const plan of PLANS) {
+      expect(screen.getByRole("heading", { name: plan.name })).toBeInTheDocument();
+    }
+    for (const price of ["R575", "R1,035", "R1,725"]) {
+      expect(screen.getAllByText(price).length).toBeGreaterThan(0);
+    }
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+    for (const plan of PLANS.filter((p) => p.open)) {
+      expect(hrefs).toContain(`/signup?plan=${plan.id}`);
+    }
+  });
+
+  it("shows plans that aren't open yet as opening later, with no sign-up link", () => {
+    render(<PricingPage />);
+    const closed = PLANS.filter((p) => !p.open);
+    expect(closed.map((p) => p.id)).toContain("pro");
+    const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href") ?? "");
+    for (const plan of closed) {
+      expect(hrefs).not.toContain(`/signup?plan=${plan.id}`);
+      const card = screen.getByRole("heading", { name: plan.name }).closest("li") as HTMLElement;
+      expect(within(card).getByText("Opening later")).toBeInTheDocument();
+      expect(within(card).queryAllByRole("link")).toHaveLength(0);
+    }
+    expect(screen.getAllByText("Opening later")).toHaveLength(closed.length);
+  });
+
+  it("shows the staff seat price, the 14-day trial and yearly billing as coming soon", () => {
+    render(<PricingPage />);
+    expect(screen.getAllByText(/R69/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/14-day free trial/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/day 15/)).toBeInTheDocument();
+    expect(screen.getByText(/Pay yearly: coming soon/i)).toBeInTheDocument();
+  });
+
+  it("links to the refund policy from the page itself", () => {
+    render(<PricingPage />);
+    const main = screen.getByRole("main");
+    const hrefs = within(main)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/refunds");
+  });
+});
+
+describe("About page", () => {
+  it("explains the name and gives the contact email", () => {
+    render(<AboutPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("About Kgosi");
+    expect(screen.getByText(/kgosi means chief/i)).toBeInTheDocument();
+    const mail = screen
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"));
+    expect(mail).toContain("mailto:hello@kgosi.shop");
+  });
+});
+
+describe("Refund policy page", () => {
+  it("states the 30-day refund window and the last-updated date", () => {
+    render(<RefundsPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Refund policy");
+    expect(screen.getAllByText(/30 days/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/12 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/sets its own returns policy/)).toBeInTheDocument();
+  });
+});
+
+describe("Marketing source wording", () => {
+  const root = path.resolve(__dirname, "..");
+  const files = [
+    "components/marketing/MarketingShell.tsx",
+    "components/marketing/Home.tsx",
+    "app/pricing/page.tsx",
+    "app/about/page.tsx",
+    "app/refunds/page.tsx",
+  ];
+  const banned: [string, RegExp][] = [
+    ["VAT", /\bVAT\b/],
+    ["em dash", new RegExp("\\u2014")],
+    ["old brand name", new RegExp(["Sir", "Miyaki"].join(" "), "i")],
+    ["Shopify", /shopify/i],
+    ["Shopstar", /shopstar/i],
+    ["compet", /compet/i],
+    ["seamless", /seamless/i],
+    ["empower", /empower/i],
+    ["unlock", /unlock/i],
+    ["elevate", /elevate/i],
+  ];
+
+  for (const file of files) {
+    it(`${file} avoids ruled-out wording`, () => {
+      const source = readFileSync(path.join(root, file), "utf8");
+      for (const [label, pattern] of banned) {
+        expect(pattern.test(source), `${file} contains ${label}`).toBe(false);
+      }
+    });
+  }
+});
+
+describe("Marketing copy complements the market", () => {
+  // The founder wants Kgosi to sit next to what brands already use, so no
+  // copy may say Kgosi competes with, beats or rivals anyone.
+  const root = path.resolve(__dirname, "..");
+  const dirs = [
+    "components/marketing",
+    "components/auth",
+    "app/pricing",
+    "app/about",
+    "app/refunds",
+    "app/signin",
+    "app/signup",
+  ];
+
+  function sources(dir: string): string[] {
+    const abs = path.join(root, dir);
+    if (!existsSync(abs)) return [];
+    return readdirSync(abs, { withFileTypes: true }).flatMap((entry) => {
+      const rel = path.join(dir, entry.name);
+      if (entry.isDirectory()) return sources(rel);
+      return /\.(tsx?|css|md)$/.test(entry.name) ? [rel] : [];
+    });
+  }
+
+  it("scans the marketing, pricing, about and refunds sources", () => {
+    const files = dirs.flatMap(sources);
+    expect(files).toContain(path.join("components/marketing", "Home.tsx"));
+    expect(files).toContain(path.join("app/pricing", "page.tsx"));
+    expect(files).toContain(path.join("app/about", "page.tsx"));
+    expect(files).toContain(path.join("app/refunds", "page.tsx"));
+  });
+
+  it("never says Kgosi competes with, beats or rivals anyone", () => {
+    const hits: string[] = [];
+    for (const file of dirs.flatMap(sources)) {
+      const lines = readFileSync(path.join(root, file), "utf8").split("\n");
+      lines.forEach((line, i) => {
+        if (/compet|beat |rival/i.test(line)) hits.push(`${file}:${i + 1}: ${line.trim()}`);
+      });
+    }
+    expect(hits).toEqual([]);
+  });
+});

@@ -1,0 +1,278 @@
+// PayFast payment notices: only a verified notice changes anything, and a
+// repeated one changes nothing more.
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHash, randomBytes } from "node:crypto";
+import { prisma } from "@/lib/db";
+import { encryptSecret } from "@/lib/crypto";
+import { paramString, pfEncode, signFields, type Fetcher } from "@/lib/payfast";
+import { handleItn, parseItnBody } from "@/lib/shop/itn";
+import { newReference } from "@/lib/shop/reference";
+import { GET, POST } from "@/app/api/payfast/itn/route";
+
+const suffix = randomBytes(4).toString("hex");
+const ENV_KEYS = ["PAYFAST_MODE", "PAYFAST_MERCHANT_ID", "PAYFAST_MERCHANT_KEY", "PAYFAST_PASSPHRASE"] as const;
+const savedEnv: Record<string, string | undefined> = {};
+const storeIds: string[] = [];
+const userIds: string[] = [];
+const refIds: string[] = [];
+
+const PLATFORM = { id: "10000100", key: "46f0cd694581a", pass: "platform-test-pass" };
+const OWN = { id: "10099999", key: "ownkey12345", pass: "store own pass!" };
+
+const valid: Fetcher = vi.fn(async () => ({ ok: true, text: async () => "VALID" }));
+const invalid: Fetcher = vi.fn(async () => ({ ok: true, text: async () => "INVALID" }));
+
+function signed(pairs: Array<[string, string]>, passphrase: string): Array<[string, string]> {
+  const base = paramString(pairs);
+  const sig = createHash("md5").update(`${base}&passphrase=${pfEncode(passphrase)}`).digest("hex");
+  return [...pairs, ["signature", sig]];
+}
+
+function orderPairs(reference: string, amount: string, status = "COMPLETE", merchantId = OWN.id): Array<[string, string]> {
+  return [
+    ["m_payment_id", `o_${reference}`],
+    ["pf_payment_id", "1089250"],
+    ["payment_status", status],
+    ["item_name", `Order ${reference} at Test & Co`],
+    ["item_description", ""],
+    ["amount_gross", amount],
+    ["amount_fee", "-2.30"],
+    ["amount_net", (Number(amount) - 2.3).toFixed(2)],
+    ["name_first", "Thandi"],
+    ["email_address", "thandi@example.com"],
+    ["merchant_id", merchantId],
+  ];
+}
+
+let store: { id: string; slug: string };
+let productA: { id: string };
+let productB: { id: string };
+
+async function newOrder(totalCents = 35000) {
+  const reference = newReference();
+  refIds.push(reference);
+  return prisma.storeOrder.create({
+    data: {
+      reference,
+      storeId: store.id,
+      email: "thandi@example.com",
+      name: "Thandi",
+      address: "1 Test Road",
+      subtotalCents: totalCents - 5000,
+      deliveryCents: 5000,
+      totalCents,
+      lines: {
+        create: [
+          { productId: productA.id, name: "A", unitCents: 10000, qty: 2 },
+          { productId: productB.id, name: "B", unitCents: 10000, qty: 3 },
+        ],
+      },
+    },
+  });
+}
+
+beforeAll(async () => {
+  for (const k of ENV_KEYS) savedEnv[k] = process.env[k];
+  process.env.PAYFAST_MODE = "sandbox";
+  process.env.PAYFAST_MERCHANT_ID = PLATFORM.id;
+  process.env.PAYFAST_MERCHANT_KEY = PLATFORM.key;
+  process.env.PAYFAST_PASSPHRASE = PLATFORM.pass;
+
+  store = await prisma.store.create({
+    data: {
+      slug: `itn-shop-${suffix}`,
+      name: "ITN test shop",
+      payfastMerchantId: OWN.id,
+      payfastMerchantKey: OWN.key,
+      payfastPassphrase: encryptSecret(OWN.pass),
+      subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500, complimentary: true } },
+    },
+  });
+  storeIds.push(store.id);
+  productA = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "a", name: "A", priceCents: 10000, stock: 5 } });
+  productB = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "b", name: "B", priceCents: 10000, stock: 2 } });
+});
+
+afterAll(async () => {
+  await prisma.paymentEvent.deleteMany({ where: { refId: { in: [...refIds, ...storeIds] } } });
+  await prisma.emailOutbox.deleteMany({ where: { storeId: { in: storeIds } } });
+  await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  for (const k of ENV_KEYS) {
+    if (savedEnv[k] === undefined) delete process.env[k];
+    else process.env[k] = savedEnv[k];
+  }
+});
+
+describe("lib/payfast", () => {
+  it("pfEncode matches PHP urlencode", () => {
+    expect(pfEncode("a b")).toBe("a+b");
+    expect(pfEncode("!")).toBe("%21");
+    expect(pfEncode("~")).toBe("%7E");
+    expect(pfEncode("*")).toBe("%2A");
+    expect(pfEncode("(x)")).toBe("%28x%29");
+    expect(pfEncode("it's R5 & up/down")).toBe("it%27s+R5+%26+up%2Fdown");
+  });
+
+  it("signFields skips empty values and adds the passphrase", () => {
+    const md5 = (s: string) => createHash("md5").update(s).digest("hex");
+    expect(signFields([["a", "1"], ["b", ""], ["c", "x y"], ["d", "  "]], null)).toBe(md5("a=1&c=x+y"));
+    expect(signFields([["a", "1"]], "p ss")).toBe(md5("a=1&passphrase=p+ss"));
+    expect(signFields([["a", "1"], ["signature", "zzz"]], null)).toBe(md5("a=1"));
+  });
+});
+
+describe("order ITN", () => {
+  it("a valid COMPLETE notice marks the order paid and takes stock, once", async () => {
+    const order = await newOrder();
+    const pairs = signed(orderPairs(order.reference, "350.00"), OWN.pass);
+    const first = await handleItn(pairs, { fetcher: valid });
+    expect(first).toMatchObject({ kind: "order", valid: true, applied: "order_paid" });
+
+    const paid = await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } });
+    expect(paid.status).toBe("paid");
+    expect(paid.paidAt).toBeInstanceOf(Date);
+    expect(paid.payfastPaymentId).toBe("1089250");
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productA.id } })).stock).toBe(3);
+    // B had 2 in stock and 3 were bought: never below 0.
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productB.id } })).stock).toBe(0);
+
+    const replay = await handleItn(pairs, { fetcher: valid });
+    expect(replay).toMatchObject({ valid: true, applied: "none" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productA.id } })).stock).toBe(3);
+    const events = await prisma.paymentEvent.findMany({ where: { refId: order.reference } });
+    expect(events).toHaveLength(2);
+    for (const e of events) {
+      expect(e.valid).toBe(true);
+      expect(e.kind).toBe("order");
+      expect(e.payload).not.toHaveProperty("signature");
+      expect(e.payload).toHaveProperty("amount_gross", "350.00");
+    }
+  });
+
+  it("bad signature, wrong amount, wrong merchant and an unconfirmed notice change nothing", async () => {
+    await prisma.storeProduct.update({ where: { id: productA.id }, data: { stock: 5 } });
+    const order = await newOrder();
+    const cases: Array<[string, Array<[string, string]>, Fetcher]> = [
+      ["bad_signature", signed(orderPairs(order.reference, "350.00"), "wrong-pass"), valid],
+      ["bad_signature", signed(orderPairs(order.reference, "350.00"), PLATFORM.pass), valid],
+      ["wrong_amount", signed(orderPairs(order.reference, "1.00"), OWN.pass), valid],
+      ["wrong_merchant", signed(orderPairs(order.reference, "350.00", "COMPLETE", PLATFORM.id), OWN.pass), valid],
+      ["not_confirmed", signed(orderPairs(order.reference, "350.00"), OWN.pass), invalid],
+    ];
+    const tampered = signed(orderPairs(order.reference, "350.00"), OWN.pass).map(
+      ([k, v]) => (k === "amount_gross" ? [k, "349.00"] : [k, v]) as [string, string],
+    );
+    cases.push(["bad_signature", tampered, valid]);
+
+    for (const [reason, pairs, fetcher] of cases) {
+      const out = await handleItn(pairs, { fetcher });
+      expect(out).toMatchObject({ valid: false, reason });
+    }
+    const still = await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } });
+    expect(still.status).toBe("pending_payment");
+    expect(still.paidAt).toBeNull();
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productA.id } })).stock).toBe(5);
+    const events = await prisma.paymentEvent.findMany({ where: { refId: order.reference } });
+    expect(events).toHaveLength(cases.length);
+    expect(events.every((e) => !e.valid)).toBe(true);
+  });
+
+  it("a valid FAILED notice fails a pending order", async () => {
+    const order = await newOrder();
+    const out = await handleItn(signed(orderPairs(order.reference, "350.00", "FAILED"), OWN.pass), { fetcher: valid });
+    expect(out.applied).toBe("order_failed");
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("failed");
+  });
+
+  it("unknown references are recorded as invalid", async () => {
+    const ref = `junk-${suffix}`;
+    refIds.push(ref, "KG-ZZZZZZZZZZ");
+    const out = await handleItn(signed([["m_payment_id", ref], ["merchant_id", OWN.id]], OWN.pass), { fetcher: valid });
+    expect(out).toMatchObject({ kind: "unknown", valid: false });
+    const missing = await handleItn(signed(orderPairs("KG-ZZZZZZZZZZ", "1.00"), OWN.pass), { fetcher: valid });
+    expect(missing).toMatchObject({ kind: "order", valid: false, reason: "unknown_order" });
+  });
+});
+
+describe("subscription ITN", () => {
+  it("the first notice (R0) puts the card on file, CANCELLED cancels", async () => {
+    const user = await prisma.user.create({
+      data: { id: `itn-user-${suffix}`, name: "Owner", email: `itn-owner-${suffix}@example.com` },
+    });
+    userIds.push(user.id);
+    const s = await prisma.store.create({
+      data: {
+        slug: `itn-sub-${suffix}`,
+        name: "ITN plan shop",
+        members: { create: { userId: user.id, role: "owner" } },
+        subscription: { create: { plan: "starter", status: "pending_card", amountCents: 57500, trialEndsAt: new Date(Date.now() + 14 * 86_400_000) } },
+      },
+    });
+    storeIds.push(s.id);
+    const subPairs = (amount: string, status: string): Array<[string, string]> =>
+      signed(
+        [
+          ["m_payment_id", `s_${s.id}`],
+          ["pf_payment_id", "2000001"],
+          ["payment_status", status],
+          ["item_name", "Kgosi Starter plan"],
+          ["amount_gross", amount],
+          ["merchant_id", PLATFORM.id],
+          ["token", "dc0521d3-55fe-269b-fa00-b647310d760f"],
+        ],
+        PLATFORM.pass,
+      );
+
+    // A R575 notice before the card is on file is the wrong amount.
+    expect(await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: false, reason: "wrong_amount" });
+
+    const first = await handleItn(subPairs("0.00", "COMPLETE"), { fetcher: valid });
+    expect(first).toMatchObject({ kind: "subscription", valid: true, applied: "card_added" });
+    const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    expect(sub.status).toBe("trialing");
+    expect(sub.cardAddedAt).toBeInstanceOf(Date);
+    expect(sub.payfastToken).toBe("dc0521d3-55fe-269b-fa00-b647310d760f");
+    const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
+    expect(mails).toHaveLength(2);
+    expect(mails.map((m) => m.kind).sort()).toEqual(["trial_reminder", "trial_terms"]);
+
+    const cancelled = await handleItn(subPairs("575.00", "CANCELLED"), { fetcher: valid });
+    expect(cancelled).toMatchObject({ valid: true, applied: "subscription_cancelled" });
+    const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    expect(after.status).toBe("cancelled");
+    expect(after.cancelledBy).toBe("payfast");
+    expect(after.cancelledAt).toBeInstanceOf(Date);
+  });
+});
+
+describe("ITN route", () => {
+  it("GET is 405, a huge body is 413, anything else is an empty 200", async () => {
+    expect(GET().status).toBe(405);
+    const big = new Request("http://localhost/api/payfast/itn", { method: "POST", body: "a=" + "x".repeat(11 * 1024) });
+    expect((await POST(big)).status).toBe(413);
+
+    const ref = `route-${suffix}`;
+    refIds.push(ref);
+    const res = await POST(
+      new Request("http://localhost/api/payfast/itn", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: `m_payment_id=${ref}&payment_status=COMPLETE&signature=abc`,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("");
+    const event = await prisma.paymentEvent.findFirstOrThrow({ where: { refId: ref } });
+    expect(event).toMatchObject({ kind: "unknown", valid: false });
+    expect(event.payload).toEqual({ m_payment_id: ref, payment_status: "COMPLETE" });
+  });
+
+  it("keeps the posted order of fields", () => {
+    expect(parseItnBody("b=2&a=1+1&c=")).toEqual([
+      ["b", "2"],
+      ["a", "1 1"],
+      ["c", ""],
+    ]);
+  });
+});

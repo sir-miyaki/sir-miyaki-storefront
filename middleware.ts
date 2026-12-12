@@ -1,0 +1,27 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { isLegacyApi, isLegacyPage, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
+
+// 1. Tells the root layout which path it is rendering (x-kgosi-path).
+// 2. Sends the old single-store pages to the streetwear demo store.
+// 3. Closes the old single-store APIs, which confirmed orders without payment.
+export function middleware(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+
+  if (isLegacyApi(path)) {
+    return NextResponse.json({ error: "This address is no longer in use." }, { status: 410 });
+  }
+  if (isLegacyPage(path)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${STREETWEAR_DEMO_SLUG}`;
+    url.search = "";
+    return NextResponse.redirect(url, 308);
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set("x-kgosi-path", path);
+  return NextResponse.next({ request: { headers } });
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|.*\\.(?:png|jpg|jpeg|svg|webp|ico|css|js|txt)$).*)"],
+};

@@ -44,7 +44,9 @@ describe("staging banner", () => {
 
   it("sits at the top of every page, in the root layout", () => {
     const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8");
-    expect(layout).toMatch(/<StagingBanner \/>\s*<AnnouncementBar \/>/);
+    const body = layout.slice(layout.indexOf("<body"), layout.indexOf("</body>"));
+    expect(body).toMatch(/<StagingBanner \/>/);
+    expect(body.indexOf("<StagingBanner />")).toBeLessThan(body.indexOf("{children}"));
     expect(layout).toContain("searchRobots()");
   });
 });

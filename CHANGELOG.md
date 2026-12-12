@@ -5,6 +5,60 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
+
+Marketing site
+- `/` now tells Kgosi's vision, values and goals, with the demo stores
+  ("Kgosi demo: Streetwear", "Kgosi demo: Bakery", "Kgosi demo: Beauty").
+- `/pricing` shows Starter R575, Middle R1,035 and Pro R1,725 a month (Pro opens
+  later), R69 per extra staff user, a free 14-day trial and owners keep 100% of
+  their sales. `/refunds` is the 30-day refund policy for Kgosi plans.
+- The old single-shop pages (`/shop`, `/product`, `/cart`, ...) now redirect to
+  the Streetwear demo store; their old APIs answer 410.
+
+Accounts and access
+- Sign-up and sign-in (`/signup`, `/signin`) with Better Auth at `/api/kauth`,
+  rate-limited, with "kgosi" cookies. Roles: Kgosi admin, store owner, staff,
+  shopper.
+- On staging only, the first signed-in user can claim the Kgosi admin role
+  while no admin exists.
+
+Kgosi CRM (`/crm`, admins only)
+- Create stores (optionally invite an owner by email with a 7-day claim link),
+  change plan, extend or end trials, put a store on hold, and see users,
+  plan payments and the email outbox.
+
+Store owner dashboard (`/dashboard`)
+- Create a store, then manage products, orders, settings (colours, logo,
+  contact, own PayFast details, stored encrypted) and the plan.
+- Billing shows the trial end date and the first charge date, and lets the
+  owner cancel before the trial ends. One-tap share links for Instagram,
+  Facebook and WhatsApp.
+
+Plans and trial
+- Free 14-day trial with no cut of sales. The card is added through PayFast at
+  sign-up; the plan charges from day 15 unless cancelled. Trial terms and a
+  reminder 7 days before the first charge are queued in the email outbox
+  (not sent yet; no mail service is connected).
+
+Shopping and payments
+- Each store lives at `/<store>` with product pages, cart, checkout and an
+  order page. An order is marked paid only after a PayFast payment notice
+  passes the signature, merchant, amount and PayFast confirmation checks.
+- Staging uses the PayFast sandbox only; production keeps payments off.
+  `/api/payfast/itn` is the one path that skips the staging password, so
+  PayFast can deliver payment notices.
+
+Security
+- The page security rules now let checkout forms post to PayFast (sandbox and
+  live hosts only) and show owners' product photos from any https address.
+- The deploy refuses an AUTH_SECRET shorter than 32 characters.
+
+Setup needed
+- Add GitHub secrets STAGING_PAYFAST_MERCHANT_ID, STAGING_PAYFAST_MERCHANT_KEY
+  and STAGING_PAYFAST_PASSPHRASE from a PayFast sandbox account. Until then,
+  test payments stay off on staging.
+
 ### Request size cap on the API (2026-12-12)
 
 - Every API route that reads JSON (sign-in, register, cart, checkout,

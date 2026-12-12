@@ -22,7 +22,7 @@ import path from "node:path";
 import { Hero } from "@/app/(home)/Hero";
 import { Manifesto } from "@/app/(home)/Manifesto";
 import { ProductGrid } from "@/app/(home)/ProductGrid";
-import HomePage from "@/app/page";
+import HomePage from "@/app/(home)/LegacyHome";
 import { SM_API, SM_CATALOGUE, filterProducts } from "@/lib/sm-api";
 import type { SMProduct } from "@/components/ui";
 

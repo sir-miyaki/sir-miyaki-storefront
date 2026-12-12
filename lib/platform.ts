@@ -1,0 +1,141 @@
+// Who is signed in, and what they may touch. Every Kgosi page and server
+// action that reads or changes store data goes through these guards.
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import { createHash, randomBytes } from "node:crypto";
+import { auth } from "@/lib/kgosi-auth";
+import { prisma } from "@/lib/db";
+import { isStaging } from "@/lib/env";
+
+export type PlatformRole = "kgosi_admin" | "member";
+export type StoreRole = "owner" | "staff";
+
+export interface Viewer {
+  id: string;
+  email: string;
+  name: string;
+  role: PlatformRole;
+}
+
+export async function getViewer(): Promise<Viewer | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) return null;
+  const u = session.user as { id: string; email: string; name: string; role?: string | null };
+  return { id: u.id, email: u.email.toLowerCase(), name: u.name, role: u.role === "kgosi_admin" ? "kgosi_admin" : "member" };
+}
+
+/** Only same-site paths, so a sign-in link can't bounce people elsewhere. */
+export function safeNext(next: string | null | undefined, fallback = "/dashboard"): string {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return fallback;
+  if (/[\r\n]/.test(next)) return fallback;
+  return next;
+}
+
+export async function requireViewer(nextPath: string): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer) redirect(`/signin?next=${encodeURIComponent(safeNext(nextPath))}`);
+  return viewer;
+}
+
+/** Kgosi team only. Anyone else gets a plain 404, so the CRM isn't advertised. */
+export async function requireAdmin(nextPath = "/crm"): Promise<Viewer> {
+  const viewer = await requireViewer(nextPath);
+  if (viewer.role !== "kgosi_admin") notFound();
+  return viewer;
+}
+
+/** On staging only, the first signed-in person may claim the Kgosi admin role
+ *  while nobody holds it. Production never offers this. */
+export async function adminClaimOpen(): Promise<boolean> {
+  if (!isStaging()) return false;
+  const admins = await prisma.user.count({ where: { role: "kgosi_admin" } });
+  return admins === 0;
+}
+
+export async function claimAdmin(viewer: Viewer): Promise<boolean> {
+  if (!isStaging()) return false;
+  return prisma.$transaction(async (tx) => {
+    const admins = await tx.user.count({ where: { role: "kgosi_admin" } });
+    if (admins > 0) return false;
+    await tx.user.update({ where: { id: viewer.id }, data: { role: "kgosi_admin" } });
+    return true;
+  });
+}
+
+export interface StoreAccess {
+  viewer: Viewer;
+  role: StoreRole;
+  store: NonNullable<Awaited<ReturnType<typeof loadStore>>>;
+}
+
+function loadStore(slug: string) {
+  return prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
+}
+
+/** The signed-in person must be an owner (or staff, where allowed) of this
+ *  store. Anyone else, the Kgosi team included, gets a 404. */
+export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["owner", "staff"]): Promise<StoreAccess> {
+  const viewer = await requireViewer(`/dashboard/${slug}`);
+  const store = await loadStore(slug);
+  if (!store) notFound();
+  const member = await prisma.storeMember.findUnique({
+    where: { storeId_userId: { storeId: store.id, userId: viewer.id } },
+  });
+  if (!member) notFound();
+  const role: StoreRole = member.role === "owner" ? "owner" : "staff";
+  if (!allowed.includes(role)) notFound();
+  return { viewer, role, store };
+}
+
+// ------------------------------------------------------------ claim links --
+
+const CLAIM_PREFIX = "store-claim:";
+const CLAIM_DAYS = 7;
+
+function hashToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** A one-time link the Kgosi team gives a new owner. Only its hash is kept. */
+export async function newClaimToken(storeId: string): Promise<string> {
+  const token = randomBytes(24).toString("base64url");
+  await prisma.verification.deleteMany({ where: { identifier: CLAIM_PREFIX + storeId } });
+  await prisma.verification.create({
+    data: {
+      id: randomBytes(12).toString("hex"),
+      identifier: CLAIM_PREFIX + storeId,
+      value: hashToken(token),
+      expiresAt: new Date(Date.now() + CLAIM_DAYS * 86_400_000),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    },
+  });
+  return `${storeId}.${token}`;
+}
+
+export type ClaimResult = { ok: true; slug: string } | { ok: false; reason: "invalid" | "expired" | "wrong_email" | "taken" };
+
+/** Makes the signed-in person the store's owner, if the link is valid and was
+ *  made for their email address. */
+export async function redeemClaim(viewer: Viewer, raw: string): Promise<ClaimResult> {
+  const dot = raw.indexOf(".");
+  if (dot < 1) return { ok: false, reason: "invalid" };
+  const storeId = raw.slice(0, dot);
+  const token = raw.slice(dot + 1);
+  const row = await prisma.verification.findFirst({ where: { identifier: CLAIM_PREFIX + storeId } });
+  if (!row || row.value !== hashToken(token)) return { ok: false, reason: "invalid" };
+  if (row.expiresAt.getTime() < Date.now()) return { ok: false, reason: "expired" };
+  const store = await prisma.store.findUnique({ where: { id: storeId } });
+  if (!store) return { ok: false, reason: "invalid" };
+  if (!store.pendingOwnerEmail || store.pendingOwnerEmail.toLowerCase() !== viewer.email) {
+    return { ok: false, reason: "wrong_email" };
+  }
+  const owners = await prisma.storeMember.count({ where: { storeId, role: "owner" } });
+  if (owners > 0) return { ok: false, reason: "taken" };
+  await prisma.$transaction([
+    prisma.storeMember.create({ data: { storeId, userId: viewer.id, role: "owner" } }),
+    prisma.store.update({ where: { id: storeId }, data: { pendingOwnerEmail: null } }),
+    prisma.verification.delete({ where: { id: row.id } }),
+  ]);
+  return { ok: true, slug: store.slug };
+}
