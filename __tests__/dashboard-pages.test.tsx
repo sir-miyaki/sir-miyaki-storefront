@@ -555,12 +555,25 @@ describe("/dashboard/<slug>/billing", () => {
     await makeStore("bl-done", owner, { sub: { status: "pending_card", trialEndsAt: stored } });
     signIn(owner);
     await show(bill("bl-done", { card: "done" }));
-    expect(screen.getByText("PayFast is confirming your card. Refresh in a minute.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("PayFast is confirming your card. Refresh in a minute.");
     expect(screen.queryByRole("button", { name: "Add card with PayFast" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Add your card" })).toBeNull();
     // The date PayFast was given stays as stored.
     const row = await prisma.storeSubscription.findFirstOrThrow({ where: { store: { slug: slug("bl-done") } } });
     expect(row.trialEndsAt).toEqual(stored);
+    // The plain billing page is the way back to the card form.
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", `/dashboard/${slug("bl-done")}/billing`);
+    cleanup();
+    await show(bill("bl-done", {}));
+    expect(screen.getByRole("heading", { name: "Add your card" })).toBeInTheDocument();
+  });
+
+  it("says the card is on file when PayFast confirmed it before the owner came back", async () => {
+    await makeStore("bl-landed", owner, { sub: { status: "pending_card", cardAddedAt: new Date() } });
+    signIn(owner);
+    await show(bill("bl-landed", { card: "done" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Your card is on file.");
+    expect(screen.queryByText(/PayFast is confirming your card/)).toBeNull();
   });
 
   it("says a paid plan that was cancelled no longer takes orders, with no past date", async () => {

@@ -6,8 +6,10 @@
 // - Trial terms are shown before the card step and emailed once the card is
 //   on file; a reminder with a cancel link goes out 7 days before the first
 //   charge. On staging emails only land in the EmailOutbox table.
-// - Cancelling stops future charges; the store stays open until the trial or
-//   paid month ends. Refunds within 30 days are handled by the Kgosi team.
+// - Cancelling stops future charges. A store whose card is on file stays open
+//   until its trial ends; one cancelled before a card went on, or on a paid
+//   plan, stops taking orders at once (for now: no paid-month grace yet).
+//   Refunds within 30 days are handled by the Kgosi team.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";

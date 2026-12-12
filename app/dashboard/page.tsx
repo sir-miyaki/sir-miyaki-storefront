@@ -8,6 +8,10 @@ import { requireViewer } from "@/lib/platform";
 import { listViewerStores, subscriptionBadge } from "@/lib/dashboard/stores";
 import { badgeClass } from "./_components/ui";
 
+function cancelledLine(until: Date | null): string {
+  return until ? `Open until ${formatDay(until)}` : "Not taking orders";
+}
+
 export const metadata: Metadata = { title: "Your stores · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
@@ -69,9 +73,7 @@ export default async function DashboardPage() {
                     {subscription && !subscription.complimentary && subscription.status !== "active" ? (
                       <p className={ui.small}>
                         {subscription.status === "cancelled"
-                          ? openUntil(subscription)
-                            ? `Open until ${formatDay(openUntil(subscription)!)}`
-                            : "Not taking orders"
+                          ? cancelledLine(openUntil(subscription))
                           : `Free trial ends ${formatDay(shownTrialEnd(subscription))}`}
                       </p>
                     ) : null}

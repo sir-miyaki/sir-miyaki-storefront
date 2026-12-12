@@ -9,6 +9,12 @@ import { storeCounts } from "@/lib/dashboard/orders";
 import { shareLinks } from "@/lib/dashboard/share";
 import { subscriptionBadge } from "@/lib/dashboard/stores";
 import { badgeClass } from "../_components/ui";
+
+function cancelledLine(until: Date | null): string {
+  return until
+    ? `Your plan is cancelled. Your store stays open until ${formatDay(until)}.`
+    : "Your plan is cancelled, and your store doesn't take orders.";
+}
 import { CopyButton } from "../_components/CopyButton";
 
 export const metadata: Metadata = { title: "Store overview · Kgosi", robots: { index: false, follow: false } };
@@ -49,9 +55,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
               {inTrial ? <p>Your free trial ends on {formatDay(shownTrialEnd(sub))}.</p> : null}
               {sub.status === "cancelled" ? (
                 <p>
-                  {openUntil(sub)
-                    ? `Your plan is cancelled. Your store stays open until ${formatDay(openUntil(sub)!)}.`
-                    : "Your plan is cancelled, and your store doesn't take orders."}
+                  {cancelledLine(openUntil(sub))}
                 </p>
               ) : null}
               {!sub.complimentary ? (

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { cardForm, formatDay, openUntil, restartTrialIfStale, trialEndsAt, trialTerms } from "@/lib/billing";
+import { cardForm, formatDay, openUntil, restartTrialIfStale, shownTrialEnd, trialEndsAt, trialTerms } from "@/lib/billing";
 import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -48,9 +48,15 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
           <span className={badgeClass(badge.tone)}>{badge.label}</span>
         </div>
 
-        {sp.card === "done" ? (
+        {confirming ? (
           <p className={`${ui.notice} ${ui.noticeOk}`} role="status">
-            PayFast is confirming your card. Refresh in a minute.
+            PayFast is confirming your card. Refresh in a minute. Still waiting after a few minutes?{" "}
+            <a href={`/dashboard/${store.slug}/billing`}>Try again</a>.
+          </p>
+        ) : null}
+        {sp.card === "done" && sub?.cardAddedAt ? (
+          <p className={`${ui.notice} ${ui.noticeOk}`} role="status">
+            Your card is on file.
           </p>
         ) : null}
         {sp.card === "cancelled" ? (
@@ -89,7 +95,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                   <>
                     <div className={ui.between}>
                       <dt>{sub.status === "active" ? "Trial ended" : "Free trial ends"}</dt>
-                      <dd>{formatDay(trialEndsAt(sub))}</dd>
+                      <dd>{formatDay(confirming ? trialEndsAt(sub) : shownTrialEnd(sub))}</dd>
                     </div>
                     <div className={ui.between}>
                       <dt>Card</dt>

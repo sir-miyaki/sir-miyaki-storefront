@@ -136,6 +136,13 @@ Fixes from the second review
   from today instead of to an old date.
 - A cancelled paid plan whose trial is over says it no longer takes orders,
   with no past "open until" date.
+- While PayFast confirms the card, the billing page links back to the plain
+  billing page ("Try again"), so an owner is never stuck without the card
+  form; once the card has landed it says "Your card is on file". Its trial
+  end matches the store list.
+- Known limit: an owner who opens PayFast's card page twice (second tab or
+  back button) can end up with two PayFast subscriptions in the sandbox; the
+  second isn't cancelled automatically yet.
 - Browser tests give each test its own visitor address, so the sign-up limit
   (3 a minute per address) counts per test.
 - The CI floor for functions is raised to 93%.
