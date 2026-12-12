@@ -26,7 +26,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # Placeholder only: pages render per request (force-dynamic in app/layout.tsx),
 # so the build never connects to a database.
 ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
-RUN npx prisma generate && npm run build
+# Next 15.5 crashes when Google Fonts returns a font URL with no extension;
+# see scripts/patch-next-font-ext.cjs. Remove once on Next 16.
+RUN node scripts/patch-next-font-ext.cjs && npx prisma generate && npm run build
 
 # ── migrate: prisma CLI + schema + migrations + seed (one-shot job)
 FROM deps AS migrate
