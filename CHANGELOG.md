@@ -5,6 +5,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+## 2026-12-12: first release from develop to kgosi.shop
+
+Everything below went live on kgosi.shop together. The staging banner and
+staging deploy only switch on for the staging stack (`APP_ENV=staging`).
+
 ### Staging site (2026-12-12)
 
 - Every push to `develop` now deploys a separate staging copy of the store to
