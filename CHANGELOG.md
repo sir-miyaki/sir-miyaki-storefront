@@ -5,7 +5,17 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-Nothing yet.
+### Steadier dev server test in CI (2026-12-12)
+
+- The test that starts `next dev` and loads the home page
+  (`__tests__/dev-server.test.ts`) failed one develop run at random (CI run
+  48984092212). The page had answered, but its 8-second time limit also
+  covered reading the page, which `next dev` sends in pieces while it is
+  still building, so the read was cut off.
+- Each try now gets up to 60 seconds for the whole page, inside the same
+  150-second overall limit, and a cut-off read is simply tried again. The test
+  still checks for a 200, the Kgosi name and the theme on the page.
+- Test change only. The site itself is unchanged.
 
 ## 2026-12-12: second release to kgosi.shop, kept closed
 
