@@ -5,6 +5,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+## 2026-12-12: passwords on kgosi.shop and staging
+
 ### Passwords on staging and the live store (2026-12-12)
 
 - staging.kgosi.shop and kgosi.shop (with www) now ask for a user name and
