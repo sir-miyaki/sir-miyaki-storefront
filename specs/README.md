@@ -11,28 +11,28 @@ Status: `todo` · `in-progress` · `done`. Build in dependency order (top to bot
 | ID   | Title                          | Layer       | Status | Depends on |
 | ---- | ------------------------------ | ----------- | ------ | ---------- |
 | 0001 | Project scaffold               | Foundation  | done   | —          |
-| 0002 | Database schema                | Foundation  | todo   | 0001       |
-| 0003 | Seed data                      | Foundation  | todo   | 0002       |
-| 0004 | Products API                   | Backend     | todo   | 0003, 0011 |
-| 0005 | Drops API                      | Backend     | todo   | 0003, 0011 |
-| 0006 | Journal API                    | Backend     | todo   | 0003, 0011 |
-| 0007 | Cart API                       | Backend     | todo   | 0003, 0011 |
-| 0008 | Checkout API                   | Backend     | todo   | 0007, 0011 |
-| 0009 | Auth & account API             | Backend     | todo   | 0003, 0011 |
-| 0010 | Waitlist & newsletter API      | Backend     | todo   | 0003, 0011 |
-| 0011 | Business rules & validation    | Backend     | todo   | 0002       |
-| 0012 | Design system & app shell      | Frontend    | todo   | 0001       |
-| 0013 | Home                           | Frontend    | todo   | 0012, 0004, 0005 |
-| 0014 | Collection (PLP)               | Frontend    | todo   | 0012, 0004 |
-| 0015 | Product detail (PDP)           | Frontend    | todo   | 0012, 0004 |
-| 0016 | Cart & drawer                  | Frontend    | todo   | 0012, 0007 |
-| 0017 | Checkout & confirmation        | Frontend    | todo   | 0016, 0008 |
-| 0018 | Drops calendar                 | Frontend    | todo   | 0012, 0005, 0010 |
-| 0019 | Journal                        | Frontend    | todo   | 0012, 0006 |
-| 0020 | Account, auth & wishlist       | Frontend    | todo   | 0012, 0009 |
-| 0021 | Lookbook & search              | Frontend    | todo   | 0012, 0004 |
-| 0022 | Utility & legal                | Frontend    | todo   | 0012, 0010 |
-| 0023 | Wire data layer (integration)  | Integration | todo   | 0013–0022 + all Backend |
+| 0002 | Database schema                | Foundation  | done   | 0001       |
+| 0003 | Seed data                      | Foundation  | done   | 0002       |
+| 0004 | Products API                   | Backend     | done   | 0003, 0011 |
+| 0005 | Drops API                      | Backend     | done   | 0003, 0011 |
+| 0006 | Journal API                    | Backend     | done   | 0003, 0011 |
+| 0007 | Cart API                       | Backend     | done   | 0003, 0011 |
+| 0008 | Checkout API                   | Backend     | done   | 0007, 0011 |
+| 0009 | Auth & account API             | Backend     | done   | 0003, 0011 |
+| 0010 | Waitlist & newsletter API      | Backend     | done   | 0003, 0011 |
+| 0011 | Business rules & validation    | Backend     | done   | 0002       |
+| 0012 | Design system & app shell      | Frontend    | done   | 0001       |
+| 0013 | Home                           | Frontend    | done   | 0012, 0004, 0005 |
+| 0014 | Collection (PLP)               | Frontend    | done   | 0012, 0004 |
+| 0015 | Product detail (PDP)           | Frontend    | done   | 0012, 0004 |
+| 0016 | Cart & drawer                  | Frontend    | done   | 0012, 0007 |
+| 0017 | Checkout & confirmation        | Frontend    | done   | 0016, 0008 |
+| 0018 | Drops calendar                 | Frontend    | done   | 0012, 0005, 0010 |
+| 0019 | Journal                        | Frontend    | done   | 0012, 0006 |
+| 0020 | Account, auth & wishlist       | Frontend    | done   | 0012, 0009 |
+| 0021 | Lookbook & search              | Frontend    | done   | 0012, 0004 |
+| 0022 | Utility & legal                | Frontend    | done   | 0012, 0010 |
+| 0023 | Wire data layer (integration)  | Integration | done   | 0013–0022 + all Backend |
 
 ## Dependency graph (acyclic)
 

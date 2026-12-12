@@ -1,0 +1,148 @@
+/* Sir Miyaki — Header responsive contract (README §Header).
+   Mobile-first: base ~360px. The bar wraps — row 1 = [logo] … [icon cluster],
+   row 2 = nav links as a horizontally-scrollable, centered strip (hidden
+   scrollbar). At >720px: desktop layout [nav links] · [logo centered] · [icons].
+   Icon hit targets stay >=40px; nav link hit area >=44px tall. */
+
+.header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--bg-page) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border-default);
+}
+
+/* Mobile-first: wrapping flex; logo + icons on row 1, nav strip on row 2. */
+.inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+}
+
+.logo {
+    font-family: var(--font-display);
+    font-size: 24px;
+    color: var(--fg-heading);
+    text-decoration: none;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    order: 1;
+}
+.logo:hover { text-decoration: none; }
+
+.icons {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-left: auto;
+    order: 2;
+}
+
+/* Nav: full-width scrollable strip on mobile (row 2). */
+.nav {
+    order: 3;
+    flex: 1 1 100%;
+    display: flex;
+    gap: 18px;
+    justify-content: center;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+}
+
+.navLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--fg-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 150ms var(--easing);
+}
+.navLink:hover { color: var(--fg-heading); text-decoration: none; }
+.navLinkActive { color: var(--fg-heading); }
+
+.iconBtn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    background: transparent;
+    border: 0;
+    color: var(--fg-heading);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-sm);
+    position: relative;
+    text-decoration: none;
+}
+.iconBtn:hover { background: var(--bg-raised); text-decoration: none; }
+
+.badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 8px;
+    background: var(--primary);
+    color: var(--fg-on-primary);
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Desktop: >720px — single row, nav left, logo centered, icons right. */
+@media (min-width: 721px) {
+    .inner {
+        flex-wrap: nowrap;
+        height: 64px;
+        padding: 0 28px;
+        gap: 28px;
+    }
+    .nav {
+        order: 1;
+        flex: 1;
+        justify-content: flex-start;
+        gap: 22px;
+        overflow: visible;
+        padding-bottom: 0;
+    }
+    .logo {
+        order: 2;
+        font-size: 26px;
+    }
+    .icons {
+        order: 3;
+        flex: 1;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-left: 0;
+    }
+}
+
+/* Brand marks: Sir Miyaki wordmark by default; the Kgosi seal on the Kgosi store. */
+.logoSeal {
+    display: none;
+    height: 44px;
+    width: auto;
+}
+:global(html[data-brand="kgosi"]) .logoWord { display: none; }
+:global(html[data-brand="kgosi"]) .logoSeal { display: block; }
+@media (min-width: 721px) {
+    .logoSeal { height: 52px; }
+}

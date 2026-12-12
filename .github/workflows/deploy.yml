@@ -1,0 +1,277 @@
+# Sir Miyaki storefront — test, build and deploy.
+#
+#   pull request → test + build the images (nothing is pushed or deployed),
+#                  for pull requests into main or develop
+#   push to main → test, push images to GHCR, deploy to the Hostinger VPS
+#   manual run   → same as main, with an optional one-time catalogue seed
+#
+# Deploy needs these repository secrets (Settings → Secrets and variables → Actions):
+#   VPS_HOST            server host name or IP
+#   VPS_USER            SSH user that can run docker (e.g. a dedicated `deploy` user)
+#   VPS_SSH_KEY         private key for that user (the public half goes on the VPS)
+#   VPS_KNOWN_HOSTS     output of `ssh-keyscan <VPS_HOST>`, so the host key is pinned
+#   POSTGRES_PASSWORD   production database password
+#   AUTH_SECRET         long random string used to sign session cookies
+# and these repository variables:
+#   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
+#   APP_DOMAIN          public host name, e.g. kgosi.shop
+#   STORE_BRAND         optional: miyaki (default) or kgosi
+#   POSTGRES_USER       optional, defaults to sirmiyaki
+#   POSTGRES_DB         optional, defaults to sir_miyaki
+
+name: CI / Deploy
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: "Run the catalogue seed after migrating (first deploy only)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: sir_miyaki_test
+        # The suite expects the test DB on 127.0.0.1:5433 (vitest.setup.ts).
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5433/sir_miyaki_test?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      # scaffold.test.ts checks that a git-ignored .env exists locally.
+      - name: Create test .env
+        run: |
+          cp .env.example .env
+          sed -i "s#^DATABASE_URL=.*#DATABASE_URL=\"${DATABASE_URL}\"#" .env
+
+      - name: Migrate and seed the test database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - run: npm test
+
+  build:
+    name: Build images
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      app_image: ${{ steps.names.outputs.app }}
+      migrate_image: ${{ steps.names.outputs.migrate }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Image names
+        id: names
+        run: |
+          repo="${REGISTRY}/${GITHUB_REPOSITORY,,}"
+          echo "app=${repo}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "migrate=${repo}-migrate:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          echo "app_latest=${repo}:latest" >> "$GITHUB_OUTPUT"
+          echo "migrate_latest=${repo}-migrate:latest" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: app
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ steps.names.outputs.app }}
+            ${{ steps.names.outputs.app_latest }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,scope=app,mode=max
+
+      - name: Build migrate image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: migrate
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: |
+            ${{ steps.names.outputs.migrate }}
+            ${{ steps.names.outputs.migrate_latest }}
+          cache-from: type=gha,scope=migrate
+          cache-to: type=gha,scope=migrate,mode=max
+
+  deploy:
+    name: Deploy to VPS
+    needs: build
+    # Off until the server is set up: set the repository variable
+    # DEPLOY_ENABLED=true once the secrets below exist.
+    if: github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: https://${{ vars.APP_DOMAIN }}
+    permissions:
+      contents: read
+      packages: read
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      REMOTE_DIR: /docker/sir-miyaki
+      APP_IMAGE: ${{ needs.build.outputs.app_image }}
+      MIGRATE_IMAGE: ${{ needs.build.outputs.migrate_image }}
+      DOMAIN: ${{ vars.APP_DOMAIN }}
+      STORE_BRAND: ${{ vars.STORE_BRAND || 'miyaki' }}
+      POSTGRES_USER: ${{ vars.POSTGRES_USER || 'sirmiyaki' }}
+      POSTGRES_DB: ${{ vars.POSTGRES_DB || 'sir_miyaki' }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+      VPS_HOST: ${{ secrets.VPS_HOST }}
+      VPS_USER: ${{ secrets.VPS_USER }}
+      RUN_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check deploy settings
+        run: |
+          missing=0
+          for v in VPS_HOST VPS_USER POSTGRES_PASSWORD AUTH_SECRET DOMAIN; do
+            if [ -z "${!v}" ]; then echo "::error::Missing setting: $v"; missing=1; fi
+          done
+          exit $missing
+
+      - name: Set up SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<CFG
+          Host vps
+            HostName ${VPS_HOST}
+            User ${VPS_USER}
+            IdentityFile ~/.ssh/id_deploy
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          CFG
+
+      - name: Write server .env
+        run: |
+          umask 077
+          {
+            echo "APP_IMAGE=${APP_IMAGE}"
+            echo "MIGRATE_IMAGE=${MIGRATE_IMAGE}"
+            echo "DOMAIN=${DOMAIN}"
+            echo "STORE_BRAND=${STORE_BRAND}"
+            echo "POSTGRES_USER=${POSTGRES_USER}"
+            echo "POSTGRES_DB=${POSTGRES_DB}"
+            echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
+            echo "AUTH_SECRET=${AUTH_SECRET}"
+          } > deploy/.env
+
+      - name: Copy compose file and .env
+        run: |
+          ssh vps "mkdir -p '${REMOTE_DIR}' && chmod 700 '${REMOTE_DIR}'"
+          scp deploy/docker-compose.yml deploy/.env "vps:${REMOTE_DIR}/"
+          rm -f deploy/.env
+
+      - name: Pull images and restart
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+        run: |
+          # Short-lived registry login: GITHUB_TOKEN stops working when this job
+          # ends. The token goes over the SSH session's stdin, never the command line.
+          printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+          ssh vps bash -s -- "${REMOTE_DIR}" "${RUN_SEED}" <<'REMOTE'
+          set -euo pipefail
+          dir="$1"; seed="$2"
+          cd "$dir"
+          chmod 600 .env
+          pull_ok=0
+          docker compose pull && pull_ok=1
+          docker logout ghcr.io
+          [ "$pull_ok" = 1 ] || { echo "image pull failed"; exit 1; }
+          docker compose up -d --remove-orphans
+          # Wait for the app's healthcheck (migrate must finish first).
+          for i in $(seq 1 40); do
+            cid=$(docker compose ps -q app || true)
+            state=$( [ -n "$cid" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" || echo missing)
+            [ "$state" = healthy ] && break
+            if [ "$state" = unhealthy ] || docker compose ps -a migrate --format '{{.ExitCode}}' | grep -qv '^0$'; then
+              docker compose logs --tail 100 migrate app; exit 1
+            fi
+            sleep 5
+          done
+          [ "$state" = healthy ] || { docker compose logs --tail 100 migrate app; exit 1; }
+          if [ "$seed" = "true" ]; then
+            docker compose run --rm migrate npx prisma db seed
+          fi
+          docker compose ps
+          docker image prune -f
+          REMOTE
+
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
+            if [ "$code" = "200" ]; then echo "Live: https://${DOMAIN}/"; exit 0; fi
+            echo "Waiting for https://${DOMAIN}/ (got ${code})"; sleep 15
+          done
+          echo "::error::Site did not answer 200 at https://${DOMAIN}/"
+          exit 1
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -rf ~/.ssh

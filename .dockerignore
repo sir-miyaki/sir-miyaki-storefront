@@ -1,0 +1,12 @@
+.git
+.github
+.next
+node_modules
+coverage
+.claude
+**/.DS_Store
+.env
+.env.*
+!.env.example
+*.log
+deploy

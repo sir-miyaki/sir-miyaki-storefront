@@ -1,0 +1,79 @@
+# Sir Miyaki storefront — production stack for the Hostinger VPS.
+#
+# Lives on the server at /docker/sir-miyaki/docker-compose.yml (so it also shows
+# in Hostinger's Docker manager). The GitHub "Deploy" workflow copies this file
+# there, writes the .env beside it, and runs `docker compose up -d`.
+#
+# Traefik is already running on the VPS (/docker/traefik) in host network mode
+# with the Docker provider (exposedbydefault=false), entrypoints `web`/`websecure`
+# and the `letsencrypt` HTTP-challenge resolver. It reaches the app by container
+# IP, so no shared network is needed and no host port is published.
+#
+# Variables (from .env, written by the workflow):
+#   APP_IMAGE, MIGRATE_IMAGE        ghcr.io/... image refs pinned to a commit
+#   DOMAIN                          public host name, e.g. kgosi.shop (www.<DOMAIN> is served too)
+#   STORE_BRAND                     miyaki (default) or kgosi
+#   POSTGRES_USER/PASSWORD/DB       database credentials
+#   AUTH_SECRET                     session signing secret (lib/auth.ts)
+
+name: sir-miyaki
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-sir_miyaki}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: ${MIGRATE_IMAGE:?set MIGRATE_IMAGE}
+    restart: "no"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sir_miyaki}?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: ${APP_IMAGE:?set APP_IMAGE}
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sir_miyaki}?schema=public
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      # Which storefront this server runs: miyaki (default) or kgosi.
+      STORE_BRAND: ${STORE_BRAND:-miyaki}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 5
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.sir-miyaki.rule=Host(`${DOMAIN:?set DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.sir-miyaki.entrypoints=websecure
+      - traefik.http.routers.sir-miyaki.tls.certresolver=letsencrypt
+      - traefik.http.services.sir-miyaki.loadbalancer.server.port=3000
+      - traefik.http.routers.sir-miyaki-http.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
+      - traefik.http.routers.sir-miyaki-http.entrypoints=web
+      - traefik.http.routers.sir-miyaki-http.middlewares=sir-miyaki-redirect
+      - traefik.http.middlewares.sir-miyaki-redirect.redirectscheme.scheme=https
+      - traefik.http.middlewares.sir-miyaki-redirect.redirectscheme.permanent=true
+
+volumes:
+  pgdata:

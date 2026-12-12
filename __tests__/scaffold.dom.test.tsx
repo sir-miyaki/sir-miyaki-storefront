@@ -33,11 +33,16 @@ describe('AC3 — root layout sets data-theme="miyaki" on <html>', () => {
   });
 });
 
-describe("AC2 — placeholder page renders at /", () => {
-  it("HomePage renders the Sir Miyaki placeholder content", () => {
-    render(<HomePage />);
+describe("AC2 — a page renders at /", () => {
+  // The spec-0001 placeholder page has been superseded by the real Home (spec
+  // 0013): app/page.tsx is now an async server component. We assert that a page
+  // renders at `/` by awaiting it and confirming the real Home content shows.
+  // (Full Home coverage lives in __tests__/home.test.tsx.)
+  it("HomePage renders the Home route content", async () => {
+    const el = await HomePage();
+    render(el);
     expect(
-      screen.getByRole("heading", { name: /sir miyaki/i }),
+      screen.getByText("Chapter 02 — The Shadow Cell"),
     ).toBeInTheDocument();
   });
 });

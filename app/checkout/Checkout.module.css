@@ -1,0 +1,74 @@
+/* Sir Miyaki — Checkout (spec 0017). Ported from CheckoutPage in
+   designs/components/checkout.jsx. Mobile-first: base ~360px is a single column
+   (steps first, the order summary stacks below) with the "Place order" CTA stuck
+   to the bottom of the viewport on phones. Layers up at 720px to the prototype's
+   steps (1fr) | sticky summary (360px) split. Reads ONLY semantic tokens; honors
+   prefers-reduced-motion. */
+
+.section {
+  padding: 12px var(--gutter) 80px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.steps {
+  min-width: 0;
+}
+
+/* The order summary card. On mobile it stacks below the steps; at 720px it
+   becomes the sticky 360px aside the prototype shows. */
+.summary {
+  padding: 22px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+/* Mobile: the place-order CTA sticks to the bottom of the viewport. */
+.placeBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 24px calc(-1 * var(--gutter)) -80px; /* bleed to section edges on phones */
+  padding: 16px var(--gutter) calc(16px + env(safe-area-inset-bottom, 0px));
+  background: color-mix(in srgb, var(--bg-page) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border-default);
+}
+
+/* Step body: indented under the step number from 460px up; full width on
+   small phones so paired fields (first/last name) keep usable widths. */
+.stepBody {
+  padding-left: 0;
+}
+@media (min-width: 460px) {
+  .stepBody {
+    padding-left: 38px;
+  }
+}
+
+@media (min-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr 360px;
+    gap: 48px;
+  }
+  .summary {
+    position: sticky;
+    top: 88px;
+  }
+  /* On desktop the place CTA lives inline in step 3 — no bottom bar. */
+  .placeBar {
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    backdrop-filter: none;
+    border-top: 0;
+  }
+}

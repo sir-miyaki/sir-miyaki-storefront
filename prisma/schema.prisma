@@ -1,5 +1,6 @@
 // Sir Miyaki — Prisma schema.
-// Spec 0001: datasource + generator only. Models arrive in spec 0002.
+// Spec 0002: full domain model translated from BACKEND.md §1.
+// Money fields are Int (integer ZAR, no decimals). Enums mirror the §1 union types.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +9,202 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────── Enums (union types from §1) ───────────────────────────
+
+enum Category {
+  drop002
+  core
+  access
+}
+
+enum DropStatus {
+  upcoming
+  live
+  soldout
+}
+
+enum ArticleCategory {
+  Process
+  People
+  Culture
+  Drop002 @map("Drop 002")
+}
+
+enum OrderStatus {
+  confirmed
+  processing
+  shipped
+  delivered
+  cancelled
+}
+
+// ─────────────────────────── Catalogue ───────────────────────────
+
+// Implements §1 `Product`.
+model Product {
+  id         String    @id
+  name       String
+  collection String
+  cat        Category
+  price      Int // integer ZAR
+  compareAt  Int? // original price; if > price → sale
+  image      String
+  hoverImage String?
+  tag        String? // "New" | "Sale" | string
+  tagTone    String? // "voltage" | "soft" | "default"
+  lowStock   Int? // show "Only N left" when small
+  soldOut    Boolean   @default(false)
+  dropId     String? // FK → Drop (Core pieces have none)
+  drop       Drop?           @relation(fields: [dropId], references: [id])
+  variants   Variant[]
+  waitlist   WaitlistEntry[] @relation("ProductWaitlist")
+
+  @@index([dropId])
+  @@index([cat])
+}
+
+// Implements §1 `Variant` (one purchasable size; the unit decremented on purchase).
+model Variant {
+  id        String  @id
+  size      String // "XS" | "S" | "M" | "L" | "XL" | string
+  stock     Int // 0 = sold out for that size
+  sku       String?
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+}
+
+// ─────────────────────────── Drops ───────────────────────────
+
+// Implements §1 `Drop`.
+model Drop {
+  id          String     @id
+  n           String // chapter number "002"
+  title       String
+  status      DropStatus
+  target      DateTime? // countdown instant (epoch ms in §1)
+  window      String
+  pieces      String // "Numbered to 120"
+  blurb       String
+  image       String
+  totalPieces Int? // numbered-run cap (per §3.3)
+  products    Product[]
+  waitlist    WaitlistEntry[] @relation("DropWaitlist")
+}
+
+// ─────────────────────────── Journal ───────────────────────────
+
+// Implements §1 `Article`.
+model Article {
+  id       String          @id
+  kicker   String
+  category ArticleCategory
+  title    String
+  excerpt  String
+  body     String? // full article (added for prod)
+  date     DateTime // store ISO, format on read
+  read     String // "6 min"
+  author   String
+  image    String
+  feature  Boolean         @default(false)
+}
+
+// ─────────────────────────── Cart / Order ───────────────────────────
+
+// Implements §1 `Order`. Contact/ship fields flattened; `delivery` snapshotted
+// as columns (the DeliveryOption chosen). Money fields are Int.
+model Order {
+  id            String      @id
+  contactEmail  String
+  contactPhone  String
+  shipFirst     String
+  shipLast      String
+  shipAddr      String
+  shipCity      String
+  shipCode      String
+  shipProvince  String
+  deliveryId    String // "standard" | "express" | "collect"
+  deliveryLabel String
+  deliveryNote  String
+  deliveryPrice Int
+  subtotal      Int
+  shipping      Int
+  total         Int
+  status        OrderStatus @default(confirmed)
+  createdAt     DateTime    @default(now())
+  customerId    String?
+  customer      Customer?   @relation(fields: [customerId], references: [id])
+  items         OrderLine[]
+
+  @@index([customerId])
+}
+
+// Implements the §1 `CartLine` snapshot (Order N—N Product through OrderLine).
+model OrderLine {
+  id        String  @id @default(cuid())
+  name      String
+  size      String
+  qty       Int
+  price     Int // unit price ZAR at purchase time
+  image     String
+  productId String // reference to the purchased product
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+// ─────────────────────────── Customer ───────────────────────────
+
+// Implements §1 `Customer`.
+model Customer {
+  id           String    @id @default(cuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  memberSince  String // "2026"
+  addresses    Address[]
+  orders       Order[]
+
+  @@index([email])
+}
+
+// Implements §1 `Address`.
+model Address {
+  id         String   @id @default(cuid())
+  label      String
+  line1      String
+  cityLine   String
+  isDefault  Boolean  @default(false)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId])
+}
+
+// ─────────────────────────── Capture lists ───────────────────────────
+
+// Implements §1 `WaitlistEntry` ("Notify me" → Drop or Product).
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  email     String
+  dropId    String?
+  drop      Drop?    @relation("DropWaitlist", fields: [dropId], references: [id])
+  productId String?
+  product   Product? @relation("ProductWaitlist", fields: [productId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@index([dropId])
+  @@index([productId])
+}
+
+// Footer "Join" newsletter capture.
+model Newsletter {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
 }

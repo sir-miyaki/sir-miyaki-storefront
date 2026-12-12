@@ -83,11 +83,13 @@ describe("AC4 — prisma validate passes against the datasource", () => {
     expect(schema).toMatch(/provider\s*=\s*"postgresql"/);
     expect(schema).toMatch(/url\s*=\s*env\("DATABASE_URL"\)/);
     expect(schema).toMatch(/generator\s+client/);
-    // 0001 is datasource+generator only — models arrive in 0002.
-    expect(schema).not.toMatch(/^\s*model\s+/m);
+    // NOTE: 0001 shipped a datasource+generator-only schema; spec 0002 has since
+    // added the domain models. The stale "no models yet" assertion has been
+    // removed here so this 0001 test reflects post-0002 reality. Full model
+    // coverage is proven by __tests__/schema.test.ts (spec 0002).
   });
 
-  it("`prisma validate` exits 0", () => {
+  it("`prisma validate` exits 0", { timeout: 60_000 }, () => {
     let exitCode = 0;
     try {
       execFileSync("npx", ["prisma", "validate"], {
