@@ -21,7 +21,7 @@ cfg="${cfg//\\/\\\\}"
 cfg="${cfg//\"/\\\"}"
 # The door password goes to curl through a config on stdin, so it never shows
 # in the process list or the log.
-headers=$(printf 'user = "%s"\n' "$cfg" | curl -sS -D - -o /dev/null -K - "$URL")
+headers=$(printf 'user = "%s"\n' "$cfg" | curl -sS --max-time 20 -D - -o /dev/null -K - "$URL")
 status=$(printf '%s\n' "$headers" | head -n1 | tr -d '\r')
 case "$status" in *" 200"*) ok "home page: $status" ;; *) bad "home page answered: $status" ;; esac
 
@@ -37,11 +37,11 @@ if has referrer-policy; then ok "Referrer-Policy:$(val referrer-policy)"; else b
 if has x-powered-by; then bad "X-Powered-By exposed:$(val x-powered-by)"; else ok "no X-Powered-By"; fi
 
 # Without the door password, staging must refuse.
-code=$(curl -sS -o /dev/null -w '%{http_code}' "$URL")
+code=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$URL")
 if [ "$code" = 401 ]; then ok "staging refuses visitors without the password"; else bad "staging without the password answered $code"; fi
 
 # Plain HTTP must send people to HTTPS.
-redir=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' "http://$HOST/")
+redir=$(curl -sS --max-time 20 -o /dev/null -w '%{http_code} %{redirect_url}' "http://$HOST/")
 case "$redir" in 30[1278]\ https://*) ok "http redirects to https ($redir)" ;; *) bad "http answered: $redir" ;; esac
 
 # TLS 1.0 and 1.1 must be refused, TLS 1.2 must work. An empty OpenSSL config
@@ -53,13 +53,24 @@ for v in tls1 tls1_1; do
   out=$(tls "-$v" -cipher 'DEFAULT@SECLEVEL=0'); rc=$?
   if printf '%s' "$out" | grep -qi "no protocols available"; then
     bad "could not offer $v from this machine, so the server was not tested"
-  elif [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q "^New, "; then
+  elif [ "$rc" -eq 124 ]; then
+    bad "$v test timed out after 15s, so the server's answer is unknown"
+  elif printf '%s' "$out" | grep -qiE "connect:errno|connection refused|name or service not known|getaddrinfo"; then
+    bad "$v test could not reach the server"
+  elif [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q "^New, TLSv1"; then
     bad "server accepts $v"
   else
     ok "server refuses $v"
   fi
 done
-if tls -tls1_2 | grep -q "^New, "; then ok "TLS 1.2 works"; else bad "TLS 1.2 handshake failed"; fi
+out=$(tls -tls1_2); rc=$?
+if [ "$rc" -eq 0 ] && printf '%s' "$out" | grep -q "^New, TLSv1\.2,"; then
+  ok "TLS 1.2 works"
+elif [ "$rc" -eq 124 ]; then
+  bad "TLS 1.2 test timed out after 15s"
+else
+  bad "TLS 1.2 handshake failed (exit $rc)"
+fi
 
 # Certificate valid for at least 14 more days.
 cert=$(echo | timeout 15 openssl s_client -connect "$HOST:443" -servername "$HOST" 2>/dev/null)

@@ -74,8 +74,12 @@ jobs:
               if [ "$3" != success ]; then
                 echo "::error::The staging deploy did not succeed; not testing it."; exit 1
               fi
-              job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" \
-                --jq '.jobs[] | select(.name == "Deploy to VPS") | .conclusion')
+              job=""
+              for try in 1 2 3; do
+                if job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" \
+                  --jq '.jobs[] | select(.name == "Deploy to VPS") | .conclusion'); then break; fi
+                echo "GitHub API call failed; trying again"; sleep 10
+              done
               if [ "$job" = success ]; then exit 0; fi
               echo "::error::The deploy job ended '${job:-missing}', so staging was not updated. Not testing an old version."
               exit 1
@@ -112,11 +116,15 @@ jobs:
         env:
           STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
         run: |
-          pass="$(printf '%s' "$STAGING_PASSWORD" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          # Trimmed exactly as the deploy trims it before hashing.
+          pass="$STAGING_PASSWORD"
+          pass="${pass#"${pass%%[![:space:]]*}"}"
+          pass="${pass%"${pass##*[![:space:]]}"}"
           test -n "$pass" || { echo "::error::STAGING_PASSWORD secret is not set"; exit 1; }
           echo "::add-mask::$pass"
-          ZAP_AUTH_HEADER_VALUE="Basic $(printf '%s:%s' "$STAGING_USER" "$pass" | base64 -w0)"
-          echo "::add-mask::$ZAP_AUTH_HEADER_VALUE"
+          token="$(printf '%s:%s' "$STAGING_USER" "$pass" | base64 -w0)"
+          echo "::add-mask::$token"
+          ZAP_AUTH_HEADER_VALUE="Basic $token"
           export ZAP_AUTH_HEADER_VALUE
           mkdir -p zap && cp tests/staging/zap-rules.tsv zap/ && chmod 777 zap
           # Values passed by name only, so they never show in the process list.
@@ -130,9 +138,12 @@ jobs:
           status=$?
           set -e
           # Never upload a report that holds the door password.
-          if grep -rqF -e "$pass" -e "$ZAP_AUTH_HEADER_VALUE" zap/; then
+          # grep exits 1 only when it read everything and found nothing; a
+          # match (0) or a read error (2) both mean the report can't be trusted.
+          found=0; grep -rqF -e "$pass" -e "$token" zap/ || found=$?
+          if [ "$found" -ne 1 ]; then
             rm -f zap/zap-report.html zap/zap-report.json
-            echo "::error::The ZAP report contained the staging password, so it was deleted."
+            echo "::error::The ZAP report may hold the staging login (grep exit $found), so it was deleted."
             exit 1
           fi
           exit "$status"
@@ -150,9 +161,9 @@ jobs:
     name: Gentle load test
     needs: [wait-for-deploy, headers, zap]
     # Runs once the ZAP crawl has finished, whatever ZAP found, so the two
-    # never load the server at the same time.
+    # never load the server at the same time. Not after a cancel.
     if: >-
-      always() && needs.wait-for-deploy.result == 'success' && needs.headers.result == 'success' &&
+      !cancelled() && needs.wait-for-deploy.result == 'success' && needs.headers.result == 'success' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.load))
     runs-on: ubuntu-latest
     timeout-minutes: 10
