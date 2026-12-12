@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Security scans, coverage and Dependabot (2026-12-12)
+
+- New `Security` check on every pull request, push and Monday morning
+  (`.github/workflows/security.yml`): npm audit of the packages the live app
+  ships, gitleaks over the whole git history, Semgrep (JavaScript, TypeScript,
+  React, Next.js and OWASP Top 10 rules), and Trivy over the repository and the
+  built production image. Each fails the check on a high or critical finding.
+  Tools run from pinned Docker images, not third-party actions.
+- Dependabot (`.github/dependabot.yml`) opens weekly update pull requests into
+  develop for npm packages, GitHub Actions and the Docker base image.
+- Tests now run with coverage in CI (`npm run test:coverage`), the totals show
+  on each run's summary page, and the HTML report is kept for 14 days.
+- New dev tools for the next steps: `@vitest/coverage-v8`, `@playwright/test`
+  (end-to-end tests) and Stryker (mutation tests).
+
 ### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
 
 Fixes from the security review. Nothing changes for shoppers who use the site

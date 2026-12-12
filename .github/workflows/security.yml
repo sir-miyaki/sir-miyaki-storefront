@@ -1,0 +1,124 @@
+# Kgosi storefront — security scans.
+#
+# Runs on every pull request into develop or main, on pushes to them, every
+# Monday at 04:00 SAST, and by hand. Each job fails the check when it finds a
+# high or critical problem, so a pull request can't merge with one.
+#
+#   Dependencies  npm audit of the packages the live app ships (high and up)
+#   Secrets       gitleaks over the whole git history (passwords, keys, tokens)
+#   Code          Semgrep rules for JavaScript, TypeScript, React, Next.js and
+#                 the OWASP Top 10 (errors only; warnings go in the report)
+#   Files         Trivy over the repository: vulnerable packages, leaked
+#                 secrets, Dockerfile mistakes
+#   Image         Trivy over the built production image (OS and app packages)
+#
+# Tools run from pinned Docker images rather than third-party actions, so a
+# hijacked action tag can't run code with this repository's token.
+
+name: Security
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.0
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0
+  TRIVY_IMAGE: aquasec/trivy:0.76.2
+
+jobs:
+  dependencies:
+    name: Dependencies (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit the packages the live app ships (fails on high or critical)
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit everything, including test and build tools (report only)
+        if: always()
+        run: npm audit --audit-level=critical || echo "::warning::npm audit found issues in dev tools; see the log"
+
+  secrets:
+    name: Secrets (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan the whole git history for secrets
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --redact --no-banner --verbose --exit-code 1
+
+  code:
+    name: Code (Semgrep)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Static analysis
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --config p/javascript --config p/typescript --config p/react \
+            --config p/nextjs --config p/owasp-top-ten --config p/secrets \
+            --exclude designs --exclude __tests__ --exclude "*.test.ts" --exclude "*.test.tsx" \
+            --metrics off --severity ERROR --error \
+            --sarif-output=semgrep.sarif
+      - name: Full report, warnings included (does not fail the check)
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --config p/javascript --config p/typescript --config p/react \
+            --config p/nextjs --config p/owasp-top-ten --config p/secrets \
+            --exclude designs --metrics off || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          if-no-files-found: ignore
+
+  files:
+    name: Files (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan the repository (packages, secrets, Dockerfile)
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --skip-dirs /src/node_modules --skip-dirs /src/designs \
+            --exit-code 1 /src
+
+  image:
+    name: Image (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the production image (not pushed anywhere)
+        run: docker build --target app -t kgosi-app:scan .
+      - name: Scan the image
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --exit-code 1 kgosi-app:scan
