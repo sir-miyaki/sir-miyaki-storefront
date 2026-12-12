@@ -38,7 +38,7 @@ test("a shopper buys a beanie and sees the confirmation; a stranger can't", asyn
   const stranger = await browser.newContext();
   const other = await stranger.newPage();
   await other.goto(orderUrl);
-  await expect(other.getByText("Order not found")).toBeVisible();
+  await expect(other.getByText("Order not found").first()).toBeVisible();
   await expect(other.getByText("e2e-shopper@example.com")).toHaveCount(0);
   const api = await other.request.get(orderUrl.replace("/order/", "/api/order/"));
   expect(api.status()).toBe(404);
