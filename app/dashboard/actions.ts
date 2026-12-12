@@ -1,0 +1,91 @@
+"use server";
+// Thin server actions for the owner dashboard. Each one checks who is signed
+// in and what they may touch (requireViewer / requireStoreAccess) before it
+// calls the logic in lib/dashboard. Store ids never come from the browser:
+// the store is looked up from the slug and the session.
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { cancelPlan } from "@/lib/billing";
+import { requireStoreAccess, requireViewer } from "@/lib/platform";
+import { formToRaw, type FormState } from "@/lib/dashboard/forms";
+import { fulfilOrder } from "@/lib/dashboard/orders";
+import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
+import { updateSettings } from "@/lib/dashboard/settings";
+import { createStore } from "@/lib/dashboard/stores";
+
+function cleanSlug(slug: unknown): string {
+  return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
+}
+
+function cleanId(id: unknown): string {
+  return typeof id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "-";
+}
+
+export async function createStoreAction(_prev: FormState, form: FormData): Promise<FormState> {
+  const viewer = await requireViewer("/dashboard/new");
+  const res = await createStore(viewer, formToRaw(form));
+  if (!res.ok) return res;
+  revalidatePath("/dashboard");
+  redirect(`/dashboard/${res.slug}/billing`);
+}
+
+export async function saveProductAction(slugArg: string, idArg: string | null, _prev: FormState, form: FormData): Promise<FormState> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  const raw = formToRaw(form);
+  const res = idArg === null ? await createProduct(store, raw) : await updateProduct(store, cleanId(idArg), raw);
+  if (!res.ok) return res;
+  revalidatePath(`/dashboard/${slug}/products`);
+  revalidatePath(`/${slug}`);
+  redirect(`/dashboard/${slug}/products?saved=1`);
+}
+
+export async function setProductActiveAction(slugArg: string, idArg: string, active: boolean): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  await setProductActive(store, cleanId(idArg), active === true);
+  revalidatePath(`/dashboard/${slug}/products`);
+  revalidatePath(`/${slug}`);
+  redirect(`/dashboard/${slug}/products/${cleanId(idArg)}`);
+}
+
+export async function deleteProductAction(slugArg: string, idArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/products/${cleanId(idArg)}?delete=confirm`);
+  await deleteProduct(store, cleanId(idArg));
+  revalidatePath(`/dashboard/${slug}/products`);
+  revalidatePath(`/${slug}`);
+  redirect(`/dashboard/${slug}/products?deleted=1`);
+}
+
+export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const ref = cleanId(refArg);
+  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  const ok = await fulfilOrder(store.id, ref);
+  revalidatePath(`/dashboard/${slug}/orders`);
+  redirect(`/dashboard/${slug}/orders/${ref}?${ok ? "fulfilled=1" : "fulfil=refused"}`);
+}
+
+export async function saveSettingsAction(slugArg: string, _prev: FormState, form: FormData): Promise<FormState> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  const res = await updateSettings(store, formToRaw(form));
+  if (!res.ok) return res;
+  revalidatePath(`/dashboard/${slug}`, "layout");
+  revalidatePath(`/${slug}`);
+  // Nothing typed is echoed back: the passphrase box comes back empty.
+  return { ok: true, message: "Settings saved." };
+}
+
+export async function cancelPlanAction(slugArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
+  const res = await cancelPlan(store.id, viewer.id);
+  revalidatePath(`/dashboard/${slug}`, "layout");
+  if (!res.ok) redirect(`/dashboard/${slug}/billing?cancel=failed`);
+  const pf = res.payfastCancelled === false ? "0" : "1";
+  redirect(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
+}

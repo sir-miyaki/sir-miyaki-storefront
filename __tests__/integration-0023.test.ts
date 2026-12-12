@@ -280,11 +280,21 @@ describe("AC3 — global loading + error states exist on the data-driven app", (
 describe("AC2 — app shell wires the global cart + cookie consent + connected header", () => {
   const layout = fs.readFileSync(path.join(process.cwd(), "app/layout.tsx"), "utf8");
 
-  it("layout mounts CartProvider + CartDrawer + HeaderConnected + CookieBanner", () => {
-    expect(layout).toMatch(/<CartProvider>/);
-    expect(layout).toMatch(/<CartDrawer\s*\/>/);
-    expect(layout).toMatch(/<HeaderConnected\s*\/>/);
-    expect(layout).toMatch(/<CookieBanner\s*\/>/);
+  // The Kgosi root layout is a plain shell now; the old store pages redirect to
+  // the streetwear demo store. The single-store chrome stays as modules for the
+  // archived screens, but the root layout no longer mounts it.
+  it("CartProvider + CartDrawer + HeaderConnected + CookieBanner remain as modules, unmounted by the layout", () => {
+    const modules: Array<[string, string]> = [
+      ["CartProvider", "app/cart/CartProvider.tsx"],
+      ["CartDrawer", "app/cart/CartDrawer.tsx"],
+      ["HeaderConnected", "components/shell/HeaderConnected.tsx"],
+      ["CookieBanner", "app/_components/CookieBanner.tsx"],
+    ];
+    for (const [name, file] of modules) {
+      const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+      expect(src, `${file} exports ${name}`).toMatch(new RegExp(`export (default )?function ${name}\\b`));
+      expect(layout, `layout still mounts ${name}`).not.toMatch(new RegExp(`<${name}\\b`));
+    }
   });
 
   it("the side-effect import registers the server DB readers (renders from Postgres)", () => {

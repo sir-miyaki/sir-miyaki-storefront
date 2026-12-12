@@ -1,0 +1,51 @@
+// Loads a store for its public storefront by the slug in the address.
+import { cache } from "react";
+import { prisma } from "@/lib/db";
+import { slugProblem } from "@/lib/routes";
+
+/** The store (with its plan) or null when the slug can't be a store or none exists. */
+export const loadStore = cache(async (slug: string) => {
+  if (typeof slug !== "string" || slugProblem(slug) !== null) return null;
+  return prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
+});
+
+export type StorefrontStore = NonNullable<Awaited<ReturnType<typeof loadStore>>>;
+
+/** Fields a shopper may see of a product (safe to pass to client components). */
+export const PUBLIC_PRODUCT_SELECT = {
+  id: true,
+  slug: true,
+  name: true,
+  priceCents: true,
+  compareAtCents: true,
+  imageUrl: true,
+  stock: true,
+} as const;
+
+export interface PublicProduct {
+  id: string;
+  slug: string;
+  name: string;
+  priceCents: number;
+  compareAtCents: number | null;
+  imageUrl: string | null;
+  stock: number;
+}
+
+export async function activeProducts(storeId: string): Promise<PublicProduct[]> {
+  return prisma.storeProduct.findMany({
+    where: { storeId, active: true },
+    select: PUBLIC_PRODUCT_SELECT,
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
+}
+
+/** Decodes a route param once, returning null for anything malformed. */
+export function decodeParam(value: string): string | null {
+  try {
+    const v = decodeURIComponent(value);
+    return v.length > 0 && v.length <= 80 ? v : null;
+  } catch {
+    return null;
+  }
+}

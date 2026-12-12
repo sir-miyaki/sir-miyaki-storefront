@@ -8,6 +8,11 @@ import { test as base, expect, type Page } from "@playwright/test";
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
+    // Each test is a different visitor. The e2e server takes the address from
+    // x-real-ip, as it does behind Traefik, so sign-up limits count per test
+    // instead of tripping when the whole suite signs up from one machine.
+    const ip = `10.${rand255()}.${rand255()}.${rand255()}`;
+    await page.setExtraHTTPHeaders({ "x-real-ip": ip });
     await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), async (button) => {
       await button.click();
     });
@@ -16,16 +21,80 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Open a product page and add one of `size` to the bag. */
-export async function addToBag(page: Page, productId: string, size: string) {
-  await page.goto(`/product/${productId}`);
-  await page.getByRole("button", { name: new RegExp(`^${size}\\b`) }).first().click();
-  const add = page.getByRole("button", { name: "Add to bag" });
-  await expect(add).toBeEnabled();
-  await add.click();
+function rand255() {
+  return Math.floor(Math.random() * 254) + 1;
+}
+
+/** The streetwear demo store, seeded by the kgosi_demo_stores migration. */
+export const DEMO = "kgosi-demo-streetwear";
+
+/** PayFast's payment page. The tests never reach it: requests are answered here. */
+export const PAYFAST_PROCESS = "https://sandbox.payfast.co.za/eng/process";
+
+/** Answer anything sent to PayFast with a stub page and record the form fields. */
+export async function stubPayfast(page: Page): Promise<Array<URLSearchParams>> {
+  const posts: URLSearchParams[] = [];
+  await page.route("https://sandbox.payfast.co.za/**", async (route) => {
+    posts.push(new URLSearchParams(route.request().postData() ?? ""));
+    await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>PayFast stub</title><h1>PayFast stub</h1>" });
+  });
+  await page.route("https://www.payfast.co.za/**", (route) => route.abort());
+  return posts;
+}
+
+/** Open a demo product and add `qty` of it to the cart. */
+export async function addToCart(page: Page, store: string, product: string, qty = 1) {
+  await page.goto(`/${store}/p/${product}`);
+  for (let i = 1; i < qty; i++) await page.getByRole("button", { name: "One more" }).click();
+  await page.getByRole("button", { name: "Add to cart" }).click();
+  await expect(page.getByText("Added to your cart.")).toBeVisible();
 }
 
 /** A unique address so accounts never clash between runs. */
 export function uniqueEmail(tag: string) {
   return `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+}
+
+/** A unique store address (3 to 40 lower-case letters, digits, hyphens). */
+export function uniqueSlug(tag: string) {
+  return `e2e-${tag}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Create a Kgosi account on /signup and wait until it has moved on to `next`. */
+export async function signUp(page: Page, opts: { name: string; email: string; password: string; next?: string }) {
+  const next = opts.next ?? "/dashboard/new";
+  await page.goto(`/signup?next=${encodeURIComponent(next)}`);
+  await page.getByLabel("Your name", { exact: true }).fill(opts.name);
+  await page.getByLabel("Email", { exact: true }).fill(opts.email);
+  await page.getByLabel("Password", { exact: true }).fill(opts.password);
+  const create = page.getByRole("button", { name: "Create account" });
+  await expect(create).toBeEnabled();
+  await create.click();
+  await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+}
+
+/** Sign in on /signin. Returns false when the form shows an error instead. */
+export async function signIn(page: Page, opts: { email: string; password: string; next: string }): Promise<boolean> {
+  await page.goto(`/signin?next=${encodeURIComponent(opts.next)}`);
+  await page.getByLabel("Email", { exact: true }).fill(opts.email);
+  await page.getByLabel("Password", { exact: true }).fill(opts.password);
+  const button = page.getByRole("button", { name: "Sign in", exact: true });
+  await expect(button).toBeEnabled();
+  await button.click();
+  const moved = page.waitForURL((url) => url.pathname === opts.next, { timeout: 15_000 }).then(() => true, () => false);
+  const refused = page.locator("#signin-error").waitFor({ timeout: 15_000 }).then(() => false, () => false);
+  return Promise.race([moved, refused]);
+}
+
+/**
+ * A page that Kgosi refuses to show: the not-found screen and none of the
+ * thing asked for. Pages that load data stream behind the loading screen, so
+ * Next.js may already have sent a 200 status when it learns the page doesn't
+ * exist; the screen and the robots "noindex" tag are what count.
+ */
+export async function expectNotFound(page: Page, path: string) {
+  const res = await page.goto(path);
+  expect([200, 404]).toContain(res?.status());
+  await expect(page.getByText("This page sold out, or never existed")).toBeVisible();
+  await expect(page.locator('meta[name="robots"][content*="noindex"]').first()).toBeAttached();
 }

@@ -1,0 +1,4 @@
+# Fingerprints of gitleaks findings that are not secrets.
+# A made-up PayFast subscription token in a test fixture (the sample value from
+# PayFast's public docs). The next commit swaps it for an obviously fake value.
+b73480741eeda8972b3e52d959f3172d73a67b1d:__tests__/payfast-itn.test.ts:generic-api-key:222

@@ -1,11 +1,13 @@
 # Kgosi storefront — end-to-end tests.
 #
 # Builds the production server, starts it against a throwaway Postgres with
-# the seeded catalogue, and drives a real Chromium (desktop and phone sizes)
-# through the shopper journeys in e2e/: browsing and search, a full checkout,
-# accounts, and security checks (headers, order privacy, sign-in required).
+# the seeded demo stores, and drives a real Chromium (desktop and phone sizes)
+# through the journeys in e2e/: the marketing site, shopping a demo store up to
+# the hand-over to PayFast, an owner opening a store on a free trial, the Kgosi
+# CRM, and security checks (headers, order privacy, sign-in required).
 # Runs on every pull request into develop or main and on pushes to them.
-# Nothing here touches staging or the live store.
+# Nothing here touches staging, the live store or PayFast: the tests answer
+# PayFast's address themselves, and the merchant values below are made up.
 
 name: E2E
 
@@ -80,7 +82,12 @@ jobs:
           # A fresh random signing secret for this run only, hidden from logs.
           AUTH_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$AUTH_SECRET"
+          # APP_ENV=staging opens the one-time admin claim the CRM test uses.
+          # PayFast runs in sandbox mode with made-up merchant values, so the
+          # checkout builds its form; the browser never reaches PayFast.
           NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 AUTH_SECRET="$AUTH_SECRET" \
+            BETTER_AUTH_URL="$E2E_BASE_URL" APP_ENV=staging \
+            PAYFAST_MODE=sandbox PAYFAST_MERCHANT_ID=e2e-merchant PAYFAST_MERCHANT_KEY=e2e-key \
             nohup node .next/standalone/server.js > server.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null "$E2E_BASE_URL/" && exit 0

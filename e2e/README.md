@@ -1,7 +1,8 @@
 # End-to-end tests
 
-Browser tests of the real shopper journeys (browse, search, bag, checkout,
-order privacy, accounts) plus the headers a browser receives. They run on
+Browser tests of the real journeys: the marketing site, shopping a demo store
+up to the hand-over to PayFast, an owner opening a store on a free trial, the
+Kgosi CRM, order privacy, and the headers a browser receives. They run on
 every pull request in `.github/workflows/e2e.yml` against a production build
 and a fresh Postgres test database, on a desktop and a phone-sized Chrome.
 
@@ -11,8 +12,11 @@ the live store.
 
 ## Running them locally
 
-The tests write accounts, orders and newsletter sign-ups to the database the
-server uses, so point `DATABASE_URL` at the test database, never a real one.
+The tests write accounts, stores and orders to the database the server uses,
+so point `DATABASE_URL` at the test database, never a real one. Start the
+server with the same settings as `.github/workflows/e2e.yml` (sandbox PayFast
+with made-up merchant values, `APP_ENV=staging`, `BETTER_AUTH_URL` set to the
+server's own address).
 
 ```bash
 npx prisma migrate deploy && npx prisma db seed     # DATABASE_URL → test DB
@@ -27,8 +31,7 @@ Things to know:
 
 - Playwright starts the server itself, but if something is already listening
   on port 3100 it uses that instead. Stop any old server first.
-- Each run buys two Grid Beanies in size XS. Run `npx prisma db seed` again
-  every couple of runs to put the stock back.
+- Orders stay unpaid (PayFast is never reached), so stock isn't used up.
 - The app's rate limits apply, and every local request counts as the same
-  visitor. Several runs within ten minutes can hit the newsletter limit; wait
-  or restart the server.
+  visitor. Several runs within a minute can hit the sign-up limit; wait or
+  restart the server.

@@ -1,0 +1,269 @@
+// A store's Kgosi plan: the free trial, the card on file and cancelling.
+//
+// Rules (decided 12 Dec 2026):
+// - 14-day free trial, no cut of sales. The owner adds a card at sign-up
+//   through PayFast; the plan is charged from day 15 unless they cancel.
+// - Trial terms are shown before the card step and emailed once the card is
+//   on file; a reminder with a cancel link goes out 7 days before the first
+//   charge. On staging emails only land in the EmailOutbox table.
+// - Cancelling stops future charges. A store whose card is on file stays open
+//   until its trial ends; one cancelled before a card went on, or on a paid
+//   plan, stops taking orders at once (for now: no paid-month grace yet).
+//   Refunds within 30 days are handled by the Kgosi team.
+import type { Store, StoreSubscription } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
+import { publicUrl } from "@/lib/secret";
+import {
+  buildForm,
+  cancelSubscription as payfastCancel,
+  centsToAmount,
+  platformMerchant,
+  trialCardMode,
+  type Fetcher,
+  type PayfastForm,
+} from "@/lib/payfast";
+
+const DAY = 86_400_000;
+export const REMINDER_DAYS_BEFORE = 7;
+/** Days after the trial ends that a store still takes orders while the first charge is pending. */
+export const TRIAL_GRACE_DAYS = 3;
+
+export type SubState = "pending_card" | "trialing" | "active" | "cancelled";
+
+export function trialEndsAt(sub: Pick<StoreSubscription, "trialEndsAt" | "createdAt">): Date {
+  return sub.trialEndsAt ?? new Date(sub.createdAt.getTime() + TRIAL_DAYS * DAY);
+}
+
+/** yyyy-mm-dd in South African time, as PayFast's billing_date wants. */
+export function sastDate(d: Date): string {
+  return new Date(d.getTime() + 2 * 3_600_000).toISOString().slice(0, 10);
+}
+
+export function formatDay(d: Date): string {
+  return d.toLocaleDateString("en-ZA", { day: "numeric", month: "long", year: "numeric", timeZone: "Africa/Johannesburg" });
+}
+
+/** Whether shoppers can place orders: the store is open and its plan is live. */
+export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscription | null, now = new Date()): boolean {
+  if (store.status !== "open" || !sub) return false;
+  if (sub.complimentary) return true;
+  if (sub.status === "active") return true;
+  // A trial whose first charge never came through stops taking orders a few
+  // days after it ends (PayFast retries a failed charge for a few days).
+  if (sub.status === "trialing") return trialEndsAt(sub).getTime() + TRIAL_GRACE_DAYS * DAY > now.getTime();
+  // A cancelled plan keeps the store open until the trial it already had ends,
+  // but only if a card went on file: a plan that never had a card never took
+  // orders, and cancelling it must not open the store for a free trial.
+  if (sub.status === "cancelled") return Boolean(sub.cardAddedAt) && trialEndsAt(sub).getTime() > now.getTime();
+  return false;
+}
+
+/** Whether this plan is still waiting for its first card (and so its trial
+ *  hasn't started counting yet). */
+export function awaitingCard(sub: Pick<StoreSubscription, "status" | "cardAddedAt" | "complimentary">): boolean {
+  return sub.status === "pending_card" && !sub.cardAddedAt && !sub.complimentary;
+}
+
+/** The trial end to show the owner. A plan still waiting for its card gets a
+ *  full trial from the day the card goes on, so it never shows a date earlier
+ *  than a full trial from today, even before restartTrialIfStale has run. */
+export function shownTrialEnd(sub: Pick<StoreSubscription, "status" | "cardAddedAt" | "complimentary" | "trialEndsAt" | "createdAt">, now = new Date()): Date {
+  const stored = trialEndsAt(sub);
+  if (!awaitingCard(sub)) return stored;
+  const fresh = trialEndFrom(now);
+  return stored.getTime() >= fresh.getTime() ? stored : fresh;
+}
+
+/** The day a cancelled plan's store stops taking orders, or null when it
+ *  already doesn't (no card ever went on, or the trial it had is over). */
+export function openUntil(sub: Pick<StoreSubscription, "cardAddedAt" | "trialEndsAt" | "createdAt">, now = new Date()): Date | null {
+  if (!sub.cardAddedAt) return null;
+  const end = trialEndsAt(sub);
+  return end.getTime() > now.getTime() ? end : null;
+}
+
+export function trialTerms(sub: Pick<StoreSubscription, "plan" | "amountCents" | "trialEndsAt" | "createdAt">): string[] {
+  const plan = getPlan(sub.plan);
+  const end = trialEndsAt(sub);
+  const reminder = new Date(end.getTime() - REMINDER_DAYS_BEFORE * DAY);
+  return [
+    `Your ${TRIAL_DAYS}-day free trial ends on ${formatDay(end)}. Kgosi takes no cut of your sales, during the trial or after it.`,
+    `Unless you cancel before then, your card is charged ${formatRand(sub.amountCents)} for the ${plan.name} plan on ${formatDay(end)}, and then every month on that day.`,
+    `We'll email you a reminder with a cancel link on ${formatDay(reminder)}.`,
+    `You can cancel any time from your dashboard. If you're charged and change your mind, ask for a refund within ${REFUND_DAYS} days.`,
+  ];
+}
+
+/** The PayFast form that puts the owner's card on file. The first charge is
+ *  on the day the trial ends; nothing is charged today. */
+export function cardForm(store: Pick<Store, "id" | "slug" | "name">, sub: StoreSubscription, email: string): PayfastForm | null {
+  const creds = platformMerchant();
+  if (!creds) return null;
+  const plan = getPlan(sub.plan);
+  const base = publicUrl();
+  const common = {
+    return_url: `${base}/dashboard/${store.slug}/billing?card=done`,
+    cancel_url: `${base}/dashboard/${store.slug}/billing?card=cancelled`,
+    notify_url: `${base}/api/payfast/itn`,
+    email_address: email,
+    m_payment_id: `s_${store.id}`,
+    amount: "0.00",
+    item_name: `Kgosi ${plan.name} plan for ${store.name}`.slice(0, 100),
+    item_description: `Free trial, then ${formatRand(sub.amountCents)} a month`.slice(0, 255),
+  };
+  if (trialCardMode() === "tokenization") {
+    return buildForm(creds, { ...common, subscription_type: "2" });
+  }
+  return buildForm(creds, {
+    ...common,
+    subscription_type: "1",
+    billing_date: sastDate(trialEndsAt(sub)),
+    recurring_amount: centsToAmount(sub.amountCents),
+    frequency: "3",
+    cycles: "0",
+  });
+}
+
+/** The free trial counts from the day the card is added. A plan still
+ *  waiting for its card whose stored end date is older than a full trial from
+ *  `now` is moved forward to that, so the date shown to the owner, the
+ *  billing_date sent to PayFast and the stored date all agree. Call it before
+ *  building cardForm or trialTerms for a pending plan. Returns the plan as it
+ *  now stands. */
+export async function restartTrialIfStale(sub: StoreSubscription, now = new Date()): Promise<StoreSubscription> {
+  if (!awaitingCard(sub)) return sub;
+  const fresh = trialEndFrom(now);
+  // Compare whole days in South African time, so reloading the page during
+  // the day doesn't move the date (or PayFast's billing_date) each time.
+  if (sub.trialEndsAt && sastDate(sub.trialEndsAt) >= sastDate(fresh)) return sub;
+  // The conditions are in the update itself, so a card that has just gone on
+  // file, or a cancel or comp made at the same moment, is never changed.
+  const moved = await prisma.storeSubscription.updateMany({
+    where: {
+      storeId: sub.storeId,
+      status: "pending_card",
+      cardAddedAt: null,
+      complimentary: false,
+      OR: [{ trialEndsAt: null }, { trialEndsAt: { lt: fresh } }],
+    },
+    data: { trialEndsAt: fresh },
+  });
+  if (moved.count > 0) return { ...sub, trialEndsAt: fresh };
+  // Something else changed the plan first: show what is stored now.
+  return (await prisma.storeSubscription.findUnique({ where: { storeId: sub.storeId } })) ?? sub;
+}
+
+async function ownerEmails(storeId: string): Promise<string[]> {
+  const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, include: { user: true } });
+  return owners.map((o) => o.user.email);
+}
+
+/** PayFast confirmed the card (verified ITN). Moves the plan into its trial
+ *  and queues the trial terms email and the reminder. The trial end date is
+ *  left as it is: restartTrialIfStale set it when the owner opened the card
+ *  form, and PayFast already has it as the first billing date. */
+export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
+  if (!sub || sub.cardAddedAt) return;
+  const now = new Date();
+  // Only a plan that is still waiting for its card and isn't cancelled starts
+  // the trial. The condition is in the update itself, so an owner who cancels
+  // at the same moment can't be revived.
+  const started = await prisma.storeSubscription.updateMany({
+    where: { storeId, cardAddedAt: null, status: { not: "cancelled" } },
+    data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null },
+  });
+  if (started.count === 0) {
+    // The owner cancelled before PayFast told us the card went on file. Keep
+    // the plan cancelled and stop PayFast's subscription so nothing is charged.
+    const stopped = await prisma.storeSubscription.updateMany({
+      where: { storeId, cardAddedAt: null, status: "cancelled" },
+      data: { cardAddedAt: now, payfastToken: token },
+    });
+    if (stopped.count === 0) return;
+    const creds = platformMerchant();
+    let ok = false;
+    try {
+      ok = token !== null && creds !== null && (await payfastCancel(creds, token, fetcher));
+    } catch {
+      ok = false;
+    }
+    if (!ok) console.error(`billing: couldn't stop the PayFast subscription for cancelled store ${storeId}; cancel it in PayFast by hand`);
+    return;
+  }
+  const updated = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
+  const end = trialEndsAt(updated);
+  const terms = trialTerms(updated);
+  const cancelLink = `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
+  for (const to of await ownerEmails(storeId)) {
+    await prisma.emailOutbox.createMany({
+      data: [
+        {
+          to,
+          storeId,
+          kind: "trial_terms",
+          subject: `Your Kgosi free trial for ${sub.store.name}`,
+          body: [...terms, `Cancel here: ${cancelLink}`].join("\n\n"),
+          sendAfter: now,
+        },
+        {
+          to,
+          storeId,
+          kind: "trial_reminder",
+          subject: `Your Kgosi trial ends on ${formatDay(end)}`,
+          body: [
+            `Your free trial for ${sub.store.name} ends on ${formatDay(end)}.`,
+            `On that day your card is charged ${formatRand(updated.amountCents)}, then monthly.`,
+            `To cancel before then: ${cancelLink}`,
+          ].join("\n\n"),
+          sendAfter: new Date(Math.max(now.getTime(), end.getTime() - REMINDER_DAYS_BEFORE * DAY)),
+        },
+      ],
+    });
+  }
+}
+
+/** A monthly charge went through (verified ITN). */
+export async function chargeSucceeded(storeId: string): Promise<void> {
+  // A cancelled plan stays cancelled even if PayFast still charged it; that
+  // charge needs a refund, so it is flagged for the Kgosi team.
+  const res = await prisma.storeSubscription.updateMany({
+    where: { storeId, status: { not: "cancelled" } },
+    data: { status: "active" },
+  });
+  if (res.count === 0) console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
+}
+
+export type CancelResult = { ok: true; payfastCancelled: boolean | null } | { ok: false; reason: string };
+
+/** Stops future charges. The store stays open until the trial ends. */
+export async function cancelPlan(storeId: string, by: string): Promise<CancelResult> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
+  if (!sub) return { ok: false, reason: "no_plan" };
+  if (sub.status === "cancelled") return { ok: true, payfastCancelled: null };
+  let payfastCancelled: boolean | null = null;
+  if (sub.payfastToken) {
+    const creds = platformMerchant();
+    payfastCancelled = creds ? await payfastCancel(creds, sub.payfastToken) : false;
+  }
+  await prisma.storeSubscription.update({
+    where: { storeId },
+    data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: by },
+  });
+  // Drop the reminder that hasn't gone out: there's nothing left to remind about.
+  await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
+  return { ok: true, payfastCancelled };
+}
+
+/** New plan for a new store, waiting for the card. The trial end is a first
+ *  guess; restartTrialIfStale moves it forward if the card comes later. */
+export function newSubscriptionData(plan: string, now = new Date()) {
+  const p = getPlan(plan);
+  return {
+    plan: p.id,
+    status: "pending_card" as const,
+    amountCents: p.priceCents,
+    trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY),
+  };
+}

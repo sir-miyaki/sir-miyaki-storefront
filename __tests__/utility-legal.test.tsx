@@ -32,7 +32,7 @@ import React from "react";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 
-import AboutPage from "@/app/about/page";
+import AboutPage from "@/app/about/LegacyAbout";
 import ContactPage from "@/app/contact/page";
 import { ContactForm } from "@/app/contact/ContactForm";
 import { sendContact } from "@/app/contact/capture";

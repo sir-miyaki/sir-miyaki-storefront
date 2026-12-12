@@ -22,7 +22,9 @@
 #   SITE_PRIVATE                    true while the site is password-locked (noindex)
 #   SITE_BASIC_AUTH                 login for docker-compose.locked.yml, when that file is used
 #   POSTGRES_USER/PASSWORD/DB       database credentials
-#   AUTH_SECRET                     session signing secret (lib/auth.ts)
+#   AUTH_SECRET                     session signing secret (lib/auth.ts, lib/kgosi-auth.ts); 32+ characters
+#   PAYFAST_MODE                    off (default) or sandbox; staging only uses Kgosi's PayFast sandbox
+#   PAYFAST_MERCHANT_ID/KEY/PASSPHRASE   Kgosi's own PayFast account (plans, demo-store test orders)
 
 name: ${STACK_NAME:-sir-miyaki}
 
@@ -64,6 +66,12 @@ services:
       APP_ENV: ${APP_ENV:-production}
       # true while the site is behind a password: search engines are asked to stay out.
       SITE_PRIVATE: ${SITE_PRIVATE:-false}
+      # Public host name: Kgosi sign-in and PayFast links are built from it.
+      DOMAIN: ${DOMAIN:?set DOMAIN}
+      PAYFAST_MODE: ${PAYFAST_MODE:-off}
+      PAYFAST_MERCHANT_ID: ${PAYFAST_MERCHANT_ID:-}
+      PAYFAST_MERCHANT_KEY: ${PAYFAST_MERCHANT_KEY:-}
+      PAYFAST_PASSPHRASE: ${PAYFAST_PASSPHRASE:-}
     depends_on:
       db:
         condition: service_healthy

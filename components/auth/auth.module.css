@@ -1,0 +1,151 @@
+/* Kgosi sign-in and sign-up forms. Sits inside MarketingShell, so the
+   Bone and Forest colour variables come from .site. Mobile first, 44px taps. */
+
+.layout {
+  display: grid;
+  gap: 24px;
+  max-width: 980px;
+}
+
+.panel {
+  background: var(--bone);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.planBox {
+  background: #f8f4ec;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 22px;
+}
+
+.planLabel {
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin: 0;
+}
+
+.planName {
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 400;
+  color: var(--forest);
+  margin: 4px 0 0;
+}
+
+.planPrice {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+
+.small {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+
+.form {
+  display: grid;
+  gap: 18px;
+}
+
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.label {
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.input {
+  min-height: 44px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  font-size: 16px;
+  color: var(--ink);
+  background: #fffdf8;
+  border: 1px solid rgba(26, 26, 26, 0.35);
+  border-radius: 8px;
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--forest);
+  outline-offset: 1px;
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #f6e3dd;
+  border: 1px solid #b5452b;
+  color: #7a2a17;
+  font-size: 15px;
+}
+
+.submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 20px;
+  border: 1px solid var(--forest);
+  border-radius: 999px;
+  background: var(--forest);
+  color: var(--bone);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.submit:hover,
+.submit:focus-visible {
+  background: var(--forest-deep);
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.switchLine {
+  margin: 0;
+  font-size: 15px;
+}
+
+.switchLine a {
+  color: var(--forest);
+  text-underline-offset: 3px;
+  display: inline-block;
+  padding: 10px 0;
+}
+
+@media (min-width: 720px) {
+  .layoutTwo {
+    grid-template-columns: 2fr 3fr;
+    align-items: start;
+  }
+  .panel {
+    padding: 28px;
+  }
+}
+
+.narrow {
+  width: 100%;
+  max-width: 520px;
+}

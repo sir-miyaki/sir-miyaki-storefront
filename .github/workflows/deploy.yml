@@ -237,6 +237,10 @@ jobs:
           PROD_USER: ${{ vars.PROD_USER }}
           PROD_PASS: ${{ secrets.PROD_SITE_PASSWORD }}
           PROD_OFFLINE: ${{ vars.PROD_OFFLINE }}
+          # Kgosi's PayFast SANDBOX account, staging only (test payments, no real money).
+          STG_PF_ID: ${{ secrets.STAGING_PAYFAST_MERCHANT_ID }}
+          STG_PF_KEY: ${{ secrets.STAGING_PAYFAST_MERCHANT_KEY }}
+          STG_PF_PASS: ${{ secrets.STAGING_PAYFAST_PASSPHRASE }}
         run: |
           # Put the site behind a password (Traefik basic auth, layered on with
           # docker-compose.locked.yml) and ask search engines to stay out.
@@ -263,6 +267,8 @@ jobs:
             files=docker-compose.yml:docker-compose.locked.yml; private=true
           }
           offline=false
+          # PayFast stays off unless a branch below switches on the sandbox.
+          pf_mode=off; pf_id=""; pf_key=""; pf_pass=""
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
@@ -283,7 +289,14 @@ jobs:
               target=staging; dir=/docker/kgosi-staging; stack=kgosi-staging
               domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH"
               # Staging is always behind its own password.
-              lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD ;;
+              lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD
+              if [ -n "$STG_PF_ID" ] && [ -n "$STG_PF_KEY" ]; then
+                pf_mode=sandbox; pf_id="$STG_PF_ID"; pf_key="$STG_PF_KEY"; pf_pass="$STG_PF_PASS"
+                echo "::add-mask::${pf_key}"
+                if [ -n "$pf_pass" ]; then echo "::add-mask::${pf_pass}"; fi
+              else
+                echo "::warning::STAGING_PAYFAST_MERCHANT_ID / STAGING_PAYFAST_MERCHANT_KEY are not set, so test payments are off on staging."
+              fi ;;
             *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
           esac
           {
@@ -301,6 +314,10 @@ jobs:
             echo "BASIC_AUTH_USERS=${users}"
             echo "SITE_PRIVATE=${private}"
             echo "OFFLINE=${offline}"
+            echo "PAYFAST_MODE=${pf_mode}"
+            echo "PAYFAST_MERCHANT_ID=${pf_id}"
+            echo "PAYFAST_MERCHANT_KEY=${pf_key}"
+            echo "PAYFAST_PASSPHRASE=${pf_pass}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
           if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
@@ -314,6 +331,12 @@ jobs:
           if [ "$VPS_USER" = root ]; then
             echo "::warning::Deploying ${TARGET} as root. Move it to the deploy account: deploy/deploy-user.md"
           fi
+          # Kgosi sign-in refuses to start in production with a short secret.
+          if [ -n "$AUTH_SECRET" ] && [ "${#AUTH_SECRET}" -lt 32 ]; then
+            echo "::error::The AUTH_SECRET for ${TARGET} is shorter than 32 characters. Replace it with a longer random value (see the secrets guide)."
+            missing=1
+          fi
+          case "$PAYFAST_PASSPHRASE" in *"'"*) echo "::error::The PayFast passphrase can't contain a single quote."; missing=1 ;; esac
           exit $missing
 
       - name: Set up SSH
@@ -348,6 +371,10 @@ jobs:
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
             echo "AUTH_SECRET=${AUTH_SECRET}"
+            echo "PAYFAST_MODE=${PAYFAST_MODE}"
+            echo "PAYFAST_MERCHANT_ID=${PAYFAST_MERCHANT_ID}"
+            echo "PAYFAST_MERCHANT_KEY=${PAYFAST_MERCHANT_KEY}"
+            echo "PAYFAST_PASSPHRASE='${PAYFAST_PASSPHRASE}'"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
             echo "SITE_PRIVATE=${SITE_PRIVATE}"

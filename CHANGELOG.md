@@ -5,6 +5,148 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
+
+Marketing site
+- `/` now tells Kgosi's vision, values and goals, with the demo stores
+  ("Kgosi demo: Streetwear", "Kgosi demo: Bakery", "Kgosi demo: Beauty").
+- `/pricing` shows Starter R575, Middle R1,035 and Pro R1,725 a month (Pro opens
+  later), R69 per extra staff user, a free 14-day trial and owners keep 100% of
+  their sales. `/refunds` is the 30-day refund policy for Kgosi plans.
+- The old single-shop pages (`/shop`, `/product`, `/cart`, ...) now redirect to
+  the Streetwear demo store; their old APIs answer 410.
+
+Accounts and access
+- Sign-up and sign-in (`/signup`, `/signin`) with Better Auth at `/api/kauth`,
+  rate-limited, with "kgosi" cookies. Roles: Kgosi admin, store owner, staff,
+  shopper.
+- On staging only, the first signed-in user can claim the Kgosi admin role
+  while no admin exists.
+
+Kgosi CRM (`/crm`, admins only)
+- Create stores (optionally invite an owner by email with a 7-day claim link),
+  change plan, extend or end trials, put a store on hold, and see users,
+  plan payments and the email outbox.
+
+Store owner dashboard (`/dashboard`)
+- Create a store, then manage products, orders, settings (colours, logo,
+  contact, own PayFast details, stored encrypted) and the plan.
+- Billing shows the trial end date and the first charge date, and lets the
+  owner cancel before the trial ends. One-tap share links for Instagram,
+  Facebook and WhatsApp.
+
+Plans and trial
+- Free 14-day trial with no cut of sales. The card is added through PayFast at
+  sign-up; the plan charges from day 15 unless cancelled. Trial terms and a
+  reminder 7 days before the first charge are queued in the email outbox
+  (not sent yet; no mail service is connected).
+
+Shopping and payments
+- Each store lives at `/<store>` with product pages, cart, checkout and an
+  order page. An order is marked paid only after a PayFast payment notice
+  passes the signature, merchant, amount and PayFast confirmation checks.
+- Staging uses the PayFast sandbox only; production keeps payments off.
+  `/api/payfast/itn` is the one path that skips the staging password, so
+  PayFast can deliver payment notices.
+
+Security
+- The page security rules now let checkout forms post to PayFast (sandbox and
+  live hosts only) and show owners' product photos from any https address.
+- The deploy refuses an AUTH_SECRET shorter than 32 characters.
+
+Setup needed
+- Add GitHub secrets STAGING_PAYFAST_MERCHANT_ID, STAGING_PAYFAST_MERCHANT_KEY
+  and STAGING_PAYFAST_PASSPHRASE from a PayFast sandbox account. Until then,
+  test payments stay off on staging.
+
+Review fixes
+- Sign-in links only send people to paths on this site; tabs and other hidden
+  characters can no longer turn a path into a link to another site.
+- If an owner cancels before PayFast confirms their card, the plan stays
+  cancelled and the PayFast subscription is stopped, so they aren't charged.
+- A trial whose first charge never arrives stops taking orders 3 days after
+  the trial ends. A paid or complimentary plan isn't affected.
+- The CRM can't change the plan or trial of a store whose card is already on
+  file with PayFast, since PayFast would still charge the old amount and date.
+- Sign-in accepts the www address too, which the server already answers on.
+- Only one person can claim the staging admin role, even if two press Claim at
+  once.
+- Only payment notices that pass every check are saved, so junk posted to the
+  notice address can't fill the database. Store checkout is rate-limited per
+  address and per store.
+- A charge that arrives for a cancelled plan doesn't reopen it. It's logged so
+  the charge can be refunded.
+- Every /api address now runs through the routing checks, so the closed old
+  APIs can't be reached by adding a file ending like .js.
+- A sample PayFast token in a test was swapped for an obviously fake one, and
+  the old commit's secret-scan finding is listed in `.gitleaksignore`.
+- The browser tests in `e2e/` now walk the Kgosi platform instead of the old
+  single shop: the marketing pages, a demo store's cart and checkout up to the
+  hand-over to PayFast (answered by the test, never reached), an owner's free
+  trial with a product and a cancel, and a complimentary store made in the CRM.
+  The E2E check starts the server in PayFast sandbox mode with made-up merchant
+  values and `APP_ENV=staging`.
+
+Known limits
+- Claim links don't yet check that the person owns the email address.
+- Cancelling a paid plan closes the store at once rather than at the end of
+  the paid month.
+
+Tests and checks, second round
+- About 280 new tests cover every dashboard, CRM and store page. Line coverage
+  is now about 97%, and the CI floor is raised to 96% of lines and statements
+  and 92% of branches and functions.
+- Store and dashboard forms keep the kind, plan and fonts that were picked
+  after an error, so the plan shown always matches the plan that is sent.
+- The 14-day trial counts from the day the owner opens the card step, so
+  adding the card late no longer shortens the trial or sends PayFast a past
+  first-charge date.
+- Signing in from a deep dashboard page (billing, an order, a product) returns
+  to that page instead of the store overview.
+- Stored PayFast details use full 16-byte AES-GCM tags, and a shortened tag is
+  refused.
+- `.npmrc` only installs package versions that have been public for at least
+  7 days (`min-release-age=7`), and says why `legacy-peer-deps` is still
+  needed (better-auth asks for zod 4 while the app uses zod 3).
+- Browser tests check not-found pages by their "not found" screen and noindex
+  tag, since Next.js streams them with status 200, and the owner and admin
+  journeys wait for each page to finish loading.
+
+Fixes from the second review
+- An owner who cancels before adding a card no longer gets a store that takes
+  orders until the trial date. Nothing was charged, and the dashboard says so.
+- The trial end only moves forward once a day (in South African time), not on
+  every page load, and never right after the owner comes back from the card
+  step, so the date PayFast was given stays the stored one.
+- The store list, the store overview and the CRM list show a full trial from
+  today for a plan still waiting for its card.
+- Owners never type card details on a Kgosi page: the card goes in on
+  PayFast's own page, and Kgosi keeps only PayFast's token and status. The old
+  single-store checkout page, which had card fields and was already closed to
+  visitors, is removed.
+- Node no longer gzips responses (`compress: false`). With it on, browser
+  tests stuck on "Saving…" after a server action that redirects; the exact
+  cause in Next isn't confirmed. Known limit: pages go out uncompressed until
+  compression is set up in Traefik and checked there.
+- Back from PayFast's card page, the billing page shows "confirming" and no
+  second card form, so a second click can't start a second PayFast
+  subscription.
+- The CRM store page shows the same trial end as the lists, and "Extend
+  trial" on a store still waiting for its card adds 7 days to a full trial
+  from today instead of to an old date.
+- A cancelled paid plan whose trial is over says it no longer takes orders,
+  with no past "open until" date.
+- While PayFast confirms the card, the billing page links back to the plain
+  billing page ("Try again"), so an owner is never stuck without the card
+  form; once the card has landed it says "Your card is on file". Its trial
+  end matches the store list.
+- Known limit: an owner who opens PayFast's card page twice (second tab or
+  back button) can end up with two PayFast subscriptions in the sandbox; the
+  second isn't cancelled automatically yet.
+- Browser tests give each test its own visitor address, so the sign-up limit
+  (3 a minute per address) counts per test.
+- The CI floor for functions is raised to 93%.
+
 ### Deploys move off the root login (2026-12-12)
 
 - New guide `deploy/deploy-user.md`: steps to make a separate `deploy`
