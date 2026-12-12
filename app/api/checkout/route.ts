@@ -43,7 +43,13 @@ export async function POST(req: NextRequest) {
   }
 
   // Let this browser (and otherwise only the signed-in owner) reopen the order.
+  // The order is already saved and stock taken, so a cookie problem must not
+  // turn into an error that makes the shopper pay twice.
   const res = ok(result.order, 201);
-  await grantOrderAccess(res, req.cookies.get(ORDER_ACCESS_COOKIE)?.value, result.order.id);
+  try {
+    await grantOrderAccess(res, req.cookies.get(ORDER_ACCESS_COOKIE)?.value, result.order.id);
+  } catch (err) {
+    console.error("[checkout] could not set order access cookie", err);
+  }
   return res;
 }

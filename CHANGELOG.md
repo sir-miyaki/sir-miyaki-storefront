@@ -22,9 +22,11 @@ normally.
   development secret in production. Without a real `AUTH_SECRET` it refuses to
   sign or check sessions instead of letting anyone forge one (`lib/auth.ts`).
   Staging and live already set it.
-- Rate limits (medium): sign-in (per address and per account), sign-up,
-  checkout, newsletter and waitlist now answer 429 "Too many requests" when
-  hammered (`lib/rate-limit.ts`). Set `RATE_LIMIT=off` to switch them off.
+- Rate limits (medium): sign-in (per address, plus wrong passwords per
+  account), sign-up, checkout, newsletter and waitlist now answer 429 "Too many
+  requests" when hammered (`lib/rate-limit.ts`). Per-address limits are roomy
+  because many phone users share one address. Only failed sign-ins count
+  against an account, so nobody can lock a customer out.
 - Security headers (medium): every page now sends a content security policy,
   HSTS (live only), `X-Frame-Options: DENY`, `nosniff`, a strict referrer
   policy and a permissions policy, and stops announcing Next.js

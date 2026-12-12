@@ -15,12 +15,15 @@ export interface Limit {
 }
 
 /** Limits per endpoint family. Generous for people, tight for scripts. */
+// Per-IP limits stay roomy because mobile carriers put many shoppers behind
+// one public address, and a numbered drop brings a rush.
 export const LIMITS = {
-  login: { limit: 10, windowMs: 15 * 60_000 },
-  loginEmail: { limit: 20, windowMs: 15 * 60_000 },
-  register: { limit: 5, windowMs: 60 * 60_000 },
-  checkout: { limit: 20, windowMs: 10 * 60_000 },
-  signup: { limit: 10, windowMs: 10 * 60_000 },
+  login: { limit: 30, windowMs: 15 * 60_000 },
+  /** Failed sign-ins per account (successful ones don't count). */
+  loginFailures: { limit: 10, windowMs: 15 * 60_000 },
+  register: { limit: 20, windowMs: 60 * 60_000 },
+  checkout: { limit: 60, windowMs: 10 * 60_000 },
+  signup: { limit: 20, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {
@@ -61,19 +64,34 @@ export function hit(key: string, { limit, windowMs }: Limit, now = Date.now()): 
   };
 }
 
+/** Would one more request on `key` be refused? Does not count anything. */
+export function isBlocked(key: string, { limit }: Limit, now = Date.now()): HitResult {
+  const b = buckets.get(key);
+  if (!b || b.resetAt <= now) return { ok: true, remaining: limit, retryAfter: 0 };
+  return {
+    ok: b.count < limit,
+    remaining: Math.max(0, limit - b.count),
+    retryAfter: Math.max(1, Math.ceil((b.resetAt - now) / 1000)),
+  };
+}
+
 /** Number of live windows held (for tests and monitoring). */
 export function bucketCount(): number {
   return buckets.size;
 }
 
 /**
- * The caller's IP. Traefik sits in front of the app and replaces any
- * X-Forwarded-For the client sent, so the first entry is the real client.
+ * The caller's IP, as seen by Traefik (the only thing in front of the app).
+ * Traefik sets X-Real-Ip to the address that connected to it, and appends that
+ * same address as the LAST X-Forwarded-For entry. Earlier entries can be typed
+ * by the client, so they are never trusted. If a CDN is ever put in front,
+ * this must change to read the CDN's client-IP header instead.
  */
 export function clientIp(headers: Headers): string {
-  const first = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (first) return first;
-  return headers.get("x-real-ip")?.trim() || "unknown";
+  const real = headers.get("x-real-ip")?.trim();
+  if (real) return real;
+  const last = headers.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return last || "unknown";
 }
 
 /** Off in unit tests (many suites sign in repeatedly) unless RATE_LIMIT=on. */
@@ -96,6 +114,24 @@ export function rateLimited(req: NextRequest, name: string, limit: Limit, extraK
   const res = fail("RATE_LIMITED", "Too many requests. Please wait a moment and try again.", 429);
   res.headers.set("Retry-After", String(r.retryAfter));
   return res;
+}
+
+/**
+ * For limits that count only failures (sign-in per account): returns a 429 if
+ * `key` already has too many failures, without counting this request.
+ * Call `recordFailure` after a failed attempt.
+ */
+export function failuresBlocked(name: string, limit: Limit, key: string) {
+  if (!rateLimitEnabled()) return null;
+  const r = isBlocked(`${name}:${key}`, limit);
+  if (r.ok) return null;
+  const res = fail("RATE_LIMITED", "Too many attempts. Please wait a moment and try again.", 429);
+  res.headers.set("Retry-After", String(r.retryAfter));
+  return res;
+}
+
+export function recordFailure(name: string, limit: Limit, key: string): void {
+  if (rateLimitEnabled()) hit(`${name}:${key}`, limit);
 }
 
 /** Test helper: forget every window. */

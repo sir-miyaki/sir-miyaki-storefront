@@ -15,11 +15,22 @@ const MAX_AGE = 60 * 60 * 24 * 7; // a week: long enough to reopen the confirmat
 export const MAX_ORDERS = 10;
 const AUDIENCE = "kgosi:order-access";
 
+// A key of its own (derived from the session secret), so an order-access
+// token can never be read as a session token or the other way round.
+function orderAccessKey(): Uint8Array {
+  const base = sessionSecret();
+  const prefix = new TextEncoder().encode("kgosi-order-access:");
+  const key = new Uint8Array(prefix.length + base.length);
+  key.set(prefix);
+  key.set(base, prefix.length);
+  return key;
+}
+
 /** The order ids this browser may see. Invalid or expired token → []. */
 export async function readOrderAccess(token: string | undefined): Promise<string[]> {
   if (!token) return [];
   try {
-    const { payload } = await jwtVerify(token, sessionSecret(), {
+    const { payload } = await jwtVerify(token, orderAccessKey(), {
       algorithms: ["HS256"],
       audience: AUDIENCE,
     });
@@ -38,7 +49,7 @@ export async function createOrderAccessToken(ids: string[]): Promise<string> {
     .setAudience(AUDIENCE)
     .setIssuedAt()
     .setExpirationTime(`${MAX_AGE}s`)
-    .sign(sessionSecret());
+    .sign(orderAccessKey());
 }
 
 /** Add `orderId` to the browser's access cookie on `res`. */

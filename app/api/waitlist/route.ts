@@ -12,7 +12,7 @@ import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { WaitlistSchema } from "@/lib/schemas";
 
 export async function POST(req: NextRequest) {
-  const limited = rateLimited(req, "signup", LIMITS.signup);
+  const limited = rateLimited(req, "waitlist", LIMITS.signup);
   if (limited) return limited;
 
   let raw: unknown;

@@ -18,6 +18,9 @@ import {
   clientIp,
   rateLimitEnabled,
   rateLimited,
+  isBlocked,
+  failuresBlocked,
+  recordFailure,
   resetRateLimits,
   MAX_BUCKETS,
   LIMITS,
@@ -80,10 +83,28 @@ describe("rate limiter", () => {
     expect(bucketCount()).toBe(1);
   });
 
-  it("reads the client IP from the proxy headers", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("1.2.3.4");
-    expect(clientIp(new Headers({ "x-real-ip": " 5.6.7.8 " }))).toBe("5.6.7.8");
+  it("takes the client IP from what Traefik saw, never from client-typed entries", () => {
+    expect(clientIp(new Headers({ "x-real-ip": " 5.6.7.8 ", "x-forwarded-for": "6.6.6.6" }))).toBe("5.6.7.8");
+    // A client can send its own X-Forwarded-For; Traefik appends the real
+    // address last, so a spoofed first entry is ignored.
+    expect(clientIp(new Headers({ "x-forwarded-for": "6.6.6.6, 1.2.3.4" }))).toBe("1.2.3.4");
     expect(clientIp(new Headers())).toBe("unknown");
+  });
+
+  it("can check a window without counting", () => {
+    expect(isBlocked("q", W, 0)).toMatchObject({ ok: true, remaining: 3 });
+    for (let i = 0; i < 3; i++) hit("q", W, 0);
+    expect(isBlocked("q", W, 10).ok).toBe(false);
+    expect(isBlocked("q", W, 10).ok).toBe(false); // looking doesn't add
+    expect(isBlocked("q", W, 1000).ok).toBe(true);
+  });
+
+  it("counts only recorded failures for failure-based limits", () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    for (let i = 0; i < 10; i++) expect(failuresBlocked("f", W, "a@b.co")).toBeNull();
+    for (let i = 0; i < 3; i++) recordFailure("f", W, "a@b.co");
+    expect(failuresBlocked("f", W, "a@b.co")?.status).toBe(429);
+    expect(failuresBlocked("f", W, "other@b.co")).toBeNull();
   });
 
   it("is on in production, off in tests unless asked, and can be switched off", () => {
@@ -108,19 +129,32 @@ describe("rate limiter", () => {
     for (let i = 0; i < 10; i++) expect(rateLimited(req, "t", W)).toBeNull();
   });
 
-  it("limits repeated sign-in attempts from one address", async () => {
-    vi.stubEnv("RATE_LIMIT", "on");
+  const signIn = async (email: string, ip: string) => {
     const { POST } = await import("@/app/api/auth/login/route");
-    const attempt = () =>
-      POST(
-        new NextRequest("http://test.local/api/auth/login", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.7" },
-          body: JSON.stringify({ email: "nobody-ratelimit@example.com", password: "wrong-password" }),
-        }),
-      );
-    for (let i = 0; i < LIMITS.login.limit; i++) expect((await attempt()).status).toBe(401);
-    expect((await attempt()).status).toBe(429);
+    return POST(
+      new NextRequest("http://test.local/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": ip },
+        body: JSON.stringify({ email, password: "wrong-password" }),
+      }),
+    );
+  };
+
+  it("limits sign-in attempts from one address", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    for (let i = 0; i < LIMITS.login.limit; i++)
+      expect((await signIn(`nobody-${i}@example.com`, "203.0.113.7")).status).toBe(401);
+    expect((await signIn("nobody-x@example.com", "203.0.113.7")).status).toBe(429);
+    expect((await signIn("nobody-x@example.com", "203.0.113.8")).status).toBe(401);
+  });
+
+  it("limits wrong passwords on one account, even from many addresses", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    for (let i = 0; i < LIMITS.loginFailures.limit; i++)
+      expect((await signIn("victim@example.com", `198.51.100.${i}`)).status).toBe(401);
+    const res = await signIn("victim@example.com", "198.51.100.200");
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toMatch(/^\d+$/);
   });
 });
 
@@ -146,9 +180,10 @@ describe("order read access", () => {
     expect(await readOrderAccess(`${h}.${forgedBody}.${s}`)).toEqual([]);
   });
 
-  it("does not accept a customer session token as order access", async () => {
+  it("does not accept a customer session token as order access, or the reverse", async () => {
     const session = await createSessionToken("cust_1");
     expect(await readOrderAccess(session)).toEqual([]);
+    expect(await readSessionToken(await createOrderAccessToken(["SM-A"]))).toBeNull();
   });
 
   it("lets the owner or the placing browser read, and nobody else", async () => {

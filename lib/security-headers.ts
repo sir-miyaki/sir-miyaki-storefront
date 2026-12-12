@@ -7,6 +7,11 @@
 // font stylesheet (Google Fonts). Add a host here before using a new one, or
 // browsers will block it. Next.js needs inline scripts for hydration, so
 // script-src keeps 'unsafe-inline' until we add per-request nonces.
+//
+// PayFast: its hosted checkout is a form POST to payfast.co.za (sandbox:
+// sandbox.payfast.co.za), so when payments go live add that host to
+// form-action, and to frame-src if the onsite (iframe) flow is used. Check
+// that Cross-Origin-Opener-Policy still lets its pop-up or redirect return.
 
 export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexels.com"];
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];

@@ -8,13 +8,14 @@
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { ok, fail } from "@/lib/http";
-import { LIMITS, rateLimited } from "@/lib/rate-limit";
+import { LIMITS, rateLimited, failuresBlocked, recordFailure } from "@/lib/rate-limit";
 import { LoginSchema } from "@/lib/schemas";
 import { verifyPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
 import { customerSelect, serializeCustomer } from "@/lib/customer";
 
 const INVALID = () =>
   fail("INVALID_CREDENTIALS", "Incorrect email or password", 401);
+const FAILURES = "login-failures";
 
 export async function POST(req: NextRequest) {
   const limited = rateLimited(req, "login", LIMITS.login);
@@ -35,9 +36,15 @@ export async function POST(req: NextRequest) {
   const { email, password } = parsed.data;
   const normalizedEmail = email.toLowerCase();
 
-  // Also cap guesses per account, so spreading them over many IPs doesn't help.
-  const perAccount = rateLimited(req, "login-email", LIMITS.loginEmail, normalizedEmail);
+  // Also cap wrong guesses per account, so spreading them over many IPs
+  // doesn't help. Only failures count, so nobody can lock a customer out by
+  // repeating their correct sign-in, and the window clears itself.
+  const perAccount = failuresBlocked(FAILURES, LIMITS.loginFailures, normalizedEmail);
   if (perAccount) return perAccount;
+  const failed = () => {
+    recordFailure(FAILURES, LIMITS.loginFailures, normalizedEmail);
+    return INVALID();
+  };
 
   // Fetch the hash separately from the public shape so passwordHash never
   // escapes this handler.
@@ -50,11 +57,11 @@ export async function POST(req: NextRequest) {
     // Run a dummy compare to keep timing comparable regardless of whether the
     // email exists (avoids a trivial user-enumeration side channel).
     await verifyPassword(password, "$2a$10$invalidinvalidinvalidinvalidinvalidinvalidinvalidinv");
-    return INVALID();
+    return failed();
   }
 
   const valid = await verifyPassword(password, record.passwordHash);
-  if (!valid) return INVALID();
+  if (!valid) return failed();
 
   const customer = await prisma.customer.findUnique({
     where: { id: record.id },

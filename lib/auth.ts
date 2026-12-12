@@ -22,9 +22,16 @@ const BCRYPT_ROUNDS = 10;
 // lazily so `next build` never needs the secret.
 export const DEV_AUTH_SECRET = "kgosi-dev-session-secret-change-me";
 
+let warnedMissingSecret = false;
+
 export function sessionSecret(env: NodeJS.ProcessEnv = process.env): Uint8Array {
   const secret = env.AUTH_SECRET?.trim();
   if (env.NODE_ENV === "production" && (!secret || secret === DEV_AUTH_SECRET)) {
+    // Token readers swallow this (everyone looks signed out), so say it loudly once.
+    if (!warnedMissingSecret) {
+      warnedMissingSecret = true;
+      console.error("[auth] AUTH_SECRET is missing or is the dev value; sessions are disabled");
+    }
     throw new Error("AUTH_SECRET must be set to a long random value in production");
   }
   return new TextEncoder().encode(secret || DEV_AUTH_SECRET);
