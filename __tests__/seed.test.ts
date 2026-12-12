@@ -229,12 +229,12 @@ describe("AC2 — 3 drops with correct statuses + target", () => {
     expect(d002!.target).toBeNull();
   });
 
-  it("d003 is upcoming with a future countdown target (27 Jun 2026 16:00 UTC / 18:00 SAST)", async () => {
+  it("d003 is upcoming with a future countdown target (31 Mar 2027 16:00 UTC / 18:00 SAST)", async () => {
     const d003 = await prisma.drop.findUnique({ where: { id: "d003" } });
     expect(d003!.status).toBe("upcoming");
     expect(d003!.target).not.toBeNull();
-    // 18:00 SAST (UTC+2) == 16:00 UTC on 2026-06-27.
-    expect(d003!.target!.toISOString()).toBe("2026-06-27T16:00:00.000Z");
+    // 18:00 SAST (UTC+2) == 16:00 UTC on 2027-03-31.
+    expect(d003!.target!.toISOString()).toBe("2027-03-31T16:00:00.000Z");
     expect(d003!.totalPieces).toBe(90);
   });
 

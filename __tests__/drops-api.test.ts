@@ -38,12 +38,12 @@ async function callDrops() {
 }
 
 // Canonical seed expectations (transcribed from prisma/seed.ts → the contract).
-// d003.target is pinned to "2026-06-27T18:00:00+02:00" = 1782576000000 epoch ms.
-const D003_TARGET_MS = new Date("2026-06-27T18:00:00+02:00").getTime(); // 1782576000000
+// d003.target is pinned to "2027-03-31T18:00:00+02:00" = 1806508800000 epoch ms.
+const D003_TARGET_MS = new Date("2027-03-31T18:00:00+02:00").getTime(); // 1806508800000
 const EXPECTED: Record<string, Omit<DropResponse, "target">> = {
   d003: {
     id: "d003", n: "003", title: "Concrete Bloom", status: "upcoming",
-    window: "Opens 27 Jun 2026 · 18:00 SAST", pieces: "Numbered to 90",
+    window: "Opens 31 Mar 2027 · 18:00 SAST", pieces: "Numbered to 90",
     blurb: "Washed greys and a single bloom of colour. Our first foray into mid-weight nylon.",
     image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=80",
   },
@@ -121,13 +121,13 @@ describe("AC2 — upcoming drop has a numeric future target; others omit it", ()
     const d003 = body.find((d) => d.id === "d003")!;
     expect(typeof d003.target).toBe("number");
     expect(Number.isInteger(d003.target)).toBe(true);
-    expect(d003.target).toBe(D003_TARGET_MS); // 1782576000000
+    expect(d003.target).toBe(D003_TARGET_MS); // 1806508800000
   });
 
   it("d003 target is in the FUTURE relative to now (countdown is meaningful)", async () => {
     const { body } = await callDrops();
     const d003 = body.find((d) => d.id === "d003")!;
-    // Seed pins to 27 Jun 2026 18:00 SAST; "today" in this env is 07 Jun 2026.
+    // Seed pins to 31 Mar 2027 18:00 SAST; move it forward again once that date passes.
     expect(d003.target!).toBeGreaterThan(Date.now());
   });
 

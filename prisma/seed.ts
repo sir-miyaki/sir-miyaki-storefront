@@ -17,14 +17,14 @@ import { Category, DropStatus, ArticleCategory, OrderStatus } from "@prisma/clie
 /* ── Drops (insert first; products FK into these) ─────────────────────── */
 // totalPieces derived from each drop's `pieces` string ("Numbered to 120", etc.).
 // d003.target: prototype uses Date.now()+21d; we pin it to the human window
-// "Opens 27 Jun 2026 · 18:00 SAST" (SAST = UTC+2) for a deterministic seed.
+// "Opens 31 Mar 2027 · 18:00 SAST" (SAST = UTC+2) for a deterministic seed.
 const drops = [
   {
     id: "d003", n: "003", title: "Concrete Bloom", status: DropStatus.upcoming,
-    window: "Opens 27 Jun 2026 · 18:00 SAST", pieces: "Numbered to 90",
+    window: "Opens 31 Mar 2027 · 18:00 SAST", pieces: "Numbered to 90",
     blurb: "Washed greys and a single bloom of colour. Our first foray into mid-weight nylon.",
     image: "https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1000&q=80",
-    target: new Date("2026-06-27T18:00:00+02:00"),
+    target: new Date("2027-03-31T18:00:00+02:00"),
     totalPieces: 90,
   },
   {
