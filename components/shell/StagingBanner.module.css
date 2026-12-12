@@ -10,18 +10,18 @@
   justify-content: center;
   gap: 6px 10px;
   padding: 8px 16px;
-  background: #f5c400;
-  color: #111111;
+  background: var(--staging-bg);
+  color: var(--staging-fg);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 13px;
   line-height: 1.35;
   text-align: center;
-  border-bottom: 2px solid #111111;
+  border-bottom: 2px solid var(--staging-fg);
 }
 
 .tag {
   padding: 1px 8px;
-  border: 1.5px solid #111111;
+  border: 1.5px solid var(--staging-fg);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
