@@ -58,6 +58,7 @@ describe("hydration mark", () => {
     const { container } = render(<HydrationMark />);
     expect(container.innerHTML).toBe("");
     expect(document.documentElement.dataset.hydrated).toBe("1");
+    delete document.documentElement.dataset.hydrated;
   });
 
   it("is mounted once in the root layout", () => {

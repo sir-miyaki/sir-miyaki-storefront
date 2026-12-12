@@ -9,8 +9,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 - Every page marks itself ready (`<html data-hydrated="1">`) once React has
   taken over. The browser tests wait for that mark after each page load and
-  after signing up or in, so they no longer send a form while the page is
-  still loading. Two tests (owner trial, CRM create store) passed only on retry
+  after signing up or in, and until every form and button on the page
+  belongs to React, so they no longer send a form while the page is still
+  loading. Two tests (owner trial, CRM create store) passed only on retry
   before this.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)

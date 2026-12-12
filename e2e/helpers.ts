@@ -30,9 +30,19 @@ export const test = base.extend({
 });
 export { expect };
 
-/** Wait until React has taken over the current page (see HydrationMark). */
+/**
+ * Wait until React has taken over the current page. The root mark
+ * (HydrationMark) says the app and its router are running; page content sits
+ * behind a loading boundary that React may take over a moment later, so also
+ * wait until every form and button on the page belongs to React.
+ */
 export async function waitForHydration(page: Page) {
   await page.locator("html[data-hydrated='1']").waitFor({ state: "attached" });
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("form, button")).every((el) =>
+      Object.keys(el).some((key) => key.startsWith("__reactFiber$")),
+    ),
+  );
 }
 
 function rand255() {
