@@ -152,9 +152,9 @@ describe("AC1 — SM_API is LIVE: reads the DB, not the in-memory mock arrays", 
     expect(SM_CONFIG.api.order).toBe("/api/order/:id");
   });
 
-  it("getProducts() returns the 9 seeded products — NOT the 6-item SM_PRODUCTS mock", async () => {
+  it("getProducts() returns the 11 seeded products — NOT the 6-item SM_PRODUCTS mock", async () => {
     const list = await SM_API.getProducts();
-    expect(list).toHaveLength(9); // SM_PRODUCTS mock is only 6
+    expect(list).toHaveLength(11); // SM_PRODUCTS mock is only 6
     expect(list.length).not.toBe(SM_PRODUCTS.length);
     // The DB rows match the catalogue by id (and carry a derived soldOut flag the
     // static SM_PRODUCTS array does not compute the same way).

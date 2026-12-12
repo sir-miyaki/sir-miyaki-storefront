@@ -21,6 +21,7 @@
 import type { Category } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isProductSoldOut } from "@/lib/stock";
+import { sortSizes } from "@/lib/catalog";
 import { categoryToEnum, serializeArticle } from "@/lib/journal";
 import type { SMProduct, SMArticle, SMDrop, SMServerData } from "@/lib/sm-api";
 
@@ -42,6 +43,9 @@ export async function readProducts({
       tag: rest.tag ?? undefined,
       tagTone: rest.tagTone ?? undefined,
       lowStock: rest.lowStock ?? undefined,
+      type: rest.type ?? undefined,
+      createdAt: rest.createdAt.toISOString(),
+      sizes: sortSizes(variants.filter((v) => v.stock > 0).map((v) => v.size)),
       soldOut: isProductSoldOut(variants),
     } as SMProduct;
   });
@@ -62,6 +66,8 @@ export async function readProduct(id: string): Promise<SMProduct | null> {
     tag: rest.tag ?? undefined,
     tagTone: rest.tagTone ?? undefined,
     lowStock: rest.lowStock ?? undefined,
+    type: rest.type ?? undefined,
+    createdAt: rest.createdAt.toISOString(),
     soldOut: isProductSoldOut(product.variants),
   } as unknown as SMProduct;
 }

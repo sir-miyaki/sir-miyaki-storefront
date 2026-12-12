@@ -26,6 +26,7 @@ import {
 import type { DropPhase, SMProduct } from "@/components/ui";
 import { SM_API, SM_SIZES } from "@/lib/sm-api";
 import { galleryFor } from "@/lib/demo-gallery";
+import { sortSizes } from "@/lib/catalog";
 import { useCart } from "@/app/cart/CartProvider";
 import styles from "./Pdp.module.css";
 
@@ -200,6 +201,17 @@ export function Pdp({ id }: { id: string }) {
   }
 
   const images = galleryFor(product);
+  // Pieces sold in their own sizes (shoe sizes, one size) show those; the
+  // clothing pieces keep the shared XS–XL picker.
+  const variants = (product as SMProduct & { variants?: { size: string; stock: number }[] })
+    .variants;
+  const ownSizes =
+    variants && variants.length && !variants.every((v) => SM_SIZES.some((s) => s.label === v.size))
+      ? sortSizes(variants.map((v) => v.size)).map((label) => ({
+          label,
+          stock: variants.find((v) => v.size === label)?.stock ?? 0,
+        }))
+      : null;
   const phase: DropPhase = product.soldOut ? "soldout" : "live";
 
   // Add to the SHARED server cart, then open the global drawer (server enforces
@@ -258,7 +270,7 @@ export function Pdp({ id }: { id: string }) {
             ribbed cuffs, and a single tonal embroidery at the nape. Numbered 1 of 120.
           </p>
 
-          <SizeSelector sizes={SM_SIZES} value={size ?? undefined} onChange={setSize} />
+          <SizeSelector sizes={ownSizes ?? SM_SIZES} value={size ?? undefined} onChange={setSize} />
 
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
             <QuantityStepper value={qty} onChange={setQty} />

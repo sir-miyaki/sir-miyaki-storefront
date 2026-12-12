@@ -16,6 +16,12 @@ export interface SMProduct {
   lowStock?: number;
   soldOut?: boolean;
   cat?: string;
+  /** Product type (tees, sneakers, bags…); see lib/catalog SM_PRODUCT_TYPES. */
+  type?: string;
+  /** When the piece was added (ISO date), for the "Newest" sort. */
+  createdAt?: string;
+  /** Size labels that still have stock (list endpoint only). */
+  sizes?: string[];
 }
 
 export interface SMSize {

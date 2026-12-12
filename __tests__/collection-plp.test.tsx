@@ -2,17 +2,17 @@
  * Spec 0014 — Collection (PLP), route `/shop`, Frontend, jsdom layer.
  *
  * Acceptance criteria (specs/0014-collection-plp.md):
- *  AC1: All 9 products render; category counts correct (match `withCounts`).
+ *  AC1: All 11 products render; category counts correct (match `withCounts`).
  *  AC2: In-stock, max-price, sort all filter the visible grid.
  *  AC3: ProductCard: hover-swap, status Tag, low-stock pill, ZAR price (strikethrough on sale).
  *  AC4: Filter rail becomes a drawer/sheet on mobile; responsive 360/460/720px.
  *
  * Verify plan:
- *  - Component test: rendering 9 cards, category filter narrows + counts,
+ *  - Component test: rendering 11 cards, category filter narrows + counts,
  *    max-price filter, sort order.
  *
  * Tests render the real CollectionPage client component, which binds to the
- * SM_API seam (getProducts() → 9-item SM_CATALOGUE). Counts are derived from
+ * SM_API seam (getProducts() → 11-item SM_CATALOGUE). Counts are derived from
  * `withCounts` / `categoryOf` — never hard-coded — so the suite stays honest if
  * the catalogue changes. The page mounts the rail TWICE (inline + drawer body),
  * so we scope rail assertions to the dialog or use getAllBy* where appropriate.
@@ -30,6 +30,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import CollectionPage from "@/app/shop/page";
+import { deptOfType } from "@/lib/catalog";
 import {
   SM_CATALOGUE,
   SM_PRODUCT_CATEGORIES,
@@ -84,19 +85,19 @@ function toggleAvailability(label: string) {
 }
 
 /* ────────────────────────────────────────────────────────────────────────
- * AC1 — All 9 products render + category counts match withCounts.
+ * AC1 — All 11 products render + category counts match withCounts.
  * ──────────────────────────────────────────────────────────────────────── */
 describe("AC1 — full catalogue renders + correct category counts", () => {
-  it("renders all 9 catalogue products as cards", async () => {
+  it("renders all 11 catalogue products as cards", async () => {
     await renderShop();
-    expect(SM_CATALOGUE.length).toBe(9); // guards the fixture itself
-    expect(visibleCards().length).toBe(9);
+    expect(SM_CATALOGUE.length).toBe(11); // guards the fixture itself
+    expect(visibleCards().length).toBe(11);
     for (const name of productNames) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
   });
 
-  it("masthead shows 'Shop all — 9 pieces' and 'The Collection'", async () => {
+  it("masthead shows 'Shop all — 11 pieces' and 'The Collection'", async () => {
     await renderShop();
     expect(
       screen.getByText(`Shop all — ${SM_CATALOGUE.length} pieces`),
@@ -104,18 +105,18 @@ describe("AC1 — full catalogue renders + correct category counts", () => {
     expect(screen.getByText("The Collection")).toBeInTheDocument();
   });
 
-  it("result count reads '9 results' on initial load", async () => {
+  it("result count reads '11 results' on initial load", async () => {
     await renderShop();
-    expect(screen.getByText("9 results")).toBeInTheDocument();
+    expect(screen.getByText("11 results")).toBeInTheDocument();
   });
 
-  it("category counts match withCounts (All 9 / Drop 002 3 / Core 4 / Accessories 2)", async () => {
+  it("category counts match withCounts (All 11 / Drop 002 3 / Core 5 / Accessories 3)", async () => {
     await renderShop();
     // Sanity-pin the fixture-derived expectations to the spec's stated numbers.
-    expect(countFor("all")).toBe(9);
+    expect(countFor("all")).toBe(11);
     expect(countFor("drop002")).toBe(3);
-    expect(countFor("core")).toBe(4);
-    expect(countFor("access")).toBe(2);
+    expect(countFor("core")).toBe(5);
+    expect(countFor("access")).toBe(3);
 
     const rail = inlineRail();
     // Each category row shows label + its count. Scope to the rail's checkbox row.
@@ -144,23 +145,23 @@ describe("AC2a — category filter narrows the grid", () => {
     expect(screen.getByText(`${expected.length} results`)).toBeInTheDocument();
   });
 
-  it("selecting 'Core' shows exactly the 4 core products", async () => {
+  it("selecting 'Core' shows exactly the 5 core products", async () => {
     await renderShop();
     toggleCategory("Core");
     const expected = SM_CATALOGUE.filter((p) => categoryOf(p) === "core");
     await waitFor(() => expect(visibleCards().length).toBe(expected.length));
-    expect(visibleCards().length).toBe(countFor("core")); // 4
+    expect(visibleCards().length).toBe(countFor("core")); // 5
   });
 
-  it("selecting 'Accessories' shows exactly the 2 accessories", async () => {
+  it("selecting 'Accessories' shows exactly the 3 accessories", async () => {
     await renderShop();
     toggleCategory("Accessories");
     const expected = SM_CATALOGUE.filter((p) => categoryOf(p) === "access");
     await waitFor(() => expect(visibleCards().length).toBe(expected.length));
-    expect(visibleCards().length).toBe(countFor("access")); // 2
+    expect(visibleCards().length).toBe(countFor("access")); // 3
   });
 
-  it("multi-category is a union (Core + Accessories = 6)", async () => {
+  it("multi-category is a union (Core + Accessories = 8)", async () => {
     await renderShop();
     toggleCategory("Core");
     toggleCategory("Accessories");
@@ -178,7 +179,7 @@ describe("AC2b — availability (in-stock) filter excludes sold-out", () => {
 
     toggleAvailability("In stock");
     const expected = SM_CATALOGUE.filter((p) => !p.soldOut);
-    await waitFor(() => expect(visibleCards().length).toBe(expected.length)); // 8
+    await waitFor(() => expect(visibleCards().length).toBe(expected.length)); // 10
     expect(screen.queryByText("Cell Division Jacket")).not.toBeInTheDocument();
   });
 
@@ -273,7 +274,7 @@ describe("AC2e — empty state + Clear filters", () => {
     expect(clearBtn).toBeInTheDocument();
   });
 
-  it("'Clear filters' from the empty state restores all 9 cards", async () => {
+  it("'Clear filters' from the empty state restores all 11 cards", async () => {
     await renderShop();
     const slider = screen.getAllByLabelText("Maximum price")[0] as HTMLInputElement;
     fireEvent.change(slider, { target: { value: "450" } });
@@ -281,7 +282,7 @@ describe("AC2e — empty state + Clear filters", () => {
     await waitFor(() => expect(visibleCards().length).toBe(0));
 
     fireEvent.click(screen.getByRole("button", { name: /Clear filters/i }));
-    await waitFor(() => expect(visibleCards().length).toBe(9));
+    await waitFor(() => expect(visibleCards().length).toBe(11));
   });
 
   it("the rail 'Clear' control appears once filters are active and resets them", async () => {
@@ -293,7 +294,7 @@ describe("AC2e — empty state + Clear filters", () => {
     // Active-count "Clear" button in the rail.
     const clear = screen.getAllByRole("button", { name: /^Clear$/i })[0];
     fireEvent.click(clear);
-    await waitFor(() => expect(visibleCards().length).toBe(9));
+    await waitFor(() => expect(visibleCards().length).toBe(11));
   });
 });
 
@@ -349,7 +350,7 @@ describe("AC3 — ProductCard states", () => {
 /* ────────────────────────────────────────────────────────────────────────
  * AC4 — Filter rail collapses to a drawer/sheet on mobile; responsive layout.
  *        Asserted via the Filter button → dialog behaviour + the CSS module
- *        breakpoints (360 1-col / 460 2-up / 720 sticky rail + 3-up).
+ *        breakpoints (360 2-up or 1-col list / 460 2-up / 720 sticky rail + 3-up).
  * ──────────────────────────────────────────────────────────────────────── */
 describe("AC4 — mobile drawer + responsive contract", () => {
   it("a Filter button opens a dialog containing the rail; close dismisses it", async () => {
@@ -362,7 +363,7 @@ describe("AC4 — mobile drawer + responsive contract", () => {
     // The rail content is inside the drawer (category checkboxes present).
     expect(within(dialog).getByLabelText("Drop 002")).toBeInTheDocument();
     // "Show N results" CTA in the drawer footer.
-    expect(within(dialog).getByText(/Show 9 results/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Show 11 results/)).toBeInTheDocument();
     // Closing via the scrim dismisses the dialog.
     fireEvent.click(screen.getByRole("button", { name: /Close filters/i }));
     await waitFor(() =>
@@ -375,7 +376,7 @@ describe("AC4 — mobile drawer + responsive contract", () => {
       path.join(process.cwd(), "app/shop/Collection.module.css"),
       "utf8",
     );
-    // Mobile-first base: single-column grid.
+    // Mobile-first base: 2-up grid, single-column list view.
     expect(css).toMatch(/grid-template-columns:\s*1fr/);
     // 460 → 2-up.
     expect(css).toMatch(/@media\s*\(min-width:\s*460px\)/);
@@ -399,5 +400,187 @@ describe("AC4 — mobile drawer + responsive contract", () => {
     const desktop = css.slice(css.indexOf("min-width: 720px"));
     expect(desktop).toMatch(/\.railInline\s*\{[^}]*display:\s*block/);
     expect(desktop).toMatch(/\.filterToggle\s*\{[^}]*display:\s*none/);
+  });
+});
+
+/* ────────────────────────────────────────────────────────────────────────
+ * Shop browsing (Dec 2026): departments, type chips, search, Newest sort,
+ * grid / list switch, and filters kept in the URL.
+ * ──────────────────────────────────────────────────────────────────────── */
+describe("Shop — departments, type chips and search", () => {
+  it("shows department links for All, Clothing, Footwear and Accessories", async () => {
+    await renderShop();
+    const nav = screen.getByRole("navigation", { name: /Shop departments/i });
+    const names = within(nav)
+      .getAllByRole("link")
+      .map((a) => (a.textContent || "").replace(/\d+$/, ""));
+    expect(names).toEqual(["All", "Clothing", "Footwear", "Accessories"]);
+    const all = within(nav).getByRole("link", { name: /^All/ });
+    expect(all).toHaveAttribute("aria-current", "page");
+  });
+
+  it("the Footwear link shows only footwear, retitles the page and sets ?category=", async () => {
+    await renderShop();
+    const nav = screen.getByRole("navigation", { name: /Shop departments/i });
+    const link = within(nav).getByRole("link", { name: /^Footwear/ });
+    expect(link).toHaveAttribute("href", "/shop?category=footwear");
+    fireEvent.click(link);
+    const expected = SM_CATALOGUE.filter((p) => deptOfType(p.type) === "footwear");
+    expect(expected.length).toBeGreaterThan(0);
+    await waitFor(() => expect(visibleCards().length).toBe(expected.length));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Footwear");
+    expect(window.location.search).toBe("?category=footwear");
+    expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  it("type chips narrow Clothing to one type (T-Shirts)", async () => {
+    await renderShop();
+    const nav = screen.getByRole("navigation", { name: /Shop departments/i });
+    fireEvent.click(within(nav).getByRole("link", { name: /^Clothing/ }));
+    const chips = await screen.findByRole("group", { name: /Product type/i });
+    fireEvent.click(within(chips).getByRole("button", { name: /T-Shirts/ }));
+    const expected = SM_CATALOGUE.filter((p) => p.type === "tees");
+    await waitFor(() => expect(visibleCards().length).toBe(expected.length));
+    expect(within(chips).getByRole("button", { name: /T-Shirts/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(window.location.search).toContain("type=tees");
+  });
+
+  it("search narrows by name and by type words, and can be cleared", async () => {
+    await renderShop();
+    const box = screen.getByRole("searchbox", { name: /Search products/i });
+    fireEvent.change(box, { target: { value: "hoodie" } });
+    const hoodies = SM_CATALOGUE.filter((p) =>
+      `${p.name} ${p.type === "hoodies" ? "hoodies & knits" : ""}`.toLowerCase().includes("hoodie"),
+    );
+    await waitFor(() => expect(visibleCards().length).toBe(hoodies.length));
+    expect(window.location.search).toBe("?q=hoodie");
+
+    fireEvent.change(box, { target: { value: "sneaker" } });
+    await waitFor(() => expect(visibleCards().length).toBe(1));
+    expect(screen.getAllByText("Court Low Sneaker").length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("button", { name: /Clear search/i }));
+    await waitFor(() => expect(visibleCards().length).toBe(SM_CATALOGUE.length));
+  });
+
+  it("a search with no match shows the empty state, and Clear filters resets the search", async () => {
+    await renderShop();
+    fireEvent.change(screen.getByRole("searchbox", { name: /Search products/i }), {
+      target: { value: "zzz-no-such-thing" },
+    });
+    await waitFor(() => expect(visibleCards().length).toBe(0));
+    expect(screen.getByText("Nothing matches")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/i }));
+    await waitFor(() => expect(visibleCards().length).toBe(SM_CATALOGUE.length));
+    expect(screen.getByRole("searchbox", { name: /Search products/i })).toHaveValue("");
+  });
+
+  it("the result count is announced politely to screen readers", async () => {
+    await renderShop();
+    const status = screen.getByRole("status");
+    expect(status).toHaveAttribute("aria-live", "polite");
+    expect(status).toHaveTextContent(`${SM_CATALOGUE.length} results`);
+  });
+});
+
+describe("Shop — sort Newest, sizes and grid / list", () => {
+  it("Sort offers Newest, which puts the latest products first", async () => {
+    await renderShop();
+    const sort = screen.getByLabelText("Sort") as HTMLSelectElement;
+    expect(Array.from(sort.options).map((o) => o.value)).toEqual([
+      "featured",
+      "newest",
+      "low",
+      "high",
+      "name",
+    ]);
+    fireEvent.change(sort, { target: { value: "newest" } });
+    const names = () =>
+      visibleCards().map((el) => productNames.find((n) => (el.textContent || "").includes(n)));
+    const expected = [...SM_CATALOGUE]
+      .sort((a, b) => Date.parse(b.createdAt!) - Date.parse(a.createdAt!))
+      .map((p) => p.name);
+    await waitFor(() => expect(names()).toEqual(expected));
+    expect(window.location.search).toBe("?sort=newest");
+  });
+
+  it("a size filter keeps only products with that size in stock", async () => {
+    await renderShop();
+    const sizeBtn = screen.getAllByRole("button", { name: "Size UK 8" })[0];
+    fireEvent.click(sizeBtn);
+    await waitFor(() => expect(visibleCards().length).toBe(1));
+    expect(screen.getAllByText("Court Low Sneaker").length).toBeGreaterThan(0);
+    expect(sizeBtn).toHaveAttribute("aria-pressed", "true");
+    expect(window.location.search).toBe("?size=UK+8");
+  });
+
+  it("switches between grid and list layouts and remembers it in the URL", async () => {
+    const { container } = await renderShop();
+    const layout = screen.getByRole("group", { name: /Layout/i });
+    const grid = within(layout).getByRole("button", { name: "Grid view" });
+    const listBtn = within(layout).getByRole("button", { name: "List view" });
+    expect(grid).toHaveAttribute("aria-pressed", "true");
+    expect(listBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(listBtn);
+    await waitFor(() => expect(listBtn).toHaveAttribute("aria-pressed", "true"));
+    expect(window.location.search).toBe("?view=list");
+    // Same products either way; every card still has exactly one photo.
+    expect(visibleCards().length).toBe(SM_CATALOGUE.length);
+    for (const card of visibleCards()) expect(within(card).getAllByRole("img")).toHaveLength(1);
+    // The list layout lays each card out as a row.
+    expect((visibleCards()[0] as HTMLElement).style.flexDirection).toBe("row");
+
+    fireEvent.click(grid);
+    await waitFor(() => expect(grid).toHaveAttribute("aria-pressed", "true"));
+    expect(window.location.search).toBe("");
+    expect((visibleCards()[0] as HTMLElement).style.flexDirection).toBe("column");
+    expect(container).toBeTruthy();
+  });
+});
+
+describe("Shop — filters live in the URL", () => {
+  it("opens with the filters a link carries", async () => {
+    window.history.replaceState(null, "", "/shop?category=accessories&sort=high&view=list");
+    await renderShop();
+    const expected = SM_CATALOGUE.filter((p) => deptOfType(p.type) === "accessories")
+      .sort((a, b) => b.price - a.price)
+      .map((p) => p.name);
+    await waitFor(() =>
+      expect(
+        visibleCards().map((el) => productNames.find((n) => (el.textContent || "").includes(n))),
+      ).toEqual(expected),
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Accessories");
+    expect((screen.getByLabelText("Sort") as HTMLSelectElement).value).toBe("high");
+    expect(screen.getByRole("button", { name: "List view" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("the back button returns to the earlier filters", async () => {
+    window.history.replaceState(null, "", "/shop");
+    await renderShop();
+    toggleCategory("Core");
+    const core = SM_CATALOGUE.filter((p) => categoryOf(p) === "core").length;
+    await waitFor(() => expect(visibleCards().length).toBe(core));
+    expect(window.location.search).toBe("?collection=core");
+
+    // Simulate Back: the browser restores the old URL and fires popstate.
+    window.history.replaceState(null, "", "/shop");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() => expect(visibleCards().length).toBe(SM_CATALOGUE.length));
+  });
+
+  it("Escape closes the mobile filter drawer", async () => {
+    await renderShop();
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/i }));
+    expect(screen.getByRole("dialog", { name: /Filters/i })).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });

@@ -56,6 +56,8 @@ model Product {
   tagTone    String? // "voltage" | "soft" | "default"
   lowStock   Int? // show "Only N left" when small
   soldOut    Boolean   @default(false)
+  type       String? // product type for shop categories: tees | hoodies | sneakers | bags …
+  createdAt  DateTime  @default(now()) // when the piece was added ("Newest" sort)
   dropId     String? // FK → Drop (Core pieces have none)
   drop       Drop?           @relation(fields: [dropId], references: [id])
   variants   Variant[]
@@ -63,6 +65,7 @@ model Product {
 
   @@index([dropId])
   @@index([cat])
+  @@index([type])
 }
 
 // Implements §1 `Variant` (one purchasable size; the unit decremented on purchase).

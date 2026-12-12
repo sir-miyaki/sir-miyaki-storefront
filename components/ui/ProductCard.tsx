@@ -13,9 +13,14 @@ import type { SMProduct } from "./types";
 export interface ProductCardProps {
   product: SMProduct;
   onOpen?: (product: SMProduct) => void;
+  /** "grid" (default) stacks photo over text; "list" puts a small photo beside it. */
+  layout?: "grid" | "list";
+  /** Short line under the name in the list layout (e.g. the product type). */
+  detail?: string;
 }
 
-export function ProductCard({ product, onOpen }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail }: ProductCardProps) {
+  const list = layout === "list";
   const [hover, setHover] = useState(false);
   // On phones a tap fires mouseenter too; remember the touch so a tap opens the
   // product instead of swapping the photo first.
@@ -41,8 +46,9 @@ export function ProductCard({ product, onOpen }: ProductCardProps) {
       onMouseLeave={() => setHover(false)}
       style={{
         display: "flex",
-        flexDirection: "column",
-        gap: 14,
+        flexDirection: list ? "row" : "column",
+        alignItems: list ? "center" : undefined,
+        gap: list ? 16 : 14,
         textDecoration: "none",
         cursor: "pointer",
       }}
@@ -50,6 +56,8 @@ export function ProductCard({ product, onOpen }: ProductCardProps) {
       <div
         style={{
           position: "relative",
+          flexShrink: 0,
+          width: list ? 96 : undefined,
           aspectRatio: "3 / 4",
           overflow: "hidden",
           background: "var(--bg-raised)",
@@ -69,23 +77,26 @@ export function ProductCard({ product, onOpen }: ProductCardProps) {
             filter: soldOut ? "grayscale(1) brightness(0.7)" : "none",
           }}
         />
-        <div style={{ position: "absolute", top: 12, left: 12, display: "flex", gap: 6 }}>
-          {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
-          {soldOut && <Tag tone="soft">Sold out</Tag>}
-        </div>
-        {product.lowStock && !soldOut && (
+        {!list && (
+          <div style={{ position: "absolute", top: 12, left: 12, display: "flex", gap: 6 }}>
+            {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
+            {soldOut && <Tag tone="soft">Sold out</Tag>}
+          </div>
+        )}
+        {!list && product.lowStock && !soldOut && (
           <div style={{ position: "absolute", bottom: 12, left: 12 }}>
             <Tag tone="live">Only {product.lowStock} left</Tag>
           </div>
         )}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, flex: 1, minWidth: 0 }}>
         <div
           style={{
             display: "flex",
+            flexWrap: "wrap",
             justifyContent: "space-between",
             alignItems: "baseline",
-            gap: 12,
+            gap: list ? 8 : 12,
           }}
         >
           <span
@@ -101,7 +112,16 @@ export function ProductCard({ product, onOpen }: ProductCardProps) {
           </span>
           <Price amount={product.price} compareAt={product.compareAt} size={13} />
         </div>
-        <Kicker style={{ fontSize: 10 }}>{product.collection}</Kicker>
+        <Kicker style={{ fontSize: 10 }}>
+          {list && detail ? `${detail} · ${product.collection}` : product.collection}
+        </Kicker>
+        {list && (product.tag || soldOut || (product.lowStock && !soldOut)) && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+            {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
+            {soldOut && <Tag tone="soft">Sold out</Tag>}
+            {product.lowStock && !soldOut && <Tag tone="live">Only {product.lowStock} left</Tag>}
+          </div>
+        )}
       </div>
     </a>
   );
