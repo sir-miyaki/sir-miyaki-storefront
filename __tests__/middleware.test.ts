@@ -60,14 +60,14 @@ describe("middleware: old single-store pages", () => {
     it(`${page} redirects 308 to the streetwear demo store`, () => {
       const res = run(page);
       expect(res.status).toBe(308);
-      expect(res.headers.get("location")).toBe(`${BASE}/${STREETWEAR_DEMO_SLUG}`);
+      expect(res.headers.get("location")).toBe(`/${STREETWEAR_DEMO_SLUG}`);
     });
   }
 
   it("drops the query string on the redirect", () => {
     const res = run("/shop?category=drop002&next=https://evil.example");
     expect(res.status).toBe(308);
-    expect(res.headers.get("location")).toBe(`${BASE}/kgosi-demo-streetwear`);
+    expect(res.headers.get("location")).toBe("/kgosi-demo-streetwear");
   });
 
   it("covers every legacy page prefix", () => {

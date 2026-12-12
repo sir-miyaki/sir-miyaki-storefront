@@ -16,6 +16,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The secrets scan no longer flags the made-up PayFast token in the cancel
   test: the token is now plainly fake and the old finding is listed as not a
   secret in `.gitleaksignore`.
+- After loading a page, the browser tests also wait for the page's own
+  background requests to finish before using a form.
+- The old single-shop pages now redirect with a relative address. Behind the
+  staging proxy the absolute address pointed at `localhost`, so `/shop` and
+  the other old pages led nowhere.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

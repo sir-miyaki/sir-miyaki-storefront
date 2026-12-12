@@ -43,6 +43,10 @@ export async function waitForHydration(page: Page) {
       Object.keys(el).some((key) => key.startsWith("__reactFiber$")),
     ),
   );
+  // Forms sent within a few hundred milliseconds of the page loading could
+  // stay on "Saving…" in CI even though the server had answered; letting the
+  // page's own requests (link prefetches) finish first avoids that.
+  await page.waitForLoadState("networkidle");
 }
 
 function rand255() {

@@ -11,10 +11,9 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ error: "This address is no longer in use." }, { status: 410 });
   }
   if (isLegacyPage(path)) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/${STREETWEAR_DEMO_SLUG}`;
-    url.search = "";
-    return NextResponse.redirect(url, 308);
+    // A relative address: behind Traefik the server only knows its own
+    // container name, so an absolute one would point at localhost.
+    return new NextResponse(null, { status: 308, headers: { Location: `/${STREETWEAR_DEMO_SLUG}` } });
   }
 
   const headers = new Headers(request.headers);
