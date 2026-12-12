@@ -1,4 +1,4 @@
-// Sir Miyaki — canonical "pick one category" filter row.
+// Kgosi — canonical "pick one category" filter row.
 // Ported from designs/components/commerce.jsx. Data-driven: pass options from a
 // data source, never hardcode.
 "use client";

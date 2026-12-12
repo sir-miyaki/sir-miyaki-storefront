@@ -1,4 +1,4 @@
-// Sir Miyaki — signed-in account dashboard, route /account.
+// Kgosi — signed-in account dashboard, route /account.
 // Verbatim port of AccountDashboard from designs/components/account.jsx: a
 // PageHead (kicker "Account" + name + "email · Member since …") and tabbed
 // content — Orders, Addresses, Returns, Details. The prototype hardcodes mock

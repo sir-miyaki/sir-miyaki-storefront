@@ -1,4 +1,4 @@
-// Sir Miyaki — drop-phase helpers (spec 0011).
+// Kgosi — drop-phase helpers (spec 0011).
 // Enforces the drop lifecycle server-side (BACKEND.md §3.3):
 //   upcoming → live → soldout (archived, never restocked).
 // A soldout/upcoming product cannot be purchased; a soldOut product (all sizes

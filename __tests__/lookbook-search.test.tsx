@@ -234,7 +234,7 @@ describe("AC1 — credits block + 'Shop the looks' CTA", () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Models — Themba, Naledi, Sipho · Production — Sir Miyaki/),
+      screen.getByText(/Models — Themba, Naledi, Sipho · Production — Kgosi/),
     ).toBeInTheDocument();
   });
 

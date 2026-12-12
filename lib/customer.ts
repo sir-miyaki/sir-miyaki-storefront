@@ -1,4 +1,4 @@
-// Sir Miyaki — Customer serialization (spec 0009).
+// Kgosi — Customer serialization (spec 0009).
 // Maps the Prisma Customer (+ orders, order lines, addresses) into the public
 // BACKEND.md §1 `Customer` shape. CRITICAL: `passwordHash` is never selected
 // here, so it can never leak into any API response.

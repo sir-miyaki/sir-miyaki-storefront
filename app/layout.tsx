@@ -16,17 +16,10 @@ import { searchRobots } from "@/lib/env";
 import { StagingBanner } from "@/components/shell/StagingBanner";
 
 export function generateMetadata(): Metadata {
-  const brand = getBrand();
-  const meta: Metadata = brand.id === "kgosi"
-    ? {
-        title: "Kgosi",
-        description: "Kgosi — limited, numbered pieces, cut and finished in Johannesburg.",
-      }
-    : {
-        title: "Sir Miyaki",
-        description:
-          "Sir Miyaki — numbered, limited streetwear drops from Johannesburg.",
-      };
+  const meta: Metadata = {
+    title: "Kgosi",
+    description: "Kgosi — limited, numbered pieces, cut and finished in Johannesburg.",
+  };
   // The staging site asks search engines not to index or follow it.
   const robots = searchRobots();
   return robots ? { ...meta, robots } : meta;
@@ -41,7 +34,7 @@ export const dynamic = "force-dynamic";
 export default function RootLayout({ children }: { children: ReactNode }) {
   const brand = getBrand();
   return (
-    <html lang="en" data-theme="miyaki" data-brand={brand.id} className={fontVariables}>
+    <html lang="en" data-theme="base" data-brand={brand.id} className={fontVariables}>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

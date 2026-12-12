@@ -1,4 +1,4 @@
-// Sir Miyaki — shared page masthead for the utility/legal surfaces (spec 0022).
+// Kgosi — shared page masthead for the utility/legal surfaces (spec 0022).
 // Ported faithfully from the `PageHead` usage in designs/components/content.jsx
 // & legal.jsx: a mono kicker, a serif display title, and an optional body sub.
 // Server component — pure presentation, semantic tokens only, mobile-first.

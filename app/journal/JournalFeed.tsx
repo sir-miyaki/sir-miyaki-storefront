@@ -1,4 +1,4 @@
-// Sir Miyaki — Journal feed surface, route /journal (spec 0019).
+// Kgosi — Journal feed surface, route /journal (spec 0019).
 // Verbatim port of JournalPage from designs/components/journal.jsx: masthead
 // ("The Journal — Vol. 01" / "Notes from the studio") + category FilterChips +
 // a featured split (1.3fr | 1fr, shown only on "All") + a 2-up grid of

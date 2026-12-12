@@ -1,4 +1,4 @@
-// Sir Miyaki — spotlight search overlay (README §12). Verbatim port of
+// Kgosi — spotlight search overlay (README §12). Verbatim port of
 // SearchOverlay from designs/components/conversion.jsx: a blurred full-screen
 // scrim, a display-type query input, suggestion chips while empty, and a
 // results list (thumb · name · collection · price) once the query matches.

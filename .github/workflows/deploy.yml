@@ -1,4 +1,4 @@
-# Sir Miyaki storefront — test, build and deploy.
+# Kgosi storefront — test, build and deploy.
 #
 #   pull request → test + build the images (nothing is pushed or deployed),
 #                  for pull requests into main or develop
@@ -25,10 +25,11 @@
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
-#   STORE_BRAND         optional: miyaki (default) or kgosi
+#   STORE_BRAND         optional, defaults to kgosi (the only store brand today)
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
 #   STAGING_STORE_BRAND optional, defaults to kgosi
 #   STAGING_USER        optional user name for the staging password, defaults to kgosi
+#   PROD_OFFLINE        the live site is closed to visitors (no route) unless this is `false`
 #   PROD_LOCKED         the live site is password-locked unless this is `false`
 #   PROD_USER           optional user name for the live password, defaults to kgosi-live
 #   POSTGRES_USER       optional, defaults to sirmiyaki
@@ -211,6 +212,7 @@ jobs:
           PROD_LOCKED: ${{ vars.PROD_LOCKED }}
           PROD_USER: ${{ vars.PROD_USER }}
           PROD_PASS: ${{ secrets.PROD_SITE_PASSWORD }}
+          PROD_OFFLINE: ${{ vars.PROD_OFFLINE }}
         run: |
           # Put the site behind a password (Traefik basic auth, layered on with
           # docker-compose.locked.yml) and ask search engines to stay out.
@@ -218,21 +220,37 @@ jobs:
           # password nobody knows, rather than left open.
           lock() {
             site_user="$1"; site_pass="$2"
+            # Drop spaces and line breaks a paste can leave around the secret,
+            # so the password you type matches the one that gets hashed.
+            site_pass="${site_pass#"${site_pass%%[![:space:]]*}"}"
+            site_pass="${site_pass%"${site_pass##*[![:space:]]}"}"
             if [ -z "$site_pass" ]; then
               site_pass=$(openssl rand -hex 24)
               echo "::warning::$3 is not set, so ${target} is locked. Add that secret and re-run."
             fi
             echo "::add-mask::${site_pass}"
-            users="${site_user}:$(openssl passwd -apr1 "$site_pass")"
+            hash=$(openssl passwd -apr1 "$site_pass")
+            # Keep the hash out of the job log too.
+            echo "::add-mask::${hash}"
+            users="${site_user}:${hash}"
+            # Phones often capitalise the first letter, so "Kgosi" works too.
+            cap="${site_user^}"
+            if [ "$cap" != "$site_user" ]; then users="${users},${cap}:${hash}"; fi
             files=docker-compose.yml:docker-compose.locked.yml; private=true
           }
+          offline=false
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
-              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH"
-              # Locked while the store is being built. Set the variable
-              # PROD_LOCKED to "false" to open it to the public.
-              if [ "${PROD_LOCKED:-true}" = "false" ]; then
+              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-kgosi}"; pg="$PROD_PG"; auth="$PROD_AUTH"
+              # Closed to visitors until sign-in (Better Auth) is built: the app
+              # is deployed and runs, but Traefik gets no route to it, so
+              # kgosi.shop answers 404. Set the variable PROD_OFFLINE to "false"
+              # to give it a route again.
+              if [ "${PROD_OFFLINE:-true}" != "false" ]; then
+                files=docker-compose.yml:docker-compose.offline.yml; site_user=""; site_pass=""; users=""; private=true; offline=true
+              # Once routed, it stays behind a password unless PROD_LOCKED is "false".
+              elif [ "${PROD_LOCKED:-true}" = "false" ]; then
                 files=docker-compose.yml; site_user=""; site_pass=""; users=""; private=false
               else
                 lock "${PROD_USER:-kgosi-live}" "$PROD_PASS" PROD_SITE_PASSWORD
@@ -258,8 +276,10 @@ jobs:
             echo "SITE_PASS=${site_pass}"
             echo "BASIC_AUTH_USERS=${users}"
             echo "SITE_PRIVATE=${private}"
+            echo "OFFLINE=${offline}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
+          if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
 
       - name: Check deploy settings
         run: |
@@ -310,7 +330,7 @@ jobs:
       - name: Copy compose file and .env
         run: |
           ssh vps "mkdir -p '${REMOTE_DIR}' && chmod 700 '${REMOTE_DIR}'"
-          scp deploy/docker-compose.yml deploy/docker-compose.locked.yml deploy/.env "vps:${REMOTE_DIR}/"
+          scp deploy/docker-compose.yml deploy/docker-compose.locked.yml deploy/docker-compose.offline.yml deploy/.env "vps:${REMOTE_DIR}/"
           rm -f deploy/.env
 
       - name: Pull images and restart
@@ -351,6 +371,18 @@ jobs:
 
       - name: Smoke test
         run: |
+          # A site kept offline must not serve the store: Traefik has no route,
+          # so it answers 404 (with its own certificate, hence -k for this check).
+          # The app itself was already checked healthy on the server above.
+          if [ "${OFFLINE}" = "true" ]; then
+            for i in $(seq 1 20); do
+              code=$(curl -sk -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
+              [ "$code" = "404" ] && { echo "Closed to visitors: https://${DOMAIN}/ answers 404"; exit 0; }
+              echo "Waiting for https://${DOMAIN}/ to close (got ${code})"; sleep 15
+            done
+            echo "::error::https://${DOMAIN}/ is still reachable (got ${code})"
+            exit 1
+          fi
           auth=()
           if [ -n "${SITE_PASS}" ]; then
             auth=(-u "${SITE_USER}:${SITE_PASS}")
@@ -369,6 +401,20 @@ jobs:
           done
           echo "::error::Site did not answer 200 at https://${DOMAIN}/"
           exit 1
+
+      - name: Disk report (read-only)
+        # Shows what is using space on the server. Reads only: it deletes nothing.
+        continue-on-error: true
+        run: |
+          ssh vps bash -s <<'REMOTE'
+          echo "== Disk =="; df -h /
+          echo "== Top folders under / =="; du -xh -d1 / 2>/dev/null | sort -h | tail -n 12
+          echo "== Docker =="; docker system df
+          echo "== Docker volumes =="; docker system df -v | sed -n '/VOLUME NAME/,/^$/p'
+          echo "== Inside /var/lib/docker =="; du -xh -d1 /var/lib/docker 2>/dev/null | sort -h | tail -n 8
+          echo "== App folders =="; du -sh /docker/* 2>/dev/null | sort -h
+          echo "== Largest under /var and /root =="; du -xh -d2 /var /root 2>/dev/null | sort -h | tail -n 10
+          REMOTE
 
       - name: Clean up SSH key
         if: always()

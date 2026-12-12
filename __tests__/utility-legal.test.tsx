@@ -144,7 +144,7 @@ describe("AC2 — About page verbatim copy", () => {
   it("renders the manifesto opener + body paragraphs verbatim", () => {
     expect(
       screen.getByText(
-        "Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.",
+        "Kgosi began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -194,7 +194,7 @@ describe("AC2 — Contact page verbatim copy + details", () => {
   });
 
   it("renders the studio contact details verbatim", () => {
-    expect(screen.getByText("studio@sirmiyaki.co.za")).toBeInTheDocument();
+    expect(screen.getByText("hello@kgosi.shop")).toBeInTheDocument();
     expect(screen.getByText("+27 11 000 0000")).toBeInTheDocument();
     expect(screen.getByText("Mon–Fri · 09:00–17:00 SAST")).toBeInTheDocument();
     expect(
@@ -230,7 +230,7 @@ describe("AC2 — Stockists page: 5 stockists verbatim", () => {
       ["Cape Town", "Unknown Union", "Cavendish, Claremont", "Selected drops"],
       ["Durban", "Glasshouse", "Florida Road", "Core line"],
       ["Pretoria", "Cool Runnings", "Brooklyn Mall", "Accessories"],
-      ["Online", "sirmiyaki.co.za", "Ships nationwide", "Full range + drops"],
+      ["Online", "kgosi.shop", "Ships nationwide", "Full range + drops"],
     ];
     for (const [city, name, addr, note] of stockists) {
       expect(screen.getByText(city)).toBeInTheDocument();

@@ -1,4 +1,4 @@
-// Sir Miyaki — Conversion set: CartPage, SearchOverlay, WishlistPage.
+// Kgosi — Conversion set: CartPage, SearchOverlay, WishlistPage.
 
 /* ── Full cart page ───────────────────────────────────────────────────── */
 const CartPage = ({ items, onQty, onRemove, onShop, onCheckout }) => {
@@ -29,7 +29,7 @@ const CartPage = ({ items, onQty, onRemove, onShop, onCheckout }) => {
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
                     <div>
                       <div style={{ fontFamily: "var(--font-sans)", fontSize: 15, fontWeight: 600, color: "var(--fg-heading)" }}>{it.name}</div>
-                      <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>Size {it.size} · {it.collection || "Sir Miyaki"}</Kicker>
+                      <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>Size {it.size} · {it.collection || "Kgosi"}</Kicker>
                     </div>
                     <Price amount={it.price * it.qty} size={15} />
                   </div>

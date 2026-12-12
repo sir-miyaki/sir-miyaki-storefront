@@ -1,4 +1,4 @@
-# BACKEND.md — Sir Miyaki Storefront
+# BACKEND.md — Kgosi Storefront
 
 **Read this first for backend work.** The frontend prototype was written against a deliberate **backend seam**: `design_files/components/data.jsx` exposes `SM_CONFIG` (env/config) and `SM_API` (async data methods whose signatures already match a REST API). Today they resolve in-memory mock data; **to go live, replace each `SM_API` body with a `fetch()` to the matching endpoint.** This doc gives you the data models, the API contract those calls expect, and the business rules to enforce server-side.
 
@@ -184,7 +184,7 @@ Copy these arrays into your seed script and reshape to the schemas above (split 
 
 ## 5. Suggested approach for Claude Code
 
-1. **Scaffold** in your chosen stack (e.g. Next.js App Router + Prisma + Postgres). Recreate the token contract from `colors_and_type.css` as CSS variables under a `data-theme="miyaki"` root (or your theming system).
+1. **Scaffold** in your chosen stack (e.g. Next.js App Router + Prisma + Postgres). Recreate the token contract from `colors_and_type.css` as CSS variables under a `data-theme="base"` root (or your theming system).
 2. **Model + migrate** the schemas in §1; **seed** from §4.
 3. **Implement the API** in §2 with the §3 rules enforced server-side; keep the `SM_API` shape so the UI binds with minimal change.
 4. **Rebuild the screens** from `README.md` (§Screens) and `components/*.jsx`, **mobile-first** per the README responsive spec — base styles for phone, breakpoints at 460 / 720px upward.

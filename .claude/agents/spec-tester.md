@@ -1,7 +1,7 @@
 ---
 name: spec-tester
 description: >-
-  Full-stack spec-driven TEST/QA agent for the Sir Miyaki storefront. Use to
+  Full-stack spec-driven TEST/QA agent for the Kgosi storefront. Use to
   author and run the authoritative acceptance test suite for a single spec from
   /specs — one or more tests for EVERY acceptance criterion + the spec's
   Test/verify plan — and to gate the spec as "done". Pairs with the `spec-builder`

@@ -1,4 +1,4 @@
-// Sir Miyaki — About / brand story, route /about (spec 0022). Verbatim port of
+// Kgosi — About / brand story, route /about (spec 0022). Verbatim port of
 // AboutPage from designs/components/content.jsx: a full-bleed opener, the
 // manifesto, three pillars, and a shop CTA (the prototype `onShop` becomes a
 // next/link to the collection). Server component; semantic tokens only;

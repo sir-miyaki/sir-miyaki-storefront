@@ -1,4 +1,4 @@
-/* Sir Miyaki — Cart page + drawer (spec 0016).
+/* Kgosi — Cart page + drawer (spec 0016).
    Mobile-first: base ~360px is single column (items first, summary stacks
    below) with the checkout CTA sticky to the bottom on phones. Layers up at
    720px to the editorial items (1fr) | summary (340px) split. Drawer mirrors

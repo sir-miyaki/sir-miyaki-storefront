@@ -1,4 +1,4 @@
-// Sir Miyaki — checkout client seam (spec 0017).
+// Kgosi — checkout client seam (spec 0017).
 //
 // The checkout submit + the confirmation read both route through this one small,
 // swappable module so the route components never touch `fetch`/SM_API directly.

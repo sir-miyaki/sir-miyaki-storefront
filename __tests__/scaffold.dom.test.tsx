@@ -1,6 +1,6 @@
 /**
  * Spec 0001 — Project scaffold (Foundation), jsdom layer.
- * AC3: root layout applies data-theme="miyaki" on <html>.
+ * AC3: root layout applies data-theme="base" on <html>.
  * AC2: the placeholder page renders.
  *
  * The App Router root layout/page are plain function components; we invoke them
@@ -13,23 +13,23 @@ import { render, screen } from "@testing-library/react";
 import RootLayout from "@/app/layout";
 import HomePage from "@/app/page";
 
-describe('AC3 — root layout sets data-theme="miyaki" on <html>', () => {
-  it('RootLayout renders an <html> element carrying data-theme="miyaki"', () => {
+describe('AC3 — root layout sets data-theme="base" on <html>', () => {
+  it('RootLayout renders an <html> element carrying data-theme="base"', () => {
     const el = RootLayout({ children: null }) as ReactElement<
       Record<string, unknown>
     >;
     expect(el.type).toBe("html");
-    expect(el.props["data-theme"]).toBe("miyaki");
+    expect(el.props["data-theme"]).toBe("base");
   });
 
-  it('layout source declares <html data-theme="miyaki">', async () => {
+  it('layout source declares <html data-theme="base">', async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
     const src = fs.readFileSync(
       path.resolve(__dirname, "../app/layout.tsx"),
       "utf8",
     );
-    expect(src).toMatch(/<html[^>]*data-theme=["']miyaki["']/);
+    expect(src).toMatch(/<html[^>]*data-theme=["']base["']/);
   });
 });
 

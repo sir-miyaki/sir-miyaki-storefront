@@ -1,4 +1,4 @@
-// Sir Miyaki — Lookbook (editorial masonry + shoppable looks). Theme-agnostic.
+// Kgosi — Lookbook (editorial masonry + shoppable looks). Theme-agnostic.
 
 const SM_LOOKS = [
   { id: "l1", n: "01", title: "First Light", credit: "Shadow Cell Hoodie · Ronin Cargo", image: "https://images.unsplash.com/photo-1551232864-3f0890e580d9?w=900&q=80", span: "tall" },
@@ -41,7 +41,7 @@ const LookbookPage = ({ onShop }) => {
         <Kicker style={{ display: "block", marginBottom: 18 }}>Credits</Kicker>
         <p style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)", lineHeight: 1.9, margin: "0 auto 28px", maxWidth: 520 }}>
           Photography — K. Mokoena · Styling — Studio · Location — Maboneng Precinct, JHB ·<br/>
-          Models — Themba, Naledi, Sipho · Production — Sir Miyaki
+          Models — Themba, Naledi, Sipho · Production — Kgosi
         </p>
         <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>Shop the looks</SMButton>
       </section>

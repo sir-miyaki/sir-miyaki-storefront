@@ -1,4 +1,4 @@
-// Sir Miyaki — Contact, route /contact (spec 0022). Verbatim port of
+// Kgosi — Contact, route /contact (spec 0022). Verbatim port of
 // ContactPage from designs/components/content.jsx: a masthead, the studio
 // contact details (email/phone/hours/studio), and the message form (the
 // ContactForm client component). Server component shell; details + copy

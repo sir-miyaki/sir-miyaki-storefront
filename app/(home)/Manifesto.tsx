@@ -1,4 +1,4 @@
-// Sir Miyaki — Home manifesto band. Ported verbatim from
+// Kgosi — Home manifesto band. Ported verbatim from
 // designs/components/storefront.jsx (Manifesto). Semantic tokens only.
 
 import { Kicker } from "@/components/ui";

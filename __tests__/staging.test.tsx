@@ -100,4 +100,16 @@ describe("deploy wiring", () => {
     expect(locked).not.toMatch(/\$apr1\$/);
     expect(workflow).not.toMatch(/\$apr1\$/);
   });
+
+  it("keeps production closed to visitors unless PROD_OFFLINE is false", () => {
+    const offline = fs.readFileSync(path.join(root, "deploy/docker-compose.offline.yml"), "utf8");
+    expect(offline).toContain("traefik.enable=false");
+    expect(workflow).toContain('if [ "${PROD_OFFLINE:-true}" != "false" ]; then');
+    expect(workflow).toContain("files=docker-compose.yml:docker-compose.offline.yml");
+    expect(workflow).toContain("deploy/docker-compose.offline.yml deploy/.env");
+    expect(workflow).toContain('if [ "${OFFLINE}" = "true" ]; then');
+    // Only production can be kept offline; staging always deploys behind its password.
+    const develop = workflow.slice(workflow.indexOf("            develop)"));
+    expect(develop.slice(0, develop.indexOf(";;"))).not.toContain("offline=true");
+  });
 });

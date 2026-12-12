@@ -1,4 +1,4 @@
-// Sir Miyaki — cart client (the cart seam for the frontend, spec 0016).
+// Kgosi — cart client (the cart seam for the frontend, spec 0016).
 //
 // The server cart (lib/cart.ts, spec 0007) is cookie-backed and recomputes ALL
 // money/stock/totals from the catalogue on every request. The client never does

@@ -1,7 +1,7 @@
 ---
 name: api-test
 description: >-
-  The Sir Miyaki test pattern — Vitest route/handler tests against a seeded test
+  The Kgosi test pattern — Vitest route/handler tests against a seeded test
   database, asserting status + body shape + business-rule edge cases (sold-out
   size, sub/over R1500 shipping, drop-phase rejection, cart de-dupe, total
   recompute). Use when writing tests for any backend spec (0004–0011) or lib helper.

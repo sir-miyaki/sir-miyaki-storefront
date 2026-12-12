@@ -1,4 +1,4 @@
-// Sir Miyaki — product card with hover image-swap, mono price, stock tags.
+// Kgosi — product card with hover image-swap, mono price, stock tags.
 // Ported from designs/components/commerce.jsx. Hover-swap gated to non-touch by
 // the prefers-reduced-motion global rule (transition) + hover capability.
 // Links to /product/:id so a tap opens the piece even without an onOpen handler.

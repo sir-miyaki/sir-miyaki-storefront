@@ -1,4 +1,4 @@
-// Sir Miyaki — Lookbook, route /lookbook (spec 0021).
+// Kgosi — Lookbook, route /lookbook (spec 0021).
 // Verbatim port of LookbookPage from designs/components/lookbook.jsx: a
 // full-bleed "Shadow Cell" opener, an editorial masonry of look tiles (from
 // SM_LOOKS, honouring the tall/wide/reg spans), then a credits block + a

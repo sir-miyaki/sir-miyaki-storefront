@@ -1,8 +1,8 @@
-# Handoff: Sir Miyaki — Streetwear Storefront
+# Handoff: Kgosi — Streetwear Storefront
 
 ## Overview
 
-Sir Miyaki is a **dark, cinematic-editorial e-commerce storefront** for a Johannesburg streetwear label that sells **numbered, limited "drops."** This package covers the full shopper journey: home → collection (PLP) → product (PDP) → cart → multi-step checkout → order confirmation, plus drops calendar, lookbook, journal (editorial), account, wishlist, search, and the legal/utility surfaces (policies, cookie consent).
+Kgosi is a **dark, cinematic-editorial e-commerce storefront** for a Johannesburg streetwear label that sells **numbered, limited "drops."** This package covers the full shopper journey: home → collection (PLP) → product (PDP) → cart → multi-step checkout → order confirmation, plus drops calendar, lookbook, journal (editorial), account, wishlist, search, and the legal/utility surfaces (policies, cookie consent).
 
 The brand sells in **South African Rand (ZAR)**, ships within South Africa, and is built around a **drop model**: pieces are cut once, numbered, sold through, then archived — never restocked. That single business rule shapes most of the UI (countdowns, "notify me", "sold out", low-stock indicators).
 
@@ -18,7 +18,7 @@ The prototype's data layer was deliberately written as a **"backend seam"** (`de
 
 ## Design system context
 
-This storefront is **theme `miyaki`** of a larger palette-agnostic design system ("Venus"). Every component reads only **semantic tokens** (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, etc.); the `miyaki` theme block in `colors_and_type.css` re-defines those tokens (dark ink canvas, crimson "voltage" accent, Instrument Serif display, Archivo body, JetBrains Mono metadata, 2px radius). In your codebase, **mirror this token contract** so the storefront can be re-themed without touching components. Apply the theme by setting `data-theme="miyaki"` on the app root.
+This storefront is **theme `base`** of a larger palette-agnostic design system ("Venus"). Every component reads only **semantic tokens** (`--primary`, `--bg-page`, `--fg-heading`, `--font-display`, `--radius-md`, etc.); the `base` theme block in `colors_and_type.css` re-defines those tokens (dark ink canvas, crimson "voltage" accent, Instrument Serif display, Archivo body, JetBrains Mono metadata, 2px radius). In your codebase, **mirror this token contract** so the storefront can be re-themed without touching components. Apply the theme by setting `data-theme="base"` on the app root.
 
 ---
 
@@ -142,7 +142,7 @@ Prototype-local (lift to your store / server as noted in `BACKEND.md`):
 
 ## Design Tokens
 
-All defined under the `[data-theme="miyaki"]` block of `colors_and_type.css`.
+All defined under the `[data-theme="base"]` block of `colors_and_type.css`.
 
 **Color (semantic):** `--bg-page` ink `#0D0D0D` · `--bg-surface` / `--bg-raised` near-black surfaces · `--primary` crimson `#B71C1C` (CTA / live / sale / hover — "voltage", used sparingly) · `--fg-heading` bone `#F5F5F5` · `--fg-body` `#b8b8b8` · `--fg-muted` grey `#6b6b6b` · `--fg-link` bone · `--fg-on-primary` bone · `--border-default` `rgba(245,245,245,0.08)` hairline · `--border-strong` stronger hairline.
 
@@ -157,13 +157,13 @@ All defined under the `[data-theme="miyaki"]` block of `colors_and_type.css`.
 ## Assets
 
 - **Photography:** placeholder **Unsplash** CDN URLs throughout (product shots, hero, lookbook, journal). **License or replace with originals** before production. Each product carries `image` + `hoverImage`.
-- **Logo:** wordmark only — "Sir Miyaki" set in Instrument Serif. No SVG mark for this brand.
+- **Logo:** the Kgosi seal (`components/brand/KgosiSeal.tsx`) in the header; "Kgosi" set in Instrument Serif in the footer.
 - **Icons:** **Material Symbols Outlined** (Google Fonts, rendered as ligatures). Common glyphs: `search`, `favorite`, `person`, `shopping_bag`, `arrow_forward`, `notifications`, `lock`, `add`, `remove`, `close`.
 - **Fonts:** Instrument Serif, Archivo, JetBrains Mono, Material Symbols — all via Google Fonts CDN in the prototype. **Self-host** for production.
 
 ## Files
 
 - `design_files/index.html` — the full, self-contained storefront prototype (now mobile-first responsive).
-- `design_files/colors_and_type.css` — the token contract + `miyaki` theme block. **Re-implement these tokens in your codebase.**
+- `design_files/colors_and_type.css` — the token contract + `base` theme block. **Re-implement these tokens in your codebase.**
 - `design_files/components/*.jsx` — readable per-surface source (commerce atoms, storefront, collection, pdp, conversion=cart/search/wishlist, checkout, drops, lookbook, journal, account, content, legal, data). **`data.jsx` is the backend seam.**
 - `BACKEND.md` — **start here for backend work:** data models, REST API contract, business rules, seed data, suggested stack.

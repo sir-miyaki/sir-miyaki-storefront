@@ -1,4 +1,4 @@
-// Sir Miyaki — global 404 (spec 0022). Verbatim port of NotFound from
+// Kgosi — global 404 (spec 0022). Verbatim port of NotFound from
 // designs/components/legal.jsx. The prototype's `onShop` handler becomes a
 // next/link to the collection. Triggered by notFound() (e.g. an unknown policy
 // slug) and by any unmatched route. Server component; semantic tokens only.

@@ -1,4 +1,4 @@
-// Sir Miyaki — stock / status tag. Ported from designs/components/commerce.jsx.
+// Kgosi — stock / status tag. Ported from designs/components/commerce.jsx.
 import type { ReactNode } from "react";
 
 export type TagTone = "default" | "voltage" | "soft" | "live";

@@ -71,36 +71,49 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
       // Poll the root route until the dev server compiles and answers.
       // `/` is now a full home page (server fetch + several client components),
       // so a cold `next dev` compile can take well over a minute under load.
+      //
+      // Each attempt gets one time budget that covers the status line AND the
+      // body. `next dev` streams the HTML while it is still compiling, so the
+      // 200 can arrive long before the last byte. An abort signal passed to
+      // fetch() also governs res.text(), so a short per-attempt timeout used
+      // to fire mid-body and fail the whole test (CI run 48984092212, 12 Dec
+      // 2026: "The operation was aborted due to timeout" after ~9.5s).
+      // Reading the body inside the try means a cut-off read is just retried.
       const deadline = Date.now() + 150_000;
-      let res: Response | undefined;
+      let status: number | undefined;
+      let html: string | undefined;
       let lastErr: unknown;
       while (Date.now() < deadline) {
         if (proc.exitCode !== null) {
           throw new Error(`next dev exited early (code ${proc.exitCode})`);
         }
+        const budget = Math.max(1_000, Math.min(60_000, deadline - Date.now()));
         try {
-          res = await fetch(url, {
-            signal: AbortSignal.timeout(8000),
-          });
-          if (res.ok) break;
+          const res = await fetch(url, { signal: AbortSignal.timeout(budget) });
+          const body = await res.text();
+          status = res.status;
+          if (res.ok) {
+            html = body;
+            break;
+          }
         } catch (e) {
           lastErr = e;
         }
         await new Promise((r) => setTimeout(r, 750));
       }
 
-      if (!res) {
+      if (status === undefined) {
         throw new Error(
           `dev server never answered at ${url}: ${String(lastErr)}`,
         );
       }
 
-      expect(res.status).toBe(200);
-      const html = await res.text();
+      expect(status).toBe(200);
+      expect(html).toBeDefined();
       // Verbatim placeholder copy from app/page.tsx.
-      expect(html).toMatch(/Sir Miyaki/);
+      expect(html).toMatch(/Kgosi/);
       // Root layout applies the theme attribute on <html> (AC3, served form).
-      expect(html).toMatch(/data-theme="miyaki"/);
+      expect(html).toMatch(/data-theme="base"/);
     },
     180_000,
   );

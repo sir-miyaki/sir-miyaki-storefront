@@ -1,4 +1,4 @@
-// Sir Miyaki — Products list endpoint (spec 0004).
+// Kgosi — Products list endpoint (spec 0004).
 // GET /api/products?category=&sort=&maxPrice=&inStock=  → Product[]
 // Maps to SM_API.getProducts({ category }) at SM_CONFIG.api.products.
 //

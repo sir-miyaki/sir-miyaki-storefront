@@ -1,4 +1,4 @@
-// Sir Miyaki — Size guide, route /size-guide (spec 0022). Verbatim port of
+// Kgosi — Size guide, route /size-guide (spec 0022). Verbatim port of
 // SizeGuidePage from designs/components/content.jsx: a masthead + a measurements
 // table (chest/length/sleeve per size, garment measurements) + a "how to
 // measure" note. Server component; copy + figures verbatim; mobile-first (the

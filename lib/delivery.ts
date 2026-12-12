@@ -1,4 +1,4 @@
-// Sir Miyaki — delivery options.
+// Kgosi — delivery options.
 // Ported verbatim from DELIVERY_OPTS in designs/components/checkout.jsx.
 // Stored as a shared constant (not a DB table) so checkout (spec 0008) and the
 // seed reference one source of truth. Standard delivery is free at/above the

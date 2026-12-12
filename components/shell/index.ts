@@ -1,4 +1,4 @@
-// Sir Miyaki — shell chrome barrel (AnnouncementBar / Header / Footer / Newsletter).
+// Kgosi — shell chrome barrel (AnnouncementBar / Header / Footer / Newsletter).
 export { AnnouncementBar } from "./AnnouncementBar";
 export { Header, type HeaderProps } from "./Header";
 export { Footer } from "./Footer";

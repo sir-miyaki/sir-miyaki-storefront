@@ -1,4 +1,4 @@
-// Sir Miyaki — global route error boundary (spec 0023).
+// Kgosi — global route error boundary (spec 0023).
 // Catches render/data failures in server + client route segments (e.g. a failed
 // SM_API DB read or /api fetch) and shows a graceful, on-brand fallback with a
 // retry instead of a blank crash. Semantic tokens only; mobile-first padding.

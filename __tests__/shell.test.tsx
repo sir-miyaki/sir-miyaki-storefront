@@ -3,7 +3,7 @@
  *
  * AC3: "Header/Footer/AnnouncementBar render and are responsive
  *       (<=720px collapse behavior)."
- * AC5: "App root carries data-theme='miyaki'; layout wraps all routes."
+ * AC5: "App root carries data-theme='base'; layout wraps all routes."
  *
  * Render-level assertions for the shell chrome + verbatim copy, plus static
  * checks on Header.module.css for the README responsive contract (mobile-first
@@ -68,9 +68,9 @@ describe("AC3 — Header renders verbatim nav + links to the route map", () => {
     }
   });
 
-  it("renders the Sir Miyaki wordmark linking home", () => {
+  it("renders the Kgosi wordmark linking home", () => {
     render(<Header />);
-    const logo = screen.getByRole("link", { name: /sir ?miyaki/i });
+    const logo = screen.getByRole("link", { name: /kgosi/i });
     expect(logo).toHaveAttribute("href", "/");
   });
 
@@ -111,8 +111,8 @@ describe("AC3 — Footer renders verbatim columns + legal links", () => {
 
   it("renders the brand wordmark and copyright line", () => {
     render(<Footer />);
-    expect(screen.getByText("Sir Miyaki")).toBeInTheDocument();
-    expect(screen.getByText(/© 2026 Sir Miyaki · Johannesburg/)).toBeInTheDocument();
+    expect(screen.getByText("Kgosi")).toBeInTheDocument();
+    expect(screen.getByText(/© 2026 Kgosi · Johannesburg/)).toBeInTheDocument();
   });
 
   it("wires footer nav items to the route map (incl. policy slugs)", () => {
@@ -164,11 +164,11 @@ describe("AC3 — Header responsive contract (Header.module.css)", () => {
   });
 });
 
-describe("AC5 — root layout carries data-theme=miyaki and wraps every route", () => {
-  it("RootLayout returns <html data-theme='miyaki'>", () => {
+describe("AC5 — root layout carries data-theme=base and wraps every route", () => {
+  it("RootLayout returns <html data-theme='base'>", () => {
     const el = RootLayout({ children: null }) as ReactElement<Record<string, unknown>>;
     expect(el.type).toBe("html");
-    expect(el.props["data-theme"]).toBe("miyaki");
+    expect(el.props["data-theme"]).toBe("base");
   });
 
   it("applies the next/font variable classes on <html>", () => {
