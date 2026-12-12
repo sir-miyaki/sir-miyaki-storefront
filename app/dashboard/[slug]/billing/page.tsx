@@ -21,7 +21,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/billing`);
   // A plan still waiting for its card gets its full trial from today, before
   // the terms and the PayFast form below read the end date.
-  const sub = store.subscription ? await restartTrialIfStale(store.subscription) : null;
+  // Not while PayFast is confirming a card the owner just added: the date it
+  // was given must stay the stored one.
+  const sub = store.subscription
+    ? sp.card === "done"
+      ? store.subscription
+      : await restartTrialIfStale(store.subscription)
+    : null;
   const badge = subscriptionBadge(sub);
   const cancel = cancelPlanAction.bind(null, store.slug);
 
@@ -95,7 +101,9 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
             {sub.status === "cancelled" ? (
               <section className={ui.card}>
                 <p className={`${ui.notice} ${ui.noticeOk}`} role="status">
-                  Your plan is cancelled. Your store stays open until {formatDay(trialEndsAt(sub))}.
+                  {sub.cardAddedAt
+                    ? `Your plan is cancelled. Your store stays open until ${formatDay(trialEndsAt(sub))}.`
+                    : "Your plan is cancelled. No card was added, so nothing was charged, and your store doesn't take orders."}
                 </p>
                 {sp.cancelled && sp.pf === "0" ? (
                   <p className={ui.small}>
@@ -140,8 +148,9 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                 {sp.cancel === "confirm" ? (
                   <form action={cancel} className={ui.form}>
                     <p>
-                      Cancelling stops all future charges. Your store stays open until {formatDay(trialEndsAt(sub))}, then shoppers
-                      can no longer order.
+                      {sub.cardAddedAt
+                        ? `Cancelling stops all future charges. Your store stays open until ${formatDay(trialEndsAt(sub))}, then shoppers can no longer order.`
+                        : "No card is on file yet, so nothing has been charged. Cancelling ends the plan, and your store won't take orders."}
                     </p>
                     {sp.missing ? (
                       <p className={`${ui.notice} ${ui.noticeDanger}`} role="alert">

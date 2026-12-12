@@ -165,7 +165,8 @@ describe("/dashboard (your stores)", () => {
     const boss = await makeUser("boss");
     const end = new Date(Date.now() + 10 * DAY);
     await makeStore("ls-trial", lister, { sub: { status: "trialing", trialEndsAt: end, plan: "middle" } });
-    await makeStore("ls-cancel", lister, { sub: { status: "cancelled", trialEndsAt: end } });
+    await makeStore("ls-cancel", lister, { sub: { status: "cancelled", trialEndsAt: end, cardAddedAt: new Date() } });
+    await makeStore("ls-nocard", lister, { sub: { status: "cancelled", trialEndsAt: end } });
     await makeStore("ls-active", lister, { sub: { status: "active" } });
     await makeStore("ls-comp", boss, { sub: { status: "pending_card", complimentary: true }, staff: lister, status: "on_hold" });
     await makeStore("ls-none", boss, { sub: null, staff: lister });
@@ -185,6 +186,10 @@ describe("/dashboard (your stores)", () => {
     const cancelled = card("ls-cancel");
     expect(within(cancelled).getByText("Cancelled")).toBeInTheDocument();
     expect(within(cancelled).getByText(`Open until ${formatDay(end)}`)).toBeInTheDocument();
+    // Cancelled before any card went on: it never opened, so no date.
+    const nocard = card("ls-nocard");
+    expect(within(nocard).getByText("Not taking orders")).toBeInTheDocument();
+    expect(within(nocard).queryByText(/Open until/)).toBeNull();
 
     // An active plan has no trial line.
     const active = card("ls-active");
@@ -527,6 +532,31 @@ describe("/dashboard/<slug>/billing", () => {
     cleanup();
     await show(bill("bl-cancel", { cancelled: "1", pf: "1" }));
     expect(screen.queryByText(/PayFast didn't confirm/)).toBeNull();
+  });
+
+  it("tells an owner who cancels before adding a card that nothing was charged", async () => {
+    await makeStore("bl-nocard", owner, { sub: { status: "pending_card", trialEndsAt: new Date(Date.now() - DAY) } });
+    signIn(owner);
+    // The cancel step for a plan with no card says so, instead of a date.
+    await show(bill("bl-nocard", { cancel: "confirm" }));
+    expect(screen.getByText(/No card is on file yet, so nothing has been charged/)).toBeInTheDocument();
+    expect(screen.queryByText(/Your store stays open until/)).toBeNull();
+    cleanup();
+    await prisma.storeSubscription.updateMany({ where: { store: { slug: slug("bl-nocard") } }, data: { status: "cancelled" } });
+    await show(bill("bl-nocard", { cancelled: "1", pf: "1" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Your plan is cancelled. No card was added, so nothing was charged");
+    cleanup();
+    await show(StoreOverview({ params: p({ slug: slug("bl-nocard") }) }));
+    expect(screen.getByText("Your plan is cancelled, and your store doesn't take orders.")).toBeInTheDocument();
+  });
+
+  it("leaves the stored date alone right after the card step", async () => {
+    const old = new Date(Date.now() - DAY);
+    await makeStore("bl-done", owner, { sub: { status: "pending_card", trialEndsAt: old } });
+    signIn(owner);
+    await show(bill("bl-done", { card: "done" }));
+    const row = await prisma.storeSubscription.findFirstOrThrow({ where: { store: { slug: slug("bl-done") } } });
+    expect(row.trialEndsAt).toEqual(old);
   });
 
   it("shows a comped plan: nothing to pay, nothing to cancel", async () => {

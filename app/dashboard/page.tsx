@@ -2,7 +2,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { formatDay, trialEndsAt } from "@/lib/billing";
+import { formatDay, shownTrialEnd, trialEndsAt } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
 import { requireViewer } from "@/lib/platform";
 import { listViewerStores, subscriptionBadge } from "@/lib/dashboard/stores";
@@ -68,8 +68,11 @@ export default async function DashboardPage() {
                     </p>
                     {subscription && !subscription.complimentary && subscription.status !== "active" ? (
                       <p className={ui.small}>
-                        {subscription.status === "cancelled" ? "Open until " : "Free trial ends "}
-                        {formatDay(trialEndsAt(subscription))}
+                        {subscription.status === "cancelled"
+                          ? subscription.cardAddedAt
+                            ? `Open until ${formatDay(trialEndsAt(subscription))}`
+                            : "Not taking orders"
+                          : `Free trial ends ${formatDay(shownTrialEnd(subscription))}`}
                       </p>
                     ) : null}
                     <a href={`/dashboard/${store.slug}`} className={`${ui.btn} ${ui.btnSmall}`}>

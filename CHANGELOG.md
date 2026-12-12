@@ -112,6 +112,25 @@ Tests and checks, second round
   tag, since Next.js streams them with status 200, and the owner and admin
   journeys wait for each page to finish loading.
 
+Fixes from the second review
+- An owner who cancels before adding a card no longer gets a store that takes
+  orders until the trial date. Nothing was charged, and the dashboard says so.
+- The trial end only moves forward once a day (in South African time), not on
+  every page load, and never right after the owner comes back from the card
+  step, so the date PayFast was given stays the stored one.
+- The store list, the store overview and the CRM list show a full trial from
+  today for a plan still waiting for its card.
+- Owners never type card details on a Kgosi page: the card goes in on
+  PayFast's own page, and Kgosi keeps only PayFast's token and status. The old
+  single-store checkout page, which had card fields and was already closed to
+  visitors, is removed.
+- Node no longer gzips responses (`compress: false`). A server action that
+  redirects passes on Next's own gzip label with an unpacked body, which can
+  leave forms stuck on "Saving…". Compression can move to Traefik.
+- Browser tests give each test its own visitor address, so the sign-up limit
+  (3 a minute per address) counts per test.
+- The CI floor for functions is raised to 93%.
+
 ### Mutation testing on the money and sign-in code (2026-12-12)
 
 - New `Mutation tests` workflow (`.github/workflows/mutation.yml`) runs

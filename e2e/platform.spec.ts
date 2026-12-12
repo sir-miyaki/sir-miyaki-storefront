@@ -43,14 +43,14 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByText("Rooibos Candle").first()).toBeVisible();
   await expect(page.getByText("R250").first()).toBeVisible();
 
-  // Cancel during the trial: needs the box ticked, then the store stays open
-  // until the trial ends.
+  // Cancel before any card went on: needs the box ticked, nothing is charged
+  // and the store doesn't start taking orders.
   await page.goto(`/dashboard/${slug}/billing`);
   await page.getByRole("link", { name: "Cancel my plan" }).click();
   await page.getByLabel("Yes, cancel my plan").check();
   await page.getByRole("button", { name: "Cancel my plan" }).click();
   await page.waitForURL(`**/dashboard/${slug}/billing?cancelled=1**`);
-  await expect(page.getByText(/Your plan is cancelled\. Your store stays open until/)).toBeVisible();
+  await expect(page.getByText(/Your plan is cancelled\. No card was added, so nothing was charged/)).toBeVisible();
 
   // Someone else's store and the CRM stay closed to this owner.
   await expectNotFound(page, "/dashboard/kgosi-demo-streetwear");

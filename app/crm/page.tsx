@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { adminClaimOpen, requireViewer } from "@/lib/platform";
 import { getPlan } from "@/lib/plans";
-import { trialEndsAt } from "@/lib/billing";
+import { shownTrialEnd } from "@/lib/billing";
 import { cleanQuery, listStores, storeStats } from "@/lib/crm/queries";
 import { CRM_AREA, CRM_NAV, formatDate, subStatusLabel } from "@/lib/crm/ui";
 import { claimAdminAction } from "./claim-action";
@@ -150,7 +150,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
                     <td>
                       <span className={`${ui.badge} ${ui[badge.tone]}`}>{badge.text}</span>
                     </td>
-                    <td>{sub && !sub.complimentary ? formatDate(trialEndsAt(sub)) : "—"}</td>
+                    <td>{sub && !sub.complimentary ? formatDate(shownTrialEnd(sub)) : "—"}</td>
                     <td>{s._count.products}</td>
                     <td>{formatDate(s.createdAt)}</td>
                   </tr>

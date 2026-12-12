@@ -50,9 +50,27 @@ export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscri
   // A trial whose first charge never came through stops taking orders a few
   // days after it ends (PayFast retries a failed charge for a few days).
   if (sub.status === "trialing") return trialEndsAt(sub).getTime() + TRIAL_GRACE_DAYS * DAY > now.getTime();
-  // A cancelled plan keeps the store open until the trial it already had ends.
-  if (sub.status === "cancelled") return trialEndsAt(sub).getTime() > now.getTime();
+  // A cancelled plan keeps the store open until the trial it already had ends,
+  // but only if a card went on file: a plan that never had a card never took
+  // orders, and cancelling it must not open the store for a free trial.
+  if (sub.status === "cancelled") return Boolean(sub.cardAddedAt) && trialEndsAt(sub).getTime() > now.getTime();
   return false;
+}
+
+/** Whether this plan is still waiting for its first card (and so its trial
+ *  hasn't started counting yet). */
+export function awaitingCard(sub: Pick<StoreSubscription, "status" | "cardAddedAt" | "complimentary">): boolean {
+  return sub.status === "pending_card" && !sub.cardAddedAt && !sub.complimentary;
+}
+
+/** The trial end to show the owner. A plan still waiting for its card gets a
+ *  full trial from the day the card goes on, so it never shows a date earlier
+ *  than a full trial from today, even before restartTrialIfStale has run. */
+export function shownTrialEnd(sub: Pick<StoreSubscription, "status" | "cardAddedAt" | "complimentary" | "trialEndsAt" | "createdAt">, now = new Date()): Date {
+  const stored = trialEndsAt(sub);
+  if (!awaitingCard(sub)) return stored;
+  const fresh = trialEndFrom(now);
+  return stored.getTime() >= fresh.getTime() ? stored : fresh;
 }
 
 export function trialTerms(sub: Pick<StoreSubscription, "plan" | "amountCents" | "trialEndsAt" | "createdAt">): string[] {
@@ -104,9 +122,11 @@ export function cardForm(store: Pick<Store, "id" | "slug" | "name">, sub: StoreS
  *  building cardForm or trialTerms for a pending plan. Returns the plan as it
  *  now stands. */
 export async function restartTrialIfStale(sub: StoreSubscription, now = new Date()): Promise<StoreSubscription> {
-  if (sub.status !== "pending_card" || sub.cardAddedAt || sub.complimentary) return sub;
+  if (!awaitingCard(sub)) return sub;
   const fresh = trialEndFrom(now);
-  if (sub.trialEndsAt && sub.trialEndsAt.getTime() >= fresh.getTime()) return sub;
+  // Compare whole days in South African time, so reloading the page during
+  // the day doesn't move the date (or PayFast's billing_date) each time.
+  if (sub.trialEndsAt && sastDate(sub.trialEndsAt) >= sastDate(fresh)) return sub;
   // The conditions are in the update itself, so a card that has just gone on
   // file, or a cancel or comp made at the same moment, is never changed.
   const moved = await prisma.storeSubscription.updateMany({

@@ -20,11 +20,13 @@ import {
   cardAdded,
   cardForm,
   chargeSucceeded,
+  awaitingCard,
   formatDay,
   newSubscriptionData,
   REMINDER_DAYS_BEFORE,
   restartTrialIfStale,
   sastDate,
+  shownTrialEnd,
   storeTakesOrders,
   trialEndsAt,
   trialTerms,
@@ -367,9 +369,25 @@ describe("billing rules", () => {
     const ended = (days: number) => new Date(now.getTime() - days * DAY);
     expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS - 1) }), now)).toBe(true);
     expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS + 1) }), now)).toBe(false);
-    // A cancelled plan stays open until the trial it had ends.
-    expect(storeTakesOrders(open, sub({ status: "cancelled", trialEndsAt: new Date(now.getTime() + DAY) }), now)).toBe(true);
-    expect(storeTakesOrders(open, sub({ status: "cancelled", trialEndsAt: ended(1) }), now)).toBe(false);
+    // A cancelled plan with a card on file stays open until its trial ends.
+    const carded = new Date(now.getTime() - 3 * DAY);
+    expect(storeTakesOrders(open, sub({ status: "cancelled", cardAddedAt: carded, trialEndsAt: new Date(now.getTime() + DAY) }), now)).toBe(true);
+    expect(storeTakesOrders(open, sub({ status: "cancelled", cardAddedAt: carded, trialEndsAt: ended(1) }), now)).toBe(false);
+    // One that never had a card never opens, so cancelling can't buy a free trial.
+    expect(storeTakesOrders(open, sub({ status: "cancelled", trialEndsAt: new Date(now.getTime() + 13 * DAY) }), now)).toBe(false);
+  });
+
+  it("shows a plan waiting for its card a full trial from today, and others as stored", () => {
+    const now = new Date("2026-12-12T08:00:00Z");
+    const full = new Date(now.getTime() + TRIAL_DAYS * DAY);
+    const old = new Date(now.getTime() - 2 * DAY);
+    const later = new Date(full.getTime() + DAY);
+    expect(shownTrialEnd(sub({ status: "pending_card", trialEndsAt: old }), now)).toEqual(full);
+    expect(shownTrialEnd(sub({ status: "pending_card", trialEndsAt: later }), now)).toEqual(later);
+    expect(shownTrialEnd(sub({ status: "trialing", cardAddedAt: now, trialEndsAt: old }), now)).toEqual(old);
+    expect(shownTrialEnd(sub({ status: "pending_card", complimentary: true, trialEndsAt: old }), now)).toEqual(old);
+    expect(awaitingCard(sub({ status: "pending_card" }))).toBe(true);
+    expect(awaitingCard(sub({ status: "pending_card", cardAddedAt: now }))).toBe(false);
   });
 
   it("spells out the trial terms, with the reminder a week before the charge", () => {
@@ -579,6 +597,18 @@ describe("restartTrialIfStale", () => {
       expect(await restartTrialIfStale(before, now), store.slug).toBe(before);
       expect(await stored(store.id), store.slug).toEqual(before.trialEndsAt);
     }
+  });
+
+  it("doesn't move the date again later the same day", async () => {
+    // Moved this morning; reloaded in the evening (still the same day in SAST).
+    const store = await makeStore("rt-day", owner, { trialEndsAt: full });
+    const evening = new Date(now.getTime() + 10 * 3_600_000);
+    const out = await restartTrialIfStale(store.subscription!, evening);
+    expect(out).toBe(store.subscription);
+    expect(await stored(store.id)).toEqual(full);
+    // The next day it does move, by a day.
+    const tomorrow = new Date(now.getTime() + DAY);
+    expect((await restartTrialIfStale(store.subscription!, tomorrow)).trialEndsAt).toEqual(new Date(full.getTime() + DAY));
   });
 
   it("doesn't move a plan that changed since it was read", async () => {

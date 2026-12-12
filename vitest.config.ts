@@ -30,7 +30,7 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       // Measured on 2026-12-12: 94.99% statements and lines, 90.27% branches,
       // 88.54% functions. Goal is 100%.
-      thresholds: { statements: 96, branches: 92, functions: 92, lines: 96 },
+      thresholds: { statements: 96, branches: 92, functions: 93, lines: 96 },
     },
     projects: [
       {

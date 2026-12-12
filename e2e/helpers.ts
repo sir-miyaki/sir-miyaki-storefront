@@ -8,6 +8,11 @@ import { test as base, expect, type Page } from "@playwright/test";
  */
 export const test = base.extend({
   page: async ({ page }, use) => {
+    // Each test is a different visitor. The e2e server takes the address from
+    // x-real-ip, as it does behind Traefik, so sign-up limits count per test
+    // instead of tripping when the whole suite signs up from one machine.
+    const ip = `10.${rand255()}.${rand255()}.${rand255()}`;
+    await page.setExtraHTTPHeaders({ "x-real-ip": ip });
     await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), async (button) => {
       await button.click();
     });
@@ -15,6 +20,10 @@ export const test = base.extend({
   },
 });
 export { expect };
+
+function rand255() {
+  return Math.floor(Math.random() * 254) + 1;
+}
 
 /** The streetwear demo store, seeded by the kgosi_demo_stores migration. */
 export const DEMO = "kgosi-demo-streetwear";

@@ -1,7 +1,7 @@
 // /dashboard/<slug>: store overview with plan status and share tools.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { formatDay, trialEndsAt } from "@/lib/billing";
+import { formatDay, shownTrialEnd, trialEndsAt } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -46,9 +46,13 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
                 {getPlan(sub.plan).name} plan
                 {sub.complimentary ? ", covered by Kgosi." : "."}
               </p>
-              {inTrial ? <p>Your free trial ends on {formatDay(trialEndsAt(sub))}.</p> : null}
+              {inTrial ? <p>Your free trial ends on {formatDay(shownTrialEnd(sub))}.</p> : null}
               {sub.status === "cancelled" ? (
-                <p>Your plan is cancelled. Your store stays open until {formatDay(trialEndsAt(sub))}.</p>
+                <p>
+                  {sub.cardAddedAt
+                    ? `Your plan is cancelled. Your store stays open until ${formatDay(trialEndsAt(sub))}.`
+                    : "Your plan is cancelled, and your store doesn't take orders."}
+                </p>
               ) : null}
               {!sub.complimentary ? (
                 <p>{sub.cardAddedAt ? "A card is on file." : "No card on file yet."}</p>
