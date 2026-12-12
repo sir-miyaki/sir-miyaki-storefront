@@ -13,7 +13,8 @@
 #   AUTH_SECRET         long random string used to sign session cookies
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
-#   APP_DOMAIN          public host name, e.g. sirmiyaki.srv2011552.hstgr.cloud
+#   APP_DOMAIN          public host name, e.g. kgosi.shop
+#   STORE_BRAND         optional: miyaki (default) or kgosi
 #   POSTGRES_USER       optional, defaults to sirmiyaki
 #   POSTGRES_DB         optional, defaults to sir_miyaki
 
@@ -167,6 +168,7 @@ jobs:
       APP_IMAGE: ${{ needs.build.outputs.app_image }}
       MIGRATE_IMAGE: ${{ needs.build.outputs.migrate_image }}
       DOMAIN: ${{ vars.APP_DOMAIN }}
+      STORE_BRAND: ${{ vars.STORE_BRAND || 'miyaki' }}
       POSTGRES_USER: ${{ vars.POSTGRES_USER || 'sirmiyaki' }}
       POSTGRES_DB: ${{ vars.POSTGRES_DB || 'sir_miyaki' }}
       POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
@@ -210,6 +212,7 @@ jobs:
             echo "APP_IMAGE=${APP_IMAGE}"
             echo "MIGRATE_IMAGE=${MIGRATE_IMAGE}"
             echo "DOMAIN=${DOMAIN}"
+            echo "STORE_BRAND=${STORE_BRAND}"
             echo "POSTGRES_USER=${POSTGRES_USER}"
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"

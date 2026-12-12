@@ -11,6 +11,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SM_POLICIES } from "@/lib/sm-api";
 import { PageHead } from "@/app/_components/PageHead";
+import { brandTitle } from "@/lib/brand";
 
 export function generateStaticParams() {
   return Object.keys(SM_POLICIES).map((slug) => ({ slug }));
@@ -23,9 +24,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { slug } = await params;
   const policy = SM_POLICIES[slug];
-  if (!policy) return { title: "Not found — Sir Miyaki" };
+  if (!policy) return { title: brandTitle("Not found") };
   return {
-    title: `${policy.title} — Sir Miyaki`,
+    title: brandTitle(`${policy.title}`),
     description: policy.sections[0]?.[1]?.slice(0, 155),
   };
 }

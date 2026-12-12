@@ -6,9 +6,10 @@
 import type { Metadata } from "next";
 import { Kicker, Tag } from "@/components/ui";
 import { PageHead } from "@/app/_components/PageHead";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Stockists — Sir Miyaki",
+  title: brandTitle("Stockists"),
   description: "Stocked in five locations across South Africa, plus the full range online.",
 };
 

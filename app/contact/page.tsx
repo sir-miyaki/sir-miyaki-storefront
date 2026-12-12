@@ -7,9 +7,10 @@ import type { Metadata } from "next";
 import { Kicker, SMIcon } from "@/components/ui";
 import { PageHead } from "@/app/_components/PageHead";
 import { ContactForm } from "./ContactForm";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Contact — Sir Miyaki",
+  title: brandTitle("Contact"),
   description:
     "Questions on sizing, orders or wholesale — we read every message and reply within one working day.",
 };

@@ -6,9 +6,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Kicker, SMButton, SMIcon } from "@/components/ui";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "About — Sir Miyaki",
+  title: brandTitle("About"),
   description:
     "Sir Miyaki began with a refusal — to chase the calendar, to follow the hype, to make more than we could stand behind. Made in Johannesburg.",
 };

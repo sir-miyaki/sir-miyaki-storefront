@@ -8,6 +8,7 @@ import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 import { getArticle, getRelated } from "../journal-api";
 import { ArticleReader } from "./ArticleReader";
+import { brandTitle } from "@/lib/brand";
 
 export async function generateMetadata({
   params,
@@ -17,10 +18,10 @@ export async function generateMetadata({
   const { id } = await params;
   const article = await getArticle(id);
   if (!article) {
-    return { title: "Story not found — Sir Miyaki" };
+    return { title: brandTitle("Story not found") };
   }
   return {
-    title: `${article.title} — The Journal — Sir Miyaki`,
+    title: brandTitle(`${article.title} — The Journal`),
     description: article.excerpt,
   };
 }

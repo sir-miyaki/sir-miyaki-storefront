@@ -6,9 +6,10 @@
 import type { Metadata } from "next";
 import { SM_API } from "@/lib/sm-api";
 import { JournalFeed } from "./JournalFeed";
+import { brandTitle } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "The Journal — Sir Miyaki",
+  title: brandTitle("The Journal"),
   description:
     "Notes from the studio. Process, people and the thinking behind each Sir Miyaki release — published when there's something worth saying.",
 };

@@ -14,9 +14,10 @@ import { SM_LOOKS } from "@/lib/sm-api";
 import { Kicker } from "@/components/ui";
 import { LookTile } from "./LookTile";
 import { ShopLooksCta } from "./ShopLooksCta";
+import { getBrand } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: "Lookbook — Chapter 02 · Sir Miyaki",
+  title: `Lookbook — Chapter 02 · ${getBrand().name}`,
   description:
     "Shadow Cell, shot over one morning in Maboneng, Johannesburg. Twelve looks, 120 pieces, one colour.",
 };

@@ -46,7 +46,8 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
    | Variable | Value |
    | --- | --- |
    | `DEPLOY_ENABLED` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. |
-   | `APP_DOMAIN` | e.g. `sirmiyaki.srv2011552.hstgr.cloud`, or your own domain once its DNS A record points at the VPS |
+   | `APP_DOMAIN` | e.g. `sirmiyaki.srv2011552.hstgr.cloud`, or your own domain once its DNS A record points at the VPS (`www.` is served too) |
+   | `STORE_BRAND` | optional: `miyaki` (default, red/black) or `kgosi` (Bone and Forest) |
    | `POSTGRES_USER` | optional, default `sirmiyaki` |
    | `POSTGRES_DB` | optional, default `sir_miyaki` |
 
