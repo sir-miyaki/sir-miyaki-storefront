@@ -5,6 +5,44 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Security scans, coverage and Dependabot (2026-12-12)
+
+- New `Security` check on every pull request, push and Monday morning
+  (`.github/workflows/security.yml`):
+  - npm audit of the packages the live app ships, failing on high or critical
+    advisories (`scripts/audit-check.mjs`);
+  - gitleaks over the whole git history;
+  - Semgrep (JavaScript, TypeScript, React, Next.js, OWASP Top 10 and secrets
+    rules), failing on rules marked ERROR;
+  - Trivy over the repository and over the built production image, failing on
+    high or critical findings;
+  - a run of the migrate image against a throwaway database, to prove the
+    migrations and seed work as the non-root user.
+  Tools run from Docker images pinned by digest, and checkouts don't keep the
+  GitHub token.
+- Dependabot (`.github/dependabot.yml`) opens weekly update pull requests into
+  develop for npm packages, GitHub Actions and the Node base image in the
+  `Dockerfile`, waiting 7 days after each release. The scanner images in
+  `security.yml` are updated by hand.
+- Tests now run with coverage in CI (`npm run test:coverage`), the totals show
+  on each run's summary page, and the HTML report is kept for 14 days.
+- Coverage floor: CI fails if coverage drops below what it measured today
+  (94% statements and lines, 90% branches, 88% functions). The goal is 100%;
+  raise the floor as tests are added (`vitest.config.ts`).
+- Fixes from the first scan run:
+  - Updated `postcss` (and with it `nanoid` and `source-map-js`), `effect` and
+    `deepmerge-ts` through `overrides` in `package.json`.
+  - The production image installs Debian's security updates and no longer
+    contains npm, npx, corepack or yarn, which the server never uses. The
+    updates are picked up when the image is rebuilt without its build cache or
+    the base image changes.
+  - The migrate job runs as the unprivileged `node` user instead of root.
+  - GitHub Actions are pinned to exact commits.
+- One accepted finding, expiring 2026-12-31
+  (`.github/audit-allowlist.json`): `zod` can use a lot of memory checking a
+  very large list against a size limit. Only zod 4 fixes it. The request size
+  cap in the next change stops oversized lists before zod sees them.
+
 ### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
 
 Fixes from the security review. Nothing changes for shoppers who use the site

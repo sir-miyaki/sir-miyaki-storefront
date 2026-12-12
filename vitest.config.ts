@@ -19,6 +19,19 @@ export default defineConfig({
     // creating Drop/Customer rows while another asserts absolute row counts),
     // which is flaky. Serialize files so each suite owns the DB for its duration.
     fileParallelism: false,
+    // Coverage (npm run test:coverage). Counts the app's own code: pages and
+    // API routes, components and lib. The thresholds are a floor that CI
+    // enforces: raise them as tests are added, never lower them.
+    coverage: {
+      provider: "v8",
+      include: ["app/**/*.{ts,tsx}", "components/**/*.{ts,tsx}", "lib/**/*.{ts,tsx}"],
+      exclude: ["**/*.test.{ts,tsx}", "**/*.d.ts", "**/*.module.css"],
+      reporter: ["text-summary", "json-summary", "html", "lcov"],
+      reportsDirectory: "./coverage",
+      // Measured on 2026-12-12: 94.99% statements and lines, 90.27% branches,
+      // 88.54% functions. Goal is 100%.
+      thresholds: { statements: 94, branches: 90, functions: 88, lines: 94 },
+    },
     projects: [
       {
         plugins: [react()],
