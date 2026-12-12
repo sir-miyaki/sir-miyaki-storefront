@@ -16,10 +16,24 @@ export const test = base.extend({
     await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), async (button) => {
       await button.click();
     });
+    // Wait after every page load until React has taken over the page
+    // (<html data-hydrated>, set by HydrationMark). A form sent before then
+    // can leave its button stuck on "Saving…".
+    const goto = page.goto.bind(page);
+    page.goto = async (url, options) => {
+      const response = await goto(url, options);
+      await waitForHydration(page);
+      return response;
+    };
     await use(page);
   },
 });
 export { expect };
+
+/** Wait until React has taken over the current page (see HydrationMark). */
+export async function waitForHydration(page: Page) {
+  await page.locator("html[data-hydrated='1']").waitFor({ state: "attached" });
+}
 
 function rand255() {
   return Math.floor(Math.random() * 254) + 1;
@@ -71,6 +85,7 @@ export async function signUp(page: Page, opts: { name: string; email: string; pa
   await expect(create).toBeEnabled();
   await create.click();
   await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+  await waitForHydration(page);
 }
 
 /** Sign in on /signin. Returns false when the form shows an error instead. */
@@ -83,7 +98,9 @@ export async function signIn(page: Page, opts: { email: string; password: string
   await button.click();
   const moved = page.waitForURL((url) => url.pathname === opts.next, { timeout: 15_000 }).then(() => true, () => false);
   const refused = page.locator("#signin-error").waitFor({ timeout: 15_000 }).then(() => false, () => false);
-  return Promise.race([moved, refused]);
+  const ok = await Promise.race([moved, refused]);
+  if (ok) await waitForHydration(page);
+  return ok;
 }
 
 /**

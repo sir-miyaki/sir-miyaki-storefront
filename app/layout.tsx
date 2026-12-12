@@ -7,6 +7,7 @@ import { fontVariables, MATERIAL_SYMBOLS_HREF } from "./fonts";
 import "@/lib/server-data";
 import { searchRobots } from "@/lib/env";
 import { StagingBanner } from "@/components/shell/StagingBanner";
+import { HydrationMark } from "@/components/shell/HydrationMark";
 
 export function generateMetadata(): Metadata {
   const meta: Metadata = {
@@ -39,6 +40,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Shows only on the staging site (APP_ENV=staging). */}
         <StagingBanner />
         {children}
+        {/* Tells browser tests the page is ready for input. */}
+        <HydrationMark />
       </body>
     </html>
   );
