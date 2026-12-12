@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Live deploys again, with kgosi.shop kept closed (2026-12-12)
+
+- Deploys to the live server work again, but kgosi.shop stays closed to
+  visitors until sign-in is built. The app runs on the server with no public
+  route, so the address answers "not found". Set `PROD_OFFLINE` to `false`
+  to open it.
+- The live smoke test now checks that kgosi.shop is closed.
+- The password hash for the locked sites is now hidden in the deploy log too.
+
 ### Humanizer writing guide (2026-12-12)
 
 - New `docs/writing/humanizer/SKILL.md`: an unchanged copy of the open-source
