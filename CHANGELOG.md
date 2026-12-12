@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Security: Next.js 15.5.29 and sharp 0.35.6 (2026-12-12)
+
+- Next.js goes from 15.5.19 to 15.5.29, the newest 15.5 release. It carries
+  every 15.5 security fix published since 15.5.19: the August, September,
+  October and November 2026 Next.js security releases. That includes the
+  critical remote code execution flaws in image optimization (AVIF in
+  August, SVG on glibc Linux in October, CVE-2026-96889), the image
+  optimization request forgery and cache fixes (September), and the cache and
+  SVG-check fixes (November).
+- sharp, the image library Next.js uses to resize pictures, is now a direct
+  dependency at 0.35.6. Next.js 15.5.29 still accepts sharp 0.34, so without
+  this the lockfile kept the unsafe 0.34.5. The October advisory asks for
+  sharp 0.35.5 or later on Linux.
+- eslint-config-next moves to 15.5.29 to match.
+- The build-time font patch (`scripts/patch-next-font-ext.cjs`) still applies:
+  the line it replaces is unchanged in Next 15.5.29.
+- Only Next.js, its SWC and env packages, sharp and its platform packages
+  changed in the lockfile (plus two tiny helper bumps, fastq and semver).
+
 ### Login fix for the password-locked sites (2026-12-12)
 
 - The workflow now trims spaces and line breaks from around the password
