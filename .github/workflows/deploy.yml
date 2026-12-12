@@ -18,12 +18,15 @@
 #   POSTGRES_PASSWORD   production database password
 #   AUTH_SECRET         long random string used to sign session cookies
 #   STAGING_POSTGRES_PASSWORD, STAGING_AUTH_SECRET   the same, for staging only
+#   STAGING_PASSWORD    password that opens the staging site (you set it yourself;
+#                       until it exists, staging is locked with a throwaway one)
 # and these repository variables:
 #   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
 #   STORE_BRAND         optional: miyaki (default) or kgosi
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
 #   STAGING_STORE_BRAND optional, defaults to kgosi
+#   STAGING_USER        optional user name for the staging password, defaults to kgosi
 #   POSTGRES_USER       optional, defaults to sirmiyaki
 #   POSTGRES_DB         optional, defaults to sir_miyaki
 
@@ -199,14 +202,28 @@ jobs:
           STG_BRAND: ${{ vars.STAGING_STORE_BRAND }}
           STG_PG: ${{ secrets.STAGING_POSTGRES_PASSWORD }}
           STG_AUTH: ${{ secrets.STAGING_AUTH_SECRET }}
+          STG_USER: ${{ vars.STAGING_USER }}
+          STG_PASS: ${{ secrets.STAGING_PASSWORD }}
         run: |
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
-              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH" ;;
+              domain="$PROD_DOMAIN"; brand="${PROD_BRAND:-miyaki}"; pg="$PROD_PG"; auth="$PROD_AUTH"
+              files=docker-compose.yml; site_user=""; site_pass=""; users="" ;;
             develop)
               target=staging; dir=/docker/kgosi-staging; stack=kgosi-staging
-              domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH" ;;
+              domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH"
+              # Staging sits behind a password (Traefik basic auth, staging only).
+              files=docker-compose.yml:docker-compose.staging.yml
+              site_user="${STG_USER:-kgosi}"; site_pass="$STG_PASS"
+              if [ -z "$site_pass" ]; then
+                # Fail closed: lock staging with a password nobody knows until
+                # STAGING_PASSWORD is set, rather than leaving it open.
+                site_pass=$(openssl rand -hex 24)
+                echo "::warning::STAGING_PASSWORD is not set, so staging is locked. Add that secret and re-run."
+              fi
+              echo "::add-mask::${site_pass}"
+              users="${site_user}:$(openssl passwd -apr1 "$site_pass")" ;;
             *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
           esac
           {
@@ -218,6 +235,10 @@ jobs:
             echo "STORE_BRAND=${brand}"
             echo "POSTGRES_PASSWORD=${pg}"
             echo "AUTH_SECRET=${auth}"
+            echo "COMPOSE_FILES=${files}"
+            echo "SITE_USER=${site_user}"
+            echo "SITE_PASS=${site_pass}"
+            echo "BASIC_AUTH_USERS=${users}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
 
@@ -261,12 +282,15 @@ jobs:
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
             echo "AUTH_SECRET=${AUTH_SECRET}"
+            echo "COMPOSE_FILE=${COMPOSE_FILES}"
+            # Single quotes keep the $ signs of the password hash literal.
+            if [ -n "${BASIC_AUTH_USERS}" ]; then echo "STAGING_BASIC_AUTH='${BASIC_AUTH_USERS}'"; fi
           } > deploy/.env
 
       - name: Copy compose file and .env
         run: |
           ssh vps "mkdir -p '${REMOTE_DIR}' && chmod 700 '${REMOTE_DIR}'"
-          scp deploy/docker-compose.yml deploy/.env "vps:${REMOTE_DIR}/"
+          scp deploy/docker-compose.yml deploy/docker-compose.staging.yml deploy/.env "vps:${REMOTE_DIR}/"
           rm -f deploy/.env
 
       - name: Pull images and restart
@@ -307,8 +331,19 @@ jobs:
 
       - name: Smoke test
         run: |
+          auth=()
+          if [ -n "${SITE_PASS}" ]; then
+            auth=(-u "${SITE_USER}:${SITE_PASS}")
+            # Without the password, staging must refuse (401).
+            for i in $(seq 1 20); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
+              [ "$code" = "401" ] && { echo "Password required: https://${DOMAIN}/"; break; }
+              echo "Waiting for the password prompt at https://${DOMAIN}/ (got ${code})"; sleep 15
+            done
+            [ "$code" = "401" ] || { echo "::error::https://${DOMAIN}/ did not ask for a password"; exit 1; }
+          fi
           for i in $(seq 1 20); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://${DOMAIN}/" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${auth[@]}" "https://${DOMAIN}/" || true)
             if [ "$code" = "200" ]; then echo "Live: https://${DOMAIN}/"; exit 0; fi
             echo "Waiting for https://${DOMAIN}/ (got ${code})"; sleep 15
           done

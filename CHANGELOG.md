@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Staging password (2026-12-12)
+
+- staging.kgosi.shop now asks for a user name and password before it shows
+  anything. It is Traefik basic auth on the staging router only, added by a new
+  override file, `deploy/docker-compose.staging.yml`, which production never
+  loads. kgosi.shop stays open as before.
+- The password comes from the repository secret `STAGING_PASSWORD` (user name
+  from the variable `STAGING_USER`, default `kgosi`). The workflow turns it into
+  a password hash at deploy time; neither is stored in the repository. Until
+  that secret exists, staging is locked with a throwaway password.
+- The deploy smoke test now checks that staging refuses visitors without the
+  password and opens with it.
+
 ## 2026-12-12: first release from develop to kgosi.shop
 
 Everything below went live on kgosi.shop together. The staging banner and

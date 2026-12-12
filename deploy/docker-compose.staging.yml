@@ -1,0 +1,15 @@
+# Staging-only additions, layered on docker-compose.yml with
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.staging.yml
+# (the deploy workflow writes that into the staging .env; production never
+# loads this file).
+#
+# Puts the whole staging site behind a password with Traefik basic auth.
+# STAGING_BASIC_AUTH is "user:<apr1 hash>", written by the workflow from the
+# STAGING_PASSWORD secret; no password or hash is stored in the repository.
+
+services:
+  app:
+    labels:
+      - traefik.http.routers.${STACK_NAME:?set STACK_NAME}.middlewares=${STACK_NAME}-auth
+      - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.users=${STAGING_BASIC_AUTH:?set STAGING_BASIC_AUTH}
+      - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.realm=Kgosi staging

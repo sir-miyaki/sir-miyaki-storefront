@@ -77,4 +77,15 @@ describe("deploy wiring", () => {
     expect(workflow).toContain("dir=/docker/sir-miyaki; stack=sir-miyaki");
     expect(workflow).toContain('STG_PG: ${{ secrets.STAGING_POSTGRES_PASSWORD }}');
   });
+
+  it("puts a password on staging only", () => {
+    const staging = fs.readFileSync(path.join(root, "deploy/docker-compose.staging.yml"), "utf8");
+    expect(staging).toContain("basicauth.users=${STAGING_BASIC_AUTH:?set STAGING_BASIC_AUTH}");
+    expect(compose).not.toContain("basicauth");
+    expect(workflow).toContain("files=docker-compose.yml:docker-compose.staging.yml");
+    expect(workflow).toContain("files=docker-compose.yml; site_user=\"\"");
+    // No password or hash is kept in the repository.
+    expect(staging).not.toMatch(/\$apr1\$/);
+    expect(workflow).not.toMatch(/\$apr1\$/);
+  });
 });

@@ -78,6 +78,13 @@ never sets `APP_ENV=staging`, so it shows neither.
 DNS: an A record `staging` → the VPS IP, and a CNAME `www.staging` → `staging`
 (Traefik asks Let's Encrypt for both names).
 
+Staging asks for a password (Traefik basic auth, from
+`deploy/docker-compose.staging.yml`, which only the staging stack loads). Set
+the repository secret `STAGING_PASSWORD` to the password you want, and
+optionally the variable `STAGING_USER` (default `kgosi`), then re-run the
+staging deploy. Until `STAGING_PASSWORD` exists, staging is locked with a
+throwaway password nobody knows.
+
 To fill the staging database the first time, run the workflow by hand on the
 `develop` branch with **seed** ticked.
 
