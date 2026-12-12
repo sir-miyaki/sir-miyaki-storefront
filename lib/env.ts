@@ -12,7 +12,16 @@ export function isStaging(): boolean {
   return getAppEnv() === "staging";
 }
 
-/** Page metadata for search engines: staging asks not to be indexed or followed. */
+/**
+ * True when search engines should stay out: always on staging, and on
+ * production while it is password-locked (SITE_PRIVATE=true, set by the deploy
+ * workflow together with the password).
+ */
+export function isPrivateSite(): boolean {
+  return isStaging() || (process.env.SITE_PRIVATE ?? "").trim().toLowerCase() === "true";
+}
+
+/** Page metadata for search engines: a private site asks not to be indexed or followed. */
 export function searchRobots(): { index: boolean; follow: boolean } | undefined {
-  return isStaging() ? { index: false, follow: false } : undefined;
+  return isPrivateSite() ? { index: false, follow: false } : undefined;
 }

@@ -1,12 +1,12 @@
 import type { MetadataRoute } from "next";
-import { isStaging } from "@/lib/env";
+import { isPrivateSite } from "@/lib/env";
 
-// Read APP_ENV per request, so the same image can run production or staging.
+// Read APP_ENV and SITE_PRIVATE per request, so one image serves every site.
 export const dynamic = "force-dynamic";
 
-/** Staging asks every crawler to stay out; production allows them. */
+/** Staging, and production while locked, ask every crawler to stay out. */
 export default function robots(): MetadataRoute.Robots {
-  return isStaging()
+  return isPrivateSite()
     ? { rules: { userAgent: "*", disallow: "/" } }
     : { rules: { userAgent: "*", allow: "/" } };
 }
