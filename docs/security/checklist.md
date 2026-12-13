@@ -8,7 +8,7 @@ Status words:
 
 - **Pass**: checked and nothing to fix.
 - **Fixed**: a problem was found and the fix is merged into develop.
-- **Fix ready**: the fix is in an open pull request, reviewed, waiting to merge.
+- **Fix ready**: the fix is in an open pull request, waiting to merge.
 - **Open**: a known problem with no fix yet. The note says what is planned.
 - **Not checked yet**: on the list, not tested yet.
 - **Report only**: about accounts, DNS or the server. We report what we see
@@ -24,24 +24,26 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A01 | Access control | One owner reading or changing another owner's store, orders or products (IDOR) | Pass | Unit tests check every dashboard action against the store's owner and staff. |
 | A01 | Access control | A store owner reaching the Kgosi CRM | Pass | CRM pages and actions need the Kgosi admin role. |
 | A01 | Access control | Setting your own role at sign-up (mass assignment) | Pass | `role` can't be sent from a form (`input: false`). |
-| A01 | Access control | "Make me the Kgosi admin" on staging | Fix ready | PR 27 adds the `STAGING_ADMIN_EMAILS` list. Works as before until the list is set. |
-| A01 | Access control | Staff invite link used by opening it | Open | Needs a button instead of a link, which changes a page; waits for Tshepo's approval. |
+| A01 | Access control | "Make me the Kgosi admin" on staging | Fix ready | PR 27 limits it to the addresses in `KGOSI_ADMIN_EMAILS`, filled from the GitHub variable `STAGING_ADMIN_EMAILS`. Works as before until that variable is set. Sign-up doesn't confirm emails yet, so the listed address has to be registered first. |
+| A01 | Access control | Store owner claim link hands the store over as soon as the page is opened | Open | Needs a button instead of a link, which changes a page; waits for Tshepo's approval. |
+| A01 | Access control | Claim link tied to an email that sign-up doesn't confirm | Open | Whoever signs up first with that email gets the store. Fixed once email confirmation exists; until then, see `account-recovery.md`. |
+| A01 | Access control | Cross-site request forgery (a page on another site acting as a signed-in owner) | Pass | Better Auth checks the request's origin; Next.js server actions do the same. |
 | A02 | Cryptography | Passwords stored as slow hashes | Pass | Better Auth's scrypt. |
 | A02 | Cryptography | HTTPS everywhere, HSTS | Pass | Traefik and the site's headers. |
 | A02 | Cryptography | One secret both signs sessions and encrypts PayFast passphrases | Open | Separate encryption key planned (payments and abuse fixes). |
 | A03 | Injection | SQL and Prisma injection | Pass | Prisma queries and tagged raw SQL only. |
 | A03 | Injection | Cross-site scripting, including scripts in reviews and product text | Pass | React escapes output; no raw HTML from owners or shoppers. |
 | A03 | Injection | Content Security Policy allows inline scripts | Open | Low risk while no raw HTML is rendered; nonce-based policy planned. |
-| A04 | Design | Password guessing on one account from many addresses | Fix ready | PR 27: 10 wrong passwords in 15 minutes locks the account, counted before the password check so bursts can't slip through. |
+| A04 | Design | Password guessing on one account from many addresses | Fix ready | PR 27: 10 wrong passwords in 15 minutes locks the account, counted before the password check so bursts can't slip through. The cost: anyone can keep an owner locked out by sending 10 wrong passwords every 15 minutes. |
 | A04 | Design | Paid plan never ends after failed payments | Open | Planned: plan period end, past-due state, and each PayFast payment counted once. |
 | A04 | Design | Free-trial abuse and fake orders | Open | Planned: per-store checkout limits, a hidden bot field, expiry of unpaid orders. |
 | A04 | Design | No email confirmation at sign-up | Open | Email sending (Resend) is being built; confirmation follows it. |
-| A05 | Configuration | Security headers | Pass | Checked on every staging deploy. |
+| A05 | Configuration | Security headers | Pass | Browser tests check them on every pull request; staging checks run weekly and on demand. |
 | A05 | Configuration | Clickjacking (site shown inside another site's frame) | Pass | `frame-ancestors 'none'` and `X-Frame-Options: DENY`. |
 | A05 | Configuration | Open redirects after sign-in | Pass | `safeNext` allows same-site paths only; unit tested. |
 | A06 | Components | Known-vulnerable packages and images | Pass | npm audit, Dependabot and Trivy on every pull request. |
 | A07 | Sign-in | Per-address limits survive restarts and can't be dodged with a made-up address | Fix ready | PR 27: limits kept in Postgres, only Traefik's `X-Real-Ip` counts. |
-| A07 | Sign-in | Credential stuffing (lists of leaked passwords) | Fix ready | Per-account lock plus per-address limits (PR 27). Checking passwords against leaked lists needs Tshepo's approval (it changes an error message and uses an outside service). |
+| A07 | Sign-in | Credential stuffing (leaked email and password lists tried across many accounts) | Open | Per-address limits (PR 27) only slow one address down, and the per-account lock doesn't help when each account is tried a few times. Still missing: a check against leaked passwords and a bot check. Both change what people see, so they need Tshepo's approval. |
 | A07 | Sign-in | Minimum password length | Pass | 10 characters. Raising it to 12 needs Tshepo's approval (wording). |
 | A07 | Sign-in | Session fixation | Pass | Better Auth issues a new session at every sign-in. |
 | A07 | Sign-in | Session cookie flags | Pass | HttpOnly, Secure on HTTPS, SameSite=Lax. |
@@ -56,6 +58,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A08 | Integrity | PayFast notices: sender address check, rate limit, de-duplication | Open | Planned with the payments and abuse fixes. |
 | A08 | Integrity | Price, total or coupon changed in the browser | Pass | Totals are worked out on the server. |
 | A09 | Logging | Secrets in logs, error pages or the browser's code | Not checked yet | Part of the attack suite on staging. |
+| A09 | Logging | Records of failed sign-ins and admin actions in the CRM | Open | Wrong-password counts are kept (PR 27); admin actions aren't logged yet. |
 | A10 | SSRF | Server fetching addresses that owners type | Pass | The server doesn't fetch owner-supplied addresses. |
 
 ## Other attack types
@@ -69,10 +72,10 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | Cache poisoning | Not checked yet | Part of the attack suite. |
 | File upload abuse | Not checked yet | Upload isn't built yet; tested when it is. |
 | Denial of service | Not checked yet | Gentle load tests on staging only (k6). |
-| Staff account takeover | Fix ready | Same sign-in protection as owners (PR 27). |
+| Staff account takeover | Not checked yet | Staff accounts aren't built yet. They will get the same sign-in protection as owners. |
 | Admin session on public Wi-Fi | Pass | HTTPS only, Secure cookies, HSTS. |
 | Exposed database or Docker ports | Pass | Postgres isn't published outside Docker. |
-| Containers run as a non-root user | Pass | Checked on every pull request. |
+| Containers run as a non-root user | Pass | CI checks the migrate image directly; the app image runs as `nextjs` (set in the Dockerfile and covered by Trivy's Dockerfile check). |
 
 ## Report only (accounts, DNS, server)
 
@@ -84,7 +87,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | SSH and server hardening (deploy user, firewall, updates) | Report only | Deploy-user steps are in `deploy/deploy-user.md`. |
 | Backups, and a real restore test | Report only | |
 | Leaked backup files reachable on the web | Not checked yet | Part of the attack suite. |
-| Social engineering: owner account recovery | Fix ready | See `docs/security/account-recovery.md`. |
+| Social engineering: owner account recovery | Open | Policy written in `docs/security/account-recovery.md`; password reset by email isn't built yet. |
 
 ## Before launch
 

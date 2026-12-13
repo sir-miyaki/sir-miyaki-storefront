@@ -19,8 +19,11 @@ doesn't know to try.
   PayFast's sandbox only.
 - The server as seen from the internet (open ports, TLS, headers).
 
-Test against staging, or a copy of it, never the live site with real
-customers. Give the tester a test owner account and a test Kgosi team
+Test against a separate copy of staging, never the live site with real
+customers. Staging and the live store share one small server today, so a heavy
+test on staging could slow the live store. Agree a written scope and a
+permission letter with the tester first, and check Hostinger's rules on
+security testing. Give the tester a test owner account and a test Kgosi team
 account, so they can test as each role (grey-box testing).
 
 ## What to ask for
