@@ -11,7 +11,7 @@ export function cleanQuery(q: unknown): string {
 export async function storeStats() {
   const [stores, trialing, paying, cancelled, onHold, waitingForCard] = await Promise.all([
     prisma.store.count(),
-    prisma.storeSubscription.count({ where: { status: "trialing" } }),
+    prisma.storeSubscription.count({ where: { status: "trialing", complimentary: false } }),
     prisma.storeSubscription.count({ where: { status: "active", complimentary: false } }),
     prisma.storeSubscription.count({ where: { status: "cancelled" } }),
     prisma.store.count({ where: { status: "on_hold" } }),

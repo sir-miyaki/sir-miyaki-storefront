@@ -53,7 +53,8 @@ export function storeCsvRow(s: StoreListRow, now = new Date()): Array<string | n
     owners.length === 0 ? (s.pendingOwnerEmail ?? "") : "",
     sub ? getPlan(sub.plan).name : "",
     subStatusLabel(sub?.status, sub?.complimentary).text,
-    sub ? (sub.amountCents / 100).toFixed(2) : "",
+    // A complimentary store pays nothing, whatever its plan lists.
+    sub ? (sub.complimentary ? 0 : sub.amountCents / 100).toFixed(2) : "",
     sub && !sub.complimentary ? csvDate(shownTrialEnd(sub, now)) : "",
     s._count.products,
     csvDate(s.createdAt),

@@ -327,7 +327,7 @@ describe("CSV", () => {
       ]),
     );
     expect(line("Crml Charlie")).toContain('"Clothing","Yes","Open"');
-    expect(line("Crml Delta")).toContain('"Complimentary","575.00","","0"');
+    expect(line("Crml Delta")).toContain('"Complimentary","0.00","","0"');
     expect(line("Crml Echo")).toContain(`"","${Q}-invite@example.test","Starter","Waiting for a card"`);
     expect(line("Crml Foxtrot")).toContain('"On hold"');
     expect(line("Crml Golf")).toContain('"","","No plan","","","0"');

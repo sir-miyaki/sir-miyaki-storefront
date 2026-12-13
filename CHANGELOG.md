@@ -16,7 +16,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file
   (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
   a formula are made safe. Anyone else gets a plain 404, and the file is never
-  cached.
+  cached. A complimentary store's monthly amount shows as 0.00.
+- The "On trial" count on the CRM overview leaves out complimentary stores, so
+  it matches the "On trial" filter.
 ### Secret scan: made-up PayFast token in a test (2026-12-13)
 
 - The secret scan (gitleaks) flagged a made-up PayFast subscription token in
