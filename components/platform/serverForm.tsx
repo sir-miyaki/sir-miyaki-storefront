@@ -36,7 +36,7 @@ const PendingContext = createContext(false);
 
 /**
  * The page a server action redirected to, or null when `err` isn't a redirect.
- * Only an address on this site counts (a path starting with a single "/").
+ * Only an address on this site counts, as the browser itself would read it.
  */
 export function redirectTarget(err: unknown): string | null {
   if (typeof err !== "object" || err === null) return null;
@@ -46,8 +46,18 @@ export function redirectTarget(err: unknown): string | null {
   const parts = digest.split(";");
   if (parts.length < 5) return null;
   const url = parts.slice(2, -2).join(";");
-  if (!url.startsWith("/") || url.startsWith("//") || url.startsWith("/\\")) return null;
-  return url;
+  if (!url.startsWith("/")) return null;
+  // Let the browser's own URL parser decide where the address leads, so tricks
+  // such as "//host", "/\\host" or a tab or newline inside "/\t/host" can't
+  // send the page to another site.
+  let parsed: URL;
+  try {
+    parsed = new URL(url, window.location.origin);
+  } catch {
+    return null;
+  }
+  if (parsed.origin !== window.location.origin) return null;
+  return parsed.pathname + parsed.search + parsed.hash;
 }
 
 /** Leave for `url` with a full page load. Kept apart so tests can watch it. */

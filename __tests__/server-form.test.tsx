@@ -65,6 +65,11 @@ describe("redirectTarget", () => {
     expect(redirectTarget(redirectError("//evil.example/x"))).toBeNull();
     expect(redirectTarget(redirectError("/\\evil.example"))).toBeNull();
     expect(redirectTarget(redirectError("javascript:alert(1)"))).toBeNull();
+    expect(redirectTarget(redirectError("/\t/evil.example/x"))).toBeNull();
+    expect(redirectTarget(redirectError("/\n/evil.example/x"))).toBeNull();
+    expect(redirectTarget(redirectError("/\r\n/evil.example"))).toBeNull();
+    expect(redirectTarget(redirectError("/%2F/evil.example"))).toBe("/%2F/evil.example");
+    expect(redirectTarget(redirectError("//[not-a-host"))).toBeNull();
     expect(redirectTarget(redirectError(""))).toBeNull();
   });
 
@@ -89,6 +94,7 @@ describe("ActionForm", () => {
     const form = container.querySelector("form")!;
     expect(form.className).toBe("c");
     expect(form.getAttribute("aria-label")).toBe("Plan");
+    expect(form.hasAttribute("action")).toBe(true);
   });
 
   it("sends the form's fields", async () => {
@@ -105,6 +111,7 @@ describe("ActionForm", () => {
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const fd = action.mock.calls[0][0];
     expect(fd.get("note")).toBe("hi");
+    expect(fd.get("choice")).toBe("b");
   });
 
   it("follows a redirect with a full page load and stays pending", async () => {
