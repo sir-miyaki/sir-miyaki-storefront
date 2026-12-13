@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { formatRand } from "@/lib/plans";
 import type { PublicProduct } from "@/lib/shop/store";
 import { useCart } from "./useCart";
@@ -21,7 +21,7 @@ export function CheckoutForm({
   deliveryCents: number;
   action: (state: CheckoutState, formData: FormData) => Promise<CheckoutState>;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const { state, pending, formProps } = useServerForm<CheckoutState>(action, {});
   const { lines, ready } = useCart(slug);
   const byId = new Map(products.map((p) => [p.id, p]));
   const known = lines.filter((l) => byId.has(l.productId));
@@ -44,7 +44,7 @@ export function CheckoutForm({
 
   return (
     <div className={styles.columns}>
-      <form action={formAction} className={styles.form} noValidate={false}>
+      <form {...formProps} className={styles.form} noValidate={false}>
         {state.error ? (
           <p className={styles.error} role="alert">
             {state.error}

@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useActionState } from "react";
 import ui from "@/components/platform/platform.module.css";
 import { useRemountKey } from "@/components/platform/useRemountKey";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { CreateStoreState } from "@/lib/crm/forms";
 import { createStoreAction } from "../../actions";
 import { ClaimLinkNotice } from "../ClaimLinkNotice";
@@ -10,7 +10,7 @@ import { ClaimLinkNotice } from "../ClaimLinkNotice";
 const initial: CreateStoreState = { status: "idle" };
 
 export function NewStoreForm({ plans, kinds }: { plans: Array<{ id: string; label: string }>; kinds: string[] }) {
-  const [state, action, pending] = useActionState(createStoreAction, initial);
+  const { state, pending, formProps } = useServerForm(createStoreAction, initial);
   // New key per answer: the selects remount showing what was sent (see useRemountKey).
   const formKey = useRemountKey(state);
 
@@ -41,7 +41,7 @@ export function NewStoreForm({ plans, kinds }: { plans: Array<{ id: string; labe
   const bool = (k: string) => v[k] === true;
 
   return (
-    <form key={formKey} action={action} className={ui.form} noValidate>
+    <form key={formKey} {...formProps} className={ui.form} noValidate>
       {errors.form ? (
         <p className={ui.error} role="alert">
           {errors.form}
