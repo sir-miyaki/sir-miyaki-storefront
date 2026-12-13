@@ -1,5 +1,6 @@
 "use client";
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { FormPending, useServerForm } from "@/components/platform/serverForm";
 import { ui } from "@/components/platform/AppShell";
 import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { FormState } from "@/lib/dashboard/forms";
@@ -30,7 +31,7 @@ export function CreateStoreForm({
   trialDays: number;
   refundDays: number;
 }) {
-  const [state, formAction] = useActionState(action, {} as FormState);
+  const { state, pending, formProps } = useServerForm(action, {} as FormState);
   const [slug, setSlug] = useState(() => pick(state, "slug", ""));
   const [slugTouched, setSlugTouched] = useState(false);
   const formKey = useRemountKey(state);
@@ -42,7 +43,8 @@ export function CreateStoreForm({
   const chosen = plans.find((p) => p.id === plan) ?? plans[0];
 
   return (
-    <form key={formKey} action={formAction} className={ui.form} noValidate>
+    <FormPending pending={pending}>
+    <form key={formKey} {...formProps} className={ui.form} noValidate>
       <FormMessage state={state} />
 
       <div className={ui.field}>
@@ -146,5 +148,6 @@ export function CreateStoreForm({
 
       <SubmitButton>Create store</SubmitButton>
     </form>
+    </FormPending>
   );
 }

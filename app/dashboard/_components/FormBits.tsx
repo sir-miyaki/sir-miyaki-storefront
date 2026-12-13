@@ -1,8 +1,8 @@
 "use client";
 // Small pieces the dashboard's client forms share.
 import type { ReactNode } from "react";
-import { useFormStatus } from "react-dom";
 import { ui } from "@/components/platform/AppShell";
+import { useFormPending } from "@/components/platform/serverForm";
 import type { FormState } from "@/lib/dashboard/forms";
 
 export function FieldError({ state, name }: { state: FormState; name: string }) {
@@ -25,7 +25,7 @@ export function FormMessage({ state }: { state: FormState }) {
 }
 
 export function SubmitButton({ children, className }: { children: ReactNode; className?: string }) {
-  const { pending } = useFormStatus();
+  const pending = useFormPending();
   return (
     <button type="submit" className={className ?? `${ui.btn} ${ui.btnPrimary}`} disabled={pending} aria-disabled={pending}>
       {pending ? "Saving…" : children}

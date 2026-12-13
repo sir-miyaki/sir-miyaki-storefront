@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Forms no longer get stuck on "Saving…" (2026-12-13)
+
+- Every dashboard, CRM and checkout form that talks to the server now sends
+  itself and follows the server's redirect with a full page load, so the next
+  page always appears. Before, the page could stay on "Saving…" after the
+  server had already answered (a known fault in the React version that Next.js
+  15.5 ships, vercel/next.js#97990). This is what made the two browser tests
+  for creating a store and claiming the CRM fail.
+- Only addresses on this site are followed. Forms still post normally when
+  scripts haven't loaded, and after an answer the fields show the server's
+  values, as before. Looks and wording are unchanged.
+- New: `components/platform/serverForm.tsx` with its tests.
+
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
 Marketing site

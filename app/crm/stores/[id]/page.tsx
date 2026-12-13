@@ -16,6 +16,7 @@ import {
   setStoreStatusAction,
 } from "../../actions";
 import { NewClaimLinkForm } from "./NewClaimLinkForm";
+import { ActionForm } from "@/components/platform/serverForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Store · Kgosi CRM", robots: { index: false, follow: false } };
@@ -173,7 +174,7 @@ export default async function CrmStorePage({
         <div className={`${ui.grid} ${ui.grid2}`}>
           {sub ? (
             <>
-              <form action={changePlanAction} className={`${ui.card} ${ui.form}`}>
+              <ActionForm action={changePlanAction} className={`${ui.card} ${ui.form}`}>
                 {hidden}
                 <div className={ui.field}>
                   <label htmlFor="plan" className={ui.label}>
@@ -198,9 +199,9 @@ export default async function CrmStorePage({
                     Save plan
                   </button>
                 </div>
-              </form>
+              </ActionForm>
 
-              <form action={extendTrialAction} className={`${ui.card} ${ui.form}`}>
+              <ActionForm action={extendTrialAction} className={`${ui.card} ${ui.form}`}>
                 {hidden}
                 <p className={ui.label} style={{ margin: 0 }}>
                   Extend trial
@@ -215,9 +216,9 @@ export default async function CrmStorePage({
                     Add 7 days
                   </button>
                 </div>
-              </form>
+              </ActionForm>
 
-              <form action={setComplimentaryAction} className={`${ui.card} ${ui.form}`}>
+              <ActionForm action={setComplimentaryAction} className={`${ui.card} ${ui.form}`}>
                 {hidden}
                 <input type="hidden" name="complimentary" value={sub.complimentary ? "false" : "true"} />
                 <p className={ui.label} style={{ margin: 0 }}>
@@ -233,10 +234,10 @@ export default async function CrmStorePage({
                     {sub.complimentary ? "Stop complimentary" : "Make complimentary"}
                   </button>
                 </div>
-              </form>
+              </ActionForm>
 
               {sub.status !== "cancelled" ? (
-                <form action={cancelPlanAction} className={`${ui.card} ${ui.form}`}>
+                <ActionForm action={cancelPlanAction} className={`${ui.card} ${ui.form}`}>
                   {hidden}
                   <p className={ui.label} style={{ margin: 0 }}>
                     Cancel plan
@@ -254,12 +255,12 @@ export default async function CrmStorePage({
                       Cancel plan
                     </button>
                   </div>
-                </form>
+                </ActionForm>
               ) : null}
             </>
           ) : null}
 
-          <form action={setStoreStatusAction} className={`${ui.card} ${ui.form}`}>
+          <ActionForm action={setStoreStatusAction} className={`${ui.card} ${ui.form}`}>
             {hidden}
             <input type="hidden" name="status" value={store.status === "open" ? "on_hold" : "open"} />
             <p className={ui.label} style={{ margin: 0 }}>
@@ -275,7 +276,7 @@ export default async function CrmStorePage({
                 {store.status === "open" ? "Put on hold" : "Reopen store"}
               </button>
             </div>
-          </form>
+          </ActionForm>
 
           <div className={`${ui.card} ${ui.stack}`}>
             <p className={ui.label} style={{ margin: 0 }}>

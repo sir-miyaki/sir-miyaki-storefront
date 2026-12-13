@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
 import { ui } from "@/components/platform/AppShell";
+import { FormPending, useServerForm } from "@/components/platform/serverForm";
 import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { FormState } from "@/lib/dashboard/forms";
 import type { SettingsView } from "@/lib/dashboard/settings";
@@ -24,7 +24,7 @@ export function SettingsForm({
   sandbox: boolean;
   payout: string;
 }) {
-  const [state, formAction] = useActionState(action, {} as FormState);
+  const { state, pending, formProps } = useServerForm(action, {} as FormState);
   // New key per answer: the selects remount showing what was sent (see useRemountKey).
   const formKey = useRemountKey(state);
 
@@ -78,7 +78,8 @@ export function SettingsForm({
   const sandboxDefault = state.values ? state.values.usePlatformSandbox === "on" : view.usePlatformSandbox;
 
   return (
-    <form key={formKey} action={formAction} className={ui.form} noValidate>
+    <FormPending pending={pending}>
+    <form key={formKey} {...formProps} className={ui.form} noValidate>
       <FormMessage state={state} />
 
       <fieldset className={ui.stack}>
@@ -192,5 +193,6 @@ export function SettingsForm({
 
       <SubmitButton>Save settings</SubmitButton>
     </form>
+    </FormPending>
   );
 }
