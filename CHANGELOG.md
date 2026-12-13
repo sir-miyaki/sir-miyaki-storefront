@@ -10,7 +10,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The Stores list in the CRM now filters by status (on trial, paying, waiting
   for a card, cancelled, complimentary, on hold, no plan), plan, what the
   store sells, trials ending within 7 or 14 days, and demo stores. It sorts by
-  newest, oldest, name, soonest trial end or most products.
+  newest, oldest, name or most products, or shows live trials ending soonest.
 - The list shows 50 stores a page with Previous and Next, instead of stopping
   at the newest 200. Every filtered view has its own address.
 - "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file

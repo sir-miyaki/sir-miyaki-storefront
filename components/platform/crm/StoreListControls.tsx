@@ -42,7 +42,7 @@ function Select({ id, name, label, value, anyLabel, options }: {
 
 export function StoreListControls({ params }: { params: StoreListParams }) {
   return (
-    <form method="get" action="/crm" className={`${ui.stack} ${ui.section}`} role="search" aria-label="Find stores">
+    <form method="get" action="/crm" className={ui.section} role="search" aria-label="Find stores">
       <div className={ui.row}>
         <label htmlFor="crm-q" className={ui.label}>
           Search stores
@@ -57,6 +57,14 @@ export function StoreListControls({ params }: { params: StoreListParams }) {
           className={ui.input}
           style={{ flex: "1 1 240px" }}
         />
+        <button type="submit" className={ui.btn}>
+          Search
+        </button>
+        {isFiltered(params) || params.sort !== "newest" ? (
+          <Link href="/crm" className={ui.small}>
+            Clear
+          </Link>
+        ) : null}
       </div>
       <div className={ui.row}>
         <Select id="crm-status" name="status" label="Status" value={params.status} anyLabel="Any status" options={STATUS_FILTERS} />
@@ -79,16 +87,6 @@ export function StoreListControls({ params }: { params: StoreListParams }) {
         />
         <Select id="crm-demo" name="demo" label="Demo stores" value={params.demo} anyLabel="Show demo stores" options={DEMO_FILTERS} />
         <Select id="crm-sort" name="sort" label="Sort by" value={params.sort} anyLabel={null} options={SORTS} />
-      </div>
-      <div className={ui.row}>
-        <button type="submit" className={ui.btn}>
-          Search
-        </button>
-        {isFiltered(params) || params.sort !== "newest" ? (
-          <Link href="/crm" className={ui.small}>
-            Clear
-          </Link>
-        ) : null}
       </div>
     </form>
   );

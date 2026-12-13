@@ -36,7 +36,7 @@ export const SORTS = [
   { id: "newest", label: "Newest first" },
   { id: "oldest", label: "Oldest first" },
   { id: "name", label: "Name, A to Z" },
-  { id: "trial", label: "Trial ends soonest" },
+  { id: "trial", label: "Trials, ending soonest" },
   { id: "products", label: "Most products" },
 ] as const;
 export type SortId = (typeof SORTS)[number]["id"];
@@ -94,9 +94,9 @@ export function parseListParams(raw: RawParams): StoreListParams {
   };
 }
 
-/** True when anything narrows the list (search or a filter). */
+/** True when anything narrows the list: search, a filter, or the trials sort. */
 export function isFiltered(p: StoreListParams): boolean {
-  return !!(p.q || p.status || p.plan || p.kind || p.trial || p.demo);
+  return !!(p.q || p.status || p.plan || p.kind || p.trial || p.demo || p.sort === "trial");
 }
 
 /** The query string for these parameters, leaving out defaults. Starts with
@@ -159,6 +159,9 @@ export function storeWhere(p: StoreListParams, now = new Date()): Prisma.StoreWh
   }
   if (p.demo === "hide") and.push({ isDemo: false });
   if (p.demo === "only") and.push({ isDemo: true });
+  // Every plan keeps the trial end it once had, so sorting by it across all
+  // stores would put long-paying stores first. This sort shows live trials.
+  if (p.sort === "trial") and.push({ subscription: { is: { status: "trialing", complimentary: false } } });
   return and.length > 0 ? { AND: and } : {};
 }
 
@@ -209,12 +212,16 @@ export async function listStorePage(p: StoreListParams, now = new Date(), pageSi
   return { rows, total, page, pages, pageSize };
 }
 
-/** Every matching store for the CSV download, up to EXPORT_LIMIT. */
-export async function listStoresForExport(p: StoreListParams, now = new Date()): Promise<StoreListRow[]> {
-  return prisma.store.findMany({
+/** The query for the CSV download: every match, up to EXPORT_LIMIT. */
+export function exportQuery(p: StoreListParams, now = new Date()) {
+  return {
     where: storeWhere(p, now),
     orderBy: storeOrderBy(p.sort),
     take: EXPORT_LIMIT,
     include: listInclude,
-  });
+  } satisfies Prisma.StoreFindManyArgs;
+}
+
+export async function listStoresForExport(p: StoreListParams, now = new Date()): Promise<StoreListRow[]> {
+  return prisma.store.findMany(exportQuery(p, now));
 }

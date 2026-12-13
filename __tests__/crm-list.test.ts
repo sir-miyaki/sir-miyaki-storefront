@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import {
   DEFAULT_PARAMS,
   EXPORT_LIMIT,
+  exportQuery,
   isFiltered,
   listQueryString,
   listStorePage,
@@ -50,8 +51,12 @@ async function makeUser(t: string, role = "member"): Promise<U> {
   return u;
 }
 
+let made = 0;
 async function makeStore(t: string, name: string, data: Record<string, unknown> = {}) {
-  const s = await prisma.store.create({ data: { name, slug: `${Q}-${t}`, kind: "Beauty", ...data } });
+  // A minute apart, so the order by age never depends on two inserts landing
+  // in different milliseconds.
+  const createdAt = new Date(now.getTime() - (20 - ++made) * 60_000);
+  const s = await prisma.store.create({ data: { name, slug: `${Q}-${t}`, kind: "Beauty", createdAt, ...data } });
   storeIds.push(s.id);
   return s;
 }
@@ -79,6 +84,7 @@ function toJson(el: unknown): string {
   );
 }
 
+const ALPHA_TRIAL_END = new Date(now.getTime() + 3 * DAY);
 const ALL = ["Crml Alpha", "Crml Bravo", "Crml Charlie", "Crml Delta", "Crml Echo", "Crml Foxtrot", "Crml Golf", "Crml Hotel"];
 
 beforeAll(async () => {
@@ -89,7 +95,7 @@ beforeAll(async () => {
 
   // Made one after another, so createdAt runs from Alpha (oldest) to Hotel (newest).
   const alpha = await makeStore("a", "Crml Alpha", {
-    subscription: sub({ trialEndsAt: new Date(now.getTime() + 3 * DAY), cardAddedAt: now }),
+    subscription: sub({ trialEndsAt: ALPHA_TRIAL_END, cardAddedAt: now }),
     members: { create: [{ userId: owner.id, role: "owner" }, { userId: staff.id, role: "staff" }] },
   });
   await prisma.storeProduct.createMany({
@@ -102,9 +108,18 @@ beforeAll(async () => {
     kind: "Food",
     subscription: sub({ plan: "middle", amountCents: 103500, trialEndsAt: new Date(now.getTime() + 10 * DAY), cardAddedAt: now }),
   });
-  await makeStore("c", "Crml Charlie", { kind: "Clothing", isDemo: true, subscription: sub({ status: "active", cardAddedAt: now }) });
-  await makeStore("d", "Crml Delta", { subscription: sub({ plan: "pro", status: "active", complimentary: true }) });
-  await makeStore("e", "Crml Echo", { pendingOwnerEmail: `${Q}-invite@example.test`, subscription: sub({ status: "pending_card" }) });
+  await makeStore("c", "Crml Charlie", {
+    kind: "Clothing",
+    isDemo: true,
+    subscription: sub({ status: "active", cardAddedAt: now, trialEndsAt: new Date(now.getTime() - 40 * DAY) }),
+  });
+  await makeStore("d", "Crml Delta", {
+    subscription: sub({ plan: "pro", status: "active", complimentary: true, trialEndsAt: new Date(now.getTime() + 2 * DAY) }),
+  });
+  await makeStore("e", "Crml Echo", {
+    pendingOwnerEmail: `${Q}-invite@example.test`,
+    subscription: sub({ status: "pending_card", trialEndsAt: new Date(now.getTime() + 5 * DAY) }),
+  });
   await makeStore("f", "Crml Foxtrot", { status: "on_hold", subscription: sub({ status: "cancelled", cancelledAt: now }) });
   await makeStore("g", "Crml Golf", { kind: "Other" });
   await makeStore("h", "Crml Hotel", { subscription: sub({ trialEndsAt: new Date(now.getTime() - 2 * DAY), cardAddedAt: now }) });
@@ -150,6 +165,7 @@ describe("isFiltered and listQueryString", () => {
   it("knows when the list is narrowed", () => {
     expect(isFiltered(DEFAULT_PARAMS)).toBe(false);
     expect(isFiltered({ ...DEFAULT_PARAMS, sort: "name", page: 4 })).toBe(false);
+    expect(isFiltered({ ...DEFAULT_PARAMS, sort: "trial" })).toBe(true);
     const narrowed: Array<Partial<StoreListParams>> = [{ q: "a" }, { status: "active" }, { plan: "pro" }, { kind: "Food" }, { trial: 7 }, { demo: "hide" }];
     for (const over of narrowed) expect(isFiltered({ ...DEFAULT_PARAMS, ...over })).toBe(true);
   });
@@ -186,15 +202,25 @@ describe("filters", () => {
     expect(await names({ plan: "pro" })).toEqual(["Crml Delta"]);
     expect(await names({ kind: "Food" })).toEqual(["Crml Bravo"]);
     expect(await names({ kind: "Other" })).toEqual(["Crml Golf"]);
+    expect(await names({ kind: "Crafts" })).toEqual([]);
+    expect((await names({ kind: "Beauty" })).sort()).toEqual(["Crml Alpha", "Crml Delta", "Crml Echo", "Crml Foxtrot", "Crml Hotel"]);
     expect(await names({ demo: "only" })).toEqual(["Crml Charlie"]);
     const hidden = await names({ demo: "hide" });
     expect(hidden).not.toContain("Crml Charlie");
     expect(hidden).toHaveLength(ALL.length - 1);
   });
 
-  it("finds trials ending within a window, but not ones already over", async () => {
+  it("finds live trials ending within a window, but not ones over, waiting for a card or complimentary", async () => {
     expect(await names({ trial: 7 })).toEqual(["Crml Alpha"]);
     expect((await names({ trial: 14 })).sort()).toEqual(["Crml Alpha", "Crml Bravo"]);
+  });
+
+  it("includes a trial ending exactly now or exactly at the window's end", async () => {
+    const at = async (when: Date) => (await listStorePage(p({ trial: 7 }), when)).rows.map((r) => r.name);
+    expect(await at(ALPHA_TRIAL_END)).toContain("Crml Alpha");
+    expect(await at(new Date(ALPHA_TRIAL_END.getTime() - 7 * DAY))).toContain("Crml Alpha");
+    expect(await at(new Date(ALPHA_TRIAL_END.getTime() - 7 * DAY - 1))).not.toContain("Crml Alpha");
+    expect(await at(new Date(ALPHA_TRIAL_END.getTime() + 1))).not.toContain("Crml Alpha");
   });
 
   it("combines filters", async () => {
@@ -206,15 +232,24 @@ describe("filters", () => {
     expect(await names({ q: owner.email.toUpperCase() })).toEqual(["Crml Alpha"]);
     expect(await names({ q: `${Q}-INVITE` })).toEqual(["Crml Echo"]);
     expect(await names({ q: `${Q}-staff@example.test` })).toEqual([]);
+    const byName = await listStorePage({ ...DEFAULT_PARAMS, q: "CRML ALPHA" }, now);
+    expect(byName.rows.map((r) => r.slug)).toContain(`${Q}-a`);
   });
 });
 
 describe("sorting and paging", () => {
-  it("sorts by age, name, trial end and product count", async () => {
+  it("sorts by age, name and product count", async () => {
     expect(await names({ sort: "oldest" })).toEqual(ALL);
     expect(await names({ sort: "name" })).toEqual(ALL);
-    expect((await names({ sort: "trial" })).slice(0, 3)).toEqual(["Crml Hotel", "Crml Alpha", "Crml Bravo"]);
-    expect((await names({ sort: "products" }))[0]).toBe("Crml Alpha");
+    const byProducts = await names({ sort: "products" });
+    expect(byProducts[0]).toBe("Crml Alpha");
+    expect(byProducts.slice(1)).toEqual(ALL.filter((n) => n !== "Crml Alpha").reverse());
+  });
+
+  it("the trials sort shows only live trials, soonest end first", async () => {
+    // Charlie (paying, old trial end), Delta (complimentary) and Echo
+    // (waiting for a card) all have trial dates but aren't on a trial.
+    expect(await names({ sort: "trial" })).toEqual(["Crml Hotel", "Crml Alpha", "Crml Bravo"]);
   });
 
   it("pages through the list and shows the last page for a page past the end", async () => {
@@ -230,6 +265,11 @@ describe("sorting and paging", () => {
 
   it("an empty result is one empty page", async () => {
     expect(await listStorePage(p({ q: `${Q}-nothing` }), now)).toEqual({ rows: [], total: 0, page: 1, pages: 1, pageSize: 50 });
+  });
+
+  it("the export stops at the export limit", () => {
+    expect(EXPORT_LIMIT).toBe(5000);
+    expect(exportQuery(p(), now).take).toBe(EXPORT_LIMIT);
   });
 
   it("the export takes every match with owners only, in the list's order", async () => {
@@ -281,7 +321,7 @@ describe("CSV", () => {
         "Starter",
         "On trial",
         "575.00",
-        csvDate(new Date(now.getTime() + 3 * DAY)),
+        csvDate(ALPHA_TRIAL_END),
         2,
         csvDate(rows[0].createdAt),
       ]),
@@ -319,6 +359,13 @@ describe("CSV download route", () => {
     const lines = (await res.text()).trimEnd().split("\r\n");
     expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(['"Crml Alpha"', '"Crml Bravo"', '"Crml Hotel"']);
   });
+
+  it("gives just the header row when nothing matches", async () => {
+    signIn(admin);
+    const res = await exportGET(req(`?q=${Q}-nothing`));
+    expect(res.status).toBe(200);
+    expect((await res.text()).slice(1)).toBe(`${csvLine(CSV_HEADER)}\r\n`);
+  });
 });
 
 describe("list controls and pager", () => {
@@ -329,22 +376,24 @@ describe("list controls and pager", () => {
     expect(html).toMatch(/<option value="7" selected="">Within 7 days<\/option>/);
     expect(html).toMatch(/<option value="name" selected="">Name, A to Z<\/option>/);
     expect(html).toContain(`value="${Q}"`);
-    expect(html).toContain(">Clear</a>");
+    expect(html).toMatch(/<a[^>]*href="\/crm"[^>]*>Clear<\/a>/);
     for (const label of ["Search stores", "Status", "Plan", "What it sells", "Trial ends", "Demo stores", "Sort by"]) {
       expect(html).toContain(`>${label}</label>`);
     }
   });
 
-  it("the form offers no Clear link when nothing is chosen", () => {
+  it("the form offers Clear for a sort alone, and no Clear when nothing is chosen", () => {
+    expect(renderToStaticMarkup(StoreListControls({ params: { ...DEFAULT_PARAMS, sort: "name" } }))).toContain(">Clear</a>");
     const html = renderToStaticMarkup(StoreListControls({ params: DEFAULT_PARAMS }));
     expect(html).not.toContain(">Clear</a>");
+    expect(html).toContain(">Search</button>");
     expect(html).toMatch(/<option value="newest" selected="">Newest first<\/option>/);
   });
 
   it("the pager counts, links to the next and previous pages and keeps the filters", () => {
     const params = p({ status: "trialing" });
     const middle = renderToStaticMarkup(StoreListPager({ params, list: { rows: [], total: 120, page: 2, pages: 3, pageSize: 50 } }));
-    expect(middle).toContain("Showing 51 to 100 of 120 stores");
+    expect(middle).toContain("Showing 51 to 100 of 120 stores.");
     expect(middle).toContain("Page 2 of 3");
     expect(middle).toContain(`href="/crm?q=${Q}&amp;status=trialing"`); // page 1 drops the page number
     expect(middle).toContain(`href="/crm?q=${Q}&amp;status=trialing&amp;page=3"`);
@@ -352,14 +401,13 @@ describe("list controls and pager", () => {
     expect(middle).not.toContain("The download holds");
 
     const single = renderToStaticMarkup(StoreListPager({ params, list: { rows: [], total: 1, page: 1, pages: 1, pageSize: 50 } }));
-    expect(single).toContain("Showing 1 to 1 of 1 store<");
+    expect(single).toContain("Showing 1 to 1 of 1 store.<");
     expect(single).not.toContain("Previous");
     expect(single).not.toContain("Next");
     expect(single).not.toContain("Page 1 of 1");
 
-    const none = renderToStaticMarkup(StoreListPager({ params, list: { rows: [], total: 0, page: 1, pages: 1, pageSize: 50 } }));
-    expect(none).toContain("No stores to show");
-    expect(none).not.toContain("Download CSV");
+    // Nothing at all when nothing matches: the page already says so.
+    expect(StoreListPager({ params, list: { rows: [], total: 0, page: 1, pages: 1, pageSize: 50 } })).toBeNull();
 
     const huge = renderToStaticMarkup(StoreListPager({ params, list: { rows: [], total: EXPORT_LIMIT + 1, page: 1, pages: 101, pageSize: 50 } }));
     expect(huge).toContain(`The download holds the first ${EXPORT_LIMIT}.`);
@@ -375,6 +423,14 @@ describe("stores page", () => {
     expect(json).toContain('"total":3');
     expect(json).toContain("Crml Alpha");
     expect(json).not.toContain("Crml Golf");
+  });
+
+  it("reads the page number, and shows the last page for one past the end", async () => {
+    signIn(admin);
+    const json = toJson(await CrmHome({ searchParams: Promise.resolve({ q: Q, page: "2" }) }));
+    expect(json).toContain('"page":2'); // asked for
+    expect(json).toContain('"pages":1');
+    expect(json).toContain("Crml Golf");
   });
 
   it("says nothing matches when the filters find no store", async () => {
