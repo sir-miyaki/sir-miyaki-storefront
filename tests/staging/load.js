@@ -1,8 +1,8 @@
 // Kgosi — gentle load test for STAGING ONLY (k6).
 //
 // Staging and the live store share one small server, so this stays light:
-// at most 5 simulated shoppers browsing (home, shop, two products and the
-// product API) for about 3 minutes. It only reads: no sign-ups, carts or
+// at most 5 simulated shoppers browsing the Kgosi site (home, pricing, the
+// three demo stores and a product in each) for about 3 minutes. It only reads: no sign-ups, carts or
 // orders are written. It stops early if pages get slow or fail, never follows
 // a redirect, and can't reach the live store.
 import http from "k6/http";
@@ -33,7 +33,17 @@ export const options = {
   userAgent: "kgosi-staging-loadtest/1.0",
 };
 
-const PAGES = ["/", "/shop", "/product/p1", "/product/p6", "/api/products"];
+// Kgosi pages since the platform build: the old single-shop addresses
+// (/shop, /product/...) now redirect, and maxRedirects is 0.
+const PAGES = [
+  "/",
+  "/pricing",
+  "/kgosi-demo-streetwear",
+  "/kgosi-demo-streetwear/p/grid-beanie",
+  "/kgosi-demo-bakery",
+  "/kgosi-demo-bakery/p/sourdough-loaf",
+  "/kgosi-demo-beauty/p/marula-face-oil",
+];
 
 export default function () {
   for (const path of PAGES) {
