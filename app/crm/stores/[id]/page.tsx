@@ -28,7 +28,7 @@ const DONE: Record<string, string> = {
   comp: "Complimentary setting saved.",
   hold: "Store put on hold. Shoppers can't place orders.",
   reopen: "Store reopened.",
-  cancel: "Plan cancelled. No more charges; the store stays open until its trial ends.",
+  cancel: "Plan cancelled. No more charges; the store stays open until its trial or paid month ends, then goes on hold.",
 };
 const ERRORS: Record<string, string> = {
   plan: "That plan couldn't be set.",

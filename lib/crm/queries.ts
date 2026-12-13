@@ -1,5 +1,6 @@
 // Kgosi CRM read models. Callers must have passed requireAdmin().
 import { prisma } from "@/lib/db";
+import { holdEndedPlans } from "@/lib/billing";
 
 export const LIST_LIMIT = 200;
 
@@ -9,6 +10,8 @@ export function cleanQuery(q: unknown): string {
 }
 
 export async function storeStats() {
+  // Stores whose cancelled plan has run out count as on hold from here on.
+  await holdEndedPlans();
   const [stores, trialing, paying, cancelled, onHold, waitingForCard] = await Promise.all([
     prisma.store.count(),
     prisma.storeSubscription.count({ where: { status: "trialing", complimentary: false } }),
