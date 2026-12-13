@@ -16,6 +16,11 @@ export class StoredPassphraseUnreadable extends Error {
 
 let warned = false;
 
+/** Test helper: log the next unreadable passphrase again. */
+export function resetStorePayWarning(): void {
+  warned = false;
+}
+
 /** The store's own PayFast account when it has linked one. Otherwise, only
  *  while Kgosi runs in sandbox mode (staging), Kgosi's own sandbox account,
  *  so test orders can go through without real money. Never in live mode.
@@ -31,7 +36,14 @@ export function storeMerchant(
   const mode = payfastMode();
   if (mode === "off") return { creds: null, source: "none" };
   if (!(store.usePlatformSandbox && mode === "sandbox") && store.payfastMerchantId && store.payfastMerchantKey) {
-    const passphrase = decryptSecret(store.payfastPassphrase);
+    let passphrase: string | null;
+    try {
+      passphrase = decryptSecret(store.payfastPassphrase);
+    } catch (err) {
+      // A key set up wrongly in production: notices fail loudly, pages close checkout.
+      if (opts.strict) throw err;
+      passphrase = null;
+    }
     if (store.payfastPassphrase && passphrase === null) {
       if (opts.strict) throw new StoredPassphraseUnreadable();
       if (!warned) {

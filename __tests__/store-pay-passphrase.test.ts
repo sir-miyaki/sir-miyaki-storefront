@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { encryptSecret } from "@/lib/crypto";
-import { storeMerchant, StoredPassphraseUnreadable } from "@/lib/store-pay";
+import { resetStorePayWarning, storeMerchant, StoredPassphraseUnreadable } from "@/lib/store-pay";
 
 const KEY = "k".repeat(20) + randomBytes(16).toString("hex");
 const env = process.env as Record<string, string | undefined>;
@@ -49,15 +49,33 @@ describe("storeMerchant with a saved passphrase", () => {
     env.DATA_ENCRYPTION_KEY = KEY;
     const s = store(encryptSecret("my phrase"));
     delete env.DATA_ENCRYPTION_KEY;
+    resetStorePayWarning();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const result = storeMerchant(s);
       expect(result.creds).toBeNull();
       expect(result.source).toBe("own");
       storeMerchant(s);
-      expect(spy.mock.calls.length).toBeLessThanOrEqual(1);
+      expect(spy).toHaveBeenCalledTimes(1);
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("closes checkout on pages, and throws for notices, when the key is set up wrongly in production", () => {
+    env.PAYFAST_MODE = "sandbox";
+    env.DATA_ENCRYPTION_KEY = KEY;
+    const s = store(encryptSecret("my phrase"));
+    const savedNodeEnv = env.NODE_ENV;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      env.NODE_ENV = "production";
+      env.DATA_ENCRYPTION_KEY = "short";
+      expect(storeMerchant(s).creds).toBeNull();
+      expect(() => storeMerchant(s, { strict: true })).toThrow(/DATA_ENCRYPTION_KEY/);
+    } finally {
+      spy.mockRestore();
+      restore("NODE_ENV", savedNodeEnv);
     }
   });
 

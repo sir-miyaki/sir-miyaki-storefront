@@ -344,11 +344,13 @@ jobs:
             echo "::warning::${name} is not set. If it was set before, add it back now: stores whose PayFast details were saved with it can't take payments without it. Otherwise passphrases for ${TARGET} stay encrypted with AUTH_SECRET (see the secrets guide)."
             exit 0
           fi
-          echo "::add-mask::${dek}"
+          # Check the shape first: a value with a line break must fail before
+          # anything echoes it.
           if [[ ! "$dek" =~ ^[A-Za-z0-9+/=_.-]{32,}$ ]]; then
             echo "::error::${name} must be at least 32 characters of letters, digits or + / = _ . - only."
             exit 1
           fi
+          echo "::add-mask::${dek}"
           auth="${AUTH_SECRET#"${AUTH_SECRET%%[![:space:]]*}"}"
           auth="${auth%"${auth##*[![:space:]]}"}"
           if [ "$dek" = "$auth" ]; then

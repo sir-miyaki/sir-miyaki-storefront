@@ -23,6 +23,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   key is back. The server also logs an error at start when stored passphrases
   need a key that isn't set. Rolling back to an image older than this change
   is not safe once re-sealing has run: those stores would stop taking payments.
+  To keep a rollback possible, deploy this change first without the key, and
+  add the key in a later deploy once this version is running well.
+- A key set up wrongly in production closes checkout on pages instead of
+  showing an error page; payment notices still fail loudly so PayFast retries.
 - `/api/payfast/itn`: senders that aren't PayFast's servers get 429 after 30
   notices in 10 minutes. A sender counts as PayFast when it is in PayFast's
   published address ranges (as listed on 13 December 2026) or in the addresses
