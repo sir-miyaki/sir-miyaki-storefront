@@ -1,5 +1,5 @@
 "use client";
-import { useActionState } from "react";
+import { FormPending, useServerForm } from "@/components/platform/serverForm";
 import { ui } from "@/components/platform/AppShell";
 import type { FormState } from "@/lib/dashboard/forms";
 import { describedBy, FieldError, FormMessage, pick, SubmitButton } from "./FormBits";
@@ -24,7 +24,7 @@ export function ProductForm({
   initial: ProductFormValues;
   submitLabel: string;
 }) {
-  const [state, formAction] = useActionState(action, {} as FormState);
+  const { state, pending, formProps } = useServerForm(action, {} as FormState);
   const activeDefault = state.values ? state.values.active === "on" : initial.active;
 
   const text = (name: keyof ProductFormValues, label: string, opts: { max: number; hint?: string; mode?: "decimal" | "numeric"; type?: string; required?: boolean }) => (
@@ -54,7 +54,8 @@ export function ProductForm({
   );
 
   return (
-    <form action={formAction} className={ui.form} noValidate>
+    <FormPending pending={pending}>
+    <form {...formProps} className={ui.form} noValidate>
       <FormMessage state={state} />
       {text("name", "Name", { max: 120, required: true })}
       <div className={ui.field}>
@@ -86,5 +87,6 @@ export function ProductForm({
       </label>
       <SubmitButton>{submitLabel}</SubmitButton>
     </form>
+    </FormPending>
   );
 }
