@@ -8,6 +8,7 @@ import { storeNav } from "@/lib/dashboard/nav";
 import { getProduct, sizesToText } from "@/lib/dashboard/products";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "../../../actions";
 import { ProductForm } from "../../../_components/ProductForm";
+import { ActionForm } from "@/components/platform/serverForm";
 
 export const metadata: Metadata = { title: "Edit product · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -67,12 +68,12 @@ export default async function EditProductPage({
             More
           </h2>
           <div className={ui.stack}>
-            <form action={toggle}>
+            <ActionForm action={toggle}>
               <button type="submit" className={ui.btn}>
                 {product.active ? "Hide from store" : "Show in store"}
               </button>
-            </form>
-            <form action={remove} className={ui.form}>
+            </ActionForm>
+            <ActionForm action={remove} className={ui.form}>
               {sp.delete === "confirm" ? (
                 <p className={`${ui.notice} ${ui.noticeDanger}`} role="alert">
                   Tick the box to confirm.
@@ -85,7 +86,7 @@ export default async function EditProductPage({
               <button type="submit" className={`${ui.btn} ${ui.btnDanger}`}>
                 Delete product
               </button>
-            </form>
+            </ActionForm>
           </div>
         </section>
       </div>

@@ -5,7 +5,8 @@
 // the order counts as paid only when PayFast confirms it to the server.
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { Kicker, SMButton, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
 import { PageHead } from "@/app/cart/CartPageView";
@@ -191,7 +192,7 @@ export function CheckoutForm({
   isDemo: boolean;
   action: (state: CheckoutState, formData: FormData) => Promise<CheckoutState>;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const { state, pending, formProps } = useServerForm<CheckoutState>(action, {});
   const { cart, loading } = useCart();
   const [step, setStep] = useState(1);
   const [contact, setContact] = useState<Contact>({ email: "", phone: "" });
@@ -413,7 +414,7 @@ export function CheckoutForm({
                 gets your name, email, phone and address to deliver your order.
                 {isDemo ? " This is a demo store: PayFast's test mode, nothing is charged." : ""}
               </p>
-              <form action={formAction} className={styles.placeBar} style={{ marginTop: 20 }}>
+              <form {...formProps} className={styles.placeBar} style={{ marginTop: 20 }}>
                 <input type="hidden" name="name" value={ship.name} />
                 <input type="hidden" name="email" value={contact.email} />
                 <input type="hidden" name="phone" value={contact.phone} />

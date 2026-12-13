@@ -1,6 +1,6 @@
 "use client";
-import { useActionState } from "react";
 import ui from "@/components/platform/platform.module.css";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { ClaimLinkState } from "@/lib/crm/forms";
 import { newClaimLinkAction } from "../../actions";
 import { ClaimLinkNotice } from "../ClaimLinkNotice";
@@ -8,10 +8,10 @@ import { ClaimLinkNotice } from "../ClaimLinkNotice";
 const initial: ClaimLinkState = { status: "idle" };
 
 export function NewClaimLinkForm({ storeId, defaultEmail }: { storeId: string; defaultEmail: string }) {
-  const [state, action, pending] = useActionState(newClaimLinkAction, initial);
+  const { state, pending, formProps } = useServerForm(newClaimLinkAction, initial);
   if (state.status === "created") return <ClaimLinkNotice link={state.link} email={state.email} />;
   return (
-    <form action={action} className={ui.form}>
+    <form {...formProps} className={ui.form}>
       <input type="hidden" name="storeId" value={storeId} />
       <div className={ui.field}>
         <label htmlFor="cl-email" className={ui.label}>
