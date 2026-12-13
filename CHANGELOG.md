@@ -12,7 +12,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   fix ready, open, not checked yet or report only. Kept up to date with every
   security change.
 - `docs/security/account-recovery.md`: owners, staff and the Kgosi team get
-  back in only through a reset link sent to the email already on the account.
+  back in only through a reset link sent to the email already on the account
+  (password reset by email is still being built).
   Nothing is changed because someone asked on a call or in a message.
 - `docs/security/pen-test.md`: recommends an independent human penetration test
   before kgosi.shop opens to paying owners. Choosing and paying for one is

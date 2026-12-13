@@ -13,7 +13,7 @@ doesn't know to try.
 ## What it should cover
 
 - The Kgosi marketing site, the store pages and checkout.
-- The owner dashboard, staff accounts and the Kgosi CRM.
+- The owner dashboard, staff accounts (once built) and the Kgosi CRM.
 - Sign-in, sign-up, password reset and sessions.
 - The PayFast integration (payment notices, subscriptions, refunds), using
   PayFast's sandbox only.

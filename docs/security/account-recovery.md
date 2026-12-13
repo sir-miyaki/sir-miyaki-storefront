@@ -1,6 +1,6 @@
 # Owner account recovery
 
-How a store owner, a staff member or anyone on the Kgosi team gets back into a
+How a store owner, a staff member (once staff accounts exist) or anyone on the Kgosi team gets back into a
 Kgosi account. The point is that nobody can talk their way into someone
 else's store.
 

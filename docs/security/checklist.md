@@ -12,7 +12,7 @@ Status words:
 - **Open**: a known problem with no fix yet. The note says what is planned.
 - **Not checked yet**: on the list, not tested yet.
 - **Report only**: about accounts, DNS or the server. We report what we see
-  and Tshepo makes the change; nothing is changed for him.
+  and Tshepo makes the change; nothing is changed for Tshepo.
 
 Many rows come from the independent security review of 13 Dec 2026, which
 checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
@@ -27,7 +27,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A01 | Access control | "Make me the Kgosi admin" on staging | Fix ready | PR 27 limits it to the addresses in `KGOSI_ADMIN_EMAILS`, filled from the GitHub variable `STAGING_ADMIN_EMAILS`. Works as before until that variable is set. Sign-up doesn't confirm emails yet, so the listed address has to be registered first. |
 | A01 | Access control | Store owner claim link hands the store over as soon as the page is opened | Open | Needs a button instead of a link, which changes a page; waits for Tshepo's approval. |
 | A01 | Access control | Claim link tied to an email that sign-up doesn't confirm | Open | Whoever signs up first with that email gets the store. Fixed once email confirmation exists; until then, see `account-recovery.md`. |
-| A01 | Access control | Cross-site request forgery (a page on another site acting as a signed-in owner) | Pass | Better Auth checks the request's origin; Next.js server actions do the same. |
+| A01 | Access control | Cross-site request forgery (a page on another site acting as a signed-in owner) | Open | Better Auth checks the request's origin and Next.js server actions do the same. The gap is the store owner claim link above, which acts as soon as the page is opened. Low risk, because the link only works for the owner's own email. |
 | A02 | Cryptography | Passwords stored as slow hashes | Pass | Better Auth's scrypt. |
 | A02 | Cryptography | HTTPS everywhere, HSTS | Pass | Traefik and the site's headers. |
 | A02 | Cryptography | One secret both signs sessions and encrypts PayFast passphrases | Open | Separate encryption key planned (payments and abuse fixes). |
@@ -38,10 +38,10 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A04 | Design | Paid plan never ends after failed payments | Open | Planned: plan period end, past-due state, and each PayFast payment counted once. |
 | A04 | Design | Free-trial abuse and fake orders | Open | Planned: per-store checkout limits, a hidden bot field, expiry of unpaid orders. |
 | A04 | Design | No email confirmation at sign-up | Open | Email sending (Resend) is being built; confirmation follows it. |
-| A05 | Configuration | Security headers | Pass | Browser tests check them on every pull request; staging checks run weekly and on demand. |
+| A05 | Configuration | Security headers | Pass | Browser tests check them on every pull request. Staging checks run when they change on develop; weekly and on-demand runs start once the workflow reaches main. |
 | A05 | Configuration | Clickjacking (site shown inside another site's frame) | Pass | `frame-ancestors 'none'` and `X-Frame-Options: DENY`. |
 | A05 | Configuration | Open redirects after sign-in | Pass | `safeNext` allows same-site paths only; unit tested. |
-| A06 | Components | Known-vulnerable packages and images | Pass | npm audit, Dependabot and Trivy on every pull request. |
+| A06 | Components | Known-vulnerable packages and images | Pass | npm audit and Trivy on every pull request; Dependabot opens update pull requests on a schedule. |
 | A07 | Sign-in | Per-address limits survive restarts and can't be dodged with a made-up address | Fix ready | PR 27: limits kept in Postgres, only Traefik's `X-Real-Ip` counts. |
 | A07 | Sign-in | Credential stuffing (leaked email and password lists tried across many accounts) | Open | Per-address limits (PR 27) only slow one address down, and the per-account lock doesn't help when each account is tried a few times. Still missing: a check against leaked passwords and a bot check. Both change what people see, so they need Tshepo's approval. |
 | A07 | Sign-in | Minimum password length | Pass | 10 characters. Raising it to 12 needs Tshepo's approval (wording). |
