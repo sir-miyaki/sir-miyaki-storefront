@@ -364,7 +364,10 @@ describe("CSV download route", () => {
     signIn(admin);
     const res = await exportGET(req(`?q=${Q}-nothing`));
     expect(res.status).toBe(200);
-    expect((await res.text()).slice(1)).toBe(`${csvLine(CSV_HEADER)}\r\n`);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    // The byte-order mark is sent (Response.text() would hide it).
+    expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder().decode(bytes.slice(3))).toBe(`${csvLine(CSV_HEADER)}\r\n`);
   });
 });
 
