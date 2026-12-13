@@ -12,7 +12,7 @@ Status words:
 - **Open**: a known problem with no fix yet. The note says what is planned.
 - **Not checked yet**: on the list, not tested yet.
 - **Report only**: about accounts, DNS or the server. We report what we see
-  and Tshepo makes the change; nothing is changed for Tshepo.
+  and Tshepo makes the change; nothing is changed on Tshepo's behalf.
 
 Many rows come from the independent security review of 13 Dec 2026, which
 checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
