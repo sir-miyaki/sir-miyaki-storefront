@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Payments: own key for stored PayFast passphrases, limit on fake payment notices (2026-12-13)
+
+- Store owners' PayFast passphrases are now encrypted with their own key,
+  `DATA_ENCRYPTION_KEY` (staging: `STAGING_DATA_ENCRYPTION_KEY`), instead of the
+  session secret. A leaked or changed session secret no longer exposes or
+  breaks them. Older values still open, and are moved to the new key when the
+  server next starts (`lib/reseal.ts`, `instrumentation.ts`). A value that
+  can't be opened is left as it is.
+- The key is optional for now: until it is set, deploys warn and passphrases
+  stay on the old key. Once set, it must never be removed or changed.
+- Deploys refuse a key shorter than 32 characters or equal to `AUTH_SECRET`,
+  and the server refuses one in production.
+- `/api/payfast/itn`: senders that aren't PayFast's servers (checked against
+  PayFast's published hostnames, cached 10 minutes) get 429 after 30 notices
+  in 10 minutes. PayFast itself is never slowed down, and nothing is refused
+  when DNS can't answer, so no real payment is lost. Signature, amount and
+  PayFast confirmation checks are unchanged.
+- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`.
+
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
 Marketing site

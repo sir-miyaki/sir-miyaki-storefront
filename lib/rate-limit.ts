@@ -26,6 +26,8 @@ export const LIMITS = {
   signup: { limit: 20, windowMs: 10 * 60_000 },
   /** Cart changes (add, change quantity, remove): generous, as shoppers click a lot. */
   cart: { limit: 300, windowMs: 10 * 60_000 },
+  /** Payment notices from senders that aren't PayFast (PayFast itself is never limited). */
+  itn: { limit: 30, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {
@@ -108,7 +110,7 @@ export function rateLimitEnabled(env: NodeJS.ProcessEnv = process.env): boolean 
  * `extraKey` keys the window on something other than the IP (e.g. the email
  * being signed in to).
  */
-export function rateLimited(req: NextRequest, name: string, limit: Limit, extraKey?: string) {
+export function rateLimited(req: Pick<NextRequest, "headers">, name: string, limit: Limit, extraKey?: string) {
   if (!rateLimitEnabled()) return null;
   const key = `${name}:${extraKey ?? clientIp(req.headers)}`;
   const r = hit(key, limit);
