@@ -5,20 +5,46 @@ import { payfastMode, platformMerchant, type MerchantCreds } from "@/lib/payfast
 
 export type PaySource = "own" | "kgosi_sandbox" | "none";
 
+/** A store's saved PayFast passphrase can't be opened: the key that sealed it
+ *  (DATA_ENCRYPTION_KEY, or AUTH_SECRET for older values) is missing or wrong. */
+export class StoredPassphraseUnreadable extends Error {
+  constructor() {
+    super("A store's saved PayFast passphrase can't be opened; check DATA_ENCRYPTION_KEY.");
+    this.name = "StoredPassphraseUnreadable";
+  }
+}
+
+let warned = false;
+
 /** The store's own PayFast account when it has linked one. Otherwise, only
  *  while Kgosi runs in sandbox mode (staging), Kgosi's own sandbox account,
- *  so test orders can go through without real money. Never in live mode. */
+ *  so test orders can go through without real money. Never in live mode.
+ *
+ *  When the store's saved passphrase can't be opened, the store takes no
+ *  payments (creds is null) instead of signing with the wrong passphrase.
+ *  With `strict` (payment notices) it throws, so the notice is answered with
+ *  an error and PayFast sends it again once the key is back. */
 export function storeMerchant(
   store: Pick<Store, "payfastMerchantId" | "payfastMerchantKey" | "payfastPassphrase" | "usePlatformSandbox">,
+  opts: { strict?: boolean } = {},
 ): { creds: MerchantCreds | null; source: PaySource } {
   const mode = payfastMode();
   if (mode === "off") return { creds: null, source: "none" };
   if (!(store.usePlatformSandbox && mode === "sandbox") && store.payfastMerchantId && store.payfastMerchantKey) {
+    const passphrase = decryptSecret(store.payfastPassphrase);
+    if (store.payfastPassphrase && passphrase === null) {
+      if (opts.strict) throw new StoredPassphraseUnreadable();
+      if (!warned) {
+        warned = true;
+        console.error("store pay: a saved PayFast passphrase can't be opened; that store's checkout is closed");
+      }
+      return { creds: null, source: "own" };
+    }
     return {
       creds: {
         merchantId: store.payfastMerchantId,
         merchantKey: store.payfastMerchantKey,
-        passphrase: decryptSecret(store.payfastPassphrase),
+        passphrase,
         mode,
       },
       source: "own",

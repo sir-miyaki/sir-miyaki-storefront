@@ -17,12 +17,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   stay on the old key. Once set, it must never be removed or changed.
 - Deploys refuse a key shorter than 32 characters or equal to `AUTH_SECRET`,
   and the server refuses one in production.
-- `/api/payfast/itn`: senders that aren't PayFast's servers (checked against
-  PayFast's published hostnames, cached 10 minutes) get 429 after 30 notices
-  in 10 minutes. PayFast itself is never slowed down, and nothing is refused
+- If a saved passphrase can't be opened (the key went missing or changed),
+  that store's checkout closes instead of signing with the wrong passphrase,
+  and a payment notice for it gets a 500 so PayFast sends it again once the
+  key is back. The server also logs an error at start when stored passphrases
+  need a key that isn't set. Rolling back to an image older than this change
+  is not safe once re-sealing has run: those stores would stop taking payments.
+- `/api/payfast/itn`: senders that aren't PayFast's servers get 429 after 30
+  notices in 10 minutes. A sender counts as PayFast when it is in PayFast's
+  published address ranges (as listed on 13 December 2026) or in the addresses
+  of PayFast's hostnames (cached 10 minutes; a partial DNS answer adds to the
+  last good list instead of replacing it). PayFast itself is never slowed down, and nothing is refused
   when DNS can't answer, so no real payment is lost. Signature, amount and
   PayFast confirmation checks are unchanged.
-- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`.
+- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`,
+  `__tests__/store-pay-passphrase.test.ts`, and a new case in
+  `__tests__/payfast-itn.test.ts`.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

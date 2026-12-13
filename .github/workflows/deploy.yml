@@ -341,15 +341,17 @@ jobs:
           dek="${dek#"${dek%%[![:space:]]*}"}"
           dek="${dek%"${dek##*[![:space:]]}"}"
           if [ -z "$dek" ]; then
-            echo "::warning::${name} is not set, so stored PayFast passphrases for ${TARGET} are still encrypted with AUTH_SECRET. Add it (see the secrets guide)."
+            echo "::warning::${name} is not set. If it was set before, add it back now: stores whose PayFast details were saved with it can't take payments without it. Otherwise passphrases for ${TARGET} stay encrypted with AUTH_SECRET (see the secrets guide)."
             exit 0
           fi
           echo "::add-mask::${dek}"
-          if ! printf '%s' "$dek" | grep -Eq '^[A-Za-z0-9+/=_.-]{32,}$'; then
+          if [[ ! "$dek" =~ ^[A-Za-z0-9+/=_.-]{32,}$ ]]; then
             echo "::error::${name} must be at least 32 characters of letters, digits or + / = _ . - only."
             exit 1
           fi
-          if [ "$dek" = "$AUTH_SECRET" ]; then
+          auth="${AUTH_SECRET#"${AUTH_SECRET%%[![:space:]]*}"}"
+          auth="${auth%"${auth##*[![:space:]]}"}"
+          if [ "$dek" = "$auth" ]; then
             echo "::error::${name} must be different from the AUTH_SECRET for ${TARGET}."
             exit 1
           fi

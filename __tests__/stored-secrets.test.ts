@@ -1,6 +1,6 @@
 // Stored PayFast passphrases: sealed with DATA_ENCRYPTION_KEY when it is set,
 // older AUTH_SECRET-sealed values still open, and re-sealing moves them over.
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { currentSealVersion, decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -114,6 +114,14 @@ describe("encryptSecret / decryptSecret", () => {
     expect(decryptSecret(sealed)).toBe("p");
   });
 
+  it("throws for a v2 value when the key is set up wrongly in production", () => {
+    env.DATA_ENCRYPTION_KEY = KEY_A;
+    const sealed = encryptSecret("p");
+    env.NODE_ENV = "production";
+    env.DATA_ENCRYPTION_KEY = "short";
+    expect(() => decryptSecret(sealed)).toThrow(/DATA_ENCRYPTION_KEY/);
+  });
+
   it("refuses tampered, short-tag, unknown-version and empty values", () => {
     env.DATA_ENCRYPTION_KEY = KEY_A;
     const [v, iv, tag, body] = encryptSecret("p").split(":");
@@ -139,7 +147,7 @@ describe("resealStoredSecrets", () => {
 
   it("does nothing while no data key is set", async () => {
     const s = await storeWith(encryptSecret("keep me"));
-    expect(await resealStoredSecrets()).toEqual({ resealed: 0, unreadable: 0 });
+    expect(await resealStoredSecrets()).toMatchObject({ resealed: 0, unreadable: 0 });
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).payfastPassphrase).toMatch(/^v1:/);
   });
 
@@ -163,6 +171,20 @@ describe("resealStoredSecrets", () => {
     // Nothing left to move the second time.
     const again = await resealStoredSecrets();
     expect(again.resealed).toBe(0);
+    expect(again.waitingForKey).toBe(0);
+  });
+
+  it("counts passphrases that need the key when it has gone missing", async () => {
+    env.DATA_ENCRYPTION_KEY = KEY_A;
+    const s = await storeWith(encryptSecret("needs the key"));
+    delete env.DATA_ENCRYPTION_KEY;
+    const result = await resealStoredSecrets();
+    expect(result.resealed).toBe(0);
+    expect(result.waitingForKey).toBeGreaterThanOrEqual(1);
+    // Left untouched, so it opens again once the key is back.
+    env.DATA_ENCRYPTION_KEY = KEY_A;
+    const kept = await prisma.store.findUniqueOrThrow({ where: { id: s.id } });
+    expect(decryptSecret(kept.payfastPassphrase)).toBe("needs the key");
   });
 });
 
@@ -181,6 +203,20 @@ describe("instrumentation", () => {
     env.NEXT_RUNTIME = "edge";
     await register();
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).payfastPassphrase).toMatch(/^v1:/);
+  });
+
+  it("logs an error when stored passphrases need a key that isn't set", async () => {
+    env.DATA_ENCRYPTION_KEY = KEY_A;
+    await storeWith2(encryptSecret("locked"));
+    delete env.DATA_ENCRYPTION_KEY;
+    env.NEXT_RUNTIME = "nodejs";
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await register();
+      expect(spy.mock.calls.some((c) => String(c[0]).includes("need DATA_ENCRYPTION_KEY"))).toBe(true);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("logs and carries on when re-sealing fails", async () => {

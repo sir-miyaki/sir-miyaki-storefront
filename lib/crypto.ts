@@ -39,7 +39,9 @@ export function encryptSecret(plain: string): string {
   return [version, iv.toString("base64url"), tag.toString("base64url"), body.toString("base64url")].join(":");
 }
 
-/** Returns null when the value is missing, tampered with or was sealed with another secret. */
+/** Returns null when the value is missing, tampered with, or its key isn't set.
+ *  Throws when a key is set up wrongly in production (see lib/secret.ts), so a
+ *  payment notice fails loudly and PayFast retries. */
 export function decryptSecret(sealed: string | null | undefined): string | null {
   if (!sealed) return null;
   const parts = sealed.split(":");
