@@ -26,7 +26,8 @@ export const options = {
     // Stop the run as soon as the server shows strain.
     http_req_failed: [{ threshold: "rate<0.02", abortOnFail: true, delayAbortEval: "20s" }],
     http_req_duration: [{ threshold: "p(95)<2000", abortOnFail: true, delayAbortEval: "30s" }],
-    checks: ["rate>0.99"],
+    // A redirect or missing page fails its check; stop early then too.
+    checks: [{ threshold: "rate>0.99", abortOnFail: true, delayAbortEval: "20s" }],
   },
   maxRedirects: 0,
   blockHostnames: ["kgosi.shop", "www.kgosi.shop"],
