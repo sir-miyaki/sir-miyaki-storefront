@@ -1,5 +1,4 @@
 // Kgosi CRM read models. Callers must have passed requireAdmin().
-import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 
 export const LIST_LIMIT = 200;
@@ -19,29 +18,6 @@ export async function storeStats() {
     prisma.storeSubscription.count({ where: { status: "pending_card", complimentary: false } }),
   ]);
   return { stores, trialing, paying, cancelled, onHold, waitingForCard };
-}
-
-export async function listStores(q: string) {
-  const where: Prisma.StoreWhereInput = q
-    ? {
-        OR: [
-          { name: { contains: q, mode: "insensitive" } },
-          { slug: { contains: q.toLowerCase() } },
-          { pendingOwnerEmail: { contains: q.toLowerCase() } },
-          { members: { some: { role: "owner", user: { email: { contains: q, mode: "insensitive" } } } } },
-        ],
-      }
-    : {};
-  return prisma.store.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: LIST_LIMIT,
-    include: {
-      subscription: true,
-      members: { where: { role: "owner" }, include: { user: { select: { email: true } } } },
-      _count: { select: { products: true } },
-    },
-  });
 }
 
 /** Refs a PaymentEvent may carry for this store: the plan's m_payment_id
