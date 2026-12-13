@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { loadStore } from "@/lib/shop/store";
 import { StoreFrame } from "@/components/storefront/StoreFrame";
 import { OnHold } from "@/components/storefront/OnHold";
+import { holdEndedPlans, planEnded } from "@/lib/billing";
 
 type Params = Promise<{ store: string }>;
 
@@ -23,7 +24,11 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) notFound();
-  if (store.status === "on_hold") {
+  // A cancelled plan that has run out puts the store on hold (it is never
+  // deleted); record that so the dashboard and the CRM show it too.
+  const ended = store.status === "open" && planEnded(store.subscription);
+  if (ended) await holdEndedPlans(store.id);
+  if (store.status === "on_hold" || ended) {
     return (
       <StoreFrame store={store} showCart={false}>
         <OnHold name={store.name} />

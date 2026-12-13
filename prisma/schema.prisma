@@ -351,6 +351,9 @@ model StoreSubscription {
   payfastToken  String?
   cancelledAt   DateTime?
   cancelledBy   String?
+  /// First day after the month the owner last paid for (set by each charge).
+  /// A cancelled plan keeps its store open until then, then it goes on hold.
+  paidUntil     DateTime?
   /// Set when Kgosi comps a store (no card needed), e.g. demo stores.
   complimentary Boolean   @default(false)
   createdAt     DateTime  @default(now())

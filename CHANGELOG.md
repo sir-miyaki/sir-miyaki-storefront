@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month).
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
+
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
 Marketing site
