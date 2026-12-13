@@ -282,6 +282,28 @@ model Verification {
   @@map("kgosi_verification")
 }
 
+// Better Auth's sign-in rate limits, kept in Postgres so they hold across
+// restarts and every app container (rateLimit.storage = "database").
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("kgosi_rate_limit")
+}
+
+// One row per failed sign-in, for the per-account lock (lib/login-guard.ts).
+// Stores a hash of the email typed, never the email or the password.
+model LoginFailure {
+  id        String   @id @default(cuid())
+  emailHash String
+  createdAt DateTime @default(now())
+
+  @@index([emailHash, createdAt])
+  @@map("kgosi_login_failure")
+}
+
 // A store on Kgosi, served at kgosi.shop/<slug>.
 model Store {
   id                 String             @id @default(cuid())

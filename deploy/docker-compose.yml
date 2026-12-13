@@ -25,6 +25,7 @@
 #   AUTH_SECRET                     session signing secret (lib/auth.ts, lib/kgosi-auth.ts); 32+ characters
 #   PAYFAST_MODE                    off (default) or sandbox; staging only uses Kgosi's PayFast sandbox
 #   PAYFAST_MERCHANT_ID/KEY/PASSPHRASE   Kgosi's own PayFast account (plans, demo-store test orders)
+#   KGOSI_ADMIN_EMAILS              staging only: who may claim the Kgosi admin role (comma-separated)
 
 name: ${STACK_NAME:-sir-miyaki}
 
@@ -72,6 +73,8 @@ services:
       PAYFAST_MERCHANT_ID: ${PAYFAST_MERCHANT_ID:-}
       PAYFAST_MERCHANT_KEY: ${PAYFAST_MERCHANT_KEY:-}
       PAYFAST_PASSPHRASE: ${PAYFAST_PASSPHRASE:-}
+      # Staging only: emails allowed to claim the Kgosi admin role. Empty: anyone signed in.
+      KGOSI_ADMIN_EMAILS: ${KGOSI_ADMIN_EMAILS:-}
     depends_on:
       db:
         condition: service_healthy

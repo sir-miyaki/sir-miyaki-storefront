@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
+import { clearFailures, emailKey, isLocked, recordFailure } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
@@ -9,6 +11,12 @@ import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 // an account to buy.
 const base = publicUrl();
 const secure = base.startsWith("https://");
+
+const SIGN_IN = "/sign-in/email";
+
+function signInEmailKey(body: unknown): string | null {
+  return body && typeof body === "object" && "email" in body ? emailKey(body.email) : null;
+}
 
 export const auth = betterAuth({
   appName: "Kgosi",
@@ -37,16 +45,42 @@ export const auth = betterAuth({
     enabled: true,
     window: 60,
     max: 60,
-    storage: "memory",
+    // Kept in Postgres, so a restart or a second app container doesn't reset
+    // the count (table kgosi_rate_limit).
+    storage: "database",
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 3 },
     },
   },
+  // Per-account lock on top of the per-IP limits above (lib/login-guard.ts).
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_IN) return;
+      const key = signInEmailKey(ctx.body);
+      if (key && (await isLocked(key))) {
+        throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries.", code: "ACCOUNT_LOCKED" });
+      }
+    }),
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== SIGN_IN) return;
+      const key = signInEmailKey(ctx.body);
+      if (!key) return;
+      const returned = ctx.context.returned;
+      if (isAPIError(returned)) {
+        if (returned.statusCode === 401) await recordFailure(key);
+        return;
+      }
+      await clearFailures(key);
+    }),
+  },
   advanced: {
     cookiePrefix: "kgosi",
     useSecureCookies: secure,
-    ipAddress: { ipAddressHeaders: ["x-real-ip", "x-forwarded-for"] },
+    // Traefik sets X-Real-Ip to the address it saw. X-Forwarded-For is left
+    // out on purpose: its first entry is whatever the caller typed, so it
+    // would let anyone pick a fresh address for every try.
+    ipAddress: { ipAddressHeaders: ["x-real-ip"] },
   },
   plugins: [nextCookies()],
 });

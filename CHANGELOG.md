@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Sign-in protection against password guessing (2026-12-13)
+
+- Kgosi sign-in now locks an account for a while after 10 wrong passwords in
+  15 minutes, counted per email address, so guessing one owner's password from
+  many addresses no longer works. It answers the same way for an email with no
+  account, so the lock doesn't reveal who signs up. Only a hash of the email
+  typed is stored (table `kgosi_login_failure`), never the email or password.
+- Better Auth's sign-in limits (5 tries a minute per address, 3 sign-ups) are
+  now kept in Postgres (table `kgosi_rate_limit`), so a restart doesn't reset
+  them, and only Traefik's `X-Real-Ip` counts as the caller's address. A
+  made-up `X-Forwarded-For` no longer buys fresh tries.
+- A sign-in lasts at most 30 days, however often it's used, so a stolen
+  session cookie stops working.
+- Staging only: the variable `STAGING_ADMIN_EMAILS` (comma-separated) limits
+  who may press "Make me the Kgosi admin". Left empty, it works as before.
+- Tests: `__tests__/sign-in-protection.test.ts` runs the real sign-in against
+  the test database; `__tests__/session-and-admin-claim.test.ts` covers the
+  session limit and the admin list.
+
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
 Marketing site

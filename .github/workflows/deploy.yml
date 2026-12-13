@@ -241,6 +241,8 @@ jobs:
           STG_PF_ID: ${{ secrets.STAGING_PAYFAST_MERCHANT_ID }}
           STG_PF_KEY: ${{ secrets.STAGING_PAYFAST_MERCHANT_KEY }}
           STG_PF_PASS: ${{ secrets.STAGING_PAYFAST_PASSPHRASE }}
+          # Emails allowed to claim the Kgosi admin role on staging (comma-separated).
+          STG_ADMIN_EMAILS: ${{ vars.STAGING_ADMIN_EMAILS }}
         run: |
           # Put the site behind a password (Traefik basic auth, layered on with
           # docker-compose.locked.yml) and ask search engines to stay out.
@@ -269,6 +271,8 @@ jobs:
           offline=false
           # PayFast stays off unless a branch below switches on the sandbox.
           pf_mode=off; pf_id=""; pf_key=""; pf_pass=""
+          # Only staging offers the admin claim, so only staging gets the list.
+          admin_emails=""
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
@@ -290,6 +294,7 @@ jobs:
               domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH"
               # Staging is always behind its own password.
               lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD
+              admin_emails="$STG_ADMIN_EMAILS"
               if [ -n "$STG_PF_ID" ] && [ -n "$STG_PF_KEY" ]; then
                 pf_mode=sandbox; pf_id="$STG_PF_ID"; pf_key="$STG_PF_KEY"; pf_pass="$STG_PF_PASS"
                 echo "::add-mask::${pf_key}"
@@ -318,6 +323,7 @@ jobs:
             echo "PAYFAST_MERCHANT_ID=${pf_id}"
             echo "PAYFAST_MERCHANT_KEY=${pf_key}"
             echo "PAYFAST_PASSPHRASE=${pf_pass}"
+            echo "KGOSI_ADMIN_EMAILS=${admin_emails}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
           if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
@@ -337,6 +343,11 @@ jobs:
             missing=1
           fi
           case "$PAYFAST_PASSPHRASE" in *"'"*) echo "::error::The PayFast passphrase can't contain a single quote."; missing=1 ;; esac
+          # Plain email addresses and commas only, so nothing else reaches the server's .env.
+          if [ -n "$KGOSI_ADMIN_EMAILS" ] && ! [[ "$KGOSI_ADMIN_EMAILS" =~ ^[A-Za-z0-9@._+,\ -]+$ ]]; then
+            echo "::error::STAGING_ADMIN_EMAILS may only hold email addresses separated by commas."
+            missing=1
+          fi
           exit $missing
 
       - name: Set up SSH
@@ -375,6 +386,7 @@ jobs:
             echo "PAYFAST_MERCHANT_ID=${PAYFAST_MERCHANT_ID}"
             echo "PAYFAST_MERCHANT_KEY=${PAYFAST_MERCHANT_KEY}"
             echo "PAYFAST_PASSPHRASE='${PAYFAST_PASSPHRASE}'"
+            echo "KGOSI_ADMIN_EMAILS='${KGOSI_ADMIN_EMAILS}'"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
             echo "SITE_PRIVATE=${SITE_PRIVATE}"
