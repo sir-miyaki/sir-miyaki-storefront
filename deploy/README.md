@@ -60,7 +60,7 @@ can be checked before they go from `develop` to `main`.
 | Secrets | `POSTGRES_PASSWORD`, `AUTH_SECRET` | `STAGING_POSTGRES_PASSWORD`, `STAGING_AUTH_SECRET` |
 | Brand | `STORE_BRAND` | `STAGING_STORE_BRAND` (default `kgosi`) |
 | `APP_ENV` | `production` | `staging` |
-| Who may claim the Kgosi admin role | nobody (never offered) | `STAGING_ADMIN_EMAILS` variable, comma-separated (empty: anyone signed in) |
+| Who may claim the Kgosi admin role | nobody (never offered) | `STAGING_ADMIN_EMAILS` variable, comma-separated (empty: anyone signed in). Register that account before setting it: sign-up doesn't confirm emails yet |
 
 On staging, `APP_ENV=staging` shows a yellow "Test site, not live" banner on
 every page, and the site asks search engines not to index it (`robots.txt`

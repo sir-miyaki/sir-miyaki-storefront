@@ -301,6 +301,7 @@ model LoginFailure {
   createdAt DateTime @default(now())
 
   @@index([emailHash, createdAt])
+  @@index([createdAt])
   @@map("kgosi_login_failure")
 }
 

@@ -9,20 +9,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 - Kgosi sign-in now locks an account for a while after 10 wrong passwords in
   15 minutes, counted per email address, so guessing one owner's password from
-  many addresses no longer works. It answers the same way for an email with no
-  account, so the lock doesn't reveal who signs up. Only a hash of the email
-  typed is stored (table `kgosi_login_failure`), never the email or password.
+  many addresses no longer works. Each try is counted before the password is
+  checked, so a burst of tries sent at once can't slip past the limit. It
+  answers the same way for an email with no account, so the lock doesn't
+  reveal who signs up. Only a hash of the email typed is stored (table
+  `kgosi_login_failure`), never the email or password, and old rows are
+  cleared now and then.
 - Better Auth's sign-in limits (5 tries a minute per address, 3 sign-ups) are
   now kept in Postgres (table `kgosi_rate_limit`), so a restart doesn't reset
-  them, and only Traefik's `X-Real-Ip` counts as the caller's address. A
-  made-up `X-Forwarded-For` no longer buys fresh tries.
+  them. Only Traefik's `X-Real-Ip` counts as the caller's address; callers
+  that send only `X-Forwarded-For` share one count.
 - A sign-in lasts at most 30 days, however often it's used, so a stolen
-  session cookie stops working.
+  session cookie stops working. The database enforces this for every session.
 - Staging only: the variable `STAGING_ADMIN_EMAILS` (comma-separated) limits
   who may press "Make me the Kgosi admin". Left empty, it works as before.
+  Register the listed account first, since sign-up doesn't confirm emails yet.
 - Tests: `__tests__/sign-in-protection.test.ts` runs the real sign-in against
-  the test database; `__tests__/session-and-admin-claim.test.ts` covers the
-  session limit and the admin list.
+  the test database, including a burst of 30 tries at once;
+  `__tests__/session-cap.test.ts` checks the 30-day limit through Better Auth;
+  `__tests__/session-and-admin-claim.test.ts` covers the admin list.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

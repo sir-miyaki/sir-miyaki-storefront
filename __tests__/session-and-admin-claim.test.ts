@@ -70,6 +70,14 @@ describe("session age limit", () => {
     expect(await prisma.session.count({ where: { id: row.id } })).toBe(0);
   });
 
+  it("ends a session whose start date can't be read", async () => {
+    const user = await makeUser("baddate");
+    const row = await makeSession(user, 60_000);
+    session.current = { user: { ...user, role: "member" }, session: { id: row.id, createdAt: "not a date" } };
+    expect(await getViewer()).toBeNull();
+    expect(await prisma.session.count({ where: { id: row.id } })).toBe(0);
+  });
+
   it("is 30 days", () => {
     expect(MAX_SESSION_AGE_MS).toBe(30 * 24 * 60 * 60 * 1000);
   });
@@ -108,9 +116,17 @@ describe("staging admin claim allowlist", () => {
     const boss = await makeUser("listed");
     process.env.APP_ENV = "staging";
     process.env.KGOSI_ADMIN_EMAILS = boss.email.toUpperCase();
-    const adminsBefore = await prisma.user.count({ where: { role: "kgosi_admin" } });
-    expect(await adminClaimOpen(boss.email)).toBe(adminsBefore === 0);
-    expect(await claimAdmin(boss)).toBe(adminsBefore === 0);
-    if (adminsBefore === 0) await prisma.user.update({ where: { id: boss.id }, data: { role: "member" } });
+    // Nobody may be admin for the claim to open, so any admins in the test
+    // database step down for this test and are put back afterwards.
+    const admins = (await prisma.user.findMany({ where: { role: "kgosi_admin" }, select: { id: true } })).map((a) => a.id);
+    await prisma.user.updateMany({ where: { id: { in: admins } }, data: { role: "member" } });
+    try {
+      expect(await adminClaimOpen(boss.email)).toBe(true);
+      expect(await claimAdmin(boss)).toBe(true);
+      expect((await prisma.user.findUnique({ where: { id: boss.id } }))?.role).toBe("kgosi_admin");
+    } finally {
+      await prisma.user.update({ where: { id: boss.id }, data: { role: "member" } });
+      await prisma.user.updateMany({ where: { id: { in: admins } }, data: { role: "kgosi_admin" } });
+    }
   });
 });

@@ -26,7 +26,10 @@ export async function getViewer(): Promise<Viewer | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   const s = (session as { session?: { id?: string; createdAt?: Date | string } }).session;
-  if (s?.id && s.createdAt && Date.now() - new Date(s.createdAt).getTime() > MAX_SESSION_AGE_MS) {
+  // A start date that can't be read counts as too old (fails closed). The
+  // database caps every session at the same 30 days too (migration
+  // 20261213120000_sign_in_protection); this check ends it for good.
+  if (s?.id && s.createdAt && !(Date.now() - new Date(s.createdAt).getTime() <= MAX_SESSION_AGE_MS)) {
     // Too old: end it for good, so the person signs in again.
     await prisma.session.deleteMany({ where: { id: s.id } });
     return null;
@@ -66,7 +69,8 @@ export async function requireAdmin(nextPath = "/crm"): Promise<Viewer> {
 
 /** Who may claim the Kgosi admin role on staging: the comma-separated emails
  *  in KGOSI_ADMIN_EMAILS. When it isn't set, anyone signed in past the staging
- *  door may, as before. */
+ *  door may, as before. Sign-up doesn't confirm email addresses yet, so whoever
+ *  is listed should register their account before the list is set. */
 export function adminClaimAllowed(email: string): boolean {
   const allowed = (process.env.KGOSI_ADMIN_EMAILS ?? "")
     .split(",")
@@ -78,9 +82,8 @@ export function adminClaimAllowed(email: string): boolean {
 /** On staging only, the first signed-in person may claim the Kgosi admin role
  *  while nobody holds it, if KGOSI_ADMIN_EMAILS allows their email. Production
  *  never offers this. */
-export async function adminClaimOpen(email?: string): Promise<boolean> {
-  if (!isStaging()) return false;
-  if (email !== undefined && !adminClaimAllowed(email)) return false;
+export async function adminClaimOpen(email: string): Promise<boolean> {
+  if (!isStaging() || !adminClaimAllowed(email)) return false;
   const admins = await prisma.user.count({ where: { role: "kgosi_admin" } });
   return admins === 0;
 }

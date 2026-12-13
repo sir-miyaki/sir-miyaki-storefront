@@ -7,7 +7,17 @@ import { randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/kgosi-auth";
-import { LOCK_AFTER, LOCK_WINDOW_MS, clearFailures, emailKey, isLocked, recordFailure } from "@/lib/login-guard";
+import {
+  LOCK_AFTER,
+  LOCK_WINDOW_MS,
+  clearFailures,
+  emailKey,
+  isLocked,
+  pruneFailures,
+  recordFailure,
+  releaseTry,
+  reserveTry,
+} from "@/lib/login-guard";
 import { publicUrl } from "@/lib/secret";
 
 const RUN = randomBytes(4).toString("hex");
@@ -16,11 +26,16 @@ const BASE = publicUrl();
 const PASSWORD = "correct horse battery staple";
 const victim = `lock-victim-${RUN}@example.com`;
 const other = `lock-other-${RUN}@example.com`;
+const racer = `lock-racer-${RUN}@example.com`;
 const ids: string[] = [];
 let ipSeq = 0;
 // A fresh address per try, like a botnet would use. The run id keeps parallel
 // or repeated runs from sharing addresses in the stored rate limits.
-const nextIp = () => `10.${parseInt(RUN.slice(0, 2), 16)}.${parseInt(RUN.slice(2, 4), 16)}.${++ipSeq}`;
+const NET = `10.${parseInt(RUN.slice(0, 2), 16)}.`;
+const nextIp = () => {
+  ipSeq++;
+  return `${NET}${Math.floor(ipSeq / 250) % 250}.${(ipSeq % 250) + 1}`;
+};
 
 async function makeUser(email: string) {
   const id = `u-${RUN}-${ids.length}`;
@@ -31,14 +46,18 @@ async function makeUser(email: string) {
   });
 }
 
-function signIn(email: string, password: string, headers: Record<string, string> = {}) {
+function post(path: string, body: unknown, headers: Record<string, string> = {}) {
   return auth.handler(
-    new Request(`${BASE}/api/kauth/sign-in/email`, {
+    new Request(`${BASE}/api/kauth${path}`, {
       method: "POST",
       headers: { "content-type": "application/json", origin: BASE, "x-real-ip": nextIp(), ...headers },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(body),
     }),
   );
+}
+
+function signIn(email: string, password: string, headers: Record<string, string> = {}) {
+  return post("/sign-in/email", { email, password }, headers);
 }
 
 async function failures(email: string) {
@@ -48,12 +67,13 @@ async function failures(email: string) {
 beforeAll(async () => {
   await makeUser(victim);
   await makeUser(other);
+  await makeUser(racer);
 });
 
 afterAll(async () => {
-  for (const e of [victim, other, `nobody-${RUN}@example.com`]) await clearFailures(emailKey(e)!);
-  await prisma.user.deleteMany({ where: { id: { in: ids } } });
-  await prisma.rateLimit.deleteMany({ where: { key: { contains: `10.${parseInt(RUN.slice(0, 2), 16)}.` } } });
+  for (const e of [victim, other, racer, `nobody-${RUN}@example.com`]) await clearFailures(emailKey(e)!);
+  await prisma.user.deleteMany({ where: { OR: [{ id: { in: ids } }, { email: { contains: RUN } }] } });
+  await prisma.rateLimit.deleteMany({ where: { OR: [{ key: { contains: NET } }, { key: { contains: "127.0.0.1" } }] } });
   await prisma.$disconnect();
 });
 
@@ -64,11 +84,12 @@ describe("emailKey", () => {
     expect(emailKey("owner@example.com")).not.toContain("owner");
   });
 
-  it("ignores anything that isn't an email-sized string", () => {
+  it("counts any text typed, so an odd or overlong email still gets a count", () => {
     expect(emailKey(undefined)).toBeNull();
     expect(emailKey(42)).toBeNull();
     expect(emailKey("   ")).toBeNull();
-    expect(emailKey(`${"a".repeat(250)}@x.co`)).toBeNull();
+    expect(emailKey(`${"a".repeat(250)}@x.co`)).toMatch(/^[0-9a-f]{64}$/);
+    expect(emailKey("not-an-email")).toMatch(/^[0-9a-f]{64}$/);
   });
 });
 
@@ -106,8 +127,9 @@ describe("per-account lock", () => {
     for (let i = 0; i < LOCK_AFTER; i++) await recordFailure(key, now - LOCK_WINDOW_MS + 60_000);
     expect(await isLocked(key, now)).toBe(true);
     expect(await isLocked(key, now + 61_000)).toBe(false);
-    // recordFailure also deletes rows that have aged out.
+    // Pruning deletes only rows that have aged out.
     await recordFailure(key, now + LOCK_WINDOW_MS + 120_000);
+    expect(await pruneFailures(now + LOCK_WINDOW_MS + 120_000)).toBeGreaterThanOrEqual(LOCK_AFTER);
     expect(await failures(other)).toBe(1);
     await clearFailures(key);
   });
@@ -118,6 +140,51 @@ describe("per-account lock", () => {
     expect(rows.length).toBe(1);
     expect(JSON.stringify(rows)).not.toContain("lock-other");
     await clearFailures(emailKey(other)!);
+  });
+});
+
+describe("tries sent at the same moment", () => {
+  it("can't slip past the lock in a burst", async () => {
+    const statuses = await Promise.all(
+      Array.from({ length: 30 }, (_, i) => signIn(racer, `burst ${i}`).then((r) => r.status)),
+    );
+    expect(statuses.filter((s) => s === 401).length).toBe(LOCK_AFTER);
+    expect(statuses.filter((s) => s === 429).length).toBe(30 - LOCK_AFTER);
+    expect(await failures(racer)).toBe(LOCK_AFTER);
+    // Locked tries took no place, so the count stays at the limit.
+    expect((await signIn(racer, PASSWORD)).status).toBe(429);
+    expect(await failures(racer)).toBe(LOCK_AFTER);
+    await clearFailures(emailKey(racer)!);
+  });
+
+  it("reserveTry refuses once the limit is reached and releaseTry gives one place back", async () => {
+    const key = emailKey(`reserve-${RUN}@example.com`)!;
+    for (let i = 0; i < LOCK_AFTER; i++) expect(await reserveTry(key)).toBe(true);
+    expect(await reserveTry(key)).toBe(false);
+    await releaseTry(key);
+    expect(await reserveTry(key)).toBe(true);
+    await clearFailures(key);
+    await releaseTry(key); // nothing left to give back: no error
+  });
+});
+
+describe("tries that aren't a wrong password", () => {
+  it("doesn't count a malformed email", async () => {
+    const res = await signIn("not-an-email", "whatever password");
+    expect(res.status).toBe(400);
+    expect(await failures("not-an-email")).toBe(0);
+  });
+
+  it("doesn't count a try with no email", async () => {
+    const res = await post("/sign-in/email", { password: "whatever password" });
+    expect(res.status).toBe(400);
+  });
+
+  it("leaves sign-up alone", async () => {
+    const email = `signup-${RUN}@example.com`;
+    const res = await post("/sign-up/email", { email, password: PASSWORD, name: "Sign Up Test" });
+    expect(res.status).toBe(200);
+    expect(await failures(email)).toBe(0);
   });
 });
 
@@ -138,5 +205,26 @@ describe("per-address limit", () => {
     const stored = await prisma.rateLimit.findMany({ where: { key: { contains: ip } } });
     expect(stored.length).toBeGreaterThan(0);
     for (let i = 0; i < 6; i++) await clearFailures(emailKey(`spray-${RUN}-${i}@example.com`)!);
+  });
+});
+
+describe("callers that send only X-Forwarded-For", () => {
+  it("share one bucket, so a made-up address buys no fresh tries", async () => {
+    await prisma.rateLimit.deleteMany({ where: { key: { contains: "127.0.0.1" } } });
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      const res = await auth.handler(
+        new Request(`${BASE}/api/kauth/sign-in/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: BASE, "x-forwarded-for": `198.51.100.${i + 1}` },
+          body: JSON.stringify({ email: `xff-${RUN}-${i}@example.com`, password: "wrong password" }),
+        }),
+      );
+      statuses.push(res.status);
+    }
+    expect(statuses.slice(0, 5)).toEqual([401, 401, 401, 401, 401]);
+    expect(statuses[5]).toBe(429);
+    for (let i = 0; i < 6; i++) await clearFailures(emailKey(`xff-${RUN}-${i}@example.com`)!);
+    await prisma.rateLimit.deleteMany({ where: { key: { contains: "127.0.0.1" } } });
   });
 });

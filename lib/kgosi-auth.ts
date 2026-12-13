@@ -3,7 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/db";
-import { clearFailures, emailKey, isLocked, recordFailure } from "@/lib/login-guard";
+import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
@@ -13,6 +13,7 @@ const base = publicUrl();
 const secure = base.startsWith("https://");
 
 const SIGN_IN = "/sign-in/email";
+const LOCKED = "ACCOUNT_LOCKED";
 
 function signInEmailKey(body: unknown): string | null {
   return body && typeof body === "object" && "email" in body ? emailKey(body.email) : null;
@@ -58,8 +59,8 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== SIGN_IN) return;
       const key = signInEmailKey(ctx.body);
-      if (key && (await isLocked(key))) {
-        throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries.", code: "ACCOUNT_LOCKED" });
+      if (key && !(await reserveTry(key))) {
+        throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries.", code: LOCKED });
       }
     }),
     after: createAuthMiddleware(async (ctx) => {
@@ -67,11 +68,15 @@ export const auth = betterAuth({
       const key = signInEmailKey(ctx.body);
       if (!key) return;
       const returned = ctx.context.returned;
-      if (isAPIError(returned)) {
-        if (returned.statusCode === 401) await recordFailure(key);
+      if (!isAPIError(returned)) {
+        await clearFailures(key);
         return;
       }
-      await clearFailures(key);
+      // A wrong password keeps the place it took as a failure. A locked
+      // account took no place. Anything else (a malformed email, a server
+      // error) gives its place back.
+      if (returned.statusCode === 401 || returned.body?.code === LOCKED) return;
+      await releaseTry(key);
     }),
   },
   advanced: {

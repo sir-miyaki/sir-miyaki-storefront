@@ -295,6 +295,13 @@ jobs:
               # Staging is always behind its own password.
               lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD
               admin_emails="$STG_ADMIN_EMAILS"
+              # Checked here, before anything reaches GITHUB_ENV: plain email
+              # addresses and commas only (no line breaks or quotes), so the
+              # list can't add other settings to this job or the server's .env.
+              if [ -n "$admin_emails" ] && ! [[ "$admin_emails" =~ ^[A-Za-z0-9@._+,\ -]+$ ]]; then
+                echo "::error::STAGING_ADMIN_EMAILS may only hold email addresses separated by commas."
+                exit 1
+              fi
               if [ -n "$STG_PF_ID" ] && [ -n "$STG_PF_KEY" ]; then
                 pf_mode=sandbox; pf_id="$STG_PF_ID"; pf_key="$STG_PF_KEY"; pf_pass="$STG_PF_PASS"
                 echo "::add-mask::${pf_key}"
@@ -343,11 +350,6 @@ jobs:
             missing=1
           fi
           case "$PAYFAST_PASSPHRASE" in *"'"*) echo "::error::The PayFast passphrase can't contain a single quote."; missing=1 ;; esac
-          # Plain email addresses and commas only, so nothing else reaches the server's .env.
-          if [ -n "$KGOSI_ADMIN_EMAILS" ] && ! [[ "$KGOSI_ADMIN_EMAILS" =~ ^[A-Za-z0-9@._+,\ -]+$ ]]; then
-            echo "::error::STAGING_ADMIN_EMAILS may only hold email addresses separated by commas."
-            missing=1
-          fi
           exit $missing
 
       - name: Set up SSH

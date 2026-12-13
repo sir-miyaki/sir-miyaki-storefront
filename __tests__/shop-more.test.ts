@@ -397,16 +397,16 @@ describe("lib/platform: who is signed in", () => {
     const user = await makeUser("claimer");
     delete process.env.APP_ENV;
     try {
-      expect(await adminClaimOpen()).toBe(false);
+      expect(await adminClaimOpen(user.email)).toBe(false);
       expect(await claimAdmin(user)).toBe(false);
 
       process.env.APP_ENV = "staging";
       const adminsBefore = await prisma.user.count({ where: { role: "kgosi_admin" } });
-      expect(await adminClaimOpen()).toBe(adminsBefore === 0);
+      expect(await adminClaimOpen(user.email)).toBe(adminsBefore === 0);
       // Only one claim can win; once someone is admin, claims are refused.
       expect(await claimAdmin(user)).toBe(adminsBefore === 0);
       expect(await claimAdmin(user)).toBe(false);
-      expect(await adminClaimOpen()).toBe(false);
+      expect(await adminClaimOpen(user.email)).toBe(false);
     } finally {
       if (savedEnv.APP_ENV === undefined) delete process.env.APP_ENV;
       else process.env.APP_ENV = savedEnv.APP_ENV;

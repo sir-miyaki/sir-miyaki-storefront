@@ -5,34 +5,83 @@
 // for that address answers "too many tries" until the oldest failure ages out,
 // even with the right password. A successful sign-in clears the count.
 //
+// Every try takes a place before the password is checked (reserveTry), inside
+// a transaction that holds a lock for that email, so a burst of tries sent at
+// the same moment can't all slip past the count. A wrong password keeps its
+// place as a failure; anything else that isn't a success gives it back.
+//
 // Only a hash of the email typed is stored, never the email or the password,
-// and rows older than the window are deleted.
+// and rows older than the window are deleted now and then.
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 
 export const LOCK_AFTER = 10;
 export const LOCK_WINDOW_MS = 15 * 60_000;
+// Arbitrary number that keeps these advisory locks apart from any others.
+const LOCK_CLASS = 4710002;
+// Old rows are pruned on about one try in PRUNE_EVERY.
+const PRUNE_EVERY = 50;
 
-/** The email as Better Auth looks it up, hashed; null when it isn't one. */
+/** The email as Better Auth looks it up, hashed; null when nothing was typed. */
 export function emailKey(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const email = raw.trim().toLowerCase();
-  if (!email || email.length > 254) return null;
+  if (!email) return null;
   return createHash("sha256").update(`kgosi-login:${email}`).digest("hex");
 }
 
+function since(now: number) {
+  return new Date(now - LOCK_WINDOW_MS);
+}
+
 export async function isLocked(key: string, now = Date.now()): Promise<boolean> {
-  const failures = await prisma.loginFailure.count({
-    where: { emailHash: key, createdAt: { gt: new Date(now - LOCK_WINDOW_MS) } },
-  });
+  const failures = await prisma.loginFailure.count({ where: { emailHash: key, createdAt: { gt: since(now) } } });
   return failures >= LOCK_AFTER;
 }
 
-export async function recordFailure(key: string, now = Date.now()): Promise<void> {
-  await prisma.loginFailure.create({ data: { emailHash: key, createdAt: new Date(now) } });
-  await prisma.loginFailure.deleteMany({ where: { createdAt: { lt: new Date(now - LOCK_WINDOW_MS) } } });
+/**
+ * Takes a place for one sign-in try. Returns false, without taking one, when
+ * the account is already locked.
+ */
+export async function reserveTry(key: string, now = Date.now()): Promise<boolean> {
+  const taken = await prisma.$transaction(async (tx) => {
+    // Waits for any other try on the same email to finish counting.
+    await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(${LOCK_CLASS}::int, hashtext(${key}))) AS held`;
+    const failures = await tx.loginFailure.count({ where: { emailHash: key, createdAt: { gt: since(now) } } });
+    if (failures >= LOCK_AFTER) return false;
+    await tx.loginFailure.create({ data: { emailHash: key, createdAt: new Date(now) } });
+    return true;
+  });
+  if (taken && Math.random() * PRUNE_EVERY < 1) await pruneFailures(now);
+  return taken;
 }
 
+/** Gives back the newest place taken for this email (a try that wasn't a wrong password). */
+export async function releaseTry(key: string): Promise<void> {
+  const newest = await prisma.loginFailure.findFirst({
+    where: { emailHash: key },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (newest) await prisma.loginFailure.deleteMany({ where: { id: newest.id } });
+}
+
+/** Records a failure directly (used by tests and tools; sign-in uses reserveTry). */
+export async function recordFailure(key: string, now = Date.now()): Promise<void> {
+  await prisma.loginFailure.create({ data: { emailHash: key, createdAt: new Date(now) } });
+}
+
+/** Deletes failures that no longer count towards any lock. */
+export async function pruneFailures(now = Date.now()): Promise<number> {
+  const { count } = await prisma.loginFailure.deleteMany({ where: { createdAt: { lt: since(now) } } });
+  return count;
+}
+
+/** Clears the count after a successful sign-in. Never stops the sign-in itself. */
 export async function clearFailures(key: string): Promise<void> {
-  await prisma.loginFailure.deleteMany({ where: { emailHash: key } });
+  try {
+    await prisma.loginFailure.deleteMany({ where: { emailHash: key } });
+  } catch (err) {
+    console.error("login-guard: could not clear failures", err instanceof Error ? err.message : err);
+  }
 }
