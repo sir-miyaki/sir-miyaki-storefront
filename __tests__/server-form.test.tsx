@@ -217,6 +217,27 @@ describe("useServerForm", () => {
     expect(screen.getByTestId("count").textContent).toBe("5");
   });
 
+  it("puts the fields back to the answer's values, as React does after an action", async () => {
+    function Reset({ action }: { action: (prev: S, f: FormData) => Promise<S> }) {
+      const { state, formProps } = useServerForm<S>(action, { count: 0 });
+      return (
+        <form {...formProps}>
+          <label>
+            Count
+            <input name="count" defaultValue={String(state.count)} />
+          </label>
+          <button type="submit">Save</button>
+        </form>
+      );
+    }
+    const action = vi.fn(async (_p: S, f: FormData) => ({ count: Number(f.get("count")) * 2 }));
+    render(<Reset action={action} />);
+    fireEvent.change(screen.getByLabelText("Count"), { target: { value: "21" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect((screen.getByLabelText("Count") as HTMLInputElement).value).toBe("42"));
+    expect(action.mock.calls[0][1].get("count")).toBe("21");
+  });
+
   it("follows a redirect from an action that answers with state", async () => {
     const go = vi.spyOn(pageLoad, "go").mockImplementation(() => {});
     render(

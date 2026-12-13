@@ -15,12 +15,15 @@
 //   address on this site, so the next page always appears;
 // - an action that answers with a new form state updates the form straight
 //   away, outside the transition that can get stuck;
-// - any other failure is shown by the nearest error screen, as before.
+// - any other failure is shown by the nearest error screen, as before;
+// - after an answer the form is reset to its (new) default values, the same
+//   way React resets a form after its action finishes.
 import {
   createContext,
   useActionState,
   useCallback,
   useContext,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
@@ -78,12 +81,20 @@ export function useServerSubmit(send: (form: FormData) => Promise<unknown>): {
 } {
   const [pending, setPending] = useState(false);
   const [, setCrash] = useState(0);
+  const [done, setDone] = useState<{ form: HTMLFormElement } | null>(null);
   const busy = useRef(false);
+
+  // Like React after a form action: once the answer is on screen, put every
+  // field back to its default value, which the answer may just have changed.
+  useLayoutEffect(() => {
+    done?.form.reset();
+  }, [done]);
 
   const onSubmit = useCallback(
     (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       if (busy.current) return;
+      const element = event.currentTarget;
       const form = formDataOf(event);
       busy.current = true;
       setPending(true);
@@ -106,6 +117,7 @@ export function useServerSubmit(send: (form: FormData) => Promise<unknown>): {
         }
         busy.current = false;
         setPending(false);
+        setDone({ form: element });
       })();
     },
     [send],
