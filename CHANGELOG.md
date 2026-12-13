@@ -5,6 +5,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month). Months are counted
+  in South African calendar days, as PayFast bills by date, so a charge at any
+  time on the charge date pays for the month that starts that day.
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- A store that a Kgosi admin reopens after its plan ran out stays open
+  (`planEndHeldAt` on the plan records that the hold was applied).
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
 ### Secret scan: made-up PayFast token in a test (2026-12-13)
 
 - The secret scan (gitleaks) flagged a made-up PayFast subscription token in
