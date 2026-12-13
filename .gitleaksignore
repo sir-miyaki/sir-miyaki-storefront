@@ -2,3 +2,6 @@
 # A made-up PayFast subscription token in a test fixture (the sample value from
 # PayFast's public docs). The next commit swaps it for an obviously fake value.
 b73480741eeda8972b3e52d959f3172d73a67b1d:__tests__/payfast-itn.test.ts:generic-api-key:222
+# A made-up PayFast subscription token in the cancel test (merge of PR 20);
+# the next commit swaps it for an obviously fake value.
+a02c439ff4476ecde80aba26ab601a7757914932:__tests__/dashboard-more.test.ts:generic-api-key:313

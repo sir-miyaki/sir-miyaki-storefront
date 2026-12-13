@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Secret scan: made-up PayFast token in a test (2026-12-13)
+
+- The secret scan (gitleaks) flagged a made-up PayFast subscription token in
+  `__tests__/dashboard-more.test.ts`, which came in with the Kgosi platform
+  build. It is test data, not a real token: nothing to rotate. The test now
+  uses an obviously fake value and `.gitleaksignore` lists the old finding,
+  so develop's secret scan passes again. Same change as in PR 25, split out so
+  the scan isn't blocked by that PR's browser-test work.
+
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 
 Marketing site

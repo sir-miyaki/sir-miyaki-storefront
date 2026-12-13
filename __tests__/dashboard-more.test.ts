@@ -310,11 +310,11 @@ describe("cancelPlanAction", () => {
     payfastOn();
     const fetchStub = vi.fn<Fetcher>(async () => ({ ok: false, text: async () => "" }));
     vi.stubGlobal("fetch", fetchStub);
-    const store = await makeStore("can-pf", owner, { status: "trialing", cardAddedAt: new Date(), payfastToken: "tok-12345678" });
+    const store = await makeStore("can-pf", owner, { status: "trialing", cardAddedAt: new Date(), payfastToken: "fake-pf-token" });
     signIn(owner);
     expect(await nextError(cancelPlanAction(store.slug, formOf({ confirm: "on" })))).toMatch(/cancelled=1&pf=0/);
     expect(fetchStub).toHaveBeenCalledTimes(1);
-    expect(String(fetchStub.mock.calls[0][0])).toContain("/subscriptions/tok-12345678/cancel?testing=true");
+    expect(String(fetchStub.mock.calls[0][0])).toContain("/subscriptions/fake-pf-token/cancel?testing=true");
   });
 
   it("says it failed when the store has no plan", async () => {
