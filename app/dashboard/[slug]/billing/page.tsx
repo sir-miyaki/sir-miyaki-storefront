@@ -9,6 +9,7 @@ import { storeNav } from "@/lib/dashboard/nav";
 import { subscriptionBadge } from "@/lib/dashboard/stores";
 import { cancelPlanAction } from "../../actions";
 import { badgeClass } from "../../_components/ui";
+import { ActionForm } from "@/components/platform/serverForm";
 
 export const metadata: Metadata = { title: "Billing · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -159,7 +160,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                   Cancel your plan
                 </h2>
                 {sp.cancel === "confirm" ? (
-                  <form action={cancel} className={ui.form}>
+                  <ActionForm action={cancel} className={ui.form}>
                     <p>
                       {until
                         ? `Cancelling stops all future charges. Your store stays open until ${formatDay(until)}, then shoppers can no longer order.`
@@ -184,7 +185,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                         Keep my plan
                       </a>
                     </div>
-                  </form>
+                  </ActionForm>
                 ) : (
                   <>
                     <p>
