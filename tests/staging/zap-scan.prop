@@ -1,0 +1,19 @@
+# Kgosi staging ZAP attack scan: addresses ZAP must never request.
+# A properties file turns \\. into \. so the dots stay literal in each regex.
+# Sign-in, sign-up, sign-out and reset links: covered by attack.mjs at a
+# pace that never locks a real account or ends the test session.
+globalexcludeurl.url_list.url(0).regex=^https://staging\\.kgosi\\.shop/api/kauth/.*
+globalexcludeurl.url_list.url(0).description=Better Auth (sign-in, sign-up, sign-out)
+globalexcludeurl.url_list.url(0).enabled=true
+# PayFast payment notices: covered by attack.mjs.
+globalexcludeurl.url_list.url(1).regex=^https://staging\\.kgosi\\.shop/api/payfast/.*
+globalexcludeurl.url_list.url(1).description=PayFast payment notices
+globalexcludeurl.url_list.url(1).enabled=true
+# Anything that signs out or deletes.
+globalexcludeurl.url_list.url(2).regex=^https://staging\\.kgosi\\.shop/.*(?i:sign-?out|log-?out|delete|remove|cancel).*
+globalexcludeurl.url_list.url(2).description=Sign-out, delete, remove and cancel
+globalexcludeurl.url_list.url(2).enabled=true
+# Every other site.
+globalexcludeurl.url_list.url(3).regex=^(?!https://staging\\.kgosi\\.shop/).*
+globalexcludeurl.url_list.url(3).description=Anything that isn't staging
+globalexcludeurl.url_list.url(3).enabled=true

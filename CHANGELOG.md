@@ -9,23 +9,38 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 - New workflow `Attack tests` runs after each change reaches develop and
   staging has finished redeploying (never against kgosi.shop). It waits for
-  any Staging checks run so the two never load the server together.
+  any Staging checks run so the two never load the server together, and a
+  newer change waits for the running one instead of stopping it midway.
 - `tests/staging/attack.mjs` tries the attacks a stranger would try first and
-  writes a plain table of what was tried and whether it was blocked: sign-in
-  guessing until the account lock, sign-in sent from another site, redirects
-  to other sites, made-up PayFast payment notices, CRM and dashboards while
-  signed out, secret files, keys in the site's JavaScript and source maps,
-  script and database code in links, crash details in error pages, forged
-  forwarded hosts and framing by other sites. At most 300 requests, 300 ms
-  apart, and it stops if staging struggles.
+  writes a plain table of what was tried and whether it was blocked: the
+  staging door (no login, a wrong one, the Next.js middleware-skip header, a
+  double slash), sign-in guessing until the account lock, sign-in sent from
+  another site, redirects to other sites, made-up PayFast payment notices and
+  sign-up floods (including pretending to come from another address once
+  limited), the image service fetching other sites, other sites reading
+  account data, CRM and dashboards while signed out, secret files, keys in
+  the site's JavaScript and source maps, script and database code in links,
+  crash details in error pages, forged forwarded hosts and framing by other
+  sites. At most 300 requests, 300 ms apart, and it stops if staging
+  struggles. Sign-ins go in bursts of 4 with a quiet minute between, so the
+  per-address limit never hides what is being checked; a check that can't
+  reach what it tests fails instead of passing.
 - With a test shop owner account (secrets `STAGING_SCAN_EMAIL` and
-  `STAGING_SCAN_PASSWORD`) it also checks the session cookie, a forged or
-  reused session, and an owner opening the CRM or another store's dashboard.
-- Then an OWASP ZAP full scan attacks every page it finds, signed in as the
-  test owner when those secrets are set: one request at a time, 300 ms apart,
-  20 minutes at most, no forms submitted. It fails on any medium or high
-  finding not accepted in `tests/staging/zap-rules.tsv`. The report is never
-  kept if it holds a login, and the test owner is signed out afterwards.
+  `STAGING_SCAN_PASSWORD`) it also checks the session cookie, that the session
+  works, a forged or reused session, the account trying to make itself a
+  Kgosi admin, and an owner opening the CRM or another store's dashboard.
+- After pushes to develop and by hand (not on pull requests), an OWASP ZAP
+  full scan attacks every page it finds, signed in as the test owner when
+  those secrets are set: one request at a time, 500 ms apart, 20 minutes at
+  most, no forms submitted, no update checks. It never requests sign-in,
+  sign-out, payment notice or delete addresses (`tests/staging/zap-scan.prop`)
+  and has the rules that send PUT, DELETE or POST requests or call outside
+  services switched off (`tests/staging/zap-attack-rules.tsv`). A watcher
+  stops it if staging struggles, and it is skipped when the attack checks
+  already stopped for that reason. It fails on any medium or high finding not
+  accepted in that rules file, or if the test session ended during the scan.
+  The report is never kept if it holds a login, and the test owner is signed
+  out afterwards.
 
 ### Secret scan: made-up PayFast token in a test (2026-12-13)
 
