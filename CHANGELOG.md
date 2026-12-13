@@ -17,6 +17,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
   a formula are made safe. Anyone else gets a plain 404, and the file is never
   cached.
+### Secret scan: made-up PayFast token in a test (2026-12-13)
+
+- The secret scan (gitleaks) flagged a made-up PayFast subscription token in
+  `__tests__/dashboard-more.test.ts`, which came in with the Kgosi platform
+  build. It is test data, not a real token: nothing to rotate. The test now
+  uses an obviously fake value and `.gitleaksignore` lists the old finding,
+  so develop's secret scan passes again. Same change as in PR 25, split out so
+  the scan isn't blocked by that PR's browser-test work.
 ### Forms no longer get stuck on "Saving…" (2026-12-13)
 
 - Every dashboard, CRM and checkout form that talks to the server now sends
