@@ -5,13 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-### Load test follows the Kgosi pages (2026-12-13)
+### Staging load test uses the Kgosi store pages (2026-12-13)
 
 - The gentle staging load test (`tests/staging/load.js`) now browses the Kgosi
   home page, pricing, the three demo stores and a product in each. It still
   used the old single-shop addresses, which redirect since the platform build,
-  so it stopped itself after 22 seconds. Same limits as before: at most 5
-  simulated shoppers, reads only, stops early on errors or slow pages.
+  so it stopped itself after 22 seconds. The old product API read is gone with
+  them; the store and product pages now carry that load. Same limits as
+  before: at most 5 simulated shoppers, reads only, stops early on errors or
+  slow pages.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

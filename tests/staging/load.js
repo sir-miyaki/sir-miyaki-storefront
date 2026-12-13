@@ -2,8 +2,8 @@
 //
 // Staging and the live store share one small server, so this stays light:
 // at most 5 simulated shoppers browsing the Kgosi site (home, pricing, the
-// three demo stores and a product in each) for about 3 minutes. It only reads: no sign-ups, carts or
-// orders are written. It stops early if pages get slow or fail, never follows
+// three demo stores and a product in each) for about 3 minutes. It only
+// reads: no sign-ups, carts or orders are written. It stops early if pages get slow or fail, never follows
 // a redirect, and can't reach the live store.
 import http from "k6/http";
 import { check, sleep } from "k6";
@@ -34,7 +34,10 @@ export const options = {
 };
 
 // Kgosi pages since the platform build: the old single-shop addresses
-// (/shop, /product/...) now redirect, and maxRedirects is 0.
+// (/shop, /product/..., /api/products) now redirect, and maxRedirects is 0.
+// The demo stores and products come from the migration
+// prisma/migrations/20261213100000_kgosi_demo_stores; update this list if
+// that seed changes.
 const PAGES = [
   "/",
   "/pricing",
@@ -42,6 +45,7 @@ const PAGES = [
   "/kgosi-demo-streetwear/p/grid-beanie",
   "/kgosi-demo-bakery",
   "/kgosi-demo-bakery/p/sourdough-loaf",
+  "/kgosi-demo-beauty",
   "/kgosi-demo-beauty/p/marula-face-oil",
 ];
 
