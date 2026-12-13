@@ -9,6 +9,7 @@ import { storeNav } from "@/lib/dashboard/nav";
 import { getOrder, orderBadge } from "@/lib/dashboard/orders";
 import { fulfilOrderAction } from "../../../actions";
 import { badgeClass } from "../../../_components/ui";
+import { ActionForm } from "@/components/platform/serverForm";
 
 export const metadata: Metadata = { title: "Order · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -123,11 +124,11 @@ export default async function OrderPage({
             PayFast payment ID: <span className={ui.mono}>{order.payfastPaymentId ?? "None yet"}</span>
           </p>
           {order.status === "paid" ? (
-            <form action={fulfil}>
+            <ActionForm action={fulfil}>
               <button type="submit" className={`${ui.btn} ${ui.btnPrimary}`}>
                 Mark as fulfilled
               </button>
-            </form>
+            </ActionForm>
           ) : null}
         </section>
       </div>

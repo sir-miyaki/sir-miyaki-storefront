@@ -8,6 +8,7 @@ import { shownTrialEnd } from "@/lib/billing";
 import { cleanQuery, listStores, storeStats } from "@/lib/crm/queries";
 import { CRM_AREA, CRM_NAV, formatDate, subStatusLabel } from "@/lib/crm/ui";
 import { claimAdminAction } from "./claim-action";
+import { ActionForm } from "@/components/platform/serverForm";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Stores · Kgosi CRM", robots: { index: false, follow: false } };
@@ -29,11 +30,11 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           <p className={ui.muted}>
             This only works once, and only on the test site. The live site never offers it.
           </p>
-          <form action={claimAdminAction}>
+          <ActionForm action={claimAdminAction}>
             <button type="submit" className={`${ui.btn} ${ui.btnPrimary}`}>
               Make me the Kgosi admin
             </button>
-          </form>
+          </ActionForm>
         </div>
       </AppShell>
     );
