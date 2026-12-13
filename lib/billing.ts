@@ -62,16 +62,29 @@ export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscri
   return false;
 }
 
-/** The first day after the month a charge on `chargedAt` paid for. Charges
- *  fall on the trial's end date and then on that day each month (PayFast may
- *  retry a failed one a few days later), so the month runs from the last such
- *  day on or before the charge to the same day a month on. */
+const SAST_OFFSET = 2 * 3_600_000;
+
+/** The South African calendar day that `d` falls on, as midnight UTC of that date. */
+function sastDay(d: Date): Date {
+  const shifted = new Date(d.getTime() + SAST_OFFSET);
+  return new Date(Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth(), shifted.getUTCDate()));
+}
+
+/** The moment (midnight, South African time) after the month a charge on
+ *  `chargedAt` paid for. PayFast bills by date: the first charge falls on the
+ *  trial's end date and then on that date each month (it may retry a failed
+ *  one a few days later). So this works in whole South African days: a charge
+ *  any time on the charge date pays for the month that starts that day, even
+ *  if it comes in earlier in the day than the trial ended. */
 export function paidMonthEnd(trialEnd: Date, chargedAt: Date): Date {
-  if (chargedAt.getTime() < trialEnd.getTime()) return addMonths(trialEnd, 1);
-  let months =
-    (chargedAt.getUTCFullYear() - trialEnd.getUTCFullYear()) * 12 + (chargedAt.getUTCMonth() - trialEnd.getUTCMonth());
-  if (addMonths(trialEnd, months).getTime() > chargedAt.getTime()) months -= 1;
-  return addMonths(trialEnd, months + 1);
+  const anchor = sastDay(trialEnd);
+  const day = sastDay(chargedAt);
+  let months = 0;
+  if (day.getTime() >= anchor.getTime()) {
+    months = (day.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (day.getUTCMonth() - anchor.getUTCMonth());
+    if (addMonths(anchor, months).getTime() > day.getTime()) months -= 1;
+  }
+  return new Date(addMonths(anchor, months + 1).getTime() - SAST_OFFSET);
 }
 
 /** `d` moved by whole calendar months, keeping the time of day. A day that the
@@ -92,20 +105,36 @@ export function planEnded(sub: (EndFields & Pick<StoreSubscription, "status" | "
   return openUntil(sub, now) === null;
 }
 
+/** Whether this cancel's store was already put on hold once. A Kgosi admin
+ *  who then reopens the store has the last word, so it isn't held again. */
+function heldForThisCancel(sub: Pick<StoreSubscription, "planEndHeldAt" | "cancelledAt">): boolean {
+  if (!sub.planEndHeldAt) return false;
+  return !sub.cancelledAt || sub.planEndHeldAt.getTime() >= sub.cancelledAt.getTime();
+}
+
 /** Puts stores whose cancelled plan has run out on hold (never deletes
- *  them). Pass a store id to check just that one. Returns how many changed. */
-export async function holdEndedPlans(storeId?: string, now = new Date()): Promise<number> {
+ *  them). Pass a store id, or a list of them, to check just those. Returns
+ *  how many changed. */
+export async function holdEndedPlans(storeIds?: string | string[], now = new Date()): Promise<number> {
+  const only = storeIds === undefined ? {} : { storeId: { in: Array.isArray(storeIds) ? storeIds : [storeIds] } };
   const candidates = await prisma.storeSubscription.findMany({
-    where: { status: "cancelled", complimentary: false, store: { status: "open" }, ...(storeId ? { storeId } : {}) },
+    where: { status: "cancelled", complimentary: false, store: { status: "open" }, ...only },
   });
-  const ids = candidates.filter((s) => planEnded(s, now)).map((s) => s.storeId);
+  const ids = candidates.filter((s) => planEnded(s, now) && !heldForThisCancel(s)).map((s) => s.storeId);
   if (ids.length === 0) return 0;
   // Only a store that is still open and still cancelled is changed, so a plan
-  // restarted or a store held at the same moment is left as it is.
-  const res = await prisma.store.updateMany({
-    where: { id: { in: ids }, status: "open", subscription: { status: "cancelled", complimentary: false } },
-    data: { status: "on_hold" },
-  });
+  // restarted or a store held at the same moment is left as it is. The plan
+  // records that this cancel's hold was applied.
+  const [res] = await prisma.$transaction([
+    prisma.store.updateMany({
+      where: { id: { in: ids }, status: "open", subscription: { status: "cancelled", complimentary: false } },
+      data: { status: "on_hold" },
+    }),
+    prisma.storeSubscription.updateMany({
+      where: { storeId: { in: ids }, status: "cancelled" },
+      data: { planEndHeldAt: new Date() },
+    }),
+  ]);
   return res.count;
 }
 

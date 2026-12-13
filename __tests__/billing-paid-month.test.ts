@@ -103,6 +103,23 @@ describe("paidMonthEnd", () => {
     expect(paidMonthEnd(trialEnd, new Date("2026-01-08T00:00:00Z")).toISOString()).toBe("2026-02-10T22:00:00.000Z");
   });
 
+  it("counts a charge on the charge date as that month, whatever the time of day", () => {
+    // The trial ended at 14:37 South African time; PayFast charged at 02:00 on
+    // the same date a month later. That charge pays for the month that starts
+    // that day, so the plan runs to midnight on the next charge date.
+    const midday = new Date("2027-01-27T12:37:00Z");
+    expect(paidMonthEnd(midday, new Date("2027-02-27T00:00:00Z")).toISOString()).toBe("2027-03-26T22:00:00.000Z");
+    expect(paidMonthEnd(midday, midday).toISOString()).toBe("2027-02-26T22:00:00.000Z");
+    // Late on the day before the charge date still belongs to the month before.
+    expect(paidMonthEnd(midday, new Date("2027-02-26T21:59:00Z")).toISOString()).toBe("2027-02-26T22:00:00.000Z");
+  });
+
+  it("follows a trial ending on 29 February", () => {
+    const leap = new Date("2028-02-28T22:00:00Z"); // 29 Feb 2028 in South Africa
+    expect(paidMonthEnd(leap, new Date("2028-03-28T22:00:00Z")).toISOString()).toBe("2028-04-28T22:00:00.000Z");
+    expect(paidMonthEnd(leap, new Date("2029-02-27T22:00:00Z")).toISOString()).toBe("2029-03-28T22:00:00.000Z");
+  });
+
   it("follows a trial ending on the 31st through short months", () => {
     const end31 = new Date("2026-01-31T22:00:00Z");
     expect(paidMonthEnd(end31, new Date("2026-02-28T23:00:00Z")).toISOString()).toBe("2026-03-31T22:00:00.000Z");
@@ -124,6 +141,7 @@ describe("openUntil, storeTakesOrders and planEnded with a paid month", () => {
     cancelledAt: now,
     cancelledBy: "u",
     paidUntil: new Date("2026-06-20T10:00:00Z") as Date | null,
+    planEndHeldAt: null as Date | null,
     complimentary: false,
     createdAt: new Date("2026-03-18T10:00:00Z"),
     updatedAt: now,
@@ -231,7 +249,7 @@ describe("holdEndedPlans", () => {
     const comp = await makeStore("comp", { status: "cancelled", complimentary: true, trialEndsAt: past });
     const held = await makeStore("held", { status: "cancelled", trialEndsAt: past }, "on_hold");
 
-    expect(await holdEndedPlans()).toBeGreaterThanOrEqual(2);
+    expect(await holdEndedPlans([ended.id, noCard.id, running.id, live.id, comp.id, held.id])).toBe(2);
     expect((await storeRow(ended.id)).status).toBe("on_hold");
     expect((await storeRow(noCard.id)).status).toBe("on_hold");
     expect((await storeRow(running.id)).status).toBe("open");
@@ -250,5 +268,27 @@ describe("holdEndedPlans", () => {
     expect(await holdEndedPlans(a.id)).toBe(1);
     expect((await storeRow(a.id)).status).toBe("on_hold");
     expect((await storeRow(b.id)).status).toBe("open");
+  });
+
+  it("leaves a store open once a Kgosi admin reopens it", async () => {
+    const past = new Date(Date.now() - DAY);
+    const s = await makeStore("reopened", { status: "cancelled", cardAddedAt: new Date(Date.now() - 40 * DAY), trialEndsAt: past, paidUntil: past });
+    await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { cancelledAt: new Date(Date.now() - 2 * DAY) } });
+    expect(await holdEndedPlans(s.id)).toBe(1);
+    expect((await row(s.id)).planEndHeldAt).toBeInstanceOf(Date);
+    await prisma.store.update({ where: { id: s.id }, data: { status: "open" } });
+    expect(await holdEndedPlans(s.id)).toBe(0);
+    expect((await storeRow(s.id)).status).toBe("open");
+  });
+
+  it("holds the store again after a later cancel", async () => {
+    const past = new Date(Date.now() - DAY);
+    const s = await makeStore("recancel", { status: "cancelled", cardAddedAt: new Date(Date.now() - 40 * DAY), trialEndsAt: past, paidUntil: past });
+    await prisma.storeSubscription.update({
+      where: { storeId: s.id },
+      data: { planEndHeldAt: new Date(Date.now() - 10 * DAY), cancelledAt: new Date(Date.now() - DAY) },
+    });
+    expect(await holdEndedPlans([s.id])).toBe(1);
+    expect((await storeRow(s.id)).status).toBe("on_hold");
   });
 });

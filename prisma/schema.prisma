@@ -354,6 +354,9 @@ model StoreSubscription {
   /// First day after the month the owner last paid for (set by each charge).
   /// A cancelled plan keeps its store open until then, then it goes on hold.
   paidUntil     DateTime?
+  /// When this cancel's store was put on hold because the plan ran out. A
+  /// store a Kgosi admin reopens after that is not put on hold again.
+  planEndHeldAt DateTime?
   /// Set when Kgosi comps a store (no card needed), e.g. demo stores.
   complimentary Boolean   @default(false)
   createdAt     DateTime  @default(now())
