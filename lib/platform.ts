@@ -26,10 +26,10 @@ export async function getViewer(): Promise<Viewer | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
   const s = (session as { session?: { id?: string; createdAt?: Date | string } }).session;
-  // A start date that can't be read counts as too old (fails closed). The
+  // A start date that is missing or can't be read counts as too old (fails closed). The
   // database caps every session at the same 30 days too (migration
   // 20261213120000_sign_in_protection); this check ends it for good.
-  if (s?.id && s.createdAt && !(Date.now() - new Date(s.createdAt).getTime() <= MAX_SESSION_AGE_MS)) {
+  if (s?.id && !(Date.now() - new Date(s.createdAt ?? Number.NaN).getTime() <= MAX_SESSION_AGE_MS)) {
     // Too old: end it for good, so the person signs in again.
     await prisma.session.deleteMany({ where: { id: s.id } });
     return null;

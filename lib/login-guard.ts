@@ -8,7 +8,9 @@
 // Every try takes a place before the password is checked (reserveTry), inside
 // a transaction that holds a lock for that email, so a burst of tries sent at
 // the same moment can't all slip past the count. A wrong password keeps its
-// place as a failure; anything else that isn't a success gives it back.
+// place as a failure; another answer from Better Auth (such as a malformed
+// email) gives it back. A crash before Better Auth answers keeps the place,
+// which errs on the side of locking.
 //
 // Only a hash of the email typed is stored, never the email or the password,
 // and rows older than the window are deleted now and then.
@@ -41,29 +43,42 @@ export async function isLocked(key: string, now = Date.now()): Promise<boolean> 
 
 /**
  * Takes a place for one sign-in try. Returns false, without taking one, when
- * the account is already locked.
+ * the account is already locked. Throws if the lock can't be had quickly; the
+ * caller treats that as locked, so a flood can't wait its way past the count.
  */
 export async function reserveTry(key: string, now = Date.now()): Promise<boolean> {
-  const taken = await prisma.$transaction(async (tx) => {
-    // Waits for any other try on the same email to finish counting.
-    await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(${LOCK_CLASS}::int, hashtext(${key}))) AS held`;
-    const failures = await tx.loginFailure.count({ where: { emailHash: key, createdAt: { gt: since(now) } } });
-    if (failures >= LOCK_AFTER) return false;
-    await tx.loginFailure.create({ data: { emailHash: key, createdAt: new Date(now) } });
-    return true;
-  });
+  const taken = await prisma.$transaction(
+    async (tx) => {
+      // Waits (briefly) for any other try on the same email to finish counting.
+      // The lock is held only for the count and one insert.
+      await tx.$executeRaw`SET LOCAL lock_timeout = '2s'`;
+      await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(${LOCK_CLASS}::int, hashtext(${key}))) AS held`;
+      const failures = await tx.loginFailure.count({ where: { emailHash: key, createdAt: { gt: since(now) } } });
+      if (failures >= LOCK_AFTER) return false;
+      await tx.loginFailure.create({ data: { emailHash: key, createdAt: new Date(now) } });
+      return true;
+    },
+    { maxWait: 2_000, timeout: 5_000 },
+  );
   if (taken && Math.random() * PRUNE_EVERY < 1) await pruneFailures(now);
   return taken;
 }
 
-/** Gives back the newest place taken for this email (a try that wasn't a wrong password). */
+/**
+ * Gives back one place taken for this email (a try that wasn't a wrong
+ * password). One statement, skipping rows another release is deleting, so two
+ * releases at once give back two places. Never stops the sign-in itself.
+ */
 export async function releaseTry(key: string): Promise<void> {
-  const newest = await prisma.loginFailure.findFirst({
-    where: { emailHash: key },
-    orderBy: { createdAt: "desc" },
-    select: { id: true },
-  });
-  if (newest) await prisma.loginFailure.deleteMany({ where: { id: newest.id } });
+  try {
+    await prisma.$executeRaw`
+      DELETE FROM "kgosi_login_failure" WHERE "id" = (
+        SELECT "id" FROM "kgosi_login_failure" WHERE "emailHash" = ${key}
+        ORDER BY "createdAt" DESC LIMIT 1 FOR UPDATE SKIP LOCKED
+      )`;
+  } catch (err) {
+    console.error("login-guard: could not give back a try", err instanceof Error ? err.message : err);
+  }
 }
 
 /** Records a failure directly (used by tests and tools; sign-in uses reserveTry). */

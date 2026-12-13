@@ -78,6 +78,14 @@ describe("session age limit", () => {
     expect(await prisma.session.count({ where: { id: row.id } })).toBe(0);
   });
 
+  it("ends a session with no start date", async () => {
+    const user = await makeUser("nodate");
+    const row = await makeSession(user, 60_000);
+    session.current = { user: { ...user, role: "member" }, session: { id: row.id } };
+    expect(await getViewer()).toBeNull();
+    expect(await prisma.session.count({ where: { id: row.id } })).toBe(0);
+  });
+
   it("is 30 days", () => {
     expect(MAX_SESSION_AGE_MS).toBe(30 * 24 * 60 * 60 * 1000);
   });

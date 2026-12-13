@@ -59,9 +59,10 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== SIGN_IN) return;
       const key = signInEmailKey(ctx.body);
-      if (key && !(await reserveTry(key))) {
-        throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries.", code: LOCKED });
-      }
+      if (!key) return;
+      // If the count can't be checked in time, answer as if locked.
+      const allowed = await reserveTry(key).catch(() => false);
+      if (!allowed) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many tries.", code: LOCKED });
     }),
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.path !== SIGN_IN) return;
@@ -72,10 +73,11 @@ export const auth = betterAuth({
         await clearFailures(key);
         return;
       }
-      // A wrong password keeps the place it took as a failure. A locked
-      // account took no place. Anything else (a malformed email, a server
-      // error) gives its place back.
-      if (returned.statusCode === 401 || returned.body?.code === LOCKED) return;
+      // A wrong password keeps the place it took as a failure. Any other
+      // answer from Better Auth (a malformed email, a password over the length
+      // limit) gives its place back. A locked try never gets here: Better Auth
+      // skips these hooks when the one above refuses.
+      if (returned.statusCode === 401) return;
       await releaseTry(key);
     }),
   },

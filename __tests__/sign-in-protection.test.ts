@@ -166,6 +166,14 @@ describe("tries sent at the same moment", () => {
     await clearFailures(key);
     await releaseTry(key); // nothing left to give back: no error
   });
+
+  it("gives back one place per release, even when releases run at once", async () => {
+    const key = emailKey(`release-${RUN}@example.com`)!;
+    for (let i = 0; i < 5; i++) await reserveTry(key);
+    await Promise.all([releaseTry(key), releaseTry(key), releaseTry(key), releaseTry(key)]);
+    expect(await prisma.loginFailure.count({ where: { emailHash: key } })).toBe(1);
+    await clearFailures(key);
+  });
 });
 
 describe("tries that aren't a wrong password", () => {
@@ -173,6 +181,14 @@ describe("tries that aren't a wrong password", () => {
     const res = await signIn("not-an-email", "whatever password");
     expect(res.status).toBe(400);
     expect(await failures("not-an-email")).toBe(0);
+  });
+
+  it("gives back the place of a try with an overlong password, even two at once", async () => {
+    const email = `long-${RUN}@example.com`;
+    const long = "x".repeat(200);
+    const statuses = await Promise.all([signIn(email, long), signIn(email, long), signIn(email, long)]);
+    expect(statuses.map((r) => r.status)).toEqual([400, 400, 400]);
+    expect(await failures(email)).toBe(0);
   });
 
   it("doesn't count a try with no email", async () => {
