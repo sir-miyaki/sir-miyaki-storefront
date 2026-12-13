@@ -5,6 +5,28 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Attack tests on staging after every change (2026-12-13)
+
+- New workflow `Attack tests` runs after each change reaches develop and
+  staging has finished redeploying (never against kgosi.shop). It waits for
+  any Staging checks run so the two never load the server together.
+- `tests/staging/attack.mjs` tries the attacks a stranger would try first and
+  writes a plain table of what was tried and whether it was blocked: sign-in
+  guessing until the account lock, sign-in sent from another site, redirects
+  to other sites, made-up PayFast payment notices, CRM and dashboards while
+  signed out, secret files, keys in the site's JavaScript and source maps,
+  script and database code in links, crash details in error pages, forged
+  forwarded hosts and framing by other sites. At most 300 requests, 300 ms
+  apart, and it stops if staging struggles.
+- With a test shop owner account (secrets `STAGING_SCAN_EMAIL` and
+  `STAGING_SCAN_PASSWORD`) it also checks the session cookie, a forged or
+  reused session, and an owner opening the CRM or another store's dashboard.
+- Then an OWASP ZAP full scan attacks every page it finds, signed in as the
+  test owner when those secrets are set: one request at a time, 300 ms apart,
+  20 minutes at most, no forms submitted. It fails on any medium or high
+  finding not accepted in `tests/staging/zap-rules.tsv`. The report is never
+  kept if it holds a login, and the test owner is signed out afterwards.
+
 ### Secret scan: made-up PayFast token in a test (2026-12-13)
 
 - The secret scan (gitleaks) flagged a made-up PayFast subscription token in
