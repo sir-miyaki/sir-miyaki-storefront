@@ -5,7 +5,7 @@ import { AppShell, ui } from "@/components/platform/AppShell";
 import { requireStoreAccess } from "@/lib/platform";
 import { centsToInput } from "@/lib/dashboard/forms";
 import { storeNav } from "@/lib/dashboard/nav";
-import { getProduct } from "@/lib/dashboard/products";
+import { getProduct, sizesToText } from "@/lib/dashboard/products";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "../../../actions";
 import { ProductForm } from "../../../_components/ProductForm";
 
@@ -38,7 +38,7 @@ export default async function EditProductPage({
         </p>
         <h1 className={ui.h1}>{product.name}</h1>
         <p className={`${ui.small} ${ui.mono}`}>
-          /{store.slug}/{product.slug}
+          /{store.slug}/p/{product.slug}
         </p>
 
         <section className={ui.card}>
@@ -52,6 +52,10 @@ export default async function EditProductPage({
               price: centsToInput(product.priceCents),
               compareAt: centsToInput(product.compareAtCents),
               imageUrl: product.imageUrl ?? "",
+              hoverImageUrl: product.hoverImageUrl ?? "",
+              galleryUrls: product.galleryUrls.join("\n"),
+              tag: product.tag,
+              sizes: sizesToText(product.sizes),
               stock: String(product.stock),
               active: product.active,
             }}

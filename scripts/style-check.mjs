@@ -1,0 +1,137 @@
+#!/usr/bin/env node
+// Enforces the parts of STYLE_RULES.md a machine can check. Fails the build when:
+//  - a font other than the original three (and the Material Symbols icon font)
+//    is loaded or named anywhere in app/, components/ or lib/;
+//  - a "KGOSI" wordmark (text, or a wordmark class) appears in the UI code.
+// Run: npm run style:check
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative, extname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export const ALLOWED_FONT_VARS = new Set([
+  "--font-display", "--font-sans", "--font-mono", "--font-icons",
+  "--font-instrument-serif", "--font-archivo", "--font-jetbrains-mono",
+  "--sf-heading-font", "--sf-body-font",
+]);
+export const ALLOWED_FAMILIES = new Set([
+  "instrument serif", "archivo", "jetbrains mono", "material symbols outlined", "material icons",
+  // generic fallbacks only
+  "georgia", "serif", "sans-serif", "system-ui", "ui-monospace", "monospace", "menlo", "consolas",
+  "inherit", "initial", "unset",
+]);
+export const ALLOWED_GOOGLE_LOADERS = ["Instrument_Serif", "Archivo", "JetBrains_Mono"];
+
+/** Problems with one font-family value, e.g. "var(--font-x), Georgia, serif". */
+export function fontValueProblems(value) {
+  const problems = [];
+  let v = value.trim();
+  // var(--name, fallback) → check the name, then the fallback.
+  const varRe = /var\(\s*(--[\w-]+)\s*(?:,([^()]*(?:\([^()]*\))?[^()]*))?\)/g;
+  for (const m of v.matchAll(varRe)) {
+    if (!ALLOWED_FONT_VARS.has(m[1])) problems.push(`font variable ${m[1]}`);
+    if (m[2]) problems.push(...fontValueProblems(m[2]));
+  }
+  v = v.replace(varRe, "");
+  for (const raw of v.split(",")) {
+    const name = raw.trim().replace(/^['"]|['"]$/g, "").trim().toLowerCase();
+    if (!name || name === "!important") continue;
+    if (!ALLOWED_FAMILIES.has(name)) problems.push(`font "${raw.trim()}"`);
+  }
+  return problems;
+}
+
+/** String literals of the expression starting at `i`, up to the first top-level , } or newline. */
+export function fontExpressionLiterals(text, i) {
+  const lits = [];
+  let depth = 0;
+  for (let j = i; j < text.length; j++) {
+    const c = text[j];
+    if (c === '"' || c === "'" || c === "`") {
+      const end = text.indexOf(c, j + 1);
+      if (end < 0) break;
+      lits.push(text.slice(j + 1, end));
+      j = end;
+    } else if (c === "(" || c === "{") depth++;
+    else if (c === ")" || c === "}") { if (depth === 0) break; depth--; }
+    else if ((c === "," || c === "\n" || c === ";") && depth === 0) break;
+    else if (c === " " && depth === 0 && lits.length && /^[A-Za-z]/.test(text.slice(j + 1))) break;
+  }
+  return lits;
+}
+
+/** Problems in one file's text. `file` is a repo-relative path. */
+export function fileProblems(file, text) {
+  const out = [];
+  const where = (i) => `${file}:${text.slice(0, i).split("\n").length}`;
+  const ext = extname(file);
+
+  if (ext === ".css") {
+    for (const m of text.matchAll(/font-family\s*:\s*([^;}]+)/g))
+      for (const p of fontValueProblems(m[1])) out.push(`${where(m.index)} uses ${p}`);
+    for (const m of text.matchAll(/@import[^;]*fonts?\b[^;]*;/gi))
+      out.push(`${where(m.index)} imports a font stylesheet`);
+    for (const m of text.matchAll(/@font-face/g)) out.push(`${where(m.index)} declares @font-face`);
+  } else {
+    // fontFamily: "..." in style objects (both sides of a ternary too) and
+    // fontFamily="..." on SVG text.
+    for (const m of text.matchAll(/fontFamily\s*[:=]\s*/g)) {
+      for (const lit of fontExpressionLiterals(text, m.index + m[0].length))
+        for (const p of fontValueProblems(lit)) out.push(`${where(m.index)} uses ${p}`);
+    }
+    // CSS-in-strings, e.g. "--sf-heading-font": "var(--font-archivo), system-ui"
+    for (const m of text.matchAll(/["'](var\(--font-[\w-]+\)[^"']*)["']/g))
+      for (const p of fontValueProblems(m[1])) out.push(`${where(m.index)} uses ${p}`);
+    for (const m of text.matchAll(/from\s+["']next\/font\/(google|local)["']/g)) {
+      if (m[1] === "local") { out.push(`${where(m.index)} loads a local font file`); continue; }
+      if (file !== "app/fonts.ts") { out.push(`${where(m.index)} loads Google fonts outside app/fonts.ts`); continue; }
+      const names = (text.slice(0, m.index).match(/import\s*\{([^}]*)\}\s*$/) || [, ""])[1]
+        .split(",").map((s) => s.trim()).filter(Boolean);
+      for (const n of names) if (!ALLOWED_GOOGLE_LOADERS.includes(n)) out.push(`${where(m.index)} loads font ${n}`);
+    }
+    for (const m of text.matchAll(/fonts\.googleapis\.com\/css2?\?family=([\w+]+)/g))
+      if (m[1] !== "Material+Symbols+Outlined") out.push(`${where(m.index)} links font ${m[1]}`);
+    // Wordmark: no KGOSI text node, string or wordmark class. The seal itself
+    // (components/brand/KgosiSeal.tsx) engraves the name inside the medallion;
+    // that is the logo, not a word beside it.
+    const isSeal = file === "components/brand/KgosiSeal.tsx";
+    if (!isSeal) for (const m of text.matchAll(/>\s*KGOSI\s*</g)) out.push(`${where(m.index)} shows a KGOSI wordmark`);
+    for (const m of text.matchAll(/(["'`])KGOSI\1/g)) out.push(`${where(m.index)} has a KGOSI wordmark string`);
+    for (const m of text.matchAll(/\b(styles\.wordmark|className=["'][^"']*\bwordmark\b)/g))
+      out.push(`${where(m.index)} uses a wordmark class`);
+  }
+  if (ext === ".css")
+    for (const m of text.matchAll(/\.wordmark\b/g)) out.push(`${where(m.index)} styles a wordmark`);
+  return out;
+}
+
+const ROOTS = ["app", "components", "lib", "emails"];
+const EXTS = new Set([".css", ".ts", ".tsx", ".js", ".jsx", ".mjs"]);
+
+function* walk(dir) {
+  let entries;
+  try { entries = readdirSync(dir); } catch { return; }
+  for (const name of entries) {
+    if (name === "node_modules" || name.startsWith(".")) continue;
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) yield* walk(p);
+    else if (EXTS.has(extname(p)) && !/\.test\.[jt]sx?$/.test(p)) yield p;
+  }
+}
+
+export function checkRepo(root) {
+  const problems = [];
+  for (const r of ROOTS)
+    for (const p of walk(join(root, r)))
+      problems.push(...fileProblems(relative(root, p).split("\\").join("/"), readFileSync(p, "utf8")));
+  return problems;
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  const root = join(fileURLToPath(import.meta.url), "..", "..");
+  const problems = checkRepo(root);
+  if (problems.length) {
+    console.error("Style rules broken (see STYLE_RULES.md):\n" + problems.map((p) => "  - " + p).join("\n"));
+    process.exit(1);
+  }
+  console.log("Style rules: only the original fonts, seal only, no wordmark. OK");
+}

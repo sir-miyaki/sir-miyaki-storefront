@@ -177,16 +177,15 @@ describe("AC5 — root layout carries data-theme=base and wraps every route", ()
     expect(el.props.className?.length).toBeGreaterThan(0);
   });
 
-  // The Kgosi platform root is a plain shell: each area brings its own chrome.
-  // The old single-store pages (/shop, /product, /cart, ...) now redirect to
-  // the streetwear demo store (middleware.ts), so the old store chrome is no
-  // longer mounted in the root layout. The components themselves stay for the
-  // archived screens and their tests above.
-  it("layout renders {children} straight after <StagingBanner /> with no old store chrome", () => {
+  // Each area brings its own chrome (Kgosi site, CRM and dashboard, each
+  // store). The root mounts only the staging bar, the page, and the original
+  // shop's POPIA cookie banner, as the original shop did.
+  it("layout renders {children} straight after <StagingBanner /> and mounts the cookie banner", () => {
     const src = read("app/layout.tsx");
     expect(src).toMatch(/<StagingBanner \/>\s*\{children\}/);
-    for (const old of ["AnnouncementBar", "HeaderConnected", "Footer", "CartDrawer", "CookieBanner"]) {
-      expect(src, `layout still mounts ${old}`).not.toMatch(new RegExp(`<${old}\\b`));
+    expect(src).toMatch(/<CookieBanner \/>/);
+    for (const old of ["AnnouncementBar", "HeaderConnected", "Footer", "CartDrawer"]) {
+      expect(src, `layout mounts ${old}`).not.toMatch(new RegExp(`<${old}\\b`));
     }
   });
 

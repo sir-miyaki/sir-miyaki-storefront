@@ -123,3 +123,25 @@ export function safeImageSrc(value: string | null | undefined): string | null {
   if (v.startsWith("/") && !v.startsWith("//") && !v.includes("\\") && v.length <= 500 && !/[\s"'<>]/.test(v)) return v;
   return httpsUrl(v);
 }
+
+/**
+ * Overrides of the original Kgosi shop tokens for an owner who picked their own
+ * colours. With the default Bone and Forest colours (every demo store) this is
+ * empty, so the store looks exactly like the original shop. A dark background
+ * is ignored, because the original design is drawn for a light page.
+ */
+export function brandStyle(store: ThemeSource): CSSProperties {
+  const out: Record<string, string> = {};
+  const primary = safeHex(store.colorPrimary, DEFAULT_COLORS.primary);
+  const accent = safeHex(store.colorAccent, DEFAULT_COLORS.accent);
+  const background = safeHex(store.colorBackground, DEFAULT_COLORS.background);
+  if (primary.toLowerCase() !== DEFAULT_COLORS.primary.toLowerCase()) {
+    out["--primary"] = primary;
+    out["--fg-on-primary"] = inkOn(primary);
+  }
+  if (accent.toLowerCase() !== DEFAULT_COLORS.accent.toLowerCase()) out["--accent"] = accent;
+  if (background.toLowerCase() !== DEFAULT_COLORS.background.toLowerCase() && luminance(background) > 0.4) {
+    out["--bg-page"] = background;
+  }
+  return out as CSSProperties;
+}

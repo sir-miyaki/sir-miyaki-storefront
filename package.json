@@ -14,7 +14,8 @@
     "db:studio": "prisma studio",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "style:check": "node scripts/style-check.mjs"
   },
   "dependencies": {
     "@prisma/client": "^6.9.0",

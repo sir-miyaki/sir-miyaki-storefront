@@ -144,7 +144,23 @@ describe("lib/shop/store", () => {
     const list = await activeProducts(store.id);
     expect(list.map((p) => p.name)).toEqual(["First", "Second"]);
     // Only the fields a shopper may see.
-    expect(Object.keys(list[0]).sort()).toEqual(["compareAtCents", "id", "imageUrl", "name", "priceCents", "slug", "stock"]);
+    expect(Object.keys(list[0]).sort()).toEqual([
+      "category",
+      "compareAtCents",
+      "createdAt",
+      "description",
+      "galleryUrls",
+      "hoverImageUrl",
+      "id",
+      "imageUrl",
+      "name",
+      "priceCents",
+      "sizes",
+      "slug",
+      "stock",
+      "tag",
+    ]);
+    expect(list[0].sizes).toEqual([]);
   });
 });
 

@@ -51,7 +51,7 @@ test("the dashboard and CRM need a signed-in account", async ({ page }) => {
 
 test("sign-in links can't send people to another site", async ({ page }) => {
   await page.goto("/signin?next=https://evil.example/steal");
-  const signUpLink = page.getByRole("link", { name: "Start a free trial" });
+  const signUpLink = page.getByRole("link", { name: "Create an account" });
   const href = (await signUpLink.getAttribute("href")) ?? "";
   expect(href.startsWith("/signup")).toBe(true);
   expect(href).not.toContain("evil");

@@ -5,6 +5,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Original look restored across Kgosi (feature/original-look-restore)
+
+- Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
+- The Kgosi marketing site leads with the original home page layout (hero, manifesto, product-style grid of demo stores), in the original fonts (Instrument Serif, Archivo, JetBrains Mono). The "KGOSI" word beside the seal is removed.
+- The CRM, owner dashboard, sign-in and sign-up pages reuse the original components and styles.
+- Motion on top of the original look, switched off for anyone who asks for reduced motion: page and section reveals, loading skeletons instead of blank waits, a "new store being set up" film styled like the original runway band, pricing explainers for the free trial, monthly billing ("Pay yearly: coming soon") and refunds, a PayFast linking walkthrough, a one-time skippable owner welcome tour, and gentle product reveals.
+- Sign-in and sign-up now link to each other, with a browser test for the CRM → sign-in → sign-up journey.
+- Demo products gain sizes and photos (migration `20261213120000_store_sizes_photos`).
+- New strict style rules (`STYLE_RULES.md`, referenced from `CLAUDE.md` and `AGENTS.md`) and a pull request checklist.
+- New checks: `npm run style:check` (font allowlist, no wordmark) in the Test job; a look check (`e2e/visual.spec.ts`) comparing pages with approved pictures; a phone speed budget (Lighthouse, `speed.yml`); a "Visual baselines" workflow for approved picture updates; and a "Staging look" workflow that photographs staging after each deploy without exposing the staging password.
+- Removed unused older storefront components that the original parts replace.
+
 ### Steadier browser tests (2026-12-13)
 
 - Every page marks itself ready (`<html data-hydrated="1">`) once React has

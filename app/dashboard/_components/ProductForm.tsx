@@ -11,9 +11,31 @@ export interface ProductFormValues {
   price: string;
   compareAt: string;
   imageUrl: string;
+  hoverImageUrl: string;
+  /** More photo addresses, one per line. */
+  galleryUrls: string;
+  tag: string;
+  /** Sizes with their stock, one per line, like "M: 4". */
+  sizes: string;
   stock: string;
   active: boolean;
 }
+
+/** Empty values for a new product. */
+export const EMPTY_PRODUCT: ProductFormValues = {
+  name: "",
+  description: "",
+  category: "",
+  price: "",
+  compareAt: "",
+  imageUrl: "",
+  hoverImageUrl: "",
+  galleryUrls: "",
+  tag: "",
+  sizes: "",
+  stock: "0",
+  active: true,
+};
 
 export function ProductForm({
   action,
@@ -53,6 +75,28 @@ export function ProductForm({
     </div>
   );
 
+  const area = (name: "galleryUrls" | "sizes", label: string, hint: string, max: number) => (
+    <div className={ui.field}>
+      <label className={ui.label} htmlFor={name}>
+        {label}
+      </label>
+      <textarea
+        id={name}
+        name={name}
+        className={ui.textarea}
+        maxLength={max}
+        rows={4}
+        defaultValue={pick(state, name, initial[name])}
+        aria-invalid={Boolean(state.errors?.[name])}
+        aria-describedby={describedBy(state, name, true)}
+      />
+      <p className={ui.hint} id={`${name}-hint`}>
+        {hint}
+      </p>
+      <FieldError state={state} name={name} />
+    </div>
+  );
+
   return (
     <form action={formAction} className={ui.form} noValidate>
       <FormMessage state={state} />
@@ -79,7 +123,11 @@ export function ProductForm({
         {text("compareAt", "Was-price (rand)", { max: 12, mode: "decimal", hint: "Optional. Shown crossed out; must be higher than the price." })}
       </div>
       {text("imageUrl", "Image address", { max: 500, type: "url", hint: "Optional. A link starting with https://" })}
-      {text("stock", "Stock", { max: 6, mode: "numeric", hint: "How many you have, 0 to 100,000." })}
+      {text("hoverImageUrl", "Second image address", { max: 500, type: "url", hint: "Optional. Shown when a shopper points at the product." })}
+      {area("galleryUrls", "More photos", "Optional. One https:// link per line, up to 8. Shown on the product page.", 4100)}
+      {text("tag", "Label", { max: 20, hint: "Optional, like New or Limited. Shown on the photo." })}
+      {area("sizes", "Sizes", 'Optional. One size per line with how many you have, like "M: 4". With sizes, stock is their total.', 600)}
+      {text("stock", "Stock", { max: 6, mode: "numeric", hint: "How many you have, 0 to 100,000. Not used when you list sizes." })}
       <label className={ui.check}>
         <input type="checkbox" name="active" defaultChecked={activeDefault} />
         <span>Show this product in the store</span>

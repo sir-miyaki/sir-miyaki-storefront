@@ -19,7 +19,7 @@ export async function loadOrder(storeId: string, rawRef: string) {
       subtotalCents: true,
       deliveryCents: true,
       totalCents: true,
-      lines: { select: { id: true, name: true, unitCents: true, qty: true }, orderBy: { id: "asc" } },
+      lines: { select: { id: true, name: true, size: true, unitCents: true, qty: true }, orderBy: { id: "asc" } },
     },
   });
 }
