@@ -47,6 +47,8 @@ describe("AutoSubmit", () => {
     opened(`${window.location.origin}${PAY}`);
     payPage();
     expect(submit).toHaveBeenCalledTimes(1);
+    expect((submit.mock.contexts[0] as HTMLFormElement).id).toBe("payfast-form");
+    expect(window.sessionStorage.getItem("kgosi-pay:KG-ABCDEFGHJK")).toBe("1");
   });
 
   it("waits when the router only drew the pay page on the way from checkout", () => {
@@ -65,6 +67,19 @@ describe("AutoSubmit", () => {
     opened(`${window.location.origin}${PAY}`);
     payPage();
     expect(submit).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits when the router drew another order's pay page", () => {
+    opened(`${window.location.origin}/kgosi-demo-streetwear/pay/KG-ZZZZZZZZZZ`);
+    payPage();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("doesn't send an order that was already sent, even on a full load", () => {
+    window.sessionStorage.setItem("kgosi-pay:KG-ABCDEFGHJK", "1");
+    opened(`${window.location.origin}${PAY}`);
+    payPage();
+    expect(submit).not.toHaveBeenCalled();
   });
 
   it("doesn't send again when the shopper comes back to the pay page", () => {

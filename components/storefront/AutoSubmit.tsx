@@ -8,7 +8,8 @@ import { useEffect } from "react";
  * moment while the checkout form also loads it in full (serverForm.tsx), and a
  * PayFast hand-over started from that first drawing is cut off by the full
  * load. When the browser can't say how the page was opened, it counts as
- * opened here, as before.
+ * opened here, as before: on such a browser the old race can still cut the
+ * hand-over short, and the page's "Pay with PayFast" button is the way on.
  */
 export function openedByFullLoad(win: Window = window): boolean {
   let name: unknown;
