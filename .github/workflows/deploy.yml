@@ -18,6 +18,9 @@
 #   POSTGRES_PASSWORD   production database password
 #   AUTH_SECRET         long random string used to sign session cookies
 #   STAGING_POSTGRES_PASSWORD, STAGING_AUTH_SECRET   the same, for staging only
+#   DATA_ENCRYPTION_KEY, STAGING_DATA_ENCRYPTION_KEY   32+ random characters that
+#                       encrypt stored PayFast passphrases; not the same as AUTH_SECRET.
+#                       Once set, never remove or change it: the passphrases need it.
 #   STAGING_PASSWORD    password that opens the staging site (you set it yourself;
 #                       until it exists, staging is locked with a throwaway one)
 #   PROD_SITE_PASSWORD  password that opens the live site while it is locked (you
@@ -335,6 +338,40 @@ jobs:
           echo "Deploying ${target} to ${domain:-<no domain set>}"
           if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
 
+      # The key that encrypts stored PayFast passphrases, kept apart from
+      # AUTH_SECRET (lib/crypto.ts). Optional for now: without it, passphrases
+      # stay sealed with the AUTH_SECRET key and the deploy warns.
+      - name: Pick data encryption key
+        env:
+          PROD_DEK: ${{ secrets.DATA_ENCRYPTION_KEY }}
+          STG_DEK: ${{ secrets.STAGING_DATA_ENCRYPTION_KEY }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main) dek="$PROD_DEK"; name=DATA_ENCRYPTION_KEY ;;
+            develop) dek="$STG_DEK"; name=STAGING_DATA_ENCRYPTION_KEY ;;
+            *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
+          esac
+          dek="${dek#"${dek%%[![:space:]]*}"}"
+          dek="${dek%"${dek##*[![:space:]]}"}"
+          if [ -z "$dek" ]; then
+            echo "::warning::${name} is not set. If it was set before, add it back now: stores whose PayFast details were saved with it can't take payments without it. Otherwise passphrases for ${TARGET} stay encrypted with AUTH_SECRET (see the secrets guide)."
+            exit 0
+          fi
+          # Check the shape first: a value with a line break must fail before
+          # anything echoes it.
+          if [[ ! "$dek" =~ ^[A-Za-z0-9+/=_.-]{32,}$ ]]; then
+            echo "::error::${name} must be at least 32 characters of letters, digits or + / = _ . - only."
+            exit 1
+          fi
+          echo "::add-mask::${dek}"
+          auth="${AUTH_SECRET#"${AUTH_SECRET%%[![:space:]]*}"}"
+          auth="${auth%"${auth##*[![:space:]]}"}"
+          if [ "$dek" = "$auth" ]; then
+            echo "::error::${name} must be different from the AUTH_SECRET for ${TARGET}."
+            exit 1
+          fi
+          echo "DATA_ENCRYPTION_KEY=${dek}" >> "$GITHUB_ENV"
+
       - name: Check deploy settings
         run: |
           missing=0
@@ -384,6 +421,7 @@ jobs:
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
             echo "AUTH_SECRET=${AUTH_SECRET}"
+            echo "DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY:-}"
             echo "PAYFAST_MODE=${PAYFAST_MODE}"
             echo "PAYFAST_MERCHANT_ID=${PAYFAST_MERCHANT_ID}"
             echo "PAYFAST_MERCHANT_KEY=${PAYFAST_MERCHANT_KEY}"

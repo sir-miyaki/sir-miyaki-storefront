@@ -5,6 +5,39 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Payments: own key for stored PayFast passphrases, limit on fake payment notices (2026-12-13)
+
+- Store owners' PayFast passphrases are now encrypted with their own key,
+  `DATA_ENCRYPTION_KEY` (staging: `STAGING_DATA_ENCRYPTION_KEY`), instead of the
+  session secret. A leaked or changed session secret no longer exposes or
+  breaks them. Older values still open, and are moved to the new key when the
+  server next starts (`lib/reseal.ts`, `instrumentation.ts`). A value that
+  can't be opened is left as it is.
+- The key is optional for now: until it is set, deploys warn and passphrases
+  stay on the old key. Once set, it must never be removed or changed.
+- Deploys refuse a key shorter than 32 characters or equal to `AUTH_SECRET`,
+  and the server refuses one in production.
+- If a saved passphrase can't be opened (the key went missing or changed),
+  that store's checkout closes instead of signing with the wrong passphrase,
+  and a payment notice for it gets a 500 so PayFast sends it again once the
+  key is back. The server also logs an error at start when stored passphrases
+  need a key that isn't set. Rolling back to an image older than this change
+  is not safe once re-sealing has run: those stores would stop taking payments.
+  To keep a rollback possible, deploy this change first without the key, and
+  add the key in a later deploy once this version is running well.
+- A key set up wrongly in production closes checkout on pages instead of
+  showing an error page; payment notices still fail loudly so PayFast retries.
+- `/api/payfast/itn`: senders that aren't PayFast's servers get 429 after 30
+  notices in 10 minutes. A sender counts as PayFast when it is in PayFast's
+  published address ranges (as listed on 13 December 2026) or in the addresses
+  of PayFast's hostnames (cached 10 minutes; a partial DNS answer adds to the
+  last good list instead of replacing it). PayFast itself is never slowed down, and nothing is refused
+  when DNS can't answer, so no real payment is lost. Signature, amount and
+  PayFast confirmation checks are unchanged.
+- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`,
+  `__tests__/store-pay-passphrase.test.ts`, and a new case in
+  `__tests__/payfast-itn.test.ts`.
+
 ### Sign-in protection against password guessing (2026-12-13)
 
 - Kgosi sign-in now locks an account for a while after 10 wrong passwords in
