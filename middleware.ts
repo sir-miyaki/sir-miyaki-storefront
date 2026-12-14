@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isLegacyApi, isLegacyPage, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
+import { publicUrl } from "@/lib/secret";
 
 // 1. Tells the root layout which path it is rendering (x-kgosi-path).
 // 2. Sends the old single-store pages to the streetwear demo store.
@@ -11,10 +12,10 @@ export function middleware(request: NextRequest) {
     return NextResponse.json({ error: "This address is no longer in use." }, { status: 410 });
   }
   if (isLegacyPage(path)) {
-    const url = request.nextUrl.clone();
-    url.pathname = `/${STREETWEAR_DEMO_SLUG}`;
-    url.search = "";
-    return NextResponse.redirect(url, 308);
+    // Built from the configured public address, never from the request: behind
+    // Traefik the request's own address is localhost, and a header-built one
+    // could be forged. (Next's middleware runtime rejects a relative Location.)
+    return NextResponse.redirect(new URL(`/${STREETWEAR_DEMO_SLUG}`, publicUrl()), 308);
   }
 
   const headers = new Headers(request.headers);

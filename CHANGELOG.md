@@ -5,6 +5,27 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Steadier browser tests (2026-12-13)
+
+- Every page marks itself ready (`<html data-hydrated="1">`) once React has
+  taken over. The browser tests wait for that mark after each page load and
+  after signing up or in, and until every form and button on the page
+  belongs to React, so they no longer send a form while the page is still
+  loading. Two tests (owner trial, CRM create store) passed only on retry
+  before this.
+- The secrets scan no longer flags the made-up PayFast token in the cancel
+  test: the token is now plainly fake and the old finding is listed as not a
+  secret in `.gitleaksignore`.
+- After loading a page, the browser tests also wait (at most 5 seconds) for
+  the page's own background requests to go quiet before using a form.
+- The "Back to the collection" button on the 404 page now goes straight to the
+  streetwear demo store instead of the old `/shop` address, which only
+  redirected and left the browser's background load of it hanging.
+- The old single-shop pages now redirect to the site's configured public
+  address (`https://staging.kgosi.shop/kgosi-demo-streetwear` on staging).
+  Behind the staging proxy they pointed at `localhost`, so `/shop` and the
+  other old pages led nowhere. The address never comes from the request's
+  own or forwarded host, so it can't be forged.
 ### Security checklist, account recovery policy, pen-test advice (2026-12-13)
 
 - `docs/security/checklist.md`: every attack type we test for, against the
