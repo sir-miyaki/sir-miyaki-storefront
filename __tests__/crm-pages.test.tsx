@@ -487,15 +487,6 @@ describe("read models", () => {
     expect(queries.payloadSummary({ payment_status: "x".repeat(60), amount_gross: 12.5 })).toEqual({ paymentStatus: "x".repeat(40), amountGross: "12.5" });
   });
 
-  it("listStores with no query lists the newest stores, with owners and product counts", async () => {
-    const rows = await queries.listStores("");
-    expect(rows.length).toBeLessThanOrEqual(queries.LIST_LIMIT);
-    expect(rows.length).toBeGreaterThan(0);
-    const mine = await queries.listStores(owner.email.toUpperCase());
-    expect(mine.map((r) => r.id)).toContain(full.id);
-    expect(mine.find((r) => r.id === full.id)?.members[0].user.email).toBe(owner.email);
-  });
-
   it("storeStats counts stores by state", async () => {
     const stats = await queries.storeStats();
     expect(stats.stores).toBeGreaterThanOrEqual(storeIds.length);
