@@ -17,9 +17,23 @@ export interface Viewer {
   role: PlatformRole;
 }
 
+/** A sign-in lasts at most this long, however often it is used. Better Auth
+ *  keeps extending a session that is in use, so a stolen session cookie would
+ *  otherwise work for as long as someone keeps using it. */
+export const MAX_SESSION_AGE_MS = 30 * 86_400_000;
+
 export async function getViewer(): Promise<Viewer | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) return null;
+  const s = (session as { session?: { id?: string; createdAt?: Date | string } }).session;
+  // A start date that is missing or can't be read counts as too old (fails closed). The
+  // database caps every session at the same 30 days too (migration
+  // 20261213120000_sign_in_protection); this check ends it for good.
+  if (s?.id && !(Date.now() - new Date(s.createdAt ?? Number.NaN).getTime() <= MAX_SESSION_AGE_MS)) {
+    // Too old: end it for good, so the person signs in again.
+    await prisma.session.deleteMany({ where: { id: s.id } });
+    return null;
+  }
   const u = session.user as { id: string; email: string; name: string; role?: string | null };
   return { id: u.id, email: u.email.toLowerCase(), name: u.name, role: u.role === "kgosi_admin" ? "kgosi_admin" : "member" };
 }
@@ -53,10 +67,23 @@ export async function requireAdmin(nextPath = "/crm"): Promise<Viewer> {
   return viewer;
 }
 
+/** Who may claim the Kgosi admin role on staging: the comma-separated emails
+ *  in KGOSI_ADMIN_EMAILS. When it isn't set, anyone signed in past the staging
+ *  door may, as before. Sign-up doesn't confirm email addresses yet, so whoever
+ *  is listed should register their account before the list is set. */
+export function adminClaimAllowed(email: string): boolean {
+  const allowed = (process.env.KGOSI_ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return allowed.length === 0 || allowed.includes(email.trim().toLowerCase());
+}
+
 /** On staging only, the first signed-in person may claim the Kgosi admin role
- *  while nobody holds it. Production never offers this. */
-export async function adminClaimOpen(): Promise<boolean> {
-  if (!isStaging()) return false;
+ *  while nobody holds it, if KGOSI_ADMIN_EMAILS allows their email. Production
+ *  never offers this. */
+export async function adminClaimOpen(email: string): Promise<boolean> {
+  if (!isStaging() || !adminClaimAllowed(email)) return false;
   const admins = await prisma.user.count({ where: { role: "kgosi_admin" } });
   return admins === 0;
 }
@@ -65,7 +92,7 @@ export async function adminClaimOpen(): Promise<boolean> {
 const ADMIN_CLAIM_LOCK = 4_710_001;
 
 export async function claimAdmin(viewer: Viewer): Promise<boolean> {
-  if (!isStaging()) return false;
+  if (!isStaging() || !adminClaimAllowed(viewer.email)) return false;
   return prisma.$transaction(async (tx) => {
     // One claim at a time: two people pressing Claim together can't both win.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ADMIN_CLAIM_LOCK})`;

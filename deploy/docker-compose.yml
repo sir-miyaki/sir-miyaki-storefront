@@ -23,8 +23,10 @@
 #   SITE_BASIC_AUTH                 login for docker-compose.locked.yml, when that file is used
 #   POSTGRES_USER/PASSWORD/DB       database credentials
 #   AUTH_SECRET                     session signing secret (lib/auth.ts, lib/kgosi-auth.ts); 32+ characters
+#   DATA_ENCRYPTION_KEY             encrypts stored PayFast passphrases (lib/crypto.ts); 32+ characters, not AUTH_SECRET
 #   PAYFAST_MODE                    off (default) or sandbox; staging only uses Kgosi's PayFast sandbox
 #   PAYFAST_MERCHANT_ID/KEY/PASSPHRASE   Kgosi's own PayFast account (plans, demo-store test orders)
+#   KGOSI_ADMIN_EMAILS              staging only: who may claim the Kgosi admin role (comma-separated)
 
 name: ${STACK_NAME:-sir-miyaki}
 
@@ -60,6 +62,7 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sir_miyaki}?schema=public
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-}
       # Which storefront this server runs (kgosi is the only one today).
       STORE_BRAND: ${STORE_BRAND:-kgosi}
       # production (default) or staging.
@@ -72,6 +75,8 @@ services:
       PAYFAST_MERCHANT_ID: ${PAYFAST_MERCHANT_ID:-}
       PAYFAST_MERCHANT_KEY: ${PAYFAST_MERCHANT_KEY:-}
       PAYFAST_PASSPHRASE: ${PAYFAST_PASSPHRASE:-}
+      # Staging only: emails allowed to claim the Kgosi admin role. Empty: anyone signed in.
+      KGOSI_ADMIN_EMAILS: ${KGOSI_ADMIN_EMAILS:-}
     depends_on:
       db:
         condition: service_healthy
