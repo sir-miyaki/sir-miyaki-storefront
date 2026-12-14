@@ -142,7 +142,8 @@ export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["
 
 // ------------------------------------------------------------ claim links --
 
-const CLAIM_PREFIX = "store-claim:";
+/** Verification.identifier prefix for a store's claim link (the CRM history reads it). */
+export const CLAIM_PREFIX = "store-claim:";
 const CLAIM_DAYS = 7;
 
 function hashToken(token: string): string {

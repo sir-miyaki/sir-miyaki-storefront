@@ -5,6 +5,35 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi CRM: the store page is now a client profile (2026-12-14)
+
+- The store page in the CRM gets a Health section with a plain verdict:
+  Healthy, Needs attention or At risk. Under it is each check and what it
+  found: the store on hold, the plan's state (no plan, waiting for a card, a
+  trial ending within 7 days with no card, a first or monthly charge that is
+  late or missing, cancelled), the last plan charge failing, no products, no
+  orders in the last 30 days, no owner yet, and no owner signed in for 30
+  days. The rules are written out at the top of `lib/crm/profile.ts`.
+- The Plan card is now Billing: plan and monthly amount (R0 for a
+  complimentary store), status, trial end, paid until, whether a card is on
+  file and since when, who cancelled (the Kgosi team, the owner or PayFast)
+  and, for a cancelled plan, the day its store stays open until and when it
+  was put on hold. A new Plan payments table lists the plan's PayFast notices
+  (newest 20) with what each one was, PayFast's status and the amount. The
+  PayFast token and the rest of the payload are never shown.
+- A new History section puts everything on record in one list, newest first:
+  the store and plan being set up, owners and staff joining, claim links, the
+  card going on file, plan charges and failed charges, emails queued and sent,
+  the last 10 orders, the cancel and the hold when the plan ran out. It shows
+  the newest 50.
+- The People card shows when an owner last used Kgosi, read from their
+  sign-in sessions. Signing out removes the session, so "Not on record" never
+  counts against a store.
+- Nothing records when a store was put on hold or reopened by hand, a trial
+  extended, or a plan comped or changed, so those aren't in the history yet.
+- Every action on the page works as before, and the new sections use the
+  CRM's existing cards, tables and badges. Tests: `__tests__/crm-profile.test.tsx`.
+
 ### Security checklist, account recovery policy, pen-test advice (2026-12-13)
 
 - `docs/security/checklist.md`: every attack type we test for, against the
