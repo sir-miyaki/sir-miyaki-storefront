@@ -29,6 +29,37 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   `__tests__/session-cap.test.ts` checks the 30-day limit through Better Auth;
   `__tests__/session-and-admin-claim.test.ts` covers the admin list.
 
+### Kgosi CRM: find stores faster, page through them and download them (2026-12-13)
+
+- The Stores list in the CRM now filters by status (on trial, paying, waiting
+  for a card, cancelled, complimentary, on hold, no plan), plan, what the
+  store sells, trials ending within 7 or 14 days, and demo stores. It sorts by
+  newest, oldest, name or most products, or shows live trials ending soonest.
+- The list shows 50 stores a page with Previous and Next, instead of stopping
+  at the newest 200. Every filtered view has its own address.
+- "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file
+  (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
+  a formula are made safe. Anyone else gets a plain 404, and the file is never
+  cached. A complimentary store's monthly amount shows as 0.00.
+- The "On trial" count on the CRM overview leaves out complimentary stores, so
+  it matches the "On trial" filter.
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month). Months are counted
+  in South African calendar days, as PayFast bills by date, so a charge at any
+  time on the charge date pays for the month that starts that day.
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- A store that a Kgosi admin reopens after its plan ran out stays open
+  (`planEndHeldAt` on the plan records that the hold was applied).
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
 ### Secret scan: made-up PayFast token in a test (2026-12-13)
 
 - The secret scan (gitleaks) flagged a made-up PayFast subscription token in

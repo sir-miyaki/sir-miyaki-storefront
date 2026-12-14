@@ -1,0 +1,31 @@
+// CSV download of the CRM store list, with the same filters as the page.
+// Kgosi admins only: anyone else gets the same plain 404 as the CRM pages.
+import type { NextRequest } from "next/server";
+import { getViewer } from "@/lib/platform";
+import { listStoresForExport, parseListParams } from "@/lib/crm/list";
+import { csvFileName, storesCsv } from "@/lib/crm/export";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest): Promise<Response> {
+  const viewer = await getViewer();
+  if (!viewer || viewer.role !== "kgosi_admin") {
+    return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  // The first value of a repeated parameter wins, as on the page.
+  const raw: Record<string, string> = Object.create(null);
+  req.nextUrl.searchParams.forEach((value, key) => {
+    if (!(key in raw)) raw[key] = value;
+  });
+  const now = new Date();
+  const rows = await listStoresForExport(parseListParams(raw), now);
+  return new Response(storesCsv(rows, now), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${csvFileName(now)}"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
