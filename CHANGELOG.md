@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi CRM: find stores faster, page through them and download them (2026-12-13)
+
+- The Stores list in the CRM now filters by status (on trial, paying, waiting
+  for a card, cancelled, complimentary, on hold, no plan), plan, what the
+  store sells, trials ending within 7 or 14 days, and demo stores. It sorts by
+  newest, oldest, name or most products, or shows live trials ending soonest.
+- The list shows 50 stores a page with Previous and Next, instead of stopping
+  at the newest 200. Every filtered view has its own address.
+- "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file
+  (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
+  a formula are made safe. Anyone else gets a plain 404, and the file is never
+  cached. A complimentary store's monthly amount shows as 0.00.
+- The "On trial" count on the CRM overview leaves out complimentary stores, so
+  it matches the "On trial" filter.
 ### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
 
 - Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
