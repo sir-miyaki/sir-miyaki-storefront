@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Fewer build minutes for each change (2026-12-14)
+
+- GitHub stopped running checks on 14 Dec because the account's free build minutes for December ran out. These changes make each change use fewer minutes without dropping any check.
+- A newer push to a branch now stops the older test run on that branch (end-to-end tests and security scans), on develop and main as well as on pull requests. Deploys are never cut short.
+- Draft pull requests skip the tests, builds and scans; they run once the pull request is marked ready for review.
+- Changes that only touch documents (docs, specs, READMEs, the changelog, the deploy-user guide) skip the end-to-end tests and the test, build and deploy run. The security scans still run on them, because a secret can leak in a document too.
+- Files: `.github/workflows/e2e.yml`, `.github/workflows/deploy.yml`, `.github/workflows/security.yml`.
+
 ### Security checklist, account recovery policy, pen-test advice (2026-12-13)
 
 - `docs/security/checklist.md`: every attack type we test for, against the
