@@ -9,6 +9,7 @@ import path from "node:path";
 
 import { getAppEnv, isStaging, isPrivateSite, searchRobots } from "@/lib/env";
 import { StagingBanner, STAGING_BANNER_TEXT } from "@/components/shell/StagingBanner";
+import { HydrationMark } from "@/components/shell/HydrationMark";
 import robots from "@/app/robots";
 
 afterEach(() => {
@@ -48,6 +49,21 @@ describe("staging banner", () => {
     expect(body).toMatch(/<StagingBanner \/>/);
     expect(body.indexOf("<StagingBanner />")).toBeLessThan(body.indexOf("{children}"));
     expect(layout).toContain("searchRobots()");
+  });
+});
+
+describe("hydration mark", () => {
+  it("marks the page as ready once React has taken over, and renders nothing", () => {
+    delete document.documentElement.dataset.hydrated;
+    const { container } = render(<HydrationMark />);
+    expect(container.innerHTML).toBe("");
+    expect(document.documentElement.dataset.hydrated).toBe("1");
+    delete document.documentElement.dataset.hydrated;
+  });
+
+  it("is mounted once in the root layout", () => {
+    const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8");
+    expect(layout.match(/<HydrationMark \/>/g)).toHaveLength(1);
   });
 });
 

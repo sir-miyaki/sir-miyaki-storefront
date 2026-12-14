@@ -13,13 +13,82 @@ export const test = base.extend({
     // instead of tripping when the whole suite signs up from one machine.
     const ip = `10.${rand255()}.${rand255()}.${rand255()}`;
     await page.setExtraHTTPHeaders({ "x-real-ip": ip });
+    trackRequests(page);
     await page.addLocatorHandler(page.getByRole("button", { name: "Reject all" }), async (button) => {
       await button.click();
     });
+    // Wait after every page load until React has taken over the page
+    // (<html data-hydrated>, set by HydrationMark). A form sent before then
+    // can leave its button stuck on "Saving…".
+    const goto = page.goto.bind(page);
+    page.goto = async (url, options) => {
+      const response = await goto(url, options);
+      await waitForHydration(page);
+      return response;
+    };
     await use(page);
   },
 });
 export { expect };
+
+/**
+ * Wait until React has taken over the current page. The root mark
+ * (HydrationMark) says the app and its router are running; page content sits
+ * behind a loading boundary that React may take over a moment later, so also
+ * wait until every form and button on the page belongs to React.
+ */
+export async function waitForHydration(page: Page) {
+  await page.locator("html[data-hydrated='1']").waitFor({ state: "attached" });
+  await page.waitForFunction(() =>
+    Array.from(document.querySelectorAll("form, button")).every((el) =>
+      Object.keys(el).some((key) => key.startsWith("__reactFiber$")),
+    ),
+  );
+  await waitForQuiet(page);
+}
+
+/** Requests to this site that have started and not finished, per page. */
+const inFlight = new WeakMap<Page, Set<object>>();
+
+function trackRequests(page: Page) {
+  const open = new Set<object>();
+  inFlight.set(page, open);
+  const done = (request: object) => open.delete(request);
+  page.on("request", (request) => {
+    // Only this site's own requests: outside hosts (fonts, photos) may never
+    // answer in CI, and a link that redirects elsewhere can stay pending.
+    if (sameOrigin(page, request.url())) open.add(request);
+  });
+  page.on("requestfinished", done);
+  page.on("requestfailed", done);
+}
+
+function sameOrigin(page: Page, url: string): boolean {
+  try {
+    return new URL(url).origin === new URL(page.url()).origin;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Forms sent within a few hundred milliseconds of the page loading could stay
+ * on "Saving…" in CI even though the server had answered. Wait until the
+ * page's own requests (link prefetches) have been quiet for 300 ms, for at
+ * most 5 seconds. Unlike Playwright's "networkidle" this never fails a test:
+ * a request that stays pending only costs the 5 seconds.
+ */
+async function waitForQuiet(page: Page, quietMs = 300, maxMs = 5_000) {
+  const open = inFlight.get(page);
+  if (!open) return;
+  const deadline = Date.now() + maxMs;
+  let quietSince = Date.now();
+  while (Date.now() < deadline) {
+    if (open.size > 0) quietSince = Date.now();
+    else if (Date.now() - quietSince >= quietMs) return;
+    await page.waitForTimeout(50);
+  }
+}
 
 function rand255() {
   return Math.floor(Math.random() * 254) + 1;
@@ -71,6 +140,7 @@ export async function signUp(page: Page, opts: { name: string; email: string; pa
   await expect(create).toBeEnabled();
   await create.click();
   await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+  await waitForHydration(page);
 }
 
 /** Sign in on /signin. Returns false when the form shows an error instead. */
@@ -83,7 +153,9 @@ export async function signIn(page: Page, opts: { email: string; password: string
   await button.click();
   const moved = page.waitForURL((url) => url.pathname === opts.next, { timeout: 15_000 }).then(() => true, () => false);
   const refused = page.locator("#signin-error").waitFor({ timeout: 15_000 }).then(() => false, () => false);
-  return Promise.race([moved, refused]);
+  const ok = await Promise.race([moved, refused]);
+  if (ok) await waitForHydration(page);
+  return ok;
 }
 
 /**

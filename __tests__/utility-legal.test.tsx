@@ -460,9 +460,11 @@ describe("AC4 — 404 page", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers a route back to the collection (verbatim CTA -> /shop)", () => {
+  it("offers a route back to the collection, straight to the streetwear demo store", () => {
+    // Not /shop: that old address only redirects, and a link to it made the
+    // browser prefetch a redirect on every 404 page.
     const link = screen.getByRole("link", { name: /Back to the collection/ });
-    expect(link).toHaveAttribute("href", "/shop");
+    expect(link).toHaveAttribute("href", "/kgosi-demo-streetwear");
   });
 });
 
