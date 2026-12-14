@@ -12,7 +12,7 @@
       "settings": {
         "formFactor": "mobile",
         "screenEmulation": { "mobile": true, "width": 412, "height": 823, "deviceScaleFactor": 1.75 },
-        "throttlingMethod": "simulate",
+        "throttlingMethod": "devtools",
         "onlyCategories": ["performance", "accessibility", "best-practices"],
         "chromeFlags": "--no-sandbox"
       }

@@ -16,6 +16,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - New strict style rules (`STYLE_RULES.md`, referenced from `CLAUDE.md` and `AGENTS.md`) and a pull request checklist.
 - New checks: `npm run style:check` (font allowlist, no wordmark) in the Test job; a look check (`e2e/visual.spec.ts`) comparing pages with approved pictures; a phone speed budget (Lighthouse, `speed.yml`); a "Visual baselines" workflow for approved picture updates; and a "Staging look" workflow that photographs staging after each deploy without exposing the staging password.
 - Removed unused older storefront components that the original parts replace.
+- The icon font now loads only the icons the site uses (about 32 KB instead of 4 MB, same icons), `npm run style:check` fails on an icon that is not listed, and the speed budget measures with real phone network and CPU slow-down.
 
 ### Steadier browser tests (2026-12-13)
 

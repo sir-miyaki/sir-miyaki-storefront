@@ -104,6 +104,50 @@ export function fileProblems(file, text) {
   return out;
 }
 
+/** Files allowed to pick an icon with an expression; their names must still be listed. */
+export const ICON_EXPRESSION_FILES = new Set([
+  "components/ui/SMButton.tsx",
+  "components/storefront/OrderPanel.tsx",
+  "components/marketing/Sections.tsx",
+  "app/contact/page.tsx",
+  "app/about/LegacyAbout.tsx",
+]);
+
+/** The icon names listed in app/fonts.ts (ICON_NAMES). */
+export function listedIcons(fontsText) {
+  const m = fontsText.match(/ICON_NAMES\s*=\s*\[([\s\S]*?)\]/);
+  return new Set(m ? [...m[1].matchAll(/"([a-z0-9_]+)"/g)].map((x) => x[1]) : []);
+}
+
+/** Icons a file uses that the icon font would not load. */
+export function iconProblems(file, text, icons) {
+  if (extname(file) === ".css" || file === "app/fonts.ts") return [];
+  const out = [];
+  const where = (i) => `${file}:${text.slice(0, i).split("\n").length}`;
+  const used = [];
+  const lits = (s, at) => { for (const l of s.matchAll(/(!==?|===?)?\s*"([a-z0-9_]+)"/g)) if (!l[1]) used.push([l[2], at]); };
+  for (const m of text.matchAll(/<SMIcon\b[^>]*?\bname="([a-z0-9_]+)"/g)) used.push([m[1], m.index]);
+  for (const m of text.matchAll(/\bicon(?:After|Before)?=\{([^}]*)\}/g)) lits(m[1], m.index);
+  for (const m of text.matchAll(/\bicon(?:After|Before)?="([a-z0-9_]+)"/g)) used.push([m[1], m.index]);
+  for (const m of text.matchAll(/\bicon:\s*"([a-z0-9_]+)"/g)) used.push([m[1], m.index]);
+  for (const m of text.matchAll(/material-symbols-outlined[^>]*>([^<]*)</g)) {
+    const inner = m[1].trim();
+    if (/^[a-z0-9_]+$/.test(inner)) used.push([inner, m.index]);
+    else lits(inner, m.index);
+  }
+  let byVariable = false;
+  for (const m of text.matchAll(/<SMIcon\b[^>]*?\bname=\{([^}]*)\}/g)) {
+    if (/"[a-z0-9_]+"/.test(m[1])) lits(m[1], m.index);
+    else byVariable = true;
+  }
+  if (byVariable) {
+    if (!ICON_EXPRESSION_FILES.has(file)) out.push(`${file} picks an icon with a variable; list the file in ICON_EXPRESSION_FILES and its icons in app/fonts.ts`);
+    for (const m of text.matchAll(/\[\s*"([a-z0-9_]+)"\s*,/g)) used.push([m[1], m.index]);
+  }
+  for (const [name, at] of used) if (!icons.has(name)) out.push(`${where(at)} uses icon "${name}", which is not in ICON_NAMES (app/fonts.ts)`);
+  return out;
+}
+
 const ROOTS = ["app", "components", "lib", "emails"];
 const EXTS = new Set([".css", ".ts", ".tsx", ".js", ".jsx", ".mjs"]);
 
@@ -120,9 +164,15 @@ function* walk(dir) {
 
 export function checkRepo(root) {
   const problems = [];
+  let fonts = "";
+  try { fonts = readFileSync(join(root, "app", "fonts.ts"), "utf8"); } catch { /* no fonts file */ }
+  const icons = listedIcons(fonts);
   for (const r of ROOTS)
-    for (const p of walk(join(root, r)))
-      problems.push(...fileProblems(relative(root, p).split("\\").join("/"), readFileSync(p, "utf8")));
+    for (const p of walk(join(root, r))) {
+      const file = relative(root, p).split("\\").join("/");
+      const text = readFileSync(p, "utf8");
+      problems.push(...fileProblems(file, text), ...iconProblems(file, text, icons));
+    }
   return problems;
 }
 

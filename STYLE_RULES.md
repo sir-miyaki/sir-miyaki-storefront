@@ -19,7 +19,9 @@ written approval quoted in the pull request.
    buttons), JetBrains Mono (prices, sizes, small labels), plus the Material
    Symbols icon font. Code uses them only through `var(--font-display)`,
    `var(--font-sans)` and `var(--font-mono)` (or the `--sf-*` store variables
-   built from them). `npm run style:check` fails on anything else.
+   built from them). `npm run style:check` fails on anything else. The icon
+   font loads only the icons listed in `ICON_NAMES` (`app/fonts.ts`), so it
+   stays small; `npm run style:check` fails on an icon that is not listed.
 4. **The Kgosi marketing site leads by example**: it uses the original shop's
    home page design, header, footer and section styles, filled with Kgosi's words.
 5. **Every demo store and every owner store uses the original storefront design**
@@ -52,7 +54,8 @@ written approval quoted in the pull request.
   written approval, with the "Visual baselines" workflow on the feature branch.
   Never update the pictures to make a failing check pass.
 - **Speed budget** (`.github/workflows/speed.yml`, `lighthouserc.json`):
-  Lighthouse on a phone profile; fails under 85 performance or 90
+  Lighthouse on a phone profile with real network and CPU slow-down (slow 4G,
+  4x slower CPU), three runs per page; fails under 85 performance or 90
   accessibility, over 3 s largest contentful paint, over 0.1 layout shift or
   over 300 ms blocking time. Budgets only get stricter.
 - **Staging look** (`.github/workflows/staging-look.yml`): after each staging
