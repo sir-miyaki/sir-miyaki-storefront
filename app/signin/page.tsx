@@ -3,10 +3,11 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
-import mk from "@/components/marketing/marketing.module.css";
+import { AuthSplit } from "@/components/auth/AuthSplit";
 import styles from "@/components/auth/auth.module.css";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { firstParam } from "@/components/auth/plan-choice";
+import { isCrmPath, switchHref } from "@/components/auth/destination";
 import { getViewer, safeNext } from "@/lib/platform";
 
 export const metadata: Metadata = { title: "Sign in · Kgosi" };
@@ -20,25 +21,27 @@ export default async function SignInPage({ searchParams }: { searchParams: Searc
 
   if (await getViewer()) redirect(next);
 
-  // Keep a safe `next` when someone switches to sign-up from here.
-  const signupHref = askedNext && next === askedNext ? `/signup?next=${encodeURIComponent(next)}` : "/signup";
+  // Keep a safe `next` when someone switches to sign-up from here, so a new
+  // account lands back where the visitor was going (the CRM, say).
+  const signupHref = switchHref("/signup", askedNext && next === askedNext ? next : null);
+  const crm = isCrmPath(next);
 
   return (
     <MarketingShell>
-      <section className={mk.hero} aria-labelledby="signin-title">
-        <div className={mk.wrap}>
-          <p className={mk.eyebrow}>Kgosi</p>
-          <h1 id="signin-title" className={mk.display}>
-            Sign in
-          </h1>
-          <p className={mk.lead}>Sign in to run your store.</p>
-          <div className={styles.layout}>
-            <div className={`${styles.panel} ${styles.narrow}`}>
-              <SignInForm next={next} signupHref={signupHref} />
-            </div>
-          </div>
-        </div>
-      </section>
+      <AuthSplit
+        kicker="Kgosi"
+        title="Sign in"
+        titleId="signin-title"
+        aside={
+          <p className={styles.small}>
+            {crm ? "Sign in to the Kgosi CRM." : "Sign in to run your store."} New here? Create an account first,
+            and you come straight back.
+          </p>
+        }
+        tabs={[{ label: "Sign in" }, { label: "Create", href: signupHref }]}
+      >
+        <SignInForm next={next} signupHref={signupHref} />
+      </AuthSplit>
     </MarketingShell>
   );
 }

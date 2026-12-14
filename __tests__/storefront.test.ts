@@ -237,9 +237,23 @@ describe("storefront helpers", () => {
         "junk",
       ]),
     ).toEqual([
-      { productId: "a", qty: 20 },
-      { productId: "c", qty: 1 },
+      { productId: "a", size: "", qty: 20 },
+      { productId: "c", size: "", qty: 1 },
     ]);
     expect(sanitizeCart({})).toEqual([]);
+    // Each size of a product is its own line; a bad size is dropped.
+    expect(
+      sanitizeCart([
+        { productId: "a", size: "M", qty: 1 },
+        { productId: "a", size: "M", qty: 2 },
+        { productId: "a", size: " M ", qty: 2 },
+        { productId: "a", size: "L", qty: 1 },
+        { productId: "a", size: "<b>", qty: 1 },
+        { productId: "a", size: 5, qty: 1 },
+      ]),
+    ).toEqual([
+      { productId: "a", size: "M", qty: 3 },
+      { productId: "a", size: "L", qty: 1 },
+    ]);
   });
 });

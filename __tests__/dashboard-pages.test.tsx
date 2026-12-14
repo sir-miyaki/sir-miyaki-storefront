@@ -798,7 +798,11 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
         priceCents: 25050,
         compareAtCents: 30000,
         imageUrl: "https://img.example.test/mug.jpg",
+        hoverImageUrl: "https://img.example.test/mug-2.jpg",
+        galleryUrls: ["https://img.example.test/mug-3.jpg", "https://img.example.test/mug-4.jpg"],
+        tag: "New",
         stock: 7,
+        sizes: { create: [{ label: "Large", stock: 4, sortOrder: 1 }, { label: "Small", stock: 3, sortOrder: 0 }] },
       },
     });
     productId = prod.id;
@@ -813,13 +817,18 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     signIn(staff);
     await show(edit(productId));
     expect(screen.getByRole("heading", { level: 1, name: "Clay mug" })).toBeInTheDocument();
-    expect(screen.getByText(`/${slug("pe-main")}/clay-mug`)).toBeInTheDocument();
+    expect(screen.getByText(`/${slug("pe-main")}/p/clay-mug`)).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Clay mug");
     expect(screen.getByLabelText("Description")).toHaveValue("Hand thrown");
     expect(screen.getByLabelText("Category")).toHaveValue("Kitchen");
     expect(screen.getByLabelText("Price (rand)")).toHaveValue("250.50");
     expect(screen.getByLabelText("Was-price (rand)")).toHaveValue("300");
     expect(screen.getByLabelText("Image address")).toHaveValue("https://img.example.test/mug.jpg");
+    expect(screen.getByLabelText("Second image address")).toHaveValue("https://img.example.test/mug-2.jpg");
+    expect(screen.getByLabelText("More photos")).toHaveValue("https://img.example.test/mug-3.jpg\nhttps://img.example.test/mug-4.jpg");
+    expect(screen.getByLabelText("Label")).toHaveValue("New");
+    // Sizes in the owner's order, with their own stock.
+    expect(screen.getByLabelText("Sizes")).toHaveValue("Small: 3\nLarge: 4");
     expect(screen.getByLabelText("Stock")).toHaveValue("7");
     expect(screen.getByRole("checkbox", { name: "Show this product in the store" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
@@ -864,6 +873,8 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Add a product" })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Stock")).toHaveValue("0");
+    expect(screen.getByLabelText("Sizes")).toHaveValue("");
+    expect(screen.getByLabelText("More photos")).toHaveValue("");
     expect(screen.getByRole("checkbox", { name: "Show this product in the store" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Add product" })).toBeInTheDocument();
     signIn(null);

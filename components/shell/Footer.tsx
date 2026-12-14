@@ -5,11 +5,11 @@ import Link from "next/link";
 import { Kicker } from "../ui/Kicker";
 import { getBrand } from "@/lib/brand";
 
-interface FooterLink {
+export interface FooterLink {
   label: string;
   href: string;
 }
-interface FooterColumn {
+export interface FooterColumn {
   heading: string;
   items: FooterLink[];
 }
@@ -46,8 +46,45 @@ const COLUMNS: FooterColumn[] = [
 
 const legalLink = { textDecoration: "none" } as const;
 
-export function Footer() {
+const SHOP_LEGAL: FooterLink[] = [
+  { label: "POPIA", href: "/policy/privacy" },
+  { label: "Terms", href: "/policy/terms" },
+  { label: "Privacy", href: "/policy/privacy" },
+];
+
+export interface FooterProps {
+  /** Name set in the display face on the left (the brand's by default). */
+  name?: string;
+  columns?: FooterColumn[];
+  /** Small print on the bottom row. */
+  copyright?: string;
+  legal?: FooterLink[];
+}
+
+/** A link that leaves the site, or a mail or phone link, is a plain anchor. */
+function isPlain(href: string): boolean {
+  return /^(https?:|mailto:|tel:)/.test(href);
+}
+
+function FooterAnchor({ href, style, children }: { href: string; style: React.CSSProperties; children: React.ReactNode }) {
+  if (isPlain(href)) {
+    const external = href.startsWith("http");
+    return (
+      <a href={href} style={style} {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <Link href={href} style={style}>
+      {children}
+    </Link>
+  );
+}
+
+export function Footer({ name, columns = COLUMNS, copyright, legal = SHOP_LEGAL }: FooterProps = {}) {
   const brand = getBrand();
+  const title = name ?? brand.name;
   return (
     <footer style={{ padding: "48px var(--gutter) 32px", borderTop: "1px solid var(--border-default)" }}>
       <div
@@ -60,13 +97,13 @@ export function Footer() {
         }}
       >
         <div style={{ fontFamily: "var(--font-display)", fontSize: 28, color: "var(--fg-heading)" }}>
-          {brand.name}
+          {title}
         </div>
-        {COLUMNS.map((col) => (
+        {columns.map((col) => (
           <div key={col.heading} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <Kicker style={{ marginBottom: 4 }}>{col.heading}</Kicker>
             {col.items.map((item) => (
-              <Link
+              <FooterAnchor
                 key={item.label}
                 href={item.href}
                 style={{
@@ -77,7 +114,7 @@ export function Footer() {
                 }}
               >
                 {item.label}
-              </Link>
+              </FooterAnchor>
             ))}
           </div>
         ))}
@@ -93,17 +130,13 @@ export function Footer() {
           borderTop: "1px solid var(--border-default)",
         }}
       >
-        <Kicker style={{ fontSize: 10 }}>© 2026 {brand.name} · Johannesburg</Kicker>
-        <div style={{ display: "flex", gap: 16 }}>
-          <Link href="/policy/privacy" style={legalLink}>
-            <Kicker style={{ fontSize: 10 }}>POPIA</Kicker>
-          </Link>
-          <Link href="/policy/terms" style={legalLink}>
-            <Kicker style={{ fontSize: 10 }}>Terms</Kicker>
-          </Link>
-          <Link href="/policy/privacy" style={legalLink}>
-            <Kicker style={{ fontSize: 10 }}>Privacy</Kicker>
-          </Link>
+        <Kicker style={{ fontSize: 10 }}>{copyright ?? `© 2026 ${title} · Johannesburg`}</Kicker>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+          {legal.map((item) => (
+            <FooterAnchor key={item.label} href={item.href} style={legalLink}>
+              <Kicker style={{ fontSize: 10 }}>{item.label}</Kicker>
+            </FooterAnchor>
+          ))}
         </div>
       </div>
     </footer>

@@ -10,10 +10,13 @@ import { useRouter } from "next/navigation";
 import { SMIcon, Kicker, Price, QuantityStepper, SMButton } from "@/components/ui";
 import { useCart } from "./CartProvider";
 import { FreeShipProgress } from "./FreeShipProgress";
+import { FREE_SHIP_THRESHOLD } from "@/lib/cart-client";
 import styles from "./Cart.module.css";
 
 export function CartDrawer() {
-  const { cart, drawerOpen, closeDrawer, setQty, remove, busy } = useCart();
+  const { cart, drawerOpen, closeDrawer, setQty, remove, busy, meta = {} } = useCart();
+  const cents = !!meta.cents;
+  const threshold = meta.freeShipThreshold === undefined ? FREE_SHIP_THRESHOLD : meta.freeShipThreshold;
   const router = useRouter();
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -30,11 +33,11 @@ export function CartDrawer() {
 
   const goCheckout = () => {
     closeDrawer();
-    router.push("/checkout");
+    router.push(meta.checkoutHref ?? "/checkout");
   };
   const goCart = () => {
     closeDrawer();
-    router.push("/cart");
+    router.push(meta.cartHref ?? "/cart");
   };
 
   const { lines } = cart;
@@ -100,9 +103,11 @@ export function CartDrawer() {
         </div>
 
         {/* Free-ship progress */}
-        <div style={{ padding: "14px 22px", borderBottom: "1px solid var(--border-default)" }}>
-          <FreeShipProgress subtotal={cart.subtotal} />
-        </div>
+        {threshold === null ? null : (
+          <div style={{ padding: "14px 22px", borderBottom: "1px solid var(--border-default)" }}>
+            <FreeShipProgress subtotal={cart.subtotal} threshold={threshold} cents={cents} />
+          </div>
+        )}
 
         <div style={{ flex: 1, overflow: "auto", padding: "8px 22px" }}>
           {lines.length === 0 ? (
@@ -166,7 +171,7 @@ export function CartDrawer() {
                       type="button"
                       onClick={() => remove(it.id)}
                       disabled={busy}
-                      aria-label={`Remove ${it.name}, size ${it.size}`}
+                      aria-label={it.size ? `Remove ${it.name}, size ${it.size}` : `Remove ${it.name}`}
                       style={{
                         width: 44,
                         height: 44,
@@ -185,7 +190,7 @@ export function CartDrawer() {
                       <SMIcon name="close" size={15} />
                     </button>
                   </div>
-                  <Kicker style={{ fontSize: 10 }}>Size {it.size}</Kicker>
+                  {it.size ? <Kicker style={{ fontSize: 10 }}>Size {it.size}</Kicker> : null}
                   <div
                     style={{
                       display: "flex",
@@ -194,8 +199,8 @@ export function CartDrawer() {
                       marginTop: 2,
                     }}
                   >
-                    <QuantityStepper value={it.qty} onChange={(v) => setQty(it.id, v)} />
-                    <Price amount={it.price * it.qty} size={13} />
+                    <QuantityStepper value={it.qty} max={meta.maxQtyFor?.(it.id)} onChange={(v) => setQty(it.id, v)} />
+                    <Price amount={it.price * it.qty} size={13} cents={cents} />
                   </div>
                 </div>
               </div>
@@ -215,7 +220,7 @@ export function CartDrawer() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
               <Kicker>Subtotal</Kicker>
-              <Price amount={cart.subtotal} size={18} />
+              <Price amount={cart.subtotal} size={18} cents={cents} />
             </div>
             <SMButton variant="solid" full size="lg" iconAfter="arrow_forward" onClick={goCheckout}>
               Checkout
@@ -240,7 +245,7 @@ export function CartDrawer() {
               View full bag
             </button>
             <Kicker style={{ fontSize: 9, textAlign: "center", color: "var(--fg-muted)" }}>
-              Shipping &amp; taxes calculated at checkout · Secure Shopify checkout
+              {meta.drawerNote ?? "Shipping & taxes calculated at checkout · Secure Shopify checkout"}
             </Kicker>
           </div>
         )}

@@ -15,7 +15,16 @@ import { newClaimToken, type Viewer } from "@/lib/platform";
 import { TRIAL_DAYS } from "@/lib/plans";
 import { centsToInput, parseRandToCents } from "@/lib/dashboard/forms";
 import { createStore, defaultPlanId, listViewerStores, MAX_OWNED_STORES } from "@/lib/dashboard/stores";
-import { createProduct, deleteProduct, getProduct, parseProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
+import {
+  createProduct,
+  deleteProduct,
+  getProduct,
+  parseProduct,
+  parseSizes,
+  setProductActive,
+  sizesToText,
+  updateProduct,
+} from "@/lib/dashboard/products";
 import { fulfilOrder, getOrder, storeCounts } from "@/lib/dashboard/orders";
 import { parseSettings, settingsView, updateSettings } from "@/lib/dashboard/settings";
 import { claimStore, CLAIM_MESSAGES } from "@/lib/dashboard/claim";
@@ -220,6 +229,100 @@ describe("products", () => {
     const p = await getProduct(store.id, created.id);
     expect(p).toMatchObject({ name: "Tall vase", priceCents: 9900, compareAtCents: null, active: false, slug: "vase" });
     expect(await deleteProduct(store, created.id)).toBe(true);
+  });
+
+  it("reads sizes with their own stock", () => {
+    expect(parseSizes("")).toEqual({ ok: true, sizes: [] });
+    expect(parseSizes(" S: 2\r\n\nM=0\n 32 / 34 : 5 ")).toEqual({
+      ok: true,
+      sizes: [
+        { label: "S", stock: 2 },
+        { label: "M", stock: 0 },
+        { label: "32 / 34", stock: 5 },
+      ],
+    });
+    expect(parseSizes("M")).toMatchObject({ ok: false, error: expect.stringContaining('like "M: 4"') });
+    expect(parseSizes("M: -1")).toMatchObject({ ok: false });
+    expect(parseSizes("<b>: 1")).toMatchObject({ ok: false, error: expect.stringContaining("letters, numbers") });
+    expect(parseSizes("Extra extra large: 1")).toMatchObject({ ok: false });
+    expect(parseSizes("M: 1\nm: 2")).toMatchObject({ ok: false, error: "m is listed twice." });
+    expect(parseSizes("M: 999999")).toMatchObject({ ok: false, error: expect.stringContaining("Stock for M") });
+    expect(parseSizes(Array.from({ length: 21 }, (_, i) => `S${i}: 1`).join("\n"))).toMatchObject({ ok: false, error: "Add up to 20 sizes." });
+    expect(sizesToText([{ label: "S", stock: 2 }, { label: "M", stock: 0 }])).toBe("S: 2\nM: 0");
+    expect(sizesToText([])).toBe("");
+  });
+
+  it("checks the second photo, more photos, label and sizes", () => {
+    const ok = parseProduct({
+      ...good,
+      hoverImageUrl: "https://img.example.test/b.jpg",
+      galleryUrls: "https://img.example.test/c.jpg\n\n https://img.example.test/d.jpg ",
+      tag: "Limited",
+      sizes: "S: 2\nM: 3",
+      stock: "abc",
+    });
+    expect(ok.ok).toBe(true);
+    if (ok.ok) {
+      expect(ok.data).toMatchObject({
+        hoverImageUrl: "https://img.example.test/b.jpg",
+        galleryUrls: ["https://img.example.test/c.jpg", "https://img.example.test/d.jpg"],
+        tag: "Limited",
+        // With sizes, stock is their total and the stock box is not used.
+        stock: 5,
+        sizes: [
+          { label: "S", stock: 2 },
+          { label: "M", stock: 3 },
+        ],
+      });
+    }
+    const none = parseProduct(good);
+    expect(none.ok && none.data).toMatchObject({ hoverImageUrl: null, galleryUrls: [], tag: "", sizes: [], stock: 12 });
+
+    const bad = parseProduct({
+      ...good,
+      hoverImageUrl: "http://img.example.test/b.jpg",
+      galleryUrls: "https://img.example.test/c.jpg\njavascript:alert(1)",
+      tag: "<script>",
+      sizes: "S",
+    });
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) {
+      expect(Object.keys(bad.errors).sort()).toEqual(["galleryUrls", "hoverImageUrl", "sizes", "tag"]);
+      expect(bad.errors.galleryUrls).toMatch(/^Each photo needs its own line/);
+    }
+    const many = parseProduct({ ...good, galleryUrls: Array.from({ length: 9 }, (_, i) => `https://img.example.test/${i}.jpg`).join("\n") });
+    expect(!many.ok && many.errors.galleryUrls).toBe("Add up to 8 more photos.");
+    const long = parseProduct({ ...good, tag: "x".repeat(21) });
+    expect(!long.ok && long.errors.tag).toMatch(/under 20/);
+    const tooMuch = parseProduct({ ...good, sizes: "S: 60000\nM: 60000" });
+    expect(!tooMuch.ok && tooMuch.errors.sizes).toMatch(/add up to more than/);
+  });
+
+  it("saves sizes with the product and replaces them on update", async () => {
+    const store = await prisma.store.findUniqueOrThrow({ where: { slug: slug("first") }, include: { subscription: true } });
+    const created = await createProduct(store, { ...good, name: "Linen shirt", sizes: "M: 2\nS: 1", tag: "New", hoverImageUrl: "https://img.example.test/s2.jpg" });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    let p = await getProduct(store.id, created.id);
+    expect(p?.sizes).toEqual([
+      { label: "M", stock: 2 },
+      { label: "S", stock: 1 },
+    ]);
+    expect(p).toMatchObject({ stock: 3, tag: "New", hoverImageUrl: "https://img.example.test/s2.jpg", galleryUrls: [] });
+
+    const upd = await updateProduct(store, created.id, { ...good, name: "Linen shirt", sizes: "L: 4" });
+    expect(upd.ok).toBe(true);
+    p = await getProduct(store.id, created.id);
+    expect(p?.sizes).toEqual([{ label: "L", stock: 4 }]);
+    expect(p?.stock).toBe(4);
+
+    // Clearing the sizes makes it a product without sizes again.
+    expect((await updateProduct(store, created.id, { ...good, name: "Linen shirt", sizes: "", stock: "9" })).ok).toBe(true);
+    p = await getProduct(store.id, created.id);
+    expect(p?.sizes).toEqual([]);
+    expect(p?.stock).toBe(9);
+    expect(await deleteProduct(store, created.id)).toBe(true);
+    expect(await prisma.storeProductSize.count({ where: { productId: created.id } })).toBe(0);
   });
 
   it("enforces the plan's product limit", async () => {
