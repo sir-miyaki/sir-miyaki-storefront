@@ -5,7 +5,10 @@ import { AppShell, ui } from "@/components/platform/AppShell";
 import { adminClaimOpen, requireViewer } from "@/lib/platform";
 import { getPlan } from "@/lib/plans";
 import { shownTrialEnd } from "@/lib/billing";
-import { cleanQuery, listStores, storeStats } from "@/lib/crm/queries";
+import { storeStats } from "@/lib/crm/queries";
+import { isFiltered, listStorePage, parseListParams } from "@/lib/crm/list";
+import { StoreListControls } from "@/components/platform/crm/StoreListControls";
+import { StoreListPager } from "@/components/platform/crm/StoreListPager";
 import { CRM_AREA, CRM_NAV, formatDate, subStatusLabel } from "@/lib/crm/ui";
 import { claimAdminAction } from "./claim-action";
 import { ActionForm } from "@/components/platform/serverForm";
@@ -13,11 +16,11 @@ import { ActionForm } from "@/components/platform/serverForm";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Stores · Kgosi CRM", robots: { index: false, follow: false } };
 
-export default async function CrmHome({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
+export default async function CrmHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireViewer("/crm");
 
   if (viewer.role !== "kgosi_admin") {
-    if (!(await adminClaimOpen())) notFound();
+    if (!(await adminClaimOpen(viewer.email))) notFound();
     return (
       <AppShell area={CRM_AREA} who={viewer.email}>
         <div className={`${ui.card} ${ui.stack}`} style={{ maxWidth: 620 }}>
@@ -40,9 +43,9 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     );
   }
 
-  const sp = await searchParams;
-  const q = cleanQuery(Array.isArray(sp.q) ? sp.q[0] : sp.q);
-  const [stats, stores] = await Promise.all([storeStats(), listStores(q)]);
+  const params = parseListParams(await searchParams);
+  const [stats, list] = await Promise.all([storeStats(), listStorePage(params)]);
+  const stores = list.rows;
 
   const tiles: Array<[string, number]> = [
     ["Stores", stats.stores],
@@ -74,32 +77,10 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
         ))}
       </section>
 
-      <form method="get" action="/crm" className={`${ui.row} ${ui.section}`} role="search">
-        <label htmlFor="crm-q" className={ui.label}>
-          Search stores
-        </label>
-        <input
-          id="crm-q"
-          name="q"
-          type="search"
-          defaultValue={q}
-          maxLength={100}
-          placeholder="Name, address or owner email"
-          className={ui.input}
-          style={{ flex: "1 1 240px" }}
-        />
-        <button type="submit" className={ui.btn}>
-          Search
-        </button>
-        {q ? (
-          <Link href="/crm" className={ui.small}>
-            Clear
-          </Link>
-        ) : null}
-      </form>
+      <StoreListControls params={params} />
 
       {stores.length === 0 ? (
-        <p className={ui.muted}>{q ? "No stores match that search." : "No stores yet."}</p>
+        <p className={ui.muted}>{isFiltered(params) ? "No stores match that search." : "No stores yet."}</p>
       ) : (
         <div className={ui.tableWrap}>
           <table className={ui.table}>
@@ -161,6 +142,8 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
           </table>
         </div>
       )}
+
+      <StoreListPager params={params} list={list} />
     </AppShell>
   );
 }

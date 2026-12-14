@@ -316,6 +316,34 @@ describe("ITN route", () => {
     expect(await prisma.paymentEvent.count({ where: { refId: ref } })).toBe(0);
   });
 
+  it("answers 500 when the store's saved passphrase can't be opened, so PayFast retries", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const savedKey = env.DATA_ENCRYPTION_KEY;
+    const original = (await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).payfastPassphrase;
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // Saved with DATA_ENCRYPTION_KEY, which then goes missing.
+      env.DATA_ENCRYPTION_KEY = "z".repeat(40);
+      await prisma.store.update({ where: { id: store.id }, data: { payfastPassphrase: encryptSecret(OWN.pass) } });
+      delete env.DATA_ENCRYPTION_KEY;
+      const order = await newOrder();
+      const res = await POST(
+        new Request("http://localhost/api/payfast/itn", {
+          method: "POST",
+          headers: { "content-type": "application/x-www-form-urlencoded" },
+          body: `m_payment_id=o_${order.reference}&payment_status=COMPLETE`,
+        }),
+      );
+      expect(res.status).toBe(500);
+      expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("pending_payment");
+    } finally {
+      spy.mockRestore();
+      if (savedKey === undefined) delete env.DATA_ENCRYPTION_KEY;
+      else env.DATA_ENCRYPTION_KEY = savedKey;
+      await prisma.store.update({ where: { id: store.id }, data: { payfastPassphrase: original } });
+    }
+  });
+
   it("keeps the posted order of fields", () => {
     expect(parseItnBody("b=2&a=1+1&c=")).toEqual([
       ["b", "2"],
