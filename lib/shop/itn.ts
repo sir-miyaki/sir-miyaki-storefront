@@ -98,7 +98,9 @@ async function handleOrder(
     include: { store: true, lines: true },
   });
   if (!order) return { ...base, valid: false, reason: "unknown_order", applied: "none" };
-  const creds = storeMerchant(order.store).creds;
+  // strict: a saved passphrase that can't be opened throws, so the route answers
+  // 500 and PayFast sends the notice again once the key is back.
+  const creds = storeMerchant(order.store, { strict: true }).creds;
   if (!creds) return { ...base, valid: false, reason: "no_merchant", applied: "none" };
 
   const check = await verifyItn({ pairs, creds, expectedCents: order.totalCents, fetcher });

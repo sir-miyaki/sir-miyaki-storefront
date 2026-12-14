@@ -26,6 +26,139 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Behind the staging proxy they pointed at `localhost`, so `/shop` and the
   other old pages led nowhere. The address never comes from the request's
   own or forwarded host, so it can't be forged.
+### Security checklist, account recovery policy, pen-test advice (2026-12-13)
+
+- `docs/security/checklist.md`: every attack type we test for, against the
+  OWASP Top 10 and the wider list Tshepo asked for, each marked pass, fixed,
+  fix ready, open, not checked yet or report only. Kept up to date with every
+  security change.
+- `docs/security/account-recovery.md`: owners, staff and the Kgosi team get
+  back in only through a reset link sent to the email already on the account
+  (password reset by email is still being built).
+  Nothing is changed because someone asked on a call or in a message.
+- `docs/security/pen-test.md`: recommends an independent human penetration test
+  before kgosi.shop opens to paying owners. Choosing and paying for one is
+  Tshepo's decision.
+- No change to the site, its look or its wording.
+
+### Staging load test uses the Kgosi store pages (2026-12-13)
+
+- The gentle staging load test (`tests/staging/load.js`) now browses the Kgosi
+  home page, pricing, the three demo stores and a product in each. It still
+  used the old single-shop addresses, which redirect since the platform build,
+  so it stopped itself after 22 seconds. The old product API read is gone with
+  them; the store and product pages now carry that load. Same limits as
+  before: at most 5 simulated shoppers, reads only, stops early on errors or
+  slow pages.
+
+### Payments: own key for stored PayFast passphrases, limit on fake payment notices (2026-12-13)
+
+- Store owners' PayFast passphrases are now encrypted with their own key,
+  `DATA_ENCRYPTION_KEY` (staging: `STAGING_DATA_ENCRYPTION_KEY`), instead of the
+  session secret. A leaked or changed session secret no longer exposes or
+  breaks them. Older values still open, and are moved to the new key when the
+  server next starts (`lib/reseal.ts`, `instrumentation.ts`). A value that
+  can't be opened is left as it is.
+- The key is optional for now: until it is set, deploys warn and passphrases
+  stay on the old key. Once set, it must never be removed or changed.
+- Deploys refuse a key shorter than 32 characters or equal to `AUTH_SECRET`,
+  and the server refuses one in production.
+- If a saved passphrase can't be opened (the key went missing or changed),
+  that store's checkout closes instead of signing with the wrong passphrase,
+  and a payment notice for it gets a 500 so PayFast sends it again once the
+  key is back. The server also logs an error at start when stored passphrases
+  need a key that isn't set. Rolling back to an image older than this change
+  is not safe once re-sealing has run: those stores would stop taking payments.
+  To keep a rollback possible, deploy this change first without the key, and
+  add the key in a later deploy once this version is running well.
+- A key set up wrongly in production closes checkout on pages instead of
+  showing an error page; payment notices still fail loudly so PayFast retries.
+- `/api/payfast/itn`: senders that aren't PayFast's servers get 429 after 30
+  notices in 10 minutes. A sender counts as PayFast when it is in PayFast's
+  published address ranges (as listed on 13 December 2026) or in the addresses
+  of PayFast's hostnames (cached 10 minutes; a partial DNS answer adds to the
+  last good list instead of replacing it). PayFast itself is never slowed down, and nothing is refused
+  when DNS can't answer, so no real payment is lost. Signature, amount and
+  PayFast confirmation checks are unchanged.
+- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`,
+  `__tests__/store-pay-passphrase.test.ts`, and a new case in
+  `__tests__/payfast-itn.test.ts`.
+
+### Sign-in protection against password guessing (2026-12-13)
+
+- Kgosi sign-in now locks an account for a while after 10 wrong passwords in
+  15 minutes, counted per email address, so guessing one owner's password from
+  many addresses no longer works. Each try is counted before the password is
+  checked, so a burst of tries sent at once can't slip past the limit. It
+  answers the same way for an email with no account, so the lock doesn't
+  reveal who signs up. Only a hash of the email typed is stored (table
+  `kgosi_login_failure`), never the email or password, and old rows are
+  cleared now and then.
+- Better Auth's sign-in limits (5 tries a minute per address, 3 sign-ups) are
+  now kept in Postgres (table `kgosi_rate_limit`), so a restart doesn't reset
+  them. Only Traefik's `X-Real-Ip` counts as the caller's address; callers
+  that send only `X-Forwarded-For` share one count.
+- A sign-in lasts at most 30 days, however often it's used, so a stolen
+  session cookie stops working. The database enforces this for every session.
+- Staging only: the variable `STAGING_ADMIN_EMAILS` (comma-separated) limits
+  who may press "Make me the Kgosi admin". Left empty, it works as before.
+  Register the listed account first, since sign-up doesn't confirm emails yet.
+- Tests: `__tests__/sign-in-protection.test.ts` runs the real sign-in against
+  the test database, including a burst of 30 tries at once;
+  `__tests__/session-cap.test.ts` checks the 30-day limit through Better Auth;
+  `__tests__/session-and-admin-claim.test.ts` covers the admin list.
+
+### Kgosi CRM: find stores faster, page through them and download them (2026-12-13)
+
+- The Stores list in the CRM now filters by status (on trial, paying, waiting
+  for a card, cancelled, complimentary, on hold, no plan), plan, what the
+  store sells, trials ending within 7 or 14 days, and demo stores. It sorts by
+  newest, oldest, name or most products, or shows live trials ending soonest.
+- The list shows 50 stores a page with Previous and Next, instead of stopping
+  at the newest 200. Every filtered view has its own address.
+- "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file
+  (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
+  a formula are made safe. Anyone else gets a plain 404, and the file is never
+  cached. A complimentary store's monthly amount shows as 0.00.
+- The "On trial" count on the CRM overview leaves out complimentary stores, so
+  it matches the "On trial" filter.
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month). Months are counted
+  in South African calendar days, as PayFast bills by date, so a charge at any
+  time on the charge date pays for the month that starts that day.
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- A store that a Kgosi admin reopens after its plan ran out stays open
+  (`planEndHeldAt` on the plan records that the hold was applied).
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
+### Secret scan: made-up PayFast token in a test (2026-12-13)
+
+- The secret scan (gitleaks) flagged a made-up PayFast subscription token in
+  `__tests__/dashboard-more.test.ts`, which came in with the Kgosi platform
+  build. It is test data, not a real token: nothing to rotate. The test now
+  uses an obviously fake value and `.gitleaksignore` lists the old finding,
+  so develop's secret scan passes again. Same change as in PR 25, split out so
+  the scan isn't blocked by that PR's browser-test work.
+### Forms no longer get stuck on "Saving…" (2026-12-13)
+
+- Every dashboard, CRM and checkout form that talks to the server now sends
+  itself and follows the server's redirect with a full page load, so the next
+  page always appears. Before, the page could stay on "Saving…" after the
+  server had already answered (a known fault in the React version that Next.js
+  15.5 ships, vercel/next.js#97990). This is what made the two browser tests
+  for creating a store and claiming the CRM fail.
+- Only addresses on this site are followed. Forms still post normally when
+  scripts haven't loaded, and after an answer the fields show the server's
+  values, as before. Looks and wording are unchanged.
+- New: `components/platform/serverForm.tsx` with its tests.
 
 ### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
 

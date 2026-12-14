@@ -1,9 +1,9 @@
 // Kgosi — gentle load test for STAGING ONLY (k6).
 //
 // Staging and the live store share one small server, so this stays light:
-// at most 5 simulated shoppers browsing (home, shop, two products and the
-// product API) for about 3 minutes. It only reads: no sign-ups, carts or
-// orders are written. It stops early if pages get slow or fail, never follows
+// at most 5 simulated shoppers browsing the Kgosi site (home, pricing, the
+// three demo stores and a product in each) for about 3 minutes. It only
+// reads: no sign-ups, carts or orders are written. It stops early if pages get slow or fail, never follows
 // a redirect, and can't reach the live store.
 import http from "k6/http";
 import { check, sleep } from "k6";
@@ -26,14 +26,29 @@ export const options = {
     // Stop the run as soon as the server shows strain.
     http_req_failed: [{ threshold: "rate<0.02", abortOnFail: true, delayAbortEval: "20s" }],
     http_req_duration: [{ threshold: "p(95)<2000", abortOnFail: true, delayAbortEval: "30s" }],
-    checks: ["rate>0.99"],
+    // A redirect or missing page fails its check; stop early then too.
+    checks: [{ threshold: "rate>0.99", abortOnFail: true, delayAbortEval: "20s" }],
   },
   maxRedirects: 0,
   blockHostnames: ["kgosi.shop", "www.kgosi.shop"],
   userAgent: "kgosi-staging-loadtest/1.0",
 };
 
-const PAGES = ["/", "/shop", "/product/p1", "/product/p6", "/api/products"];
+// Kgosi pages since the platform build: the old single-shop addresses
+// (/shop, /product/..., /api/products) now redirect, and maxRedirects is 0.
+// The demo stores and products come from the migration
+// prisma/migrations/20261213100000_kgosi_demo_stores; update this list if
+// that seed changes.
+const PAGES = [
+  "/",
+  "/pricing",
+  "/kgosi-demo-streetwear",
+  "/kgosi-demo-streetwear/p/grid-beanie",
+  "/kgosi-demo-bakery",
+  "/kgosi-demo-bakery/p/sourdough-loaf",
+  "/kgosi-demo-beauty",
+  "/kgosi-demo-beauty/p/marula-face-oil",
+];
 
 export default function () {
   for (const path of PAGES) {
