@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Checkout always hands the shopper over to PayFast (2026-12-14)
+
+- After "Continue to payment", the pay page could be drawn twice: once by the app's router and once by a full page load. The first drawing started the hand-over to PayFast, the full load cut it off, and the shopper could be left on the pay page with only the "Pay with PayFast" button. The pay page now hands over only from the full load, still once per order.
+- This was the cause of the checkout browser test that failed now and then on desktop. No look or wording changes.
+- Tests: `__tests__/auto-submit.test.tsx` (11 cases, every line and branch of `components/storefront/AutoSubmit.tsx`).
+
 ### Security checklist, account recovery policy, pen-test advice (2026-12-13)
 
 - `docs/security/checklist.md`: every attack type we test for, against the
