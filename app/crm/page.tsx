@@ -20,7 +20,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
   const viewer = await requireViewer("/crm");
 
   if (viewer.role !== "kgosi_admin") {
-    if (!(await adminClaimOpen())) notFound();
+    if (!(await adminClaimOpen(viewer.email))) notFound();
     return (
       <AppShell area={CRM_AREA} who={viewer.email}>
         <div className={`${ui.card} ${ui.stack}`} style={{ maxWidth: 620 }}>
