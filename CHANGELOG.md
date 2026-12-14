@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Security checklist, account recovery policy, pen-test advice (2026-12-13)
+
+- `docs/security/checklist.md`: every attack type we test for, against the
+  OWASP Top 10 and the wider list Tshepo asked for, each marked pass, fixed,
+  fix ready, open, not checked yet or report only. Kept up to date with every
+  security change.
+- `docs/security/account-recovery.md`: owners, staff and the Kgosi team get
+  back in only through a reset link sent to the email already on the account
+  (password reset by email is still being built).
+  Nothing is changed because someone asked on a call or in a message.
+- `docs/security/pen-test.md`: recommends an independent human penetration test
+  before kgosi.shop opens to paying owners. Choosing and paying for one is
+  Tshepo's decision.
+- No change to the site, its look or its wording.
+
 ### Staging load test uses the Kgosi store pages (2026-12-13)
 
 - The gentle staging load test (`tests/staging/load.js`) now browses the Kgosi
