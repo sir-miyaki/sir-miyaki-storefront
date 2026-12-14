@@ -53,7 +53,7 @@ describe("SignInForm", () => {
     expect(email).toHaveAttribute("autocomplete", "email");
     expect(password).toHaveAttribute("type", "password");
     expect(password).toHaveAttribute("autocomplete", "current-password");
-    expect(screen.getByRole("link", { name: /free trial/i })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup");
     // A POST form, so the password never lands in a URL before scripts load.
     expect(email.closest("form")).toHaveAttribute("method", "post");
   });
@@ -275,6 +275,22 @@ describe("sign-up page", () => {
     );
   });
 
+  it("for the CRM, makes an account with no store plan and goes back to the CRM", async () => {
+    render(await SignUpPage({ searchParams: Promise.resolve({ next: "/crm/stores/new" }) }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Create your account");
+    expect(screen.getByText(/go straight back to the Kgosi CRM/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Starter" })).toBeNull();
+    expect(screen.queryByText(/days free/)).toBeNull();
+    expect(formSignInLink()).toHaveAttribute("href", `/signin?next=${encodeURIComponent("/crm/stores/new")}`);
+    // After sign-up the form goes to the CRM.
+    fill("Your name", "Kgosi Team");
+    fill("Email", "team@example.com");
+    fill("Password", "a long enough password");
+    fetchMock.mockResolvedValueOnce(jsonResponse(200, { token: "t" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create account" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith("/crm/stores/new"));
+  });
+
   it("sends someone already signed in straight on to next", async () => {
     session = { user: { id: "u1", email: "Owner@Example.com", name: "Owner" } };
     expect(await redirectTarget(SignUpPage({ searchParams: Promise.resolve({ plan: "middle" }) }))).toBe(
@@ -291,15 +307,28 @@ describe("sign-in page", () => {
     render(await SignInPage({ searchParams: Promise.resolve({ next: "/claim?token=abc" }) }));
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Sign in");
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Start a free trial/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute(
       "href",
       `/signup?next=${encodeURIComponent("/claim?token=abc")}`,
     );
+    // The tab strip's Create tab goes to the same place.
+    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute(
+      "href",
+      `/signup?next=${encodeURIComponent("/claim?token=abc")}`,
+    );
+    expect(screen.getByText(/Sign in to run your store/)).toBeInTheDocument();
+  });
+
+  it("from the CRM, says so and links to sign-up with the way back to the CRM", async () => {
+    render(await SignInPage({ searchParams: Promise.resolve({ next: "/crm" }) }));
+    expect(screen.getByText(/Sign in to the Kgosi CRM/)).toBeInTheDocument();
+    expect(screen.getByText(/New here\? Create an account first/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup?next=%2Fcrm");
   });
 
   it("drops an off-site next", async () => {
     render(await SignInPage({ searchParams: Promise.resolve({ next: "https://evil.example" }) }));
-    expect(screen.getByRole("link", { name: /Start a free trial/ })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: "Create an account" })).toHaveAttribute("href", "/signup");
   });
 
   it("sends someone already signed in on to next, or the dashboard", async () => {

@@ -13,10 +13,11 @@ import { CartLineItem } from "./CartLineItem";
 import { OrderSummary, CheckoutCta } from "./OrderSummary";
 import { CartDrawer } from "./CartDrawer";
 import styles from "./Cart.module.css";
+import { FREE_SHIP_THRESHOLD } from "@/lib/cart-client";
 
 /** Inlined PageHead (the prototype's account.jsx helper — no shared component
  *  exists yet; copy is verbatim for the empty + filled headings). */
-function PageHead({ kicker, title }: { kicker: string; title: string }) {
+export function PageHead({ kicker, title }: { kicker: string; title: string }) {
   return (
     <section style={{ padding: "48px var(--gutter) 0" }}>
       <div style={{ maxWidth: 1100, margin: "0 auto" }}>
@@ -37,11 +38,13 @@ function PageHead({ kicker, title }: { kicker: string; title: string }) {
   );
 }
 
-export function CartPageView() {
-  const { cart, loading, busy, error, setQty, remove } = useCart();
+/** withDrawer: false where the page's shell already mounts the drawer. */
+export function CartPageView({ withDrawer = true }: { withDrawer?: boolean } = {}) {
+  const { cart, loading, busy, error, setQty, remove, meta = {} } = useCart();
   const router = useRouter();
-  const goCheckout = () => router.push("/checkout");
-  const goShop = () => router.push("/shop");
+  const goCheckout = () => router.push(meta.checkoutHref ?? "/checkout");
+  const goShop = () => router.push(meta.shopHref ?? "/shop");
+  const cents = !!meta.cents;
 
   const { lines } = cart;
   const count = lines.length;
@@ -54,7 +57,7 @@ export function CartPageView() {
         <section className={styles.section}>
           <Kicker style={{ display: "block" }}>Loading your bag…</Kicker>
         </section>
-        <CartDrawer />
+        {withDrawer ? <CartDrawer /> : null}
       </main>
     );
   }
@@ -68,7 +71,7 @@ export function CartPageView() {
             Shop the collection
           </SMButton>
         </section>
-        <CartDrawer />
+        {withDrawer ? <CartDrawer /> : null}
       </main>
     );
   }
@@ -91,12 +94,21 @@ export function CartPageView() {
                 disabled={busy}
                 onQty={setQty}
                 onRemove={remove}
+                cents={cents}
+                maxQty={meta.maxQtyFor?.(line.id)}
               />
             ))}
           </div>
 
           <div>
-            <OrderSummary cart={cart} withCta={false} onCheckout={goCheckout} />
+            <OrderSummary
+              cart={cart}
+              withCta={false}
+              onCheckout={goCheckout}
+              cents={cents}
+              freeShipThreshold={meta.freeShipThreshold === undefined ? FREE_SHIP_THRESHOLD : meta.freeShipThreshold}
+              note={meta.summaryNote}
+            />
             {/* Mobile: the checkout CTA sticks to the bottom of the viewport.
                 On desktop (>=720px) Cart.module.css un-sticks this bar. */}
             <div className={styles.summaryCta}>
@@ -105,7 +117,7 @@ export function CartPageView() {
           </div>
         </div>
       </section>
-      <CartDrawer />
+      {withDrawer ? <CartDrawer /> : null}
     </main>
   );
 }

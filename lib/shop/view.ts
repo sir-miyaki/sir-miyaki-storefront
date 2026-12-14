@@ -1,0 +1,178 @@
+// How a Kgosi store's products appear in the original shop's components
+// (ProductCard, ProductGrid, the Collection page, the product page and the cart).
+// Pure and client-safe: it turns a store's PublicProduct rows into the shapes
+// those components already take, so every store reuses the original design.
+import type { SMProduct, SMSize } from "@/components/ui/types";
+import type { CartLine as ShopCartLine, CartState } from "@/lib/cart-client";
+import type { CartLine } from "./cart";
+import { lineKey } from "./cart";
+import { formatRand } from "@/lib/plans";
+import { safeEmail, safeImageSrc, whatsappDigits } from "./theme";
+
+/** The fields of a store product these helpers read (PublicProduct satisfies it). */
+export interface ViewProduct {
+  id: string;
+  slug: string;
+  name: string;
+  priceCents: number;
+  compareAtCents: number | null;
+  imageUrl: string | null;
+  hoverImageUrl: string | null;
+  galleryUrls: string[];
+  tag: string;
+  category: string;
+  stock: number;
+  createdAt: Date | string;
+  sizes: SMSize[];
+}
+
+/** A store product as the original components see it, plus its slug for links. */
+export type StoreItem = SMProduct & { slug: string };
+
+/** Shown where a product has no photo yet: a plain card in the shop's raised colour. */
+export const PLACEHOLDER_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3 4"><rect width="3" height="4" fill="#E8E1D3"/></svg>',
+  );
+
+/** Products with this many or fewer left show the "Only N left" note. */
+export const LOW_STOCK_AT = 5;
+
+/** The category a product is filed under; uncategorised products go under "Other". */
+export function categoryLabel(category: string): string {
+  return category.trim() || "Other";
+}
+
+const isoDate = (d: Date | string): string => (typeof d === "string" ? d : d.toISOString());
+
+/** A store product in the original SMProduct shape (prices stay in cents). */
+export function toSMProduct(p: ViewProduct): StoreItem {
+  const onSale = p.compareAtCents !== null && p.compareAtCents > p.priceCents;
+  const tag = p.tag.trim() || (onSale ? "Sale" : "");
+  const inStockSizes = p.sizes.filter((s) => s.stock > 0).map((s) => s.label);
+  const item: StoreItem = {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    collection: categoryLabel(p.category),
+    cat: categoryLabel(p.category),
+    price: p.priceCents,
+    image: safeImageSrc(p.imageUrl) ?? PLACEHOLDER_IMAGE,
+    createdAt: isoDate(p.createdAt),
+    cents: true,
+  };
+  if (onSale) item.compareAt = p.compareAtCents!;
+  const hover = safeImageSrc(p.hoverImageUrl);
+  if (hover) item.hoverImage = hover;
+  if (tag) {
+    item.tag = tag;
+    // Every label uses the original shop's solid tag, as "New" and "Sale" did there.
+    item.tagTone = "voltage";
+  }
+  if (p.stock <= 0) item.soldOut = true;
+  else if (p.stock <= LOW_STOCK_AT) item.lowStock = p.stock;
+  if (p.sizes.length > 0) item.sizes = inStockSizes;
+  return item;
+}
+
+/** Address of a product's page in a store. */
+export function productHref(storeSlug: string, productSlug: string): string {
+  return `/${storeSlug}/p/${encodeURIComponent(productSlug)}`;
+}
+
+/** "All" first, then each category the store uses, in first-seen order. */
+export function storeCategories(products: Pick<ViewProduct, "category">[]): { value: string; label: string }[] {
+  const seen: string[] = [];
+  for (const p of products) {
+    const c = categoryLabel(p.category);
+    if (!seen.includes(c)) seen.push(c);
+  }
+  return [{ value: "all", label: "All" }, ...seen.map((c) => ({ value: c, label: c }))];
+}
+
+/** The product page gallery: the main photo, the hover photo, then the extra photos. */
+export function galleryOf(p: Pick<ViewProduct, "imageUrl" | "hoverImageUrl" | "galleryUrls">): string[] {
+  const out: string[] = [];
+  for (const raw of [p.imageUrl, p.hoverImageUrl, ...p.galleryUrls]) {
+    const src = safeImageSrc(raw);
+    if (src && !out.includes(src)) out.push(src);
+  }
+  return out.length > 0 ? out : [PLACEHOLDER_IMAGE];
+}
+
+/** How many of a product (in a size, for a product sold in sizes) can be bought. */
+export function availableFor(p: Pick<ViewProduct, "stock" | "sizes">, size: string): number {
+  if (p.sizes.length === 0) return size === "" ? Math.max(0, p.stock) : 0;
+  const s = p.sizes.find((z) => z.label === size);
+  return s ? Math.max(0, s.stock) : 0;
+}
+
+/** A cart line resolved against the store's current products. */
+export interface ResolvedLine {
+  line: CartLine;
+  product: ViewProduct;
+  /** How many of this line can be bought now. */
+  available: number;
+}
+
+/**
+ * The saved cart lines that still match a product (and, for a product sold in
+ * sizes, one of its sizes). Lines for products that are gone, or with a size the
+ * product doesn't have, are dropped.
+ */
+export function resolveLines(lines: CartLine[], products: ViewProduct[]): ResolvedLine[] {
+  const byId = new Map(products.map((p) => [p.id, p]));
+  const out: ResolvedLine[] = [];
+  for (const line of lines) {
+    const product = byId.get(line.productId);
+    if (!product) continue;
+    const hasSizes = product.sizes.length > 0;
+    if (hasSizes ? !product.sizes.some((s) => s.label === line.size) : line.size !== "") continue;
+    out.push({ line, product, available: availableFor(product, line.size) });
+  }
+  return out;
+}
+
+/** The cart in the original cart components' shape, with amounts in cents. */
+export function cartState(resolved: ResolvedLine[], deliveryCents: number): CartState {
+  const lines: ShopCartLine[] = resolved.map(({ line, product }) => ({
+    id: lineKey(line.productId, line.size),
+    productId: product.id,
+    name: product.name,
+    size: line.size,
+    qty: line.qty,
+    price: product.priceCents,
+    image: safeImageSrc(product.imageUrl) ?? PLACEHOLDER_IMAGE,
+  }));
+  const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
+  const shipping = lines.length > 0 ? Math.max(0, deliveryCents) : 0;
+  return { lines, subtotal, shipping, total: subtotal + shipping };
+}
+
+/** The store's announcement line: the demo notice (demo stores) and delivery. */
+export function storeAnnouncement(store: { isDemo: boolean; deliveryCents: number }, formatCents: (c: number) => string): string {
+  const parts: string[] = [];
+  if (store.isDemo) parts.push("Kgosi demo store", "Orders use PayFast's test mode and nothing is charged");
+  parts.push(store.deliveryCents > 0 ? `Delivery ${formatCents(store.deliveryCents)}` : "Free delivery");
+  return parts.join(" · ");
+}
+
+/** The rows under the add button: what the store's own settings say, nothing invented. */
+export function storeAccordions(store: { deliveryCents: number; contactEmail: string | null; whatsapp: string | null }) {
+  const email = safeEmail(store.contactEmail);
+  const wa = whatsappDigits(store.whatsapp);
+  const reach = email && wa ? `email ${email} or WhatsApp +${wa}` : email ? `email ${email}` : wa ? `WhatsApp +${wa}` : null;
+  return [
+    {
+      h: "Delivery",
+      b: store.deliveryCents > 0 ? `Delivery is ${formatRand(store.deliveryCents)} on every order.` : "Delivery is free.",
+    },
+    { h: "Payment", b: "You pay on PayFast's secure page. Your card details go to PayFast, never to this store." },
+    {
+      h: "Questions",
+      b: reach ? `Ask the store anything: ${reach}.` : "Ask the store anything using the links at the bottom of the page.",
+    },
+  ];
+}
+

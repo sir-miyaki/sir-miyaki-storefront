@@ -283,12 +283,17 @@ describe("AC2 — app shell wires the global cart + cookie consent + connected h
   // The Kgosi root layout is a plain shell now; the old store pages redirect to
   // the streetwear demo store. The single-store chrome stays as modules for the
   // archived screens, but the root layout no longer mounts it.
-  it("CartProvider + CartDrawer + HeaderConnected + CookieBanner remain as modules, unmounted by the layout", () => {
+  it("the root layout mounts the original cookie banner on every page", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "app/_components/CookieBanner.tsx"), "utf8");
+    expect(src).toMatch(/export (default )?function CookieBanner\b/);
+    expect(layout).toMatch(/<CookieBanner\b/);
+  });
+
+  it("the single-shop cart and connected header stay out of the root layout (each store mounts its own)", () => {
     const modules: Array<[string, string]> = [
       ["CartProvider", "app/cart/CartProvider.tsx"],
       ["CartDrawer", "app/cart/CartDrawer.tsx"],
       ["HeaderConnected", "components/shell/HeaderConnected.tsx"],
-      ["CookieBanner", "app/_components/CookieBanner.tsx"],
     ];
     for (const [name, file] of modules) {
       const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
@@ -303,8 +308,10 @@ describe("AC2 — app shell wires the global cart + cookie consent + connected h
 
   it("header search icon points at the /search overlay route (was /shop)", () => {
     const header = fs.readFileSync(path.join(process.cwd(), "components/shell/Header.tsx"), "utf8");
-    expect(header).toMatch(/href="\/search"[^>]*aria-label="Search"|aria-label="Search"[^>]*href="\/search"/);
-    expect(header).not.toMatch(/aria-label="Search"[^>]*href="\/shop"/);
+    // The shop's own icon links are the Header's defaults; stores pass their own.
+    expect(header).toMatch(/const SHOP_ICONS[^}]*search: "\/search"/);
+    expect(header).toMatch(/href=\{icons\.search\} aria-label="Search"/);
+    expect(header).not.toMatch(/search: "\/shop"/);
   });
 });
 

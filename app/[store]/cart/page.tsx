@@ -1,10 +1,9 @@
+// A store's cart page: the original shop's cart page (CartPageView), reading the
+// store's cart. The drawer is already mounted by the store's layout.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { storeTakesOrders } from "@/lib/billing";
-import { storeMerchant } from "@/lib/store-pay";
-import { activeProducts, loadStore } from "@/lib/shop/store";
-import { CartView } from "@/components/storefront/CartView";
-import styles from "@/components/storefront/storefront.module.css";
+import { loadStore } from "@/lib/shop/store";
+import { CartPageView } from "@/app/cart/CartPageView";
 
 export const metadata: Metadata = { title: "Cart" };
 
@@ -14,12 +13,5 @@ export default async function CartPage({ params }: { params: Promise<{ store: st
   if (!store) notFound();
   // A store on hold shows the layout's break page instead.
   if (store.status !== "open") return null;
-  const products = await activeProducts(store.id);
-  const canCheckout = storeTakesOrders(store, store.subscription) && storeMerchant(store).creds !== null;
-  return (
-    <>
-      <h1 className={styles.h1}>Your cart</h1>
-      <CartView slug={store.slug} products={products} deliveryCents={store.deliveryCents} canCheckout={canCheckout} />
-    </>
-  );
+  return <CartPageView withDrawer={false} />;
 }

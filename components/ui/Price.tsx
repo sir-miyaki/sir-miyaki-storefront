@@ -3,15 +3,19 @@
 // money helper (lib/money.ts, spec 0011) so amounts render identically to the
 // backend (BACKEND.md §3.1 — R{n.toLocaleString("en-ZA")}).
 import { formatZAR } from "@/lib/money";
+import { formatRand } from "@/lib/plans";
 
 export interface PriceProps {
   amount: number;
   compareAt?: number;
   size?: number;
   muted?: boolean;
+  /** Amounts are in cents (a Kgosi store's prices), shown as R1,250 or R12.50. */
+  cents?: boolean;
 }
 
-export function Price({ amount, compareAt, size = 14, muted = false }: PriceProps) {
+export function Price({ amount, compareAt, size = 14, muted = false, cents = false }: PriceProps) {
+  const format = cents ? formatRand : formatZAR;
   const onSale = typeof compareAt === "number" && compareAt > amount;
   return (
     <span
@@ -30,7 +34,7 @@ export function Price({ amount, compareAt, size = 14, muted = false }: PriceProp
           letterSpacing: "-0.01em",
         }}
       >
-        {formatZAR(amount)}
+        {format(amount)}
       </span>
       {onSale && (
         <span
@@ -41,7 +45,7 @@ export function Price({ amount, compareAt, size = 14, muted = false }: PriceProp
             opacity: 0.7,
           }}
         >
-          {formatZAR(compareAt as number)}
+          {format(compareAt as number)}
         </span>
       )}
     </span>
