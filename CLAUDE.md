@@ -8,6 +8,9 @@ Operating manual for building the Kgosi storefront.
 > "KGOSI" word beside it, "Do not ever take a shortcut to build something",
 > independent reviewers and all tests before any merge, never merge into main
 > without Tshepo's yes. `npm run style:check` enforces part of it in CI.
+>
+> Then read the development playbook in [`docs/playbook/`](docs/playbook/README.md)
+> and add a lesson there whenever a miss is caught.
 
 ## What this project is
 
