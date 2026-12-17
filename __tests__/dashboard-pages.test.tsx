@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { prisma } from "@/lib/db";
+import { encryptSecret } from "@/lib/crypto";
 import { newClaimToken, storePagePath, type Viewer } from "@/lib/platform";
 import { formatDay, sastDate, trialEndsAt } from "@/lib/billing";
 import DashboardPage from "@/app/dashboard/page";
@@ -925,7 +926,20 @@ describe("/dashboard/<slug>/settings", () => {
     process.env.PAYFAST_MERCHANT_ID = "10000100";
     process.env.PAYFAST_MERCHANT_KEY = "46f0cd694581a";
     signIn(owner);
-    // Own account details saved: pays into the owner's account.
+    // The saved passphrase above is not a sealed value, so it can't be read:
+    // checkout is closed and the page says so. The server log line for it is expected.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await show(settings("st-own"));
+    } finally {
+      logged.mockRestore();
+    }
+    expect(
+      screen.getByText("Checkout is closed: your saved PayFast passphrase can't be read. Enter it again."),
+    ).toBeInTheDocument();
+    cleanup();
+    // Own account details saved with a readable passphrase: pays into the owner's account.
+    await prisma.store.update({ where: { slug: slug("st-own") }, data: { payfastPassphrase: encryptSecret("my phrase") } });
     const { container } = await show(settings("st-own"));
     expect(screen.getByText("Checkout pays into your own PayFast account.")).toBeInTheDocument();
     // A sandbox site shows the test-account switch.

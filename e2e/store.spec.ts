@@ -3,37 +3,55 @@ import { test, expect, DEMO, PAYFAST_PROCESS, addToCart, stubPayfast } from "./h
 
 test("a demo store lists its products and a product page shows its price", async ({ page }) => {
   await page.goto(`/${DEMO}`);
-  await expect(page.getByRole("heading", { name: "Shop" })).toBeVisible();
+  // The store home's product grid.
+  await expect(page.getByRole("heading", { level: 2, name: "The collection" })).toBeVisible();
   await expect(page.getByText("Grid Beanie").first()).toBeVisible();
 
   await page.goto(`/${DEMO}/p/grid-beanie`);
   await expect(page.getByRole("heading", { level: 1, name: "Grid Beanie" })).toBeVisible();
   await expect(page.getByText("R390").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add to cart" })).toBeEnabled();
+  // Sold without sizes, so it can go in the bag straight away.
+  await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toBeEnabled();
+
+  // A product sold in sizes can't be added until a size is picked.
+  await page.goto(`/${DEMO}/p/meridian-tee`);
+  await expect(page.getByRole("button", { name: "Select a size", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "M", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toBeEnabled();
 });
 
 test("the cart adds delivery and keeps quantities", async ({ page }) => {
   await addToCart(page, DEMO, "grid-beanie", 2);
   await page.goto(`/${DEMO}/cart`);
-  await expect(page.getByRole("link", { name: "Grid Beanie" })).toBeVisible();
+  const main = page.getByRole("main");
+  await expect(main.getByText("Grid Beanie", { exact: true })).toBeVisible();
   // 2 x R390 plus R40 delivery.
-  await expect(page.getByText("R780").first()).toBeVisible();
-  await expect(page.getByText("R820").first()).toBeVisible();
-  await page.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText("Your cart is empty.")).toBeVisible();
+  await expect(main.getByText("R780").first()).toBeVisible();
+  await expect(main.getByText("R820").first()).toBeVisible();
+  await main.getByRole("button", { name: "Remove Grid Beanie", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Your bag is empty" })).toBeVisible();
+  await expect(main.getByText("Grid Beanie", { exact: true })).toHaveCount(0);
 });
 
 test("checkout sends the shopper to PayFast with the right total and no card details", async ({ page, browser }) => {
   const posts = await stubPayfast(page);
   await addToCart(page, DEMO, "grid-beanie");
   await page.goto(`/${DEMO}/cart`);
-  await page.getByRole("link", { name: "Checkout" }).click();
+  await page.getByRole("button", { name: "Secure checkout", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/${DEMO}/checkout$`));
 
-  await page.getByLabel("Your name", { exact: true }).fill("Test Shopper");
+  // Step 1, contact; step 2, delivery address; step 3, payment.
   await page.getByLabel("Email", { exact: true }).fill("e2e-shopper@example.com");
-  await page.getByLabel("Delivery address", { exact: true }).fill("12 Fox Street, Maboneng, Johannesburg, 2094");
+  await page.getByRole("button", { name: "Continue to delivery" }).click();
+  await page.getByLabel("Full name", { exact: true }).fill("Test Shopper");
+  await page.getByLabel("Street address", { exact: true }).fill("12 Fox Street, Maboneng");
+  await page.getByLabel("City", { exact: true }).fill("Johannesburg");
+  await page.getByLabel("Postal code", { exact: true }).fill("2094");
   await page.getByRole("button", { name: "Continue to payment" }).click();
+  // No card fields anywhere: the card goes in on PayFast's page.
+  await expect(page.getByLabel(/card|cvv|expiry/i)).toHaveCount(0);
+  // One Grid Beanie (R390) plus R40 delivery.
+  await page.getByRole("button", { name: "Pay R430" }).click();
 
   // The pay page posts its form to PayFast by itself.
   await page.waitForURL(PAYFAST_PROCESS);
@@ -61,8 +79,25 @@ test("checkout sends the shopper to PayFast with the right total and no card det
 test("checkout needs a name, email and address", async ({ page }) => {
   await addToCart(page, DEMO, "grid-beanie");
   await page.goto(`/${DEMO}/checkout`);
+  const pay = page.getByRole("button", { name: /^Pay R/ });
+
+  // No email: the contact step stays open and marks the field.
+  await page.getByRole("button", { name: "Continue to delivery" }).click();
+  await expect(page).toHaveURL(new RegExp(`/${DEMO}/checkout$`));
+  const email = page.locator("#co-email");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(page.locator("#co-email-error")).toHaveText("Required");
+  await expect(page.getByRole("button", { name: "Continue to payment" })).toHaveCount(0);
+  await expect(pay).toHaveCount(0);
+
+  // No name or address: the delivery step stays open and marks each field.
+  await email.fill("e2e-shopper@example.com");
+  await page.getByRole("button", { name: "Continue to delivery" }).click();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await expect(page).toHaveURL(new RegExp(`/${DEMO}/checkout$`));
-  const valid = await page.getByLabel("Your name", { exact: true }).evaluate((el) => (el as HTMLInputElement).validity.valid);
-  expect(valid).toBe(false);
+  for (const id of ["co-name", "co-street", "co-city", "co-code"]) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator(`#${id}-error`)).toHaveText("Required");
+  }
+  await expect(pay).toHaveCount(0);
 });

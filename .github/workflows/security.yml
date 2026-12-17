@@ -1,7 +1,9 @@
 # Kgosi storefront — security scans.
 #
-# Runs on every pull request into develop or main, on pushes to them, every
-# Monday at 04:00 SAST, and by hand. Each job fails the check when it finds a
+# Runs on every pull request into develop or main (once it is out of draft),
+# on pushes to them, every Monday at 04:00 SAST, and by hand. A newer push to
+# the same branch stops an older run. Document-only changes still run it,
+# because a secret can leak in a document too. Each job fails the check when it finds a
 # high or critical problem, so a pull request can't merge with one.
 #
 #   Dependencies  npm audit of the packages the live app ships (high and up)
@@ -24,6 +26,7 @@ name: Security
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [develop, main]
   schedule:
@@ -32,7 +35,8 @@ on:
 
 concurrency:
   group: security-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push makes an older run on the same branch moot, so it stops.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -45,6 +49,7 @@ env:
 jobs:
   dependencies:
     name: Dependencies (npm audit)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -62,6 +67,7 @@ jobs:
 
   secrets:
     name: Secrets (gitleaks)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -82,6 +88,7 @@ jobs:
 
   code:
     name: Code (Semgrep)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -112,6 +119,7 @@ jobs:
 
   files:
     name: Files (Trivy)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -128,6 +136,7 @@ jobs:
 
   image:
     name: Image (Trivy)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -146,6 +155,7 @@ jobs:
 
   migrate:
     name: Migrate image (non-root)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:

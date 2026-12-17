@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
 import { Kicker } from "@/components/ui/Kicker";
+import { KGOSI_LEGAL } from "@/lib/legal";
 import { SectionNav } from "./SectionNav";
 import { SignOutButton } from "./SignOutButton";
 import styles from "./platform.module.css";
@@ -21,7 +22,7 @@ export function headerLinks(signedIn: boolean): NavLink[] {
   return signedIn ? [{ href: "/dashboard", label: "My stores" }] : [{ href: "/pricing", label: "Pricing" }];
 }
 
-const APP_LEGAL = [{ label: "Refund policy", href: "/refunds" }];
+const APP_LEGAL = [...KGOSI_LEGAL, { label: "Refund policy", href: "/refunds" }];
 
 export function AppShell({
   area,
