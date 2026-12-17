@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Vitest 4 test runner update (deps/vitest-4)
+
+- The test runner goes from Vitest 3.2.6 to 4.1.12, with its coverage tool,
+  and Vite is held on version 7 (7.3.8, the version already in use) so the
+  React test plugin keeps working. This covers Dependabot pull requests #45
+  and #46 and drops the old tinypool package. Vitest 4 counts statements
+  more strictly, which put coverage at 95.27%, under the 96% floor.
+- New tests in `__tests__/client-fetch-seams.test.ts` check what the browser
+  does when it talks to the store: product, journal and drop lookups, the
+  cart, sign-in and account calls, server error messages, a missing page,
+  a lost connection and the friendly sign-in messages. Coverage is back to
+  96.1% statements and 93.46% branches. The floors stay as they were.
+- Test tools only: nothing the site sends to shoppers changes. 75 test files
+  and 1,880 tests pass with coverage, with zod 4 in place.
+
 ### zod 4 security update (deps/zod-4)
 
 - zod, which checks form and checkout input, goes from 3.25.76 to 4.6.7. This
