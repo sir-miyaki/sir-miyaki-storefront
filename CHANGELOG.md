@@ -8,7 +8,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ### Owner dashboard warns when checkout is closed by an unreadable passphrase (2026-12-17)
 
 - When a store's saved PayFast passphrase can't be opened, its checkout is already closed so no payment is signed with the wrong passphrase. The owner's Settings page used to still say "Checkout pays into your own PayFast account." It now says "Checkout is closed: your saved PayFast passphrase can't be read. Enter it again." (wording approved by Tshepo), in the same notice line, so the owner knows to save it again.
-- `storeMerchant` (`lib/store-pay.ts`) now marks this case with `unreadable: true`; `payoutSummary` (`lib/dashboard/settings.ts`) uses it. Tests: `__tests__/store-pay-passphrase.test.ts`, `__tests__/dashboard-payout-closed.test.ts`, and the settings page test in `__tests__/dashboard-pages.test.tsx` (its made-up passphrase can't be read, so it now expects the warning, then a real sealed one).
+- `storeMerchant` (`lib/store-pay.ts`) now marks this case with `unreadable: true`; `payoutSummary` (`lib/dashboard/settings.ts`) uses it. Tests: `__tests__/store-pay-passphrase.test.ts`, `__tests__/dashboard-payout-closed.test.ts` (also the test-site account, PayFast switched off, and saving the passphrase again), and the settings page test in `__tests__/dashboard-pages.test.tsx` (its made-up passphrase can't be read, so it now expects the warning, then a real sealed one).
 
 ### Original look restored across Kgosi (feature/original-look-restore)
 

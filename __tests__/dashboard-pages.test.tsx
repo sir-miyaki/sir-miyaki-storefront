@@ -927,8 +927,13 @@ describe("/dashboard/<slug>/settings", () => {
     process.env.PAYFAST_MERCHANT_KEY = "46f0cd694581a";
     signIn(owner);
     // The saved passphrase above is not a sealed value, so it can't be read:
-    // checkout is closed and the page says so.
-    await show(settings("st-own"));
+    // checkout is closed and the page says so. The server log line for it is expected.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await show(settings("st-own"));
+    } finally {
+      logged.mockRestore();
+    }
     expect(
       screen.getByText("Checkout is closed: your saved PayFast passphrase can't be read. Enter it again."),
     ).toBeInTheDocument();
