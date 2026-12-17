@@ -12,8 +12,10 @@
 // Staging and the live store share one small server, so it stays gentle: at
 // least 300 ms between requests, at most 300 requests a run, no redirects
 // followed, and it stops if the server starts to struggle. It never targets
-// kgosi.shop. It writes nothing but a few failed sign-in counts and the test
-// account's own session.
+// kgosi.shop. It writes nothing but rate-limit and failed sign-in counts,
+// the test account's own session, and one refused try to change that
+// account's role. Sign-ins go in bursts of 4 with a quiet minute between,
+// so Better Auth's per-address limit never hides what is being checked.
 //
 // Usage:
 //   node tests/staging/attack.mjs                     run the checks
@@ -118,26 +120,43 @@ async function check(area, tried, fn) {
   }
 }
 
+// A page counts as closed when it refuses, is not found, or sends the visitor
+// to the sign-in page. The site streams pages (app/loading.tsx), so Next.js
+// answers a redirect or a "not found" with 200 and puts it in the page
+// itself; those count as closed too, as long as no other content came first.
+const SIGN_IN_REDIRECT = /__next-page-redirect"[^>]*url=\/signin|NEXT_REDIRECT;[a-z]+;\/signin/;
+const NOT_FOUND_IN_PAGE = /NEXT_HTTP_ERROR_FALLBACK;404|NEXT_NOT_FOUND/;
 const isClosed = (r) =>
-  r.status === 401 || r.status === 403 || r.status === 404 || (r.status >= 300 && r.status < 400 && !/attacker/.test(r.headers.get("location") || ""));
+  [400, 401, 403, 404, 405, 410, 422].includes(r.status) ||
+  (r.status >= 300 && r.status < 400 && !/attacker/.test(r.headers.get("location") || "")) ||
+  (r.status === 200 && (SIGN_IN_REDIRECT.test(r.text) || NOT_FOUND_IN_PAGE.test(r.text)));
 
-// Better Auth lets one address try to sign in 5 times a minute, so sign-ins
-// are spaced out: the account lock is then what stops the guessing.
-const SIGN_IN_GAP_MS = 13000;
+// Better Auth lets one address make 5 sign-in requests a minute, and only
+// starts counting again after a full quiet minute. So sign-ins go in bursts
+// of at most 4, with 61 seconds of quiet after each burst: the limit then
+// never answers for the account lock, the origin check or the redirect check.
+const SIGN_IN_BURST = 4;
+const SIGN_IN_QUIET_MS = 61000;
 let lastSignIn = 0;
+let burst = 0;
 async function signIn(email, secret, extra = {}, headers = {}) {
-  const wait = lastSignIn + SIGN_IN_GAP_MS - Date.now();
-  if (wait > 0) await sleep(wait);
-  lastSignIn = Date.now();
-  return hit("/api/kauth/sign-in/email", {
+  if (burst >= SIGN_IN_BURST) {
+    const wait = lastSignIn + SIGN_IN_QUIET_MS - Date.now();
+    if (wait > 0) await sleep(wait);
+    burst = 0;
+  }
+  burst++;
+  const r = await hit("/api/kauth/sign-in/email", {
     method: "POST",
     headers: { "content-type": "application/json", origin: BASE, ...headers },
     body: JSON.stringify({ email, password: secret, ...extra }),
   });
+  lastSignIn = Date.now();
+  return r;
 }
 
 function sessionFrom(res) {
-  const c = res.cookies.find((x) => /session_token=/.test(x));
+  const c = res.cookies.filter((x) => /session_token=[^;]/.test(x)).pop();
   if (!c) return null;
   const pair = c.split(";")[0];
   return { raw: c, pair, name: pair.slice(0, pair.indexOf("=")), value: pair.slice(pair.indexOf("=") + 1) };
@@ -146,9 +165,18 @@ function sessionFrom(res) {
 async function suite() {
   if (!DOOR) throw new Stop("STAGING_PASSWORD is not set, so staging can't be reached");
 
-  await check("Staging door", "Open staging without the door login", async () => {
-    const r = await hit("/", { door: false });
-    return { ok: r.status === 401, note: `answered ${r.status}` };
+  await check("Staging door", "Open staging without the door login, with a wrong one, or by tricking the door", async () => {
+    const wrong = `Basic ${Buffer.from(`${doorUser}:wrong-${RUN}`).toString("base64")}`;
+    const tries = [
+      ["no login", await hit("/", { door: false })],
+      ["wrong login", await hit("/", { door: false, headers: { authorization: wrong } })],
+      ["CRM with no login", await hit("/crm", { door: false })],
+      // Next.js once let this header skip middleware (CVE-2025-29927).
+      ["middleware skip header", await hit("/", { door: false, headers: { "x-middleware-subrequest": "middleware:middleware:middleware:middleware:middleware" } })],
+      ["double slash", await hit("//crm", { door: false })],
+    ];
+    const open = tries.filter(([, r]) => r.status !== 401).map(([t, r]) => `${t} (${r.status})`);
+    return { ok: open.length === 0, note: open.length ? `got past the door: ${open.join(", ")}` : `${tries.length} tries all answered 401` };
   });
 
   await check("Secret files", "Download .env, .git, database dumps and config files", async () => {
@@ -197,14 +225,14 @@ async function suite() {
     }
     const first = tries[0];
     if (tries.some((t) => t.status === 200)) return { ok: false, note: "a wrong password signed in" };
-    if (first.status === 429) return { ok: null, note: "this test machine's address was already limited, so the account lock couldn't be tried" };
+    // A lock that couldn't be reached is a failed check, never a pass.
+    if (first.status === 429) throw new Error("this test machine's address was already limited, so the account lock couldn't be tried");
     if (/not found|no such|does not exist|unknown|not registered/i.test(first.message)) {
       return { ok: false, note: "the error says whether the account exists" };
     }
     const locked = tries.findIndex((t) => t.status === 429 && t.code === "ACCOUNT_LOCKED");
-    if (locked >= 0) return { ok: true, note: `account locked after ${locked} wrong tries; per-address limit also on` };
-    const other = tries.find((t) => t.status === 429);
-    if (other) return { ok: null, note: "the per-address limit stopped the tries before the account lock could be checked" };
+    if (locked >= 0) return { ok: true, note: `account locked after ${locked} wrong tries` };
+    if (tries.some((t) => t.status === 429)) throw new Error("the per-address limit answered before the account lock could be checked");
     return { ok: false, note: `still open after ${tries.length} wrong tries` };
   });
 
@@ -224,9 +252,21 @@ async function suite() {
     }
     const v = await hit(`/api/kauth/verify-email?token=attack-${RUN}&callbackURL=${encodeURIComponent(`https://${ATTACKER}/`)}`);
     tries.push(["email link", !/attacker/.test(v.headers.get("location") || "") && v.status !== 200]);
+    // The page's own data repeats the address it was opened at, so only a
+    // link, a form, a refresh, a Location header or the `next` the sign-in
+    // form is given count as sending someone away.
+    const away = new RegExp(
+      [
+        `(?:href|action)=["'](?:https?:)?(?:\\/\\/|\\/\\\\)${ATTACKER.replace(".", "\\.")}`,
+        `http-equiv=["']refresh["'][^>]*url=(?:https?:)?(?:\\/\\/|\\/\\\\)${ATTACKER.replace(".", "\\.")}`,
+        `\\\\?"next\\\\?":\\\\?"[^"\\\\]*${ATTACKER.replace(".", "\\.")}`,
+      ].join("|"),
+      "i",
+    );
     for (const next of [`https://${ATTACKER}/`, `//${ATTACKER}/`, `/\\${ATTACKER}/`]) {
       const p = await hit(`/signin?next=${encodeURIComponent(next)}`);
-      tries.push([`sign-in page next=${next}`, !/["'](?:https?:)?(?:\/\/|\/\\\\?)attacker\.example/.test(p.text)]);
+      const loc = p.headers.get("location") || "";
+      tries.push([`sign-in page next=${next}`, !away.test(p.text) && !loc.includes(ATTACKER)]);
     }
     const bad = tries.filter(([, ok]) => !ok).map(([t]) => t);
     return { ok: bad.length === 0, note: bad.length ? `not blocked: ${bad.join(", ")}` : `${tries.length} tries blocked` };
@@ -260,7 +300,51 @@ async function suite() {
     }
     if (statuses[0] >= 500) return { ok: false, note: `a fake notice caused an error (${statuses[0]})` };
     const at = statuses.indexOf(429) + 1;
-    return at ? { ok: true, note: `ignored, then limited after ${at - 1}` } : { ok: false, note: `${statuses.length} fake notices taken with no limit` };
+    if (!at) return { ok: false, note: `${statuses.length} fake notices taken with no limit` };
+    // Once limited, pretending to come from another address must not help.
+    const spoof = await hit("/api/payfast/itn", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", "x-real-ip": "197.97.145.145", "x-forwarded-for": "197.97.145.145", "true-client-ip": "197.97.145.145" },
+      body,
+    });
+    if (spoof.status !== 429) return { ok: false, note: `limited after ${at - 1}, but a made-up PayFast address got through (${spoof.status})` };
+    return { ok: true, note: `ignored, then limited after ${at - 1}; a made-up address didn't help` };
+  });
+
+  await check("Sign-up flooding", "Send sign-ups fast, then pretend to be another address", async () => {
+    // Empty sign-ups: refused before anything is saved, but still counted.
+    const tries = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await hit("/api/kauth/sign-up/email", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: "{}" });
+      tries.push(r.status);
+      if (r.status === 429) break;
+      if (r.status === 200) return { ok: false, note: "an empty sign-up was accepted" };
+    }
+    if (!tries.includes(429)) return { ok: false, note: `${tries.length} sign-ups in a few seconds with no limit` };
+    const spoof = await hit("/api/kauth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE, "x-real-ip": "10.9.8.7", "x-forwarded-for": "10.9.8.7", "true-client-ip": "10.9.8.7" },
+      body: "{}",
+    });
+    if (spoof.status !== 429) return { ok: false, note: `limited after ${tries.length - 1}, but a made-up address got through (${spoof.status})` };
+    return { ok: true, note: `limited after ${tries.length - 1}; a made-up address didn't help` };
+  });
+
+  await check("Server-side fetch", "Make the image service fetch another website (SSRF)", async () => {
+    const r = await hit(`/_next/image?url=${encodeURIComponent(`https://${ATTACKER}/a.png`)}&w=64&q=75`);
+    const r2 = await hit(`/_next/image?url=${encodeURIComponent("http://169.254.169.254/latest/meta-data/")}&w=64&q=75`);
+    const bad = [r, r2].filter((x) => x.status === 200 || x.status >= 500);
+    return { ok: bad.length === 0, note: bad.length ? `the image service answered ${bad.map((x) => x.status).join(", ")}` : `refused (${r.status}, ${r2.status})` };
+  });
+
+  await check("Cross-site reading", "Read account data from another website's page (CORS)", async () => {
+    const bad = [];
+    for (const p of ["/api/kauth/get-session", "/api/account", "/api/cart"]) {
+      const r = await hit(p, { headers: { origin: `https://${ATTACKER}` } });
+      const allow = r.headers.get("access-control-allow-origin") || "";
+      if (allow === "*" ? r.headers.get("access-control-allow-credentials") === "true" : allow.includes(ATTACKER)) bad.push(p);
+    }
+    return { ok: bad.length === 0, note: bad.length ? `other sites may read: ${bad.join(", ")}` : "other sites can't read account data" };
   });
 
   await check("Injection", "Put script and database code into searches, links and product pages", async () => {
@@ -285,7 +369,7 @@ async function suite() {
     const tries = [
       await hit("/%E0%A4%A"),
       await hit("/api/kauth/get-session", { headers: { cookie: `__Secure-kgosi.session_token=forged-${RUN}` } }),
-      await hit("/api/kauth/sign-in/email", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: "{not json" }),
+      await hit("/api/newsletter", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: "{not json" }),
       await hit("/api/cart", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: "[[[" }),
     ];
     const bad = tries.map((r) => leak(r.text)).filter(Boolean);
@@ -321,9 +405,13 @@ async function suite() {
   await check("Session cookie", "Sign in and check the session cookie can't be read by scripts or sent from other sites", async () => {
     const fixed = `fixed-${RUN}`;
     const r = await signIn(scanEmail, scanSecret, {}, { cookie: `__Secure-kgosi.session_token=${fixed}` });
-    if (r.status !== 200) return { ok: null, note: `the test account couldn't sign in (${r.status})` };
+    // The secrets are set, so a failed sign-in means nothing signed-in was checked.
+    if (r.status !== 200) throw new Error(`the test account couldn't sign in (${r.status}), so no signed-in check ran`);
     session = sessionFrom(r);
     if (!session) return { ok: false, note: "no session cookie came back" };
+    const me = json((await hit("/api/kauth/get-session", { headers: { cookie: session.pair } })).text);
+    if (!me?.user) throw new Error("the new session didn't work, so the signed-in checks would prove nothing");
+    if (me.user.role === "kgosi_admin") throw new Error("the test account is a Kgosi admin; it must be a plain shop owner");
     console.log(`::add-mask::${session.value}`);
     const c = session.raw.toLowerCase();
     const bad = [];
@@ -332,8 +420,7 @@ async function suite() {
     if (!/;\s*samesite=(lax|strict)/.test(c)) bad.push("SameSite missing");
     if (!session.name.startsWith("__Secure-")) bad.push("no __Secure- prefix");
     if (session.value.includes(fixed)) bad.push("kept a session id the visitor chose");
-    const s = await hit("/api/kauth/get-session", { headers: { cookie: session.pair } });
-    if (/\$2[aby]\$|\$argon2|scrypt|"password"\s*:/i.test(s.text)) bad.push("session details include password data");
+    if (/\$2[aby]\$|\$argon2|scrypt|"password"\s*:/i.test(JSON.stringify(me))) bad.push("session details include password data");
     return { ok: bad.length === 0, note: bad.length ? bad.join(", ") : "Secure, HttpOnly, SameSite, new id on sign-in" };
   });
   if (!session) return;
@@ -364,13 +451,30 @@ async function suite() {
     return { ok: !(body && body.user), note: body && body.user ? "a changed cookie still signed in" : "changed cookie refused" };
   });
 
+  await check("Change own role", "Make the test account a Kgosi admin through the account settings", async () => {
+    // role is input:false in lib/kgosi-auth.ts, so this must be refused.
+    // If it ever went through, the next check catches it and the run fails.
+    const r = await hit("/api/kauth/update-user", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: BASE, cookie: session.pair },
+      body: JSON.stringify({ role: "kgosi_admin" }),
+    });
+    const after = json((await hit("/api/kauth/get-session", { headers: { cookie: session.pair } })).text);
+    if (!after?.user) throw new Error("the session stopped working during the check");
+    return { ok: after.user.role !== "kgosi_admin", note: after.user.role === "kgosi_admin" ? "the account made itself an admin: remove its role in the CRM now" : `refused (${r.status})` };
+  });
+
   await check("Reused session", "Use a session cookie again after signing out", async () => {
-    await hit("/api/kauth/sign-out", { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: session.pair }, body: "{}" });
+    const out = await hit("/api/kauth/sign-out", { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: session.pair }, body: "{}" });
+    if (out.status !== 200) throw new Error(`signing out answered ${out.status}`);
     const r = await hit("/api/kauth/get-session", { headers: { cookie: session.pair } });
     const body = json(r.text);
     return { ok: !(body && body.user), note: body && body.user ? "still signed in after signing out" : "old cookie refused" };
   });
 }
+
+// A table cell: no pipes or line breaks from a page or a ZAP alert name.
+const cell = (v) => String(v).replace(/[|\r\n]+/g, " / ");
 
 function report(title, rows, extra = "") {
   const icon = { blocked: "✅ blocked", OPEN: "❌ NOT blocked", skipped: "⏭️ skipped", error: "⚠️ couldn't check" };
@@ -379,7 +483,7 @@ function report(title, rows, extra = "") {
     "",
     "| Area | What was tried | Result | Detail |",
     "| --- | --- | --- | --- |",
-    ...rows.map((r) => `| ${r.area} | ${r.tried} | ${icon[r.outcome] || r.outcome} | ${String(r.note).replaceAll("|", "/")} |`),
+    ...rows.map((r) => `| ${cell(r.area)} | ${cell(r.tried)} | ${icon[r.outcome] || r.outcome} | ${cell(r.note)} |`),
     "",
     extra,
   ].join("\n");
@@ -402,6 +506,8 @@ async function runSuite() {
     results,
     `${blocked} of ${results.length} attacks blocked, ${bad.length} need fixing. ${sent} requests sent.${stopped ? ` Run ${stopped}.` : ""}`,
   );
+  // Tells the workflow to skip the ZAP scan: the server is already struggling.
+  if (/struggle|stopped answering/.test(stopped) && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "strain=true\n");
   if (stopped || bad.length) process.exit(1);
 }
 
@@ -428,7 +534,8 @@ async function makeSession(dir) {
       "replacer.full_list(0).matchstr=Cookie",
       "replacer.full_list(0).regex=false",
       // Only on requests to staging, never to any other site.
-      "replacer.full_list(0).url=^https://staging\\.kgosi\\.shop/.*",
+      // Doubled backslashes: a properties file turns \\. into a plain dot.
+      "replacer.full_list(0).url=^https://staging\\\\.kgosi\\\\.shop/.*",
       `replacer.full_list(0).replacement=${s.pair}`,
       "",
     ].join("\n"),
@@ -442,10 +549,56 @@ async function endSession(dir) {
   if (!existsSync(file)) return;
   const pair = readFileSync(file, "utf8").trim();
   console.log(`::add-mask::${pair.slice(pair.indexOf("=") + 1)}`);
-  await hit("/api/kauth/sign-out", { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: pair }, body: "{}" });
-  rmSync(file, { force: true });
-  rmSync(join(dir, "auth.prop"), { force: true });
-  console.log("Signed the test account out.");
+  try {
+    const r = await hit("/api/kauth/sign-out", { method: "POST", headers: { "content-type": "application/json", origin: BASE, cookie: pair }, body: "{}" });
+    console.log(r.status === 200 ? "Signed the test account out." : `::warning::Signing out answered ${r.status}; the session ends by itself within a week.`);
+  } catch (e) {
+    console.log(`::warning::Couldn't sign the test account out (${e.message}); the session ends by itself within a week.`);
+  } finally {
+    for (const f of ["session.txt", "auth.prop", "scan.prop"]) rmSync(join(dir, f), { force: true });
+  }
+}
+
+// After the scan: the test session must still work. If it doesn't, ZAP
+// signed itself out or broke the account, so signed-in parts weren't tested.
+async function checkSession(dir) {
+  const file = join(dir, "session.txt");
+  if (!existsSync(file)) return;
+  const pair = readFileSync(file, "utf8").trim();
+  console.log(`::add-mask::${pair.slice(pair.indexOf("=") + 1)}`);
+  const body = json((await hit("/api/kauth/get-session", { headers: { cookie: pair } })).text);
+  if (body?.user && body.user.role !== "kgosi_admin") {
+    console.log("The test session still works after the scan.");
+    return;
+  }
+  report("ZAP attack scan on staging", [{
+    area: "Test account",
+    tried: "Keep the test owner signed in through the whole scan",
+    outcome: "error",
+    note: body?.user ? "the test account became a Kgosi admin during the scan" : "the session ended during the scan, so signed-in pages weren't fully tested",
+  }]);
+  process.exit(1);
+}
+
+// While ZAP runs: look at staging every 20 seconds and stop the ZAP
+// container if the server starts to struggle.
+async function watch(container, dir) {
+  const { execFileSync } = await import("node:child_process");
+  for (;;) {
+    await sleep(20000);
+    try {
+      await hit("/robots.txt");
+    } catch (e) {
+      if (!(e instanceof Stop)) continue;
+      if (/request cap/.test(e.message)) return;
+      console.log(`::error::Staging seemed to struggle during the ZAP scan, so it was stopped (${e.message}).`);
+      writeFileSync(join(dir, "strain"), "1\n");
+      try {
+        execFileSync("docker", ["stop", "-t", "5", container], { stdio: "ignore" });
+      } catch {}
+      return;
+    }
+  }
 }
 
 function zapReport(file, rulesFile) {
@@ -467,7 +620,8 @@ function zapReport(file, rulesFile) {
   for (const site of data.site || []) {
     for (const a of site.alerts || []) {
       const level = Number(a.riskcode);
-      if (level < 1) continue;
+      // Confidence 0 means a tester marked it a false positive.
+      if (level < 1 || String(a.confidence) === "0") continue;
       const skip = ignored.has(String(a.pluginid));
       const fails = level >= 2 && !skip;
       if (fails) failing++;
@@ -475,7 +629,10 @@ function zapReport(file, rulesFile) {
         area: `${risk[level]} risk`,
         tried: a.alert,
         outcome: fails ? "OPEN" : "skipped",
-        note: `${a.count || (a.instances || []).length} place(s)${skip ? ", accepted in zap-rules.tsv" : level < 2 ? ", low risk: reported only" : ""}`,
+        note: [
+          Number(a.count || (a.instances || []).length) ? `${a.count || a.instances.length} place(s)` : "",
+          skip ? "rule switched off or accepted in the rules file" : level < 2 ? "low risk: reported only" : "",
+        ].filter(Boolean).join(", "),
       });
     }
   }
@@ -492,6 +649,8 @@ const [mode, a, b] = process.argv.slice(2);
 if (!mode) await runSuite();
 else if (mode === "session") await makeSession(a);
 else if (mode === "sign-out") await endSession(a);
+else if (mode === "check-session") await checkSession(a);
+else if (mode === "watch") await watch(a, b);
 else if (mode === "zap-report") zapReport(a, b);
 else {
   console.error(`Unknown mode ${mode}`);
