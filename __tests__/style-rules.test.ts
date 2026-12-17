@@ -7,8 +7,13 @@ import {
   fontExpressionLiterals,
   iconProblems,
   listedIcons,
+  savedIconFontProblems,
 } from "../scripts/style-check.mjs";
-import { ICON_NAMES, MATERIAL_SYMBOLS_HREF } from "../app/fonts";
+import { iconFontSource, localStylesheet } from "../scripts/fetch-icon-font.mjs";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { ICON_NAMES, MATERIAL_SYMBOLS_HREF, MATERIAL_SYMBOLS_SOURCE } from "../app/fonts";
 
 describe("style rules check", () => {
   it("passes on this repository", () => {
@@ -62,10 +67,56 @@ describe("style rules check", () => {
 
   it("loads only the listed icons, in the order Google requires", () => {
     expect([...ICON_NAMES]).toEqual([...ICON_NAMES].sort());
-    expect(MATERIAL_SYMBOLS_HREF).toContain(`&icon_names=${ICON_NAMES.join(",")}&`);
-    expect(MATERIAL_SYMBOLS_HREF).toContain("opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
-    expect(MATERIAL_SYMBOLS_HREF.endsWith("&display=block")).toBe(true);
+    expect(MATERIAL_SYMBOLS_SOURCE).toContain("Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200");
+    const { names, url } = iconFontSource(readFileSync(join(process.cwd(), "app", "fonts.ts"), "utf8"));
+    expect(names).toEqual([...ICON_NAMES]);
+    expect(url).toBe(`${MATERIAL_SYMBOLS_SOURCE}&icon_names=${ICON_NAMES.join(",")}&display=block`);
     expect(listedIcons('export const ICON_NAMES = ["add", "lock"] as const;')).toEqual(new Set(["add", "lock"]));
+  });
+
+  it("serves Google's icon font from this site, saved for exactly the listed icons", () => {
+    expect(MATERIAL_SYMBOLS_HREF).toBe("/fonts/material-symbols-outlined.css");
+    const dir = join(process.cwd(), "public", "fonts");
+    const manifest = JSON.parse(readFileSync(join(dir, "material-symbols-outlined.json"), "utf8"));
+    expect(manifest.iconNames).toEqual([...ICON_NAMES]);
+    expect(manifest.source).toBe(`${MATERIAL_SYMBOLS_SOURCE}&icon_names=${ICON_NAMES.join(",")}&display=block`);
+    const font = readFileSync(join(dir, "material-symbols-outlined.woff2"));
+    expect(font.subarray(0, 4).toString("latin1")).toBe("wOF2");
+    const css = readFileSync(join(dir, "material-symbols-outlined.css"), "utf8");
+    // Google's own rules, unchanged apart from where the font file lives.
+    expect(css).toContain("font-display: block;");
+    expect(css).toContain("font-size: 24px;");
+    expect(css).not.toMatch(/googleapis|gstatic/);
+  });
+
+  it("points Google's stylesheet at the saved font file", () => {
+    const google = "@font-face {\n  src: url(https://fonts.gstatic.com/l/font?kit=abc&v=1) format('woff2');\n}\n.x { font-size: 24px; }";
+    expect(localStylesheet(google, "/fonts/f.woff2")).toEqual({
+      fontUrl: "https://fonts.gstatic.com/l/font?kit=abc&v=1",
+      css: "@font-face {\n  src: url(/fonts/f.woff2) format('woff2');\n}\n.x { font-size: 24px; }",
+    });
+    expect(() => localStylesheet(".x {}", "/f.woff2")).toThrow(/found 0/);
+    expect(() => iconFontSource("export const X = 1;")).toThrow(/not found/);
+  });
+
+  it("finds a saved icon font that is missing, stale or changed", () => {
+    const font = Buffer.from("wOF2-font");
+    const sha256 = createHash("sha256").update(font).digest("hex");
+    const css = "@font-face { font-display: block; src: url(/fonts/material-symbols-outlined.woff2) format('woff2'); }";
+    const good = { manifest: JSON.stringify({ iconNames: ["add", "lock"], sha256 }), css, font };
+    const icons = new Set(["add", "lock"]);
+    expect(savedIconFontProblems(icons, good)).toEqual([]);
+    expect(savedIconFontProblems(icons, { ...good, font: null })).toEqual([
+      "public/fonts is missing the icon font; run node scripts/fetch-icon-font.mjs",
+    ]);
+    expect(savedIconFontProblems(icons, { ...good, manifest: "{" })[0]).toMatch(/not valid JSON/);
+    expect(savedIconFontProblems(new Set(["add", "lock", "mail"]), good)[0]).toMatch(/other icons than ICON_NAMES/);
+    expect(savedIconFontProblems(icons, { ...good, manifest: JSON.stringify({ sha256 }) })[0]).toMatch(/other icons/);
+    expect(savedIconFontProblems(icons, { ...good, font: Buffer.from("other") })[0]).toMatch(/not the file Google sent/);
+    expect(savedIconFontProblems(icons, { ...good, css: css.replace("/fonts/", "https://fonts.gstatic.com/") })[0]).toMatch(
+      /must load the font from/,
+    );
+    expect(savedIconFontProblems(icons, { ...good, css: css.replace("block", "swap") })[0]).toMatch(/font-display: block/);
   });
 
   it("finds icons the icon font would not load", () => {

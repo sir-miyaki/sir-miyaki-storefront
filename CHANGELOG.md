@@ -14,6 +14,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Faster first screen on phones: product card photos load only when they
   come near the screen, and on a product page the main photo downloads before
   the thumbnails. Nothing looks different; the top photo just arrives sooner.
+- The icon font now comes from Kgosi's own server instead of Google Fonts. It is
+  the same file Google sent (saved by `scripts/fetch-icon-font.mjs`, checked by
+  `npm run style:check`), so the icons look exactly as before, but a phone no
+  longer opens two extra connections to Google before the page can show. The
+  security headers now allow styles and fonts from this site only, and the
+  Docker image now includes the `public` folder the font is served from.
 - The privacy notice now says analytics cookies run only if a visitor accepts
   them in the cookie banner, which matches the banner (it used to say Kgosi
   sets no analytics cookies). Approved by Tshepo on 17 Dec.

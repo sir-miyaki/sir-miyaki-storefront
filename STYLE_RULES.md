@@ -21,7 +21,9 @@ written approval quoted in the pull request.
    `var(--font-sans)` and `var(--font-mono)` (or the `--sf-*` store variables
    built from them). `npm run style:check` fails on anything else. The icon
    font loads only the icons listed in `ICON_NAMES` (`app/fonts.ts`), so it
-   stays small; `npm run style:check` fails on an icon that is not listed.
+   stays small; `npm run style:check` fails on an icon that is not listed. It
+   is Google's own file, served from this site (`public/fonts`): after changing
+   `ICON_NAMES`, run `node scripts/fetch-icon-font.mjs`, or the check fails.
 4. **The Kgosi marketing site leads by example**: it uses the original shop's
    home page design, header, footer and section styles, filled with Kgosi's words.
 5. **Every demo store and every owner store uses the original storefront design**

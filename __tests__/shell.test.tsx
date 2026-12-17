@@ -196,5 +196,7 @@ describe("AC5 — root layout carries data-theme=base and wraps every route", ()
     const src = read("app/layout.tsx");
     expect(src).toMatch(/MATERIAL_SYMBOLS_HREF/);
     expect(src).toMatch(/<link[^>]*rel="stylesheet"[^>]*href=\{MATERIAL_SYMBOLS_HREF\}/);
+    // The icon font comes from this site, so the page opens no connection to Google.
+    expect(src).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
   });
 });
