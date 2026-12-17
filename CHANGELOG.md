@@ -74,6 +74,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - This was the cause of the checkout browser test that failed now and then on desktop. No look or wording changes.
 - Tests: `__tests__/auto-submit.test.tsx` (13 cases, every line and branch of `components/storefront/AutoSubmit.tsx`).
 
+### Owner dashboard warns when checkout is closed by an unreadable passphrase (2026-12-17)
+
+- When a store's saved PayFast passphrase can't be opened, its checkout is already closed so no payment is signed with the wrong passphrase. The owner's Settings page used to still say "Checkout pays into your own PayFast account." It now says "Checkout is closed: your saved PayFast passphrase can't be read. Enter it again." (wording approved by Tshepo), in the same notice line, so the owner knows to save it again.
+- `storeMerchant` (`lib/store-pay.ts`) now marks this case with `unreadable: true`; `payoutSummary` (`lib/dashboard/settings.ts`) uses it. Tests: `__tests__/store-pay-passphrase.test.ts`, `__tests__/dashboard-payout-closed.test.ts` (also the test-site account, PayFast switched off, and saving the passphrase again), and the settings page test in `__tests__/dashboard-pages.test.tsx` (its made-up passphrase can't be read, so it now expects the warning, then a real sealed one).
+
 ### Original look restored across Kgosi (feature/original-look-restore)
 
 - Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
