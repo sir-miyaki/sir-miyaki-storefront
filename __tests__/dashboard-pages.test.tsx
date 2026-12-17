@@ -14,6 +14,7 @@ vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { prisma } from "@/lib/db";
+import { encryptSecret } from "@/lib/crypto";
 import { newClaimToken, storePagePath, type Viewer } from "@/lib/platform";
 import { formatDay, sastDate, trialEndsAt } from "@/lib/billing";
 import DashboardPage from "@/app/dashboard/page";
@@ -798,7 +799,11 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
         priceCents: 25050,
         compareAtCents: 30000,
         imageUrl: "https://img.example.test/mug.jpg",
+        hoverImageUrl: "https://img.example.test/mug-2.jpg",
+        galleryUrls: ["https://img.example.test/mug-3.jpg", "https://img.example.test/mug-4.jpg"],
+        tag: "New",
         stock: 7,
+        sizes: { create: [{ label: "Large", stock: 4, sortOrder: 1 }, { label: "Small", stock: 3, sortOrder: 0 }] },
       },
     });
     productId = prod.id;
@@ -813,13 +818,18 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     signIn(staff);
     await show(edit(productId));
     expect(screen.getByRole("heading", { level: 1, name: "Clay mug" })).toBeInTheDocument();
-    expect(screen.getByText(`/${slug("pe-main")}/clay-mug`)).toBeInTheDocument();
+    expect(screen.getByText(`/${slug("pe-main")}/p/clay-mug`)).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("Clay mug");
     expect(screen.getByLabelText("Description")).toHaveValue("Hand thrown");
     expect(screen.getByLabelText("Category")).toHaveValue("Kitchen");
     expect(screen.getByLabelText("Price (rand)")).toHaveValue("250.50");
     expect(screen.getByLabelText("Was-price (rand)")).toHaveValue("300");
     expect(screen.getByLabelText("Image address")).toHaveValue("https://img.example.test/mug.jpg");
+    expect(screen.getByLabelText("Second image address")).toHaveValue("https://img.example.test/mug-2.jpg");
+    expect(screen.getByLabelText("More photos")).toHaveValue("https://img.example.test/mug-3.jpg\nhttps://img.example.test/mug-4.jpg");
+    expect(screen.getByLabelText("Label")).toHaveValue("New");
+    // Sizes in the owner's order, with their own stock.
+    expect(screen.getByLabelText("Sizes")).toHaveValue("Small: 3\nLarge: 4");
     expect(screen.getByLabelText("Stock")).toHaveValue("7");
     expect(screen.getByRole("checkbox", { name: "Show this product in the store" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
@@ -864,6 +874,8 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Add a product" })).toBeInTheDocument();
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Stock")).toHaveValue("0");
+    expect(screen.getByLabelText("Sizes")).toHaveValue("");
+    expect(screen.getByLabelText("More photos")).toHaveValue("");
     expect(screen.getByRole("checkbox", { name: "Show this product in the store" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Add product" })).toBeInTheDocument();
     signIn(null);
@@ -914,7 +926,20 @@ describe("/dashboard/<slug>/settings", () => {
     process.env.PAYFAST_MERCHANT_ID = "10000100";
     process.env.PAYFAST_MERCHANT_KEY = "46f0cd694581a";
     signIn(owner);
-    // Own account details saved: pays into the owner's account.
+    // The saved passphrase above is not a sealed value, so it can't be read:
+    // checkout is closed and the page says so. The server log line for it is expected.
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await show(settings("st-own"));
+    } finally {
+      logged.mockRestore();
+    }
+    expect(
+      screen.getByText("Checkout is closed: your saved PayFast passphrase can't be read. Enter it again."),
+    ).toBeInTheDocument();
+    cleanup();
+    // Own account details saved with a readable passphrase: pays into the owner's account.
+    await prisma.store.update({ where: { slug: slug("st-own") }, data: { payfastPassphrase: encryptSecret("my phrase") } });
     const { container } = await show(settings("st-own"));
     expect(screen.getByText("Checkout pays into your own PayFast account.")).toBeInTheDocument();
     // A sandbox site shows the test-account switch.

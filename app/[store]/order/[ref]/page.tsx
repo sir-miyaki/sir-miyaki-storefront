@@ -1,10 +1,12 @@
+// A store order's status page in the original order confirmation design.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { loadOrder } from "@/lib/shop/order";
 import { loadStore } from "@/lib/shop/store";
+import { SMButton } from "@/components/ui";
 import { ClearCart } from "@/components/storefront/ClearCart";
+import { OrderPanel } from "@/components/storefront/OrderPanel";
 import { OrderSummary } from "@/components/storefront/OrderSummary";
-import styles from "@/components/storefront/storefront.module.css";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -17,50 +19,80 @@ export default async function OrderPage({ params }: { params: Promise<{ store: s
   const order = await loadOrder(store.id, ref);
   if (!order) notFound();
   const paid = order.status === "paid" || order.status === "fulfilled";
+  const summary = <OrderSummary order={order} />;
 
+  if (paid) {
+    return (
+      <>
+        <ClearCart slug={store.slug} />
+        <OrderPanel
+          icon="check"
+          kicker={<>Order {order.reference} · Paid</>}
+          title="Thank you."
+          actions={
+            <SMButton variant="solid" size="lg" iconAfter="arrow_forward" href={`/${store.slug}/shop`}>
+              Continue shopping
+            </SMButton>
+          }
+          summary={summary}
+        >
+          {store.name} has your order and will be in touch about delivery. Keep your reference: {order.reference}.
+        </OrderPanel>
+      </>
+    );
+  }
+  if (order.status === "pending_payment") {
+    return (
+      <OrderPanel
+        icon="schedule"
+        kicker={<>Order {order.reference} · Waiting</>}
+        title="Waiting for PayFast"
+        actions={
+          <>
+            <SMButton variant="solid" size="lg" href={`/${store.slug}/order/${order.reference}`}>
+              Refresh
+            </SMButton>
+            <SMButton variant="outline" size="lg" href={`/${store.slug}/pay/${order.reference}`}>
+              Haven&apos;t paid yet? Pay now
+            </SMButton>
+          </>
+        }
+        summary={summary}
+      >
+        PayFast is confirming your payment. This usually takes a few seconds.
+      </OrderPanel>
+    );
+  }
+  if (order.status === "failed") {
+    return (
+      <OrderPanel
+        icon="close"
+        kicker={<>Order {order.reference} · Not paid</>}
+        title="The payment didn't go through"
+        actions={
+          <SMButton variant="solid" size="lg" iconAfter="arrow_forward" href={`/${store.slug}/cart`}>
+            Back to your bag
+          </SMButton>
+        }
+        summary={summary}
+      >
+        Nothing was taken for this order. You can try again from your bag.
+      </OrderPanel>
+    );
+  }
   return (
-    <div className={styles.columns}>
-      <section>
-        {paid ? (
-          <>
-            <ClearCart slug={store.slug} />
-            <h1 className={styles.h1}>Paid, thank you</h1>
-            <p>
-              {store.name} has your order and will be in touch about delivery. Keep your reference: {order.reference}.
-            </p>
-          </>
-        ) : order.status === "pending_payment" ? (
-          <>
-            <h1 className={styles.h1}>Waiting for PayFast to confirm your payment</h1>
-            <p>This usually takes a few seconds.</p>
-            <div className={styles.btnRow}>
-              <a className={styles.btnPrimary} href={`/${store.slug}/order/${order.reference}`}>
-                Refresh
-              </a>
-              <a className={styles.btn} href={`/${store.slug}/pay/${order.reference}`}>
-                Haven&apos;t paid yet? Pay now
-              </a>
-            </div>
-          </>
-        ) : order.status === "failed" ? (
-          <>
-            <h1 className={styles.h1}>The payment didn&apos;t go through</h1>
-            <p>Nothing was taken for this order. You can try again from your cart.</p>
-            <a className={styles.btnPrimary} href={`/${store.slug}/cart`}>
-              Back to cart
-            </a>
-          </>
-        ) : (
-          <>
-            <h1 className={styles.h1}>This order was cancelled</h1>
-            <p>If you still want these items, you can order them again from the store.</p>
-            <a className={styles.btnPrimary} href={`/${store.slug}`}>
-              Back to the store
-            </a>
-          </>
-        )}
-      </section>
-      <OrderSummary order={order} />
-    </div>
+    <OrderPanel
+      icon={null}
+      kicker={<>Order {order.reference} · Cancelled</>}
+      title="This order was cancelled"
+      actions={
+        <SMButton variant="solid" size="lg" iconAfter="arrow_forward" href={`/${store.slug}`}>
+          Back to the store
+        </SMButton>
+      }
+      summary={summary}
+    >
+      If you still want these items, you can order them again from the store.
+    </OrderPanel>
   );
 }

@@ -324,6 +324,8 @@ model Store {
   /// "classic" | "modern" | "mono"
   fontPairing        String             @default("classic")
   logoUrl            String?
+  /// Wide photo behind the store's home page hero.
+  heroImageUrl       String?
   contactEmail       String?
   whatsapp           String?
   instagram          String?
@@ -341,6 +343,7 @@ model Store {
   subscription       StoreSubscription?
   products           StoreProduct[]
   orders             StoreOrder[]
+  subscribers        StoreSubscriber[]
 
   @@index([pendingOwnerEmail])
 }
@@ -399,14 +402,53 @@ model StoreProduct {
   priceCents     Int
   compareAtCents Int?
   imageUrl       String?
+  /// Second photo shown when a shopper points at the product card.
+  hoverImageUrl  String?
+  /// More photos for the product page gallery, after imageUrl.
+  galleryUrls    String[] @default([])
+  /// Short label on the card and product page, like New or Limited.
+  tag            String   @default("")
+  /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
   stock          Int      @default(0)
   active         Boolean  @default(true)
   sortOrder      Int      @default(0)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  sizes          StoreProductSize[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
+}
+
+/// One size of a store product (S, M, 42, 500 ml…) with its own stock.
+model StoreProductSize {
+  id        String       @id @default(cuid())
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label     String
+  stock     Int          @default(0)
+  sortOrder Int          @default(0)
+
+  @@unique([productId, label])
+  @@index([productId])
+}
+
+/// A shopper on one store's mailing list (the "The list" band on the store's
+/// home page). Only the email, when they agreed and when they left are kept.
+model StoreSubscriber {
+  id             String    @id @default(cuid())
+  storeId        String
+  store          Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// Lower-cased and trimmed.
+  email          String
+  /// When they joined, under the band's consent line ("Get news from <store>. Unsubscribe any time.").
+  consentAt      DateTime
+  createdAt      DateTime  @default(now())
+  /// Set when they leave through the unsubscribe link; cleared if they join again.
+  unsubscribedAt DateTime?
+
+  @@unique([storeId, email])
+  @@index([storeId, createdAt])
 }
 
 model StoreOrder {
@@ -439,6 +481,8 @@ model StoreOrderLine {
   order     StoreOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId String?
   name      String
+  /// The size the shopper picked, or "" for a product without sizes.
+  size      String     @default("")
   unitCents Int
   qty       Int
 

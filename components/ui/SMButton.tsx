@@ -3,6 +3,7 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
+import Link from "next/link";
 import { SMIcon } from "./SMIcon";
 
 export type SMButtonVariant = "solid" | "voltage" | "outline" | "ghost";
@@ -19,6 +20,10 @@ export interface SMButtonProps {
   onClick?: () => void;
   type?: "button" | "submit" | "reset";
   style?: CSSProperties;
+  /** Renders the same button as a link to this address. */
+  href?: string;
+  /** Accessible name when the visible text isn't enough. */
+  ariaLabel?: string;
 }
 
 export function SMButton({
@@ -32,6 +37,8 @@ export function SMButton({
   onClick,
   type = "button",
   style = {},
+  href,
+  ariaLabel,
 }: SMButtonProps) {
   const [hover, setHover] = useState(false);
 
@@ -83,18 +90,46 @@ export function SMButton({
   };
   const hoverStyle = !disabled && hover ? hoverStyles[variant] : {};
 
+  const inner = (
+    <>
+      {icon && <SMIcon name={icon} size={16} />}
+      {children}
+      {iconAfter && <SMIcon name={iconAfter} size={16} />}
+    </>
+  );
+
+  if (href && !disabled) {
+    const linkProps = {
+      "aria-label": ariaLabel,
+      onMouseEnter: () => setHover(true),
+      onMouseLeave: () => setHover(false),
+      onClick,
+      style: { ...base, textDecoration: "none", ...variants[variant], ...hoverStyle, ...style },
+    };
+    // Pages on this site go through Next's Link, so they are fetched ahead of
+    // the tap; other addresses (mail, phone, other sites, in-page anchors) stay plain.
+    return href.startsWith("/") && !href.startsWith("//") ? (
+      <Link href={href} {...linkProps}>
+        {inner}
+      </Link>
+    ) : (
+      <a href={href} {...linkProps}>
+        {inner}
+      </a>
+    );
+  }
+
   return (
     <button
       type={type}
+      aria-label={ariaLabel}
       onMouseEnter={() => setHover(true)}
       onMouseLeave={() => setHover(false)}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
       style={{ ...base, ...variants[variant], ...hoverStyle, ...style }}
     >
-      {icon && <SMIcon name={icon} size={16} />}
-      {children}
-      {iconAfter && <SMIcon name={iconAfter} size={16} />}
+      {inner}
     </button>
   );
 }

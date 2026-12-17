@@ -1,15 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isLegacyApi, isLegacyPage, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
+import { isLegacyApi, isLegacyPage, LEGACY_LEGAL_PAGES, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
 import { publicUrl } from "@/lib/secret";
 
 // 1. Tells the root layout which path it is rendering (x-kgosi-path).
-// 2. Sends the old single-store pages to the streetwear demo store.
+// 2. Sends the old shop's privacy and terms addresses to Kgosi's own pages,
+//    and the other old single-store pages to the streetwear demo store.
 // 3. Closes the old single-store APIs, which confirmed orders without payment.
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
   if (isLegacyApi(path)) {
     return NextResponse.json({ error: "This address is no longer in use." }, { status: 410 });
+  }
+  const legal = LEGACY_LEGAL_PAGES.get(path);
+  if (legal) {
+    return NextResponse.redirect(new URL(legal, publicUrl()), 308);
   }
   if (isLegacyPage(path)) {
     // Built from the configured public address, never from the request: behind

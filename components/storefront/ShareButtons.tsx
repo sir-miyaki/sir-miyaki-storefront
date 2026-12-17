@@ -1,6 +1,18 @@
+// Share links under a store's product, in the original product page's style
+// (mono kicker, outline buttons).
 "use client";
 import { useState } from "react";
-import styles from "./storefront.module.css";
+import { Kicker, SMButton } from "@/components/ui";
+
+const linkStyle = {
+  fontFamily: "var(--font-mono)",
+  fontSize: 11,
+  letterSpacing: "0.08em",
+  textTransform: "uppercase" as const,
+  color: "var(--fg-heading)",
+  textDecoration: "underline",
+  textUnderlineOffset: 3,
+};
 
 export function ShareButtons({ url, title, askNumber }: { url: string; title: string; askNumber: string | null }) {
   const [copied, setCopied] = useState<"idle" | "done" | "failed">("idle");
@@ -16,31 +28,26 @@ export function ShareButtons({ url, title, askNumber }: { url: string; title: st
   }
 
   return (
-    <div className={styles.section}>
-      <p className={styles.label}>Share</p>
-      <div className={styles.btnRow}>
-        <a
-          className={styles.btn}
-          href={`https://wa.me/?text=${encodeURIComponent(text)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <Kicker>Share</Kicker>
+      <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <a style={linkStyle} href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer">
           WhatsApp
         </a>
         <a
-          className={styles.btn}
+          style={linkStyle}
           href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`}
           target="_blank"
           rel="noopener noreferrer"
         >
           Facebook
         </a>
-        <button type="button" className={styles.btn} onClick={copy}>
+        <SMButton variant="ghost" size="sm" onClick={copy}>
           Copy link
-        </button>
+        </SMButton>
         {askNumber ? (
           <a
-            className={styles.btn}
+            style={linkStyle}
             href={`https://wa.me/${askNumber}?text=${encodeURIComponent(`Hi, I have a question about ${title}: ${url}`)}`}
             target="_blank"
             rel="noopener noreferrer"
@@ -49,7 +56,7 @@ export function ShareButtons({ url, title, askNumber }: { url: string; title: st
           </a>
         ) : null}
       </div>
-      <p className={`${styles.small} ${styles.muted}`} role="status">
+      <p role="status" style={{ fontFamily: "var(--font-sans)", fontSize: 12, color: "var(--fg-muted)", margin: 0 }}>
         {copied === "done"
           ? "Link copied."
           : copied === "failed"

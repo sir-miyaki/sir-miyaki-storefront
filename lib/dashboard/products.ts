@@ -10,6 +10,18 @@ type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "pla
 
 export const MAX_PRICE_CENTS = 100_000_000; // R1,000,000
 export const MAX_STOCK = 100_000;
+export const MAX_SIZES = 20;
+export const MAX_GALLERY = 8;
+export const MAX_TAG = 20;
+
+/** A size label: letters, digits, spaces and . / + - only, up to 12 characters (as in a shopper's cart). */
+const SIZE_LABEL_RE = /^[A-Za-z0-9./+-](?:[A-Za-z0-9 ./+-]{0,10}[A-Za-z0-9./+-])?$/;
+const TAG_RE = /^[\p{L}\p{N} .'&!-]*$/u;
+
+export interface SizeInput {
+  label: string;
+  stock: number;
+}
 
 export interface ProductInput {
   name: string;
@@ -18,8 +30,45 @@ export interface ProductInput {
   priceCents: number;
   compareAtCents: number | null;
   imageUrl: string | null;
+  hoverImageUrl: string | null;
+  galleryUrls: string[];
+  /** A short label on the product's photo, like New or Limited; "" for none. */
+  tag: string;
+  /** For a product sold in sizes, the total of its sizes' stock. */
   stock: number;
   active: boolean;
+  /** Sizes in picker order with their own stock; empty for a product without sizes. */
+  sizes: SizeInput[];
+}
+
+/** "M: 4" per line -> sizes, or what is wrong. */
+export function parseSizes(text: string): { ok: true; sizes: SizeInput[] } | { ok: false; error: string } {
+  const sizes: SizeInput[] = [];
+  const seen = new Set<string>();
+  const rows = text
+    .split(/\r?\n/)
+    .map((r) => r.trim())
+    .filter(Boolean);
+  if (rows.length > MAX_SIZES) return { ok: false, error: `Add up to ${MAX_SIZES} sizes.` };
+  for (const row of rows) {
+    const m = /^(.+?)\s*[:=]\s*(\d{1,6})$/.exec(row);
+    if (!m) return { ok: false, error: `Write each size on its own line with its stock, like "M: 4". Check "${row.slice(0, 30)}".` };
+    const label = m[1].trim();
+    const stock = Number(m[2]);
+    if (!SIZE_LABEL_RE.test(label)) {
+      return { ok: false, error: `Size names use letters, numbers, spaces and . / + - only, up to 12 characters. Check "${label.slice(0, 30)}".` };
+    }
+    if (stock > MAX_STOCK) return { ok: false, error: `Stock for ${label} must be from 0 to ${MAX_STOCK.toLocaleString("en-ZA")}.` };
+    if (seen.has(label.toLowerCase())) return { ok: false, error: `${label} is listed twice.` };
+    seen.add(label.toLowerCase());
+    sizes.push({ label, stock });
+  }
+  return { ok: true, sizes };
+}
+
+/** Sizes -> the form's text ("M: 4" per line). */
+export function sizesToText(sizes: SizeInput[]): string {
+  return sizes.map((s) => `${s.label}: ${s.stock}`).join("\n");
 }
 
 /** Checks a product form. Returns the clean values or what is wrong. */
@@ -58,12 +107,48 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
     if (problem) errors.imageUrl = problem;
   }
 
-  const stockText = str(raw, "stock") || "0";
+  const hoverText = str(raw, "hoverImageUrl");
+  const hoverImageUrl = hoverText || null;
+  if (hoverImageUrl) {
+    const problem = httpsProblem(hoverImageUrl);
+    if (problem) errors.hoverImageUrl = problem;
+  }
+
+  const galleryUrls = str(raw, "galleryUrls")
+    .split(/\r?\n/)
+    .map((u) => u.trim())
+    .filter(Boolean);
+  if (galleryUrls.length > MAX_GALLERY) errors.galleryUrls = `Add up to ${MAX_GALLERY} more photos.`;
+  else {
+    for (const url of galleryUrls) {
+      const problem = httpsProblem(url);
+      if (problem) {
+        errors.galleryUrls = `Each photo needs its own line. ${problem}`;
+        break;
+      }
+    }
+  }
+
+  const tag = str(raw, "tag");
+  if (tag.length > MAX_TAG) errors.tag = `Keep the label under ${MAX_TAG} characters.`;
+  else if (!TAG_RE.test(tag)) errors.tag = "Use letters, numbers and spaces in the label.";
+
+  const sizeResult = parseSizes(str(raw, "sizes"));
+  const sizes = sizeResult.ok ? sizeResult.sizes : [];
+  if (!sizeResult.ok) errors.sizes = sizeResult.error;
+
   let stock = 0;
-  if (!/^\d{1,6}$/.test(stockText) || Number(stockText) > MAX_STOCK) {
-    errors.stock = `Enter a whole number from 0 to ${MAX_STOCK.toLocaleString("en-ZA")}.`;
+  if (sizes.length > 0) {
+    // A product sold in sizes: its stock is the total of its sizes.
+    stock = sizes.reduce((sum, z) => sum + z.stock, 0);
+    if (stock > MAX_STOCK) errors.sizes = `The sizes add up to more than ${MAX_STOCK.toLocaleString("en-ZA")}.`;
   } else {
-    stock = Number(stockText);
+    const stockText = str(raw, "stock") || "0";
+    if (!/^\d{1,6}$/.test(stockText) || Number(stockText) > MAX_STOCK) {
+      errors.stock = `Enter a whole number from 0 to ${MAX_STOCK.toLocaleString("en-ZA")}.`;
+    } else {
+      stock = Number(stockText);
+    }
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -76,8 +161,12 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
       priceCents: priceCents!,
       compareAtCents,
       imageUrl,
+      hoverImageUrl,
+      galleryUrls,
+      tag,
       stock,
       active: checked(raw, "active"),
+      sizes,
     },
   };
 }
@@ -91,7 +180,15 @@ export function listProducts(storeId: string) {
 }
 
 export function getProduct(storeId: string, id: string) {
-  return prisma.storeProduct.findFirst({ where: { id, storeId } });
+  return prisma.storeProduct.findFirst({
+    where: { id, storeId },
+    include: { sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] } },
+  });
+}
+
+/** The size rows to create for a product, in the order the owner wrote them. */
+function sizeRows(sizes: SizeInput[]) {
+  return sizes.map((z, i) => ({ label: z.label, stock: z.stock, sortOrder: i }));
 }
 
 /** A slug for the product, unique within its store. */
@@ -135,7 +232,10 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
   for (let attempt = 0; attempt < 3; attempt++) {
     const slug = await uniqueProductSlug(store.id, parsed.data.name);
     try {
-      const created = await prisma.storeProduct.create({ data: { ...parsed.data, slug, storeId: store.id } });
+      const { sizes, ...fields } = parsed.data;
+      const created = await prisma.storeProduct.create({
+        data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
+      });
       return { ok: true, id: created.id };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;
@@ -150,8 +250,18 @@ export async function updateProduct(store: Pick<Store, "id">, id: string, raw: R
   const values = echo(raw);
   const parsed = parseProduct(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
-  const res = await prisma.storeProduct.updateMany({ where: { id, storeId: store.id }, data: parsed.data });
-  if (res.count === 0) return { ok: false, values, message: "That product isn't in this store." };
+  const { sizes, ...fields } = parsed.data;
+  // The product and its sizes change together, so stock never disagrees with its sizes.
+  const found = await prisma.$transaction(async (tx) => {
+    const res = await tx.storeProduct.updateMany({ where: { id, storeId: store.id }, data: fields });
+    if (res.count === 0) return false;
+    await tx.storeProductSize.deleteMany({ where: { productId: id } });
+    if (sizes.length > 0) {
+      await tx.storeProductSize.createMany({ data: sizeRows(sizes).map((r) => ({ ...r, productId: id })) });
+    }
+    return true;
+  });
+  if (!found) return { ok: false, values, message: "That product isn't in this store." };
   return { ok: true, id };
 }
 

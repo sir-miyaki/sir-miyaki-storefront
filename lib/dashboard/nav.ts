@@ -9,7 +9,11 @@ export function storeNav(slug: string, role: StoreRole): NavLink[] {
     { href: `${base}/orders`, label: "Orders" },
   ];
   if (role === "owner") {
-    links.push({ href: `${base}/settings`, label: "Settings" }, { href: `${base}/billing`, label: "Billing" });
+    links.push(
+      { href: `${base}/mailing-list`, label: "Mailing list" },
+      { href: `${base}/settings`, label: "Settings" },
+      { href: `${base}/billing`, label: "Billing" },
+    );
   }
   links.push({ href: `/${slug}`, label: "View store" }, { href: "/dashboard", label: "All stores" });
   return links;

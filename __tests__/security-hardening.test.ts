@@ -322,16 +322,17 @@ describe("security headers", () => {
     expect(contentSecurityPolicy(false)).toContain("'unsafe-eval'");
   });
 
-  it("allows the photo, video and font hosts the store uses", () => {
+  it("allows the photo and video hosts the store uses", () => {
     const csp = contentSecurityPolicy(true);
-    for (const host of [
-      "https://images.unsplash.com",
-      "https://images.pexels.com",
-      "https://videos.pexels.com",
-      "https://fonts.googleapis.com",
-      "https://fonts.gstatic.com",
-    ])
+    for (const host of ["https://images.unsplash.com", "https://images.pexels.com", "https://videos.pexels.com"])
       expect(csp).toContain(host);
+  });
+
+  it("loads styles and fonts only from this site", () => {
+    const csp = contentSecurityPolicy(true);
+    expect(csp).toContain("style-src 'self' 'unsafe-inline';");
+    expect(csp).toContain("font-src 'self' data:;");
+    expect(csp).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
   });
 
   it("is wired into next.config for every path", async () => {

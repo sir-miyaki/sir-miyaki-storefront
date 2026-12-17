@@ -17,6 +17,13 @@ import {
 } from "../../actions";
 import { NewClaimLinkForm } from "./NewClaimLinkForm";
 import { ActionForm } from "@/components/platform/serverForm";
+import {
+  PLAN_PAYMENT_LIMIT,
+  SEVERITY,
+  cancelledByLabel,
+  getStoreProfile,
+  monthlyCents,
+} from "@/lib/crm/profile";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Store · Kgosi CRM", robots: { index: false, follow: false } };
@@ -58,6 +65,8 @@ export default async function CrmStorePage({
   const detail = await getStoreDetail(parsedId.data);
   if (!detail) notFound();
   const { store, orders, emails, payments } = detail;
+  const profile = await getStoreProfile(detail);
+  const { health, history, planEvents } = profile;
   const sub = store.subscription;
   const sp = await searchParams;
   const doneMsg = DONE[pick(sp.done)];
@@ -97,6 +106,37 @@ export default async function CrmStorePage({
         </p>
       ) : null}
 
+      <section className={ui.section} aria-labelledby="health-h">
+        <div className={`${ui.row} ${ui.between}`}>
+          <h2 id="health-h" className={ui.h2}>
+            Health
+          </h2>
+          <span className={`${ui.badge} ${ui[health.tone]}`}>{health.verdict}</span>
+        </div>
+        <div className={ui.tableWrap}>
+          <table className={ui.table}>
+            <thead>
+              <tr>
+                <th scope="col">Check</th>
+                <th scope="col">What we found</th>
+                <th scope="col">Effect</th>
+              </tr>
+            </thead>
+            <tbody>
+              {health.reasons.map((r) => (
+                <tr key={r.check}>
+                  <td>{r.check}</td>
+                  <td>{r.finding}</td>
+                  <td>
+                    <span className={`${ui.badge} ${ui[SEVERITY[r.severity].tone]}`}>{SEVERITY[r.severity].text}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <div className={`${ui.grid} ${ui.grid2} ${ui.section}`}>
         <section className={ui.card} aria-labelledby="people-h">
           <h2 id="people-h" className={ui.h3}>
@@ -121,6 +161,10 @@ export default async function CrmStorePage({
                 {store._count.products} · {store._count.orders}
               </dd>
             </div>
+            <div>
+              <dt className={ui.statLabel}>Owner last used Kgosi</dt>
+              <dd style={{ margin: 0 }}>{profile.ownerLastActiveAt ? formatWhen(profile.ownerLastActiveAt) : "Not on record"}</dd>
+            </div>
           </dl>
         </section>
 
@@ -133,7 +177,7 @@ export default async function CrmStorePage({
               <div>
                 <dt className={ui.statLabel}>Plan · amount</dt>
                 <dd style={{ margin: 0 }}>
-                  {getPlan(sub.plan).name} · {formatRand(sub.amountCents)} a month
+                  {getPlan(sub.plan).name} · {formatRand(monthlyCents(sub))} a month
                 </dd>
               </div>
               <div>
@@ -148,6 +192,16 @@ export default async function CrmStorePage({
                 <dd style={{ margin: 0 }}>{formatDate(shownTrialEnd(sub))}</dd>
               </div>
               <div>
+                <dt className={ui.statLabel}>Paid until</dt>
+                <dd style={{ margin: 0 }}>
+                  {sub.paidUntil
+                    ? formatDate(sub.paidUntil)
+                    : sub.complimentary
+                      ? "Not charged: complimentary"
+                      : "No charge yet"}
+                </dd>
+              </div>
+              <div>
                 <dt className={ui.statLabel}>Card added</dt>
                 <dd style={{ margin: 0 }}>{formatWhen(sub.cardAddedAt)}</dd>
               </div>
@@ -156,8 +210,20 @@ export default async function CrmStorePage({
                   <dt className={ui.statLabel}>Cancelled</dt>
                   <dd style={{ margin: 0 }}>
                     {formatWhen(sub.cancelledAt)}
-                    {sub.cancelledBy ? ` by ${sub.cancelledBy.startsWith("kgosi:") ? "the Kgosi team" : "the owner"}` : ""}
+                    {cancelledByLabel(sub.cancelledBy) ? ` by ${cancelledByLabel(sub.cancelledBy)}` : ""}
                   </dd>
+                </div>
+              ) : null}
+              {sub.status === "cancelled" ? (
+                <div>
+                  <dt className={ui.statLabel}>Store open until</dt>
+                  <dd style={{ margin: 0 }}>{profile.openUntil ? formatDate(profile.openUntil) : "The plan has run out"}</dd>
+                </div>
+              ) : null}
+              {sub.planEndHeldAt ? (
+                <div>
+                  <dt className={ui.statLabel}>Put on hold when the plan ran out</dt>
+                  <dd style={{ margin: 0 }}>{formatWhen(sub.planEndHeldAt)}</dd>
                 </div>
               ) : null}
             </dl>
@@ -166,6 +232,41 @@ export default async function CrmStorePage({
           )}
         </section>
       </div>
+
+      <section className={ui.section} aria-labelledby="plan-payments-h">
+        <h2 id="plan-payments-h" className={ui.h2}>
+          Plan payments
+        </h2>
+        {planEvents.length === 0 ? (
+          <p className={ui.muted}>No plan payments yet.</p>
+        ) : (
+          <>
+            <div className={ui.tableWrap}>
+              <table className={ui.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">What</th>
+                    <th scope="col">PayFast status</th>
+                    <th scope="col">Amount</th>
+                    <th scope="col">Date</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {planEvents.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.label}</td>
+                      <td className={ui.mono}>{p.paymentStatus ?? "—"}</td>
+                      <td>{p.amountCents === null ? "—" : formatRand(p.amountCents)}</td>
+                      <td>{formatWhen(p.at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {profile.planEventsCapped ? <p className={ui.small}>Showing the newest {PLAN_PAYMENT_LIMIT}.</p> : null}
+          </>
+        )}
+      </section>
 
       <section className={ui.section} aria-labelledby="actions-h">
         <h2 id="actions-h" className={ui.h2}>
@@ -407,6 +508,31 @@ export default async function CrmStorePage({
             </table>
           </div>
         )}
+      </section>
+
+      <section className={ui.section} aria-labelledby="history-h">
+        <h2 id="history-h" className={ui.h2}>
+          History
+        </h2>
+        <div className={ui.tableWrap}>
+          <table className={ui.table}>
+            <thead>
+              <tr>
+                <th scope="col">When</th>
+                <th scope="col">What happened</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.items.map((h) => (
+                <tr key={`${h.seq}`}>
+                  <td>{formatWhen(h.at)}</td>
+                  <td>{h.text}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {profile.historyCut ? <p className={ui.small}>Showing the newest {history.items.length}.</p> : null}
       </section>
     </AppShell>
   );

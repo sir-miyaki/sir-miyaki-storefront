@@ -61,10 +61,17 @@ export function settingsView(store: Store): SettingsView {
   };
 }
 
+/** Shown when the store's saved PayFast passphrase can't be opened, so its
+ *  checkout is closed. Wording approved by Tshepo on 17 Dec. */
+export const CHECKOUT_CLOSED_UNREADABLE =
+  "Checkout is closed: your saved PayFast passphrase can't be read. Enter it again.";
+
 /** Plain words for which PayFast account the store's checkout pays into. */
 export function payoutSummary(store: Store): { source: PaySource; text: string } {
-  const { source } = storeMerchant(store);
-  if (source === "own") return { source, text: "Checkout pays into your own PayFast account." };
+  const { source, unreadable } = storeMerchant(store);
+  if (source === "own") {
+    return { source, text: unreadable ? CHECKOUT_CLOSED_UNREADABLE : "Checkout pays into your own PayFast account." };
+  }
   if (source === "kgosi_sandbox") {
     return {
       source,

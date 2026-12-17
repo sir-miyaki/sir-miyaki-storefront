@@ -313,6 +313,10 @@ describe("ProductForm", () => {
     price: "250",
     compareAt: "",
     imageUrl: "",
+    hoverImageUrl: "",
+    galleryUrls: "",
+    tag: "",
+    sizes: "",
     stock: "4",
     active: true,
   };
@@ -326,8 +330,39 @@ describe("ProductForm", () => {
     expect(screen.getByLabelText("Price (rand)")).toHaveAttribute("inputmode", "decimal");
     expect(screen.getByLabelText("Image address")).toHaveAttribute("type", "url");
     expect(screen.getByLabelText("Stock")).toHaveValue("4");
+    expect(screen.getByLabelText("Second image address")).toHaveAttribute("type", "url");
+    expect(screen.getByLabelText("More photos")).toHaveAttribute("aria-describedby", "galleryUrls-hint");
+    expect(screen.getByLabelText("Label")).toHaveAttribute("maxlength", "20");
+    expect(screen.getByLabelText("Sizes")).toHaveAttribute("aria-describedby", "sizes-hint");
     expect(screen.getByLabelText("Show this product in the store")).toBeChecked();
     expect(screen.getByRole("button", { name: "Save product" })).toBeEnabled();
+  });
+
+  it("shows saved sizes and photos, and size errors beside the box", async () => {
+    const action = vi.fn(async (): Promise<FormState> => ({
+      ok: false,
+      message: "Please fix the marked fields.",
+      errors: { sizes: "m is listed twice." },
+      values: { sizes: "M: 1\nm: 2", galleryUrls: "https://img.example.test/a.jpg" },
+    }));
+    render(
+      <ProductForm
+        action={action}
+        initial={{ ...initial, sizes: "S: 1\nM: 2", galleryUrls: "https://img.example.test/z.jpg", tag: "New", hoverImageUrl: "https://img.example.test/h.jpg" }}
+        submitLabel="Save product"
+      />,
+    );
+    expect(screen.getByLabelText("Sizes")).toHaveValue("S: 1\nM: 2");
+    expect(screen.getByLabelText("Label")).toHaveValue("New");
+    expect(screen.getByLabelText("Second image address")).toHaveValue("https://img.example.test/h.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "Save product" }));
+    expect(await screen.findByText("m is listed twice.")).toBeInTheDocument();
+    expect(sent(action)).toMatchObject({ sizes: "S: 1\nM: 2", galleryUrls: "https://img.example.test/z.jpg", tag: "New" });
+    const sizes = screen.getByLabelText("Sizes");
+    expect(sizes).toHaveValue("M: 1\nm: 2");
+    expect(sizes).toHaveAttribute("aria-invalid", "true");
+    expect(sizes).toHaveAttribute("aria-describedby", "sizes-hint sizes-error");
+    expect(screen.getByLabelText("More photos")).toHaveValue("https://img.example.test/a.jpg");
   });
 
   it("an inactive product starts unticked", () => {
@@ -609,7 +644,7 @@ describe("AppShell and SignOutButton", () => {
     expect(screen.getByText("admin@kgosi.test")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("Body");
-    expect(screen.getByText("Kgosi · Johannesburg")).toBeInTheDocument();
+    expect(screen.getByText("© 2026 Kgosi · Johannesburg")).toBeInTheDocument();
   });
 
   it("a signed-out shell has no area, nav or sign out, and links home to /", () => {
@@ -619,7 +654,7 @@ describe("AppShell and SignOutButton", () => {
       </AppShell>,
     );
     expect(screen.getByRole("link", { name: "Kgosi" })).toHaveAttribute("href", "/");
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Sections" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
   });
 

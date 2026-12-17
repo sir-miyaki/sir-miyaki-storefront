@@ -42,6 +42,7 @@ describe("storeMerchant with a saved passphrase", () => {
     const result = storeMerchant(store(null));
     expect(result.source).toBe("own");
     expect(result.creds?.passphrase).toBeNull();
+    expect(result.unreadable).toBeUndefined();
   });
 
   it("closes checkout when the passphrase can't be opened", () => {
@@ -55,6 +56,7 @@ describe("storeMerchant with a saved passphrase", () => {
       const result = storeMerchant(s);
       expect(result.creds).toBeNull();
       expect(result.source).toBe("own");
+      expect(result.unreadable).toBe(true);
       storeMerchant(s);
       expect(spy).toHaveBeenCalledTimes(1);
     } finally {
@@ -71,7 +73,7 @@ describe("storeMerchant with a saved passphrase", () => {
     try {
       env.NODE_ENV = "production";
       env.DATA_ENCRYPTION_KEY = "short";
-      expect(storeMerchant(s).creds).toBeNull();
+      expect(storeMerchant(s)).toMatchObject({ creds: null, source: "own", unreadable: true });
       expect(() => storeMerchant(s, { strict: true })).toThrow(/DATA_ENCRYPTION_KEY/);
     } finally {
       spy.mockRestore();

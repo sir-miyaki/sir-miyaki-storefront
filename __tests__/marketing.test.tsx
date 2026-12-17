@@ -8,9 +8,10 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup, within } from "@testing-library/react";
+import { render, screen, cleanup, within, fireEvent } from "@testing-library/react";
 
-import { MarketingHome } from "@/components/marketing/Home";
+import { MarketingHome, VALUES, VISION } from "@/components/marketing/Home";
+import { ANNOUNCEMENT, MarketingShell } from "@/components/marketing/MarketingShell";
 import PricingPage from "@/app/pricing/page";
 import AboutPage from "@/app/about/page";
 import RefundsPage from "@/app/refunds/page";
@@ -26,6 +27,8 @@ const DEMOS = [
     name: "Kgosi demo: Streetwear",
     kind: "Streetwear",
     tagline: "Tees, hoodies and caps.",
+    image: "https://example.test/tee.jpg",
+    hoverImage: "https://example.test/tee-back.jpg",
   },
   {
     slug: "kgosi-demo-bakery",
@@ -98,6 +101,71 @@ describe("MarketingHome", () => {
     expect(within(section).queryAllByRole("link")).toHaveLength(0);
   });
 
+  it("tells the vision in the manifesto band", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    expect(screen.getByText(VISION)).toBeInTheDocument();
+    expect(screen.getByText("Our vision")).toBeInTheDocument();
+  });
+
+  it("puts the trial and price in the hero's glass card", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    expect(screen.getByText("Free for 14 days")).toBeInTheDocument();
+    expect(screen.getByText("R575 a month")).toBeInTheDocument();
+    expect(screen.getByText("Starter, from day 15")).toBeInTheDocument();
+    const demosLink = screen.getAllByRole("link", { name: "See the demos" });
+    expect(demosLink[0]).toHaveAttribute("href", "/#demo-stores");
+  });
+
+  it("lists the four steps under how it works", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const how = document.getElementById("how-it-works") as HTMLElement;
+    for (const step of ["Pick a name.", "Add your products.", "Link your PayFast account.", "Share it."]) {
+      expect(within(how).getByRole("heading", { name: step })).toBeInTheDocument();
+    }
+    // Step 04 is both a row here and a step in the store set-up film beside it.
+    expect(within(how).getAllByText("Step 04")).toHaveLength(2);
+    expect(within(how).getByRole("figure", { name: "A store being set up on Kgosi" })).toBeInTheDocument();
+    expect(within(how).getByText(/Up to 150 on Starter/)).toBeInTheDocument();
+  });
+
+  it("swaps a demo card to its second photo on hover, but not after a tap", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const img = screen.getByAltText("Kgosi demo: Streetwear") as HTMLImageElement;
+    const card = img.closest("a") as HTMLElement;
+    expect(img.src).toBe("https://example.test/tee.jpg");
+    fireEvent.mouseEnter(card);
+    expect(img.src).toBe("https://example.test/tee-back.jpg");
+    fireEvent.mouseLeave(card);
+    expect(img.src).toBe("https://example.test/tee.jpg");
+    fireEvent.touchStart(card);
+    fireEvent.mouseEnter(card);
+    expect(img.src).toBe("https://example.test/tee.jpg");
+  });
+
+  it("shows no photo for a demo store that has none yet", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    expect(screen.queryByAltText("Kgosi demo: Bakery")).toBeNull();
+  });
+
+  it("filters the demo stores by kind with the collection chips", () => {
+    render(<MarketingHome demos={DEMOS} />);
+    const section = document.getElementById("demo-stores") as HTMLElement;
+    expect(within(section).getByText("Demo stores · 3 stores")).toBeInTheDocument();
+    fireEvent.click(within(section).getByRole("tab", { name: /Bakery/ }));
+    expect(within(section).getByText("Kgosi demo: Bakery")).toBeInTheDocument();
+    expect(within(section).queryByText("Kgosi demo: Beauty")).toBeNull();
+    fireEvent.click(within(section).getByRole("tab", { name: /All/ }));
+    expect(within(section).getByText("Kgosi demo: Beauty")).toBeInTheDocument();
+  });
+
+  it("hides the chips and says store, not stores, for one demo", () => {
+    render(<MarketingHome demos={[{ ...DEMOS[1], tagline: "" }]} />);
+    const section = document.getElementById("demo-stores") as HTMLElement;
+    expect(within(section).getByText("Demo stores · 1 store")).toBeInTheDocument();
+    expect(within(section).queryAllByRole("tab")).toHaveLength(0);
+    expect(within(section).getByText("Bakery")).toBeInTheDocument();
+  });
+
   it("has the how-it-works anchor and the trial call to action", () => {
     render(<MarketingHome demos={DEMOS} />);
     expect(document.getElementById("how-it-works")).not.toBeNull();
@@ -105,6 +173,57 @@ describe("MarketingHome", () => {
       .getAllByRole("link", { name: "Start free trial" })
       .map((a) => a.getAttribute("href"));
     expect(trial).toContain("/signup");
+  });
+});
+
+/** Visible text of an element, leaving out any svg (the seal's engraving). */
+function textOutsideSvg(el: Element): string {
+  const copy = el.cloneNode(true) as Element;
+  copy.querySelectorAll("svg").forEach((svg) => svg.remove());
+  return (copy.textContent ?? "").trim();
+}
+
+describe("Kgosi site chrome", () => {
+  it("uses the original announcement bar with Kgosi's words", () => {
+    render(<MarketingShell>page</MarketingShell>);
+    expect(ANNOUNCEMENT).toBe("Free 14-day trial · R575 a month · No cut of your sales");
+    expect(screen.getByText(ANNOUNCEMENT)).toBeInTheDocument();
+  });
+
+  it("uses the original header: Kgosi nav, the seal only and just the account icon", () => {
+    render(<MarketingShell>page</MarketingShell>);
+    const nav = screen.getByRole("navigation", { name: "Primary" });
+    const links = within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(links).toEqual([
+      ["How it works", "/#how-it-works"],
+      ["Demo stores", "/#demo-stores"],
+      ["Pricing", "/pricing"],
+      ["About", "/about"],
+    ]);
+    const home = screen.getByRole("link", { name: "Kgosi home" });
+    expect(home).toHaveAttribute("href", "/");
+    // Seal only: no word beside the logo (the seal's own engraving is inside its svg).
+    expect(textOutsideSvg(home)).toBe("");
+    expect(home.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Account" })).toHaveAttribute("href", "/signin");
+    for (const name of ["Search", "Wishlist", "Cart"]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
+  });
+
+  it("never shows the KGOSI wordmark", () => {
+    const { container } = render(<MarketingShell>page</MarketingShell>);
+    expect(textOutsideSvg(container)).not.toMatch(/KGOSI/);
+  });
+
+  it("uses the original footer with Kgosi links and the refund policy", () => {
+    render(<MarketingShell>page</MarketingShell>);
+    const footer = screen.getByRole("contentinfo");
+    const hrefs = within(footer).getAllByRole("link").map((a) => a.getAttribute("href"));
+    expect(hrefs).toContain("/refunds");
+    expect(hrefs).toContain("/signup");
+    expect(hrefs).toContain("mailto:hello@kgosi.shop");
+    expect(within(footer).getByText("© 2026 Kgosi · Johannesburg")).toBeInTheDocument();
   });
 });
 
@@ -141,8 +260,8 @@ describe("Pricing page", () => {
     render(<PricingPage />);
     expect(screen.getAllByText(/R69/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/14-day free trial/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/day 15/)).toBeInTheDocument();
-    expect(screen.getByText(/Pay yearly: coming soon/i)).toBeInTheDocument();
+    expect(screen.getByText(/starts charging on day 15/)).toBeInTheDocument();
+    expect(screen.getByText("Pay yearly: coming soon. For now, every plan is billed monthly.")).toBeInTheDocument();
   });
 
   it("links to the refund policy from the page itself", () => {
@@ -156,6 +275,17 @@ describe("Pricing page", () => {
 });
 
 describe("About page", () => {
+  it("shows the vision, the mission and the four values", () => {
+    render(<AboutPage />);
+    expect(screen.getByRole("heading", { name: "Vision" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mission" })).toBeInTheDocument();
+    for (const value of VALUES) {
+      expect(screen.getByRole("heading", { name: value.title })).toBeInTheDocument();
+    }
+    const main = screen.getByRole("main");
+    expect(within(main).getByRole("link", { name: "Start free trial" })).toHaveAttribute("href", "/signup");
+  });
+
   it("explains the name and gives the contact email", () => {
     render(<AboutPage />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("About Kgosi");
@@ -182,6 +312,9 @@ describe("Marketing source wording", () => {
   const files = [
     "components/marketing/MarketingShell.tsx",
     "components/marketing/Home.tsx",
+    "components/marketing/Sections.tsx",
+    "components/marketing/DemoStoreGrid.tsx",
+    "components/marketing/PlanTiles.tsx",
     "app/pricing/page.tsx",
     "app/about/page.tsx",
     "app/refunds/page.tsx",

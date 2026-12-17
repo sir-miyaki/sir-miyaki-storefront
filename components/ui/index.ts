@@ -17,3 +17,4 @@ export { AddToCart, type AddToCartProps } from "./AddToCart";
 export { FilterChips, type FilterChipsProps, type FilterOption } from "./FilterChips";
 export { ProductCard, type ProductCardProps } from "./ProductCard";
 export { type SMProduct, type SMSize, type DropPhase } from "./types";
+export { useImageFade, type ImageFade } from "./useImageFade";

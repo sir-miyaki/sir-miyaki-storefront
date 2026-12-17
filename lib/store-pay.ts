@@ -26,13 +26,14 @@ export function resetStorePayWarning(): void {
  *  so test orders can go through without real money. Never in live mode.
  *
  *  When the store's saved passphrase can't be opened, the store takes no
- *  payments (creds is null) instead of signing with the wrong passphrase.
+ *  payments (creds is null, unreadable is true) instead of signing with the
+ *  wrong passphrase.
  *  With `strict` (payment notices) it throws, so the notice is answered with
  *  an error and PayFast sends it again once the key is back. */
 export function storeMerchant(
   store: Pick<Store, "payfastMerchantId" | "payfastMerchantKey" | "payfastPassphrase" | "usePlatformSandbox">,
   opts: { strict?: boolean } = {},
-): { creds: MerchantCreds | null; source: PaySource } {
+): { creds: MerchantCreds | null; source: PaySource; unreadable?: true } {
   const mode = payfastMode();
   if (mode === "off") return { creds: null, source: "none" };
   if (!(store.usePlatformSandbox && mode === "sandbox") && store.payfastMerchantId && store.payfastMerchantKey) {
@@ -50,7 +51,7 @@ export function storeMerchant(
         warned = true;
         console.error("store pay: a saved PayFast passphrase can't be opened; that store's checkout is closed");
       }
-      return { creds: null, source: "own" };
+      return { creds: null, source: "own", unreadable: true };
     }
     return {
       creds: {

@@ -7,6 +7,8 @@
 
 import { Kicker, Price, SMButton } from "@/components/ui";
 import { formatZAR } from "@/lib/money";
+import { formatRand } from "@/lib/plans";
+import { FREE_SHIP_THRESHOLD } from "@/lib/cart-client";
 import { FreeShipProgress } from "./FreeShipProgress";
 import type { CartState } from "@/lib/cart-client";
 
@@ -16,6 +18,12 @@ export interface OrderSummaryProps {
    *  hoisted into the mobile sticky bar. */
   withCta?: boolean;
   onCheckout: () => void;
+  /** Money is in cents (a Kgosi store's cart). */
+  cents?: boolean;
+  /** Free-shipping goal; null hides the bar. The shop's R1500 by default. */
+  freeShipThreshold?: number | null;
+  /** Small print under the summary. */
+  note?: string;
 }
 
 export function CheckoutCta({ onCheckout }: { onCheckout: () => void }) {
@@ -26,7 +34,15 @@ export function CheckoutCta({ onCheckout }: { onCheckout: () => void }) {
   );
 }
 
-export function OrderSummary({ cart, withCta = true, onCheckout }: OrderSummaryProps) {
+export function OrderSummary({
+  cart,
+  withCta = true,
+  onCheckout,
+  cents = false,
+  freeShipThreshold = FREE_SHIP_THRESHOLD,
+  note = "Shopify checkout · PayFast · The Courier Guy",
+}: OrderSummaryProps) {
+  const format = cents ? formatRand : formatZAR;
   const rows: Array<[string, number]> = [
     ["Subtotal", cart.subtotal],
     ["Shipping", cart.shipping],
@@ -41,9 +57,11 @@ export function OrderSummary({ cart, withCta = true, onCheckout }: OrderSummaryP
     >
       <Kicker style={{ display: "block", marginBottom: 18 }}>Summary</Kicker>
 
-      <div style={{ marginBottom: 18 }}>
-        <FreeShipProgress subtotal={cart.subtotal} />
-      </div>
+      {freeShipThreshold === null ? null : (
+        <div style={{ marginBottom: 18 }}>
+          <FreeShipProgress subtotal={cart.subtotal} threshold={freeShipThreshold} cents={cents} />
+        </div>
+      )}
 
       {rows.map(([k, v]) => (
         <div
@@ -56,7 +74,7 @@ export function OrderSummary({ cart, withCta = true, onCheckout }: OrderSummaryP
           <span
             style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}
           >
-            {v === 0 ? "Free" : formatZAR(v)}
+            {v === 0 ? "Free" : format(v)}
           </span>
         </div>
       ))}
@@ -80,7 +98,7 @@ export function OrderSummary({ cart, withCta = true, onCheckout }: OrderSummaryP
         >
           Total
         </span>
-        <Price amount={cart.total} size={18} />
+        <Price amount={cart.total} size={18} cents={cents} />
       </div>
 
       {withCta && (
@@ -90,7 +108,7 @@ export function OrderSummary({ cart, withCta = true, onCheckout }: OrderSummaryP
       )}
 
       <Kicker style={{ fontSize: 9, textAlign: "center", display: "block", marginTop: 12 }}>
-        Shopify checkout · PayFast · The Courier Guy
+        {note}
       </Kicker>
     </aside>
   );

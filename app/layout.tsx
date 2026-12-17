@@ -8,6 +8,7 @@ import "@/lib/server-data";
 import { searchRobots } from "@/lib/env";
 import { StagingBanner } from "@/components/shell/StagingBanner";
 import { HydrationMark } from "@/components/shell/HydrationMark";
+import { CookieBanner } from "@/app/_components/CookieBanner";
 
 export function generateMetadata(): Metadata {
   const meta: Metadata = {
@@ -22,24 +23,26 @@ export function generateMetadata(): Metadata {
 // Pages read live data (stores, products, sessions) per request.
 export const dynamic = "force-dynamic";
 
-// One plain root for the whole platform. Each area brings its own chrome:
-// the Kgosi site (components/marketing), the Kgosi CRM and owner dashboard
+// One root for the whole platform. Each area brings its own chrome: the Kgosi
+// site (components/marketing), the Kgosi CRM and owner dashboard
 // (components/platform), and each store's storefront (components/storefront).
-// The first single-store prototype's pages now redirect to the streetwear
-// demo store (middleware.ts), so its header, cart drawer and cookie banner
-// are no longer mounted here.
+// The original shop's POPIA cookie banner is mounted here, as it was in the
+// original shop, so every page asks once for cookie consent.
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" data-theme="base" data-brand="kgosi" className={fontVariables}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* The hero and product photos come from here; connecting early saves a round trip on phones. */}
+        <link rel="preconnect" href="https://images.unsplash.com" />
+        {/* The icon font, served from this site (see app/fonts.ts). */}
         <link rel="stylesheet" href={MATERIAL_SYMBOLS_HREF} />
       </head>
       <body className="kgosi-body">
         {/* Shows only on the staging site (APP_ENV=staging). */}
         <StagingBanner />
         {children}
+        {/* POPIA cookie consent, as in the original shop. */}
+        <CookieBanner />
         {/* Tells browser tests the page is ready for input. */}
         <HydrationMark />
       </body>
