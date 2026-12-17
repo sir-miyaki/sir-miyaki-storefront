@@ -6,7 +6,7 @@
 #   push to develop → test, push images to GHCR, deploy staging (STAGING_DOMAIN)
 #   manual run      → same as a push to that branch, with an optional catalogue seed
 #
-# Draft pull requests and changes that only touch documents (docs, specs,
+# Draft pull requests and pull requests that only touch documents (docs, specs,
 # READMEs, the changelog) don't run it, to save build minutes; a draft runs
 # once it is marked ready for review. Deploys are never cut short.
 #
@@ -57,13 +57,6 @@ on:
       - "deploy/deploy-user.md"
   push:
     branches: [main, develop]
-    paths-ignore:
-      - "docs/**"
-      - "specs/**"
-      - ".claude/**"
-      - "**/README.md"
-      - "CHANGELOG.md"
-      - "deploy/deploy-user.md"
   workflow_dispatch:
     inputs:
       seed:

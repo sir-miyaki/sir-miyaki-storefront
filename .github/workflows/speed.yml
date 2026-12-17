@@ -7,7 +7,7 @@
 #   largest contentful paint over 3 s, layout shift over 0.1,
 #   main-thread blocking over 300 ms.
 # The report stays as a download on the run for 14 days.
-# Draft pull requests and document-only changes skip it, and a newer push to
+# Draft pull requests and document-only pull requests skip it, and a newer push to
 # the same branch stops an older run.
 
 name: Speed
@@ -25,13 +25,6 @@ on:
       - "deploy/deploy-user.md"
   push:
     branches: [develop, main]
-    paths-ignore:
-      - "docs/**"
-      - "specs/**"
-      - ".claude/**"
-      - "**/README.md"
-      - "CHANGELOG.md"
-      - "deploy/deploy-user.md"
   workflow_dispatch:
 
 concurrency:

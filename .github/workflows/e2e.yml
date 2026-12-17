@@ -6,7 +6,7 @@
 # the hand-over to PayFast, an owner opening a store on a free trial, the Kgosi
 # CRM, and security checks (headers, order privacy, sign-in required).
 # Runs on every pull request into develop or main and on pushes to them,
-# except while a pull request is a draft and when a change only touches
+# except while a pull request is a draft and when a pull request only touches
 # documents (docs, specs, READMEs, the changelog). A newer push to the same
 # branch stops an older run, so each change is tested once.
 # Nothing here touches staging, the live store or PayFast: the tests answer
@@ -27,13 +27,6 @@ on:
       - "deploy/deploy-user.md"
   push:
     branches: [develop, main]
-    paths-ignore:
-      - "docs/**"
-      - "specs/**"
-      - ".claude/**"
-      - "**/README.md"
-      - "CHANGELOG.md"
-      - "deploy/deploy-user.md"
   workflow_dispatch:
 
 concurrency:
