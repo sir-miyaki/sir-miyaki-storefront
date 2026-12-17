@@ -121,16 +121,17 @@ export default function PrivacyPage() {
               body: (
                 <ul>
                   <li>
-                    We use essential cookies only, to keep store owners and staff signed in.
-                    Shoppers don&apos;t need an account, so shopping on a store sets none of them.
+                    We use essential cookies to keep store owners and staff signed in. Shoppers
+                    don&apos;t need an account, so shopping on a store sets none of them.
                   </li>
                   <li>
                     Your bag and wishlist on a store are kept in your own browser, not on our
                     servers, until you place an order. Your cookie choice is kept there too.
                   </li>
                   <li>
-                    We don&apos;t use analytics or advertising cookies today. If we ever add them,
-                    they stay off unless you turn them on in the cookie banner.
+                    Analytics cookies run only if you accept them in the cookie banner. They stay
+                    off until you do, and you can change your choice any time. We don&apos;t use
+                    advertising cookies.
                   </li>
                 </ul>
               ),

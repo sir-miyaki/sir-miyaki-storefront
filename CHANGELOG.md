@@ -11,6 +11,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (browsers gave them Arial). A new browser check reads the font of every
   control on 17 pages and fails if any uses a font outside the style rules.
 - Two test files now type-check against the current database fields.
+- The privacy notice now says analytics cookies run only if a visitor accepts
+  them in the cookie banner, which matches the banner (it used to say Kgosi
+  sets no analytics cookies). Approved by Tshepo on 17 Dec.
 - Browser tests: the owner test now waits for the dashboard's full page reload
   after a form (it used to start the next step too early on phones), and the
   store tests follow the restored size picker and bag drawer. An unsubscribe
