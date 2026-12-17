@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { Kicker } from "../ui/Kicker";
 import { getBrand } from "@/lib/brand";
+import { KGOSI_LEGAL } from "@/lib/legal";
 
 export interface FooterLink {
   label: string;
@@ -46,11 +47,8 @@ const COLUMNS: FooterColumn[] = [
 
 const legalLink = { textDecoration: "none" } as const;
 
-const SHOP_LEGAL: FooterLink[] = [
-  { label: "POPIA", href: "/policy/privacy" },
-  { label: "Terms", href: "/policy/terms" },
-  { label: "Privacy", href: "/policy/privacy" },
-];
+/** POPIA · Terms · Privacy: Kgosi's privacy notice and terms (lib/legal). */
+const SHOP_LEGAL: FooterLink[] = KGOSI_LEGAL;
 
 export interface FooterProps {
   /** Name set in the display face on the left (the brand's by default). */

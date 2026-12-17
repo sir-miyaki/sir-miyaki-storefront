@@ -5,6 +5,7 @@
 
 import type { ReactNode } from "react";
 import { DropCountdown, Kicker, SMButton } from "@/components/ui";
+import { unsplashSrcSet } from "@/lib/responsive-image";
 
 export interface HeroAction {
   label: string;
@@ -66,6 +67,9 @@ export function Hero({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={image}
+        srcSet={unsplashSrcSet(image)}
+        sizes="100vw"
+        fetchPriority="high"
         alt=""
         style={{
           position: "absolute",

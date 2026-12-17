@@ -61,7 +61,13 @@ export function ProductGallery({ images, soldOut }: { images: string[]; soldOut?
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <img
+              src={img}
+              alt=""
+              fetchPriority="low"
+              decoding="async"
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
           </button>
         ))}
       </div>
@@ -81,6 +87,8 @@ export function ProductGallery({ images, soldOut }: { images: string[]; soldOut?
           onLoad={fade.onLoad}
           src={images[active]}
           alt=""
+          // The main photo is what a shopper looks at first, so it downloads first.
+          fetchPriority="high"
           style={{
             width: "100%",
             height: "100%",

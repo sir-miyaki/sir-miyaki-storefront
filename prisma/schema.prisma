@@ -343,6 +343,7 @@ model Store {
   subscription       StoreSubscription?
   products           StoreProduct[]
   orders             StoreOrder[]
+  subscribers        StoreSubscriber[]
 
   @@index([pendingOwnerEmail])
 }
@@ -430,6 +431,24 @@ model StoreProductSize {
 
   @@unique([productId, label])
   @@index([productId])
+}
+
+/// A shopper on one store's mailing list (the "The list" band on the store's
+/// home page). Only the email, when they agreed and when they left are kept.
+model StoreSubscriber {
+  id             String    @id @default(cuid())
+  storeId        String
+  store          Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// Lower-cased and trimmed.
+  email          String
+  /// When they joined, under the band's consent line ("Get news from <store>. Unsubscribe any time.").
+  consentAt      DateTime
+  createdAt      DateTime  @default(now())
+  /// Set when they leave through the unsubscribe link; cleared if they join again.
+  unsubscribedAt DateTime?
+
+  @@unique([storeId, email])
+  @@index([storeId, createdAt])
 }
 
 model StoreOrder {

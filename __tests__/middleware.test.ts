@@ -15,6 +15,7 @@ vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: async () => null
 import { middleware, config } from "@/middleware";
 import {
   LEGACY_API_PREFIXES,
+  LEGACY_LEGAL_PAGES,
   LEGACY_PAGE_PREFIXES,
   RESERVED_SLUGS,
   STREETWEAR_DEMO_SLUG,
@@ -73,6 +74,20 @@ describe("middleware: old single-store pages", () => {
     });
   }
 
+  it("sends the old shop's privacy and terms pages to Kgosi's own", () => {
+    expect([...LEGACY_LEGAL_PAGES]).toEqual([
+      ["/policy/privacy", "/privacy"],
+      ["/policy/terms", "/terms"],
+    ]);
+    for (const [from, to] of LEGACY_LEGAL_PAGES) {
+      const res = run(`${from}?next=https://evil.example`);
+      expect(res.status, from).toBe(308);
+      expect(res.headers.get("location"), from).toBe(`${PUBLIC}${to}`);
+    }
+    // Any other old policy page still goes to the demo store.
+    expect(run("/policy/shipping").headers.get("location")).toBe(`${PUBLIC}/${STREETWEAR_DEMO_SLUG}`);
+  });
+
   it("drops the query string on the redirect", () => {
     const res = run("/shop?category=drop002&next=https://evil.example");
     expect(res.status).toBe(308);
@@ -125,6 +140,8 @@ describe("middleware: Kgosi pages and APIs pass through", () => {
     "/pricing",
     "/about",
     "/refunds",
+    "/privacy",
+    "/terms",
     "/signin",
     "/signup",
     "/kgosi-demo-bakery",
@@ -188,7 +205,7 @@ describe("lib/routes: slugs", () => {
   });
 
   it("rejects reserved Kgosi pages", () => {
-    for (const reserved of ["pricing", "signin", "signup", "dashboard", "crm", "api", "shop", "admin", "about"]) {
+    for (const reserved of ["pricing", "signin", "signup", "dashboard", "crm", "api", "shop", "admin", "about", "privacy", "terms", "refunds"]) {
       expect(RESERVED_SLUGS.has(reserved), reserved).toBe(true);
       expect(slugProblem(reserved), reserved).toMatch(/taken by a Kgosi page/);
     }

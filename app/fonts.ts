@@ -11,6 +11,8 @@
 // Material Symbols Outlined is an icon (ligature) font that next/font/google
 // does not expose a typed loader for, so it is loaded via a stylesheet <link>
 // in app/layout.tsx and surfaced through --font-material-symbols in globals.css.
+// That stylesheet and its font file are Google's own, saved under public/fonts
+// (see scripts/fetch-icon-font.mjs) so the site serves them itself.
 
 import { Instrument_Serif, Archivo, JetBrains_Mono } from "next/font/google";
 
@@ -82,7 +84,18 @@ export const ICON_NAMES = [
   "view_list",
 ] as const;
 
-/** Material Symbols Outlined stylesheet (loaded via <link> in the root layout). */
-export const MATERIAL_SYMBOLS_HREF =
-  "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" +
-  `&icon_names=${ICON_NAMES.join(",")}&display=block`;
+/**
+ * Where scripts/fetch-icon-font.mjs gets the icon font: Google's Material
+ * Symbols Outlined stylesheet, with all its axes. The script adds the
+ * ICON_NAMES above and display=block, exactly as the site used to ask Google.
+ */
+export const MATERIAL_SYMBOLS_SOURCE =
+  "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200";
+
+/**
+ * Material Symbols Outlined stylesheet (loaded via <link> in the root layout).
+ * The site serves Google's own stylesheet and font file itself, saved under
+ * public/fonts by scripts/fetch-icon-font.mjs, so a phone doesn't open two
+ * extra connections to Google before the page can show.
+ */
+export const MATERIAL_SYMBOLS_HREF = "/fonts/material-symbols-outlined.css";
