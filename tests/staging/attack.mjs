@@ -75,8 +75,11 @@ async function hit(path, { method = "GET", headers = {}, body, door = true } = {
   try {
     res = await fetch(url, { method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(20000) });
   } catch (e) {
-    if (++strain >= 3) throw new Stop("stopped: staging stopped answering");
-    throw new Error(`no answer from ${url.pathname} (${e.name})`);
+    // Name the network reason (for example ECONNRESET, ETIMEDOUT or a
+    // certificate error) so a run that loses staging says why.
+    const why = e.cause?.code || e.cause?.name || e.name;
+    if (++strain >= 3) throw new Stop(`stopped: staging stopped answering (${why})`);
+    throw new Error(`no answer from ${url.pathname} (${why})`);
   }
   const text = await res.text();
   if (Date.now() - started > SLOW_MS || [502, 503, 504].includes(res.status)) {
@@ -501,16 +504,19 @@ async function runSuite() {
     if (!(e instanceof Stop)) throw e;
     stopped = e.message;
   }
-  const bad = results.filter((r) => r.outcome === "OPEN" || r.outcome === "error");
+  const open = results.filter((r) => r.outcome === "OPEN").length;
+  const unchecked = results.filter((r) => r.outcome === "error").length;
   const blocked = results.filter((r) => r.outcome === "blocked").length;
+  // An attack that got through needs fixing; one that couldn't be checked
+  // still fails the run, but it is reported as unchecked, not as a hole.
   report(
     "Attack checks on staging",
     results,
-    `${blocked} of ${results.length} attacks blocked, ${bad.length} need fixing. ${sent} requests sent.${stopped ? ` Run ${stopped}.` : ""}`,
+    `${blocked} of ${results.length} attacks blocked, ${open} need fixing, ${unchecked} couldn't be checked. ${sent} requests sent.${stopped ? ` Run ${stopped}.` : ""}`,
   );
   // Tells the workflow to skip the ZAP scan: the server is already struggling.
   if (/struggle|stopped answering/.test(stopped) && process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, "strain=true\n");
-  if (stopped || bad.length) process.exit(1);
+  if (stopped || open || unchecked) process.exit(1);
 }
 
 async function makeSession(dir) {
