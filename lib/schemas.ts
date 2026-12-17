@@ -143,6 +143,13 @@ export type WaitlistPayload = z.infer<typeof WaitlistSchema>;
 export const NewsletterSchema = z.object({ email });
 export type NewsletterPayload = z.infer<typeof NewsletterSchema>;
 
+// A store's own mailing list ("The list" band on the store's home page). The
+// email is lower-cased so one person is on a store's list once.
+export const StoreSubscribeSchema = z.object({
+  email: email.transform((v) => v.toLowerCase()),
+});
+export type StoreSubscribePayload = z.infer<typeof StoreSubscribeSchema>;
+
 // ─────────────────────────── Auth ───────────────────────────
 // POST /api/auth/login + /api/auth/register → { email, password, name? }
 

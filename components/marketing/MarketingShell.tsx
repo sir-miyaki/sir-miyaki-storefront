@@ -1,11 +1,12 @@
-// Kgosi site chrome for the public pages (home, pricing, about, refund policy,
-// sign-in and sign-up). It is the original shop's chrome with Kgosi's words:
+// Kgosi site chrome for the public pages (home, pricing, about, privacy notice,
+// terms, refund policy, sign-in and sign-up). It is the original shop's chrome with Kgosi's words:
 // the announcement bar, the header (Kgosi seal only, no word beside it) and
 // the footer, around the original app shell (.sm-app in globals.css).
 import type { ReactNode } from "react";
 import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
 import { Header, type HeaderIcons, type HeaderLink } from "@/components/shell/Header";
 import { Footer, type FooterColumn, type FooterLink } from "@/components/shell/Footer";
+import { KGOSI_LEGAL } from "@/lib/legal";
 import { PLANS, TRIAL_DAYS, formatRand } from "@/lib/plans";
 import { Speculation } from "./Speculation";
 
@@ -52,7 +53,8 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   },
 ];
 
-const LEGAL: FooterLink[] = [{ label: "Refund policy", href: "/refunds" }];
+/** The original footer's legal links (POPIA · Terms · Privacy), then the refund policy. */
+const LEGAL: FooterLink[] = [...KGOSI_LEGAL, { label: "Refund policy", href: "/refunds" }];
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   return (

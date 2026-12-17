@@ -4,6 +4,7 @@
 //    is loaded or named anywhere in app/, components/ or lib/;
 //  - a "KGOSI" wordmark (text, or a wordmark class) appears in the UI code.
 // Run: npm run style:check
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, extname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -148,6 +149,32 @@ export function iconProblems(file, text, icons) {
   return out;
 }
 
+/**
+ * The icon font the site serves (public/fonts, saved by
+ * scripts/fetch-icon-font.mjs) must be Google's file for exactly the icons in
+ * ICON_NAMES. `files` holds the saved manifest, stylesheet and font file.
+ */
+export function savedIconFontProblems(icons, files) {
+  const FIX = "run node scripts/fetch-icon-font.mjs";
+  if (!files.manifest || !files.css || !files.font) return [`public/fonts is missing the icon font; ${FIX}`];
+  const out = [];
+  let manifest;
+  try { manifest = JSON.parse(files.manifest); } catch { return [`public/fonts/material-symbols-outlined.json is not valid JSON; ${FIX}`]; }
+  const saved = Array.isArray(manifest.iconNames) ? manifest.iconNames : [];
+  if (saved.join(",") !== [...icons].join(",")) out.push(`the saved icon font has other icons than ICON_NAMES (app/fonts.ts); ${FIX}`);
+  if (createHash("sha256").update(files.font).digest("hex") !== manifest.sha256)
+    out.push(`public/fonts/material-symbols-outlined.woff2 is not the file Google sent; ${FIX}`);
+  if (!files.css.includes("src: url(/fonts/material-symbols-outlined.woff2) format('woff2')"))
+    out.push("public/fonts/material-symbols-outlined.css must load the font from /fonts/material-symbols-outlined.woff2");
+  if (!/font-display:\s*block/.test(files.css))
+    out.push("public/fonts/material-symbols-outlined.css must keep font-display: block, so icon names never show as words");
+  return out;
+}
+
+function readOrNull(p, enc) {
+  try { return readFileSync(p, enc); } catch { return null; }
+}
+
 const ROOTS = ["app", "components", "lib", "emails"];
 const EXTS = new Set([".css", ".ts", ".tsx", ".js", ".jsx", ".mjs"]);
 
@@ -173,6 +200,14 @@ export function checkRepo(root) {
       const text = readFileSync(p, "utf8");
       problems.push(...fileProblems(file, text), ...iconProblems(file, text, icons));
     }
+  if (fonts) {
+    const dir = join(root, "public", "fonts");
+    problems.push(...savedIconFontProblems(icons, {
+      manifest: readOrNull(join(dir, "material-symbols-outlined.json"), "utf8"),
+      css: readOrNull(join(dir, "material-symbols-outlined.css"), "utf8"),
+      font: readOrNull(join(dir, "material-symbols-outlined.woff2")),
+    }));
+  }
   return problems;
 }
 

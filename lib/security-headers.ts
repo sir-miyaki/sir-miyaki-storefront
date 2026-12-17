@@ -3,9 +3,9 @@
 // sniffing, mixed content and scripts or media from hosts we don't use.
 //
 // The allow-lists name every outside host the store loads today: product and
-// editorial photos (Unsplash, Pexels), the runway video (Pexels) and the icon
-// font stylesheet (Google Fonts). Add a host here before using a new one, or
-// browsers will block it. Next.js needs inline scripts for hydration, so
+// editorial photos (Unsplash, Pexels) and the runway video (Pexels). Every font,
+// the icon font included, is served from this site, so styles and fonts allow
+// only 'self'. Add a host here before using a new one, or browsers will block it. Next.js needs inline scripts for hydration, so
 // script-src keeps 'unsafe-inline' until we add per-request nonces.
 //
 // PayFast: its hosted checkout is a form POST to payfast.co.za (sandbox:
@@ -17,8 +17,6 @@
 
 export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexels.com"];
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];
-export const STYLE_HOSTS = ["https://fonts.googleapis.com"];
-export const FONT_HOSTS = ["https://fonts.gstatic.com"];
 export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za"];
 
 export function contentSecurityPolicy(isProd: boolean): string {
@@ -26,10 +24,10 @@ export function contentSecurityPolicy(isProd: boolean): string {
     "default-src": ["'self'"],
     // 'unsafe-eval' only in dev, where React Refresh needs it.
     "script-src": ["'self'", "'unsafe-inline'", ...(isProd ? [] : ["'unsafe-eval'"])],
-    "style-src": ["'self'", "'unsafe-inline'", ...STYLE_HOSTS],
+    "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...IMAGE_HOSTS, "https:"],
     "media-src": ["'self'", "blob:", ...MEDIA_HOSTS, ...IMAGE_HOSTS],
-    "font-src": ["'self'", "data:", ...FONT_HOSTS],
+    "font-src": ["'self'", "data:"],
     "connect-src": ["'self'", ...(isProd ? [] : ["ws:"])],
     "frame-src": ["'none'"],
     "frame-ancestors": ["'none'"],

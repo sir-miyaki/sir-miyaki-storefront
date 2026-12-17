@@ -6,6 +6,10 @@
 #   push to develop → test, push images to GHCR, deploy staging (STAGING_DOMAIN)
 #   manual run      → same as a push to that branch, with an optional catalogue seed
 #
+# Draft pull requests and pull requests that only touch documents (docs, specs,
+# READMEs, the changelog) don't run it, to save build minutes; a draft runs
+# once it is marked ready for review. Deploys are never cut short.
+#
 # Production and staging are separate stacks on the same VPS: their own folder,
 # compose project, Postgres database and volume, secrets and Traefik route.
 # A develop push never touches the production stack or its data.
@@ -43,6 +47,14 @@ name: CI / Deploy
 on:
   pull_request:
     branches: [main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "**/README.md"
+      - "CHANGELOG.md"
+      - "deploy/deploy-user.md"
   push:
     branches: [main, develop]
   workflow_dispatch:
@@ -65,6 +77,7 @@ env:
 jobs:
   test:
     name: Test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
