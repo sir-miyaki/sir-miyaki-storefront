@@ -7,19 +7,37 @@
 #   largest contentful paint over 3 s, layout shift over 0.1,
 #   main-thread blocking over 300 ms.
 # The report stays as a download on the run for 14 days.
+# Draft pull requests and document-only changes skip it, and a newer push to
+# the same branch stops an older run.
 
 name: Speed
 
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "**/README.md"
+      - "CHANGELOG.md"
+      - "deploy/deploy-user.md"
   push:
     branches: [develop, main]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "**/README.md"
+      - "CHANGELOG.md"
+      - "deploy/deploy-user.md"
   workflow_dispatch:
 
 concurrency:
   group: speed-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push makes an older run on the same branch moot, so it stops.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -27,6 +45,7 @@ permissions:
 jobs:
   lighthouse:
     name: Speed budget (Lighthouse, phone)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
