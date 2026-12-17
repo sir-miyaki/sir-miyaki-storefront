@@ -19,6 +19,7 @@ import { prisma } from "@/lib/db";
 import { formatDate, formatWhen } from "@/lib/crm/ui";
 import { CLAIM_PREFIX } from "@/lib/platform";
 import {
+  CLAIM_LIMIT,
   HISTORY_LIMIT,
   PLAN_PAYMENT_LIMIT,
   SEVERITY,
@@ -467,6 +468,7 @@ let timeline: { id: string };
 let busy: { id: string };
 let unpaid: { id: string };
 let capped: { id: string };
+let fiveClaims: { id: string };
 // One of each kind of history event for the timeline store, a day apart, so the order is known.
 const T = {
   created: D(-12),
@@ -654,6 +656,15 @@ beforeAll(async () => {
   });
   paymentIds.push(...cappedNotices.map((n) => n.id));
   await prisma.emailOutbox.create({ data: { to: "o@example.test", subject: `Old ${SUF}`, body: "b", kind: "trial_terms", storeId: capped.id, createdAt: D(-28) } });
+
+  // Exactly as many claim links as the page reads: none was left out, so the
+  // history isn't cut and still starts at the store being created.
+  fiveClaims = await makeStore("fiveclaims", { createdAt: D(-20) });
+  for (let i = 0; i < CLAIM_LIMIT; i++) {
+    await prisma.verification.create({
+      data: { id: tag(`claim5-${i}`), identifier: CLAIM_PREFIX + fiveClaims.id, value: "hash", expiresAt: D(3), createdAt: D(-10 + i), updatedAt: D(-10 + i) },
+    });
+  }
 });
 
 afterAll(async () => {
@@ -861,6 +872,14 @@ describe("history on the page", () => {
     expect(texts).not.toContain(`Email queued: Old ${SUF}`);
     expect(texts).not.toContain("Store created");
     expect(within(section("History")).getByText(`Showing the newest ${PLAN_PAYMENT_LIMIT}.`)).toBeInTheDocument();
+  });
+
+  it("isn't cut when a list has exactly as many rows as it reads", async () => {
+    render(await StorePage(props(fiveClaims.id)));
+    const texts = historyTexts();
+    expect(texts.filter((t) => t.startsWith("Claim link made"))).toHaveLength(CLAIM_LIMIT);
+    expect(texts).toContain("Store created");
+    expect(within(section("History")).queryByText(/Showing the newest/)).not.toBeInTheDocument();
   });
 
   it("lists an email's queueing and its sending as two items", async () => {

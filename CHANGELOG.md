@@ -25,8 +25,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   the store and plan being set up, owners and staff joining, claim links, the
   card going on file, plan charges and failed charges, emails queued and sent,
   orders, the cancel and the hold when the plan ran out. It shows the newest
-  50, and stops at the oldest row of any list that was cut so nothing in
-  between is skipped.
+  50. When a list was cut, it keeps only what is newer than the first row
+  that list left out, so nothing in between is skipped. A list that is only
+  full, with nothing left out, doesn't cut the history.
 - The People card shows when an owner last used Kgosi, read from their
   sign-in sessions. Signing out removes the session, so "Not on record" never
   counts against a store.

@@ -55,7 +55,7 @@ export const QUIET_DAYS = 30;
 export const TRIAL_WARNING_DAYS = 7;
 export const HISTORY_LIMIT = 50;
 export const PLAN_PAYMENT_LIMIT = 20;
-const CLAIM_LIMIT = 5;
+export const CLAIM_LIMIT = 5;
 
 export type Severity = "risk" | "attention" | "ok" | "unknown";
 export type Verdict = "Healthy" | "Needs attention" | "At risk";
@@ -337,7 +337,8 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
   const { store } = detail;
   const sub = store.subscription;
   const ownerIds = store.members.filter((m) => m.role === "owner").map((m) => m.user.id);
-  const [eventRows, queued, sent, claims, lastSession, orders, lastPaidOrder] = await Promise.all([
+  // Each capped list reads one row past its limit, to tell whether it was cut.
+  const [eventRows, queuedRows, sentRows, claimRows, lastSession, orderRows, lastPaidOrder] = await Promise.all([
     // The plan's notices carry the store id (lib/shop/itn) or "s_<storeId>".
     prisma.paymentEvent.findMany({
       where: { refId: { in: [store.id, `s_${store.id}`] }, kind: { not: "order" } },
@@ -349,20 +350,20 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
     prisma.emailOutbox.findMany({
       where: { storeId: store.id },
       orderBy: { createdAt: "desc" },
-      take: HISTORY_LIMIT,
+      take: HISTORY_LIMIT + 1,
       select: { subject: true, createdAt: true },
     }),
     // Sent apart from queued: an email queued long ago can be sent recently.
     prisma.emailOutbox.findMany({
       where: { storeId: store.id, sentAt: { not: null } },
       orderBy: { sentAt: "desc" },
-      take: HISTORY_LIMIT,
+      take: HISTORY_LIMIT + 1,
       select: { subject: true, sentAt: true },
     }),
     prisma.verification.findMany({
       where: { identifier: CLAIM_PREFIX + store.id },
       orderBy: { createdAt: "desc" },
-      take: CLAIM_LIMIT,
+      take: CLAIM_LIMIT + 1,
       select: { createdAt: true, expiresAt: true },
     }),
     // Only the time is read, never the session token.
@@ -374,7 +375,7 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
     prisma.storeOrder.findMany({
       where: { storeId: store.id },
       orderBy: { createdAt: "desc" },
-      take: HISTORY_LIMIT,
+      take: HISTORY_LIMIT + 1,
       select: { reference: true, totalCents: true, status: true, createdAt: true },
     }),
     // Only an order that was paid for shows the store is selling.
@@ -385,6 +386,10 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
     }),
   ]);
   const planEvents = eventRows.slice(0, PLAN_PAYMENT_LIMIT).map(planEvent);
+  const queued = queuedRows.slice(0, HISTORY_LIMIT);
+  const sent = sentRows.slice(0, HISTORY_LIMIT);
+  const claims = claimRows.slice(0, CLAIM_LIMIT);
+  const orders = orderRows.slice(0, HISTORY_LIMIT);
   const ownerLastActiveAt = lastSession?.updatedAt ?? null;
 
   const items: HistoryItem[] = [];
@@ -412,18 +417,18 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
     add(sub.planEndHeldAt, "Put on hold: the cancelled plan ran out");
   }
 
-  // A list cut at its limit may have older rows it didn't return. So the
-  // history stops at the oldest row any cut list returned, and skips nothing
-  // between that and now.
+  // A list cut at its limit left out its older rows. Its first row left out
+  // marks the cut: the history keeps only what is newer than that, so nothing
+  // is skipped, not even a row left out at the same moment as one kept.
   const cutoffs = [
-    orders.length >= HISTORY_LIMIT ? (orders.at(-1)?.createdAt ?? null) : null,
-    queued.length >= HISTORY_LIMIT ? (queued.at(-1)?.createdAt ?? null) : null,
-    sent.length >= HISTORY_LIMIT ? (sent.at(-1)?.sentAt ?? null) : null,
-    claims.length >= CLAIM_LIMIT ? (claims.at(-1)?.createdAt ?? null) : null,
-    eventRows.length > PLAN_PAYMENT_LIMIT ? (planEvents.at(-1)?.at ?? null) : null,
-  ].filter((d): d is Date => d !== null);
+    orderRows[HISTORY_LIMIT]?.createdAt,
+    queuedRows[HISTORY_LIMIT]?.createdAt,
+    sentRows[HISTORY_LIMIT]?.sentAt,
+    claimRows[CLAIM_LIMIT]?.createdAt,
+    eventRows[PLAN_PAYMENT_LIMIT]?.createdAt,
+  ].filter((d): d is Date => d instanceof Date);
   const cutoff = cutoffs.length > 0 ? Math.max(...cutoffs.map((d) => d.getTime())) : null;
-  const kept = cutoff === null ? items : items.filter((h) => h.at.getTime() >= cutoff);
+  const kept = cutoff === null ? items : items.filter((h) => h.at.getTime() > cutoff);
   const history = mergeHistory(kept);
 
   const health = storeHealth(
