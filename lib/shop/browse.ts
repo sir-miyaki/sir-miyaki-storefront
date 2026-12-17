@@ -17,6 +17,12 @@ export interface StoreBrowseState {
   view: ShopView;
 }
 
+/** The Collection page's search box, and the address fragment that asks the
+ *  page to put the cursor in it on arrival (the header's search icon, as the
+ *  original header's search opened with its box focused). */
+export const SEARCH_INPUT_ID = "store-search";
+export const SEARCH_HASH = "#search";
+
 export const DEFAULT_BROWSE: StoreBrowseState = {
   q: "",
   cat: "",

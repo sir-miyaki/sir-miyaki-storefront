@@ -5,7 +5,10 @@
 # through the journeys in e2e/: the marketing site, shopping a demo store up to
 # the hand-over to PayFast, an owner opening a store on a free trial, the Kgosi
 # CRM, and security checks (headers, order privacy, sign-in required).
-# Runs on every pull request into develop or main and on pushes to them.
+# Runs on every pull request into develop or main and on pushes to them,
+# except while a pull request is a draft and when a pull request only touches
+# documents (docs, specs, READMEs, the changelog). A newer push to the same
+# branch stops an older run, so each change is tested once.
 # Nothing here touches staging, the live store or PayFast: the tests answer
 # PayFast's address themselves, and the merchant values below are made up.
 
@@ -14,13 +17,22 @@ name: E2E
 on:
   pull_request:
     branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "**/README.md"
+      - "CHANGELOG.md"
+      - "deploy/deploy-user.md"
   push:
     branches: [develop, main]
   workflow_dispatch:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # A newer push makes an older run on the same branch moot, so it stops.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
   contents: read
@@ -28,6 +40,7 @@ permissions:
 jobs:
   e2e:
     name: End-to-end (Playwright)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:

@@ -1,14 +1,39 @@
 // Home "In motion" band: a short runway loop beside a few lines of copy.
 // Stacks on phones (clip on top, capped height), sits side by side from 720px.
+// Every prop is optional and defaults to the shop's own band; a store passes
+// its own frame (a still photo in the clip's place) and words.
+import type { ReactNode } from "react";
 import { Kicker } from "@/components/ui";
 import { RunwayLoop } from "@/components/ui/RunwayLoop";
 
-export function RunwayBand() {
+/** The clip's frame: 9:16, capped height, rounded, as RunwayLoop is placed here. */
+export const RUNWAY_FRAME = { aspectRatio: "9 / 16", maxHeight: "78vh", borderRadius: "var(--radius-md)" } as const;
+
+export interface RunwayBandProps {
+  /** What fills the 9:16 frame; the runway clip by default. */
+  media?: ReactNode;
+  /** The band's accessible name, "In motion" by default. */
+  label?: string;
+  kicker?: ReactNode;
+  title?: ReactNode;
+  text?: ReactNode;
+  /** The mono small print under the text (the footage credit by default); null for none. */
+  note?: ReactNode | null;
+}
+
+export function RunwayBand({
+  media,
+  label = "In motion",
+  kicker = "In motion",
+  title = "Made to move.",
+  text = "See how each piece falls and moves before you choose your size.",
+  note = "Demo footage: cottonbro studio, Pexels",
+}: RunwayBandProps = {}) {
   return (
-    <section id="runway" className="sm-runway" aria-label="In motion">
-      <RunwayLoop style={{ aspectRatio: "9 / 16", maxHeight: "78vh", borderRadius: "var(--radius-md)" }} />
+    <section id="runway" className="sm-runway" aria-label={label}>
+      {media ?? <RunwayLoop style={RUNWAY_FRAME} />}
       <div>
-        <Kicker style={{ display: "block", marginBottom: 18 }}>In motion</Kicker>
+        <Kicker style={{ display: "block", marginBottom: 18 }}>{kicker}</Kicker>
         <h2
           style={{
             fontFamily: "var(--font-display)",
@@ -18,8 +43,9 @@ export function RunwayBand() {
             margin: 0,
           }}
         >
-          Made to move.
+          {title}
         </h2>
+        {text ? (
         <p
           style={{
             fontFamily: "var(--font-sans)",
@@ -30,8 +56,10 @@ export function RunwayBand() {
             lineHeight: 1.6,
           }}
         >
-          See how each piece falls and moves before you choose your size.
+          {text}
         </p>
+        ) : null}
+        {note === null ? null : (
         <p
           style={{
             fontFamily: "var(--font-mono)",
@@ -41,8 +69,9 @@ export function RunwayBand() {
             letterSpacing: "0.06em",
           }}
         >
-          Demo footage: cottonbro studio, Pexels
+          {note}
         </p>
+        )}
       </div>
       <style>{`
         .sm-runway {

@@ -5,6 +5,69 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Develop checks fixed, store header, footer and home restored (fix/develop-checks)
+
+- Tabs, buttons, menus and form fields use the page's own font again
+  (browsers gave them Arial). A new browser check reads the font of every
+  control on 17 pages and fails if any uses a font outside the style rules.
+- Two test files now type-check against the current database fields.
+- Faster first screen on phones: product card photos load only when they
+  come near the screen, and on a product page the main photo downloads before
+  the thumbnails. Nothing looks different; the top photo just arrives sooner.
+- The icon font now comes from Kgosi's own server instead of Google Fonts. It is
+  the same file Google sent (saved by `scripts/fetch-icon-font.mjs`, checked by
+  `npm run style:check`), so the icons look exactly as before, but a phone no
+  longer opens two extra connections to Google before the page can show. The
+  security headers now allow styles and fonts from this site only, and the
+  Docker image now includes the `public` folder the font is served from.
+- The privacy notice now says analytics cookies run only if a visitor accepts
+  them in the cookie banner, which matches the banner (it used to say Kgosi
+  sets no analytics cookies). Approved by Tshepo on 17 Dec.
+- Browser tests: the owner test now waits for the dashboard's full page reload
+  after a form (it used to start the next step too early on phones), and the
+  store tests follow the restored size picker and bag drawer. An unsubscribe
+  link test no longer fails once in 64 runs by chance.
+- Phones now download hero photos near their own screen width instead of the
+  full desktop photo, and connect to the photo host early. Same photo, same
+  crop; this is for the phone speed budget.
+- The look check now also covers the privacy notice, terms, and a demo
+  store's wishlist and shipping pages.
+- Store mailing list, after review: signing up again with an address that
+  left the list no longer puts it back on (anyone can type any address, so
+  coming back will need the confirm link that arrives with store emails).
+  Sign-up limits now stop at the first one used up and only count stores that
+  exist and are open, so made-up store addresses can't crowd out other limits.
+- The wishlist page waits until it has read the saved list before showing it,
+  so it no longer flashes "Nothing saved yet". The font check now matches whole
+  font names, and phone photo sizes are skipped for a photo with a fixed crop.
+- Store header and footer match the original storefront again: the search icon
+  opens the store's own search box, the wishlist icon goes to a per-store
+  wishlist kept in the shopper's browser, and the footer has the original Shop,
+  Help and Brand columns with only links that work in that store (including a
+  new Shipping & returns page) and the POPIA, Terms and Privacy links. The
+  footer stays at the bottom of short pages. Kgosi now has its own privacy
+  notice (/privacy) and terms (/terms); the cookie banner and every footer link
+  to them, and the old /policy/privacy and /policy/terms addresses redirect
+  there.
+- Store home pages now follow the original home page section by section: the
+  hero has its glass card (the store's newest piece in stock) and second
+  button, the "In motion" band shows one of the store's own product photos in
+  the film's frame with its name, description and price, and "The list" band
+  at the foot lets shoppers join that store's own mailing list (no account
+  needed, rate-limited, same answer whether or not the email was already on
+  it). Owners see and download their list (CSV) under Mailing list in the
+  dashboard, and can remove people. Each subscriber can leave through a signed
+  unsubscribe link (/<store>/unsubscribe), which changes nothing until they
+  press Unsubscribe. New database table StoreSubscriber.
+
+### Fewer build minutes for each change (2026-12-14)
+
+- GitHub stopped running checks on 14 Dec because the account's free build minutes for December ran out. These changes make each change use fewer minutes without dropping any check.
+- A newer push to a branch now stops the older test run on that branch (end-to-end tests, security scans and the speed budget), on develop and main as well as on pull requests. Deploys are never cut short.
+- Draft pull requests skip the tests, builds and scans; they run once the pull request is marked ready for review.
+- Pull requests that only touch documents (docs, specs, READMEs, the changelog, the deploy-user guide) skip the end-to-end tests, the speed budget and the test and build run. The security scans still run on them, because a secret can leak in a document too. Pushes to develop and main still run everything, so every merged change is tested and deployed.
+- Files: `.github/workflows/e2e.yml`, `.github/workflows/deploy.yml`, `.github/workflows/security.yml`, `.github/workflows/speed.yml`.
+
 ### Checkout always hands the shopper over to PayFast (2026-12-14)
 
 - After "Continue to payment", the pay page could be drawn twice: once by the app's router and once by a full page load. The first drawing started the hand-over to PayFast, the full load cut it off, and the shopper could be left on the pay page with only the "Pay with PayFast" button. The pay page now hands over only from the full load, still once per order.

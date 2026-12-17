@@ -203,7 +203,7 @@ function Counter({ action }: { action: (prev: S, f: FormData) => Promise<S> }) {
 
 describe("useServerForm", () => {
   it("passes the last answer back in and shows the new one", async () => {
-    const action = vi.fn(async (prev: S) => ({ count: prev.count + 1, msg: `was ${prev.count}` }));
+    const action = vi.fn(async (prev: S, _form: FormData) => ({ count: prev.count + 1, msg: `was ${prev.count}` }));
     render(<Counter action={action} />);
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(screen.getByTestId("count").textContent).toBe("1"));

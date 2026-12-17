@@ -123,7 +123,10 @@ describe("AC3 — Footer renders verbatim columns + legal links", () => {
       "href",
       "/policy/shipping",
     );
-    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policy/terms");
+    // The legal links go to Kgosi's own privacy notice and terms.
+    expect(screen.getByRole("link", { name: "POPIA" })).toHaveAttribute("href", "/privacy#popia");
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 });
 
@@ -193,5 +196,7 @@ describe("AC5 — root layout carries data-theme=base and wraps every route", ()
     const src = read("app/layout.tsx");
     expect(src).toMatch(/MATERIAL_SYMBOLS_HREF/);
     expect(src).toMatch(/<link[^>]*rel="stylesheet"[^>]*href=\{MATERIAL_SYMBOLS_HREF\}/);
+    // The icon font comes from this site, so the page opens no connection to Google.
+    expect(src).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
   });
 });

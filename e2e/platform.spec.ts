@@ -1,6 +1,16 @@
 // The two sides of running Kgosi: a store owner opening and managing a store,
 // and the Kgosi team making and managing stores in the CRM.
-import { test, expect, expectNotFound, signIn, signUp, uniqueEmail, uniqueSlug, waitForHydration } from "./helpers";
+import {
+  test,
+  expect,
+  expectNotFound,
+  signIn,
+  signUp,
+  uniqueEmail,
+  uniqueSlug,
+  waitForHydration,
+  wholePageLoad,
+} from "./helpers";
 
 const PASSWORD = "e2e owner password 1";
 
@@ -23,9 +33,11 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   // The address follows the name until it's typed in, so check ours stuck.
   await expect(address).toHaveValue(slug);
   await expect(page.getByText(/14 days free/)).toBeVisible();
+  const billing = wholePageLoad(page, (url) => url.pathname === `/dashboard/${slug}/billing`);
   await create.click();
 
   // Step 2: the card for after the trial, with the terms spelled out first.
+  await billing;
   await page.waitForURL(`**/dashboard/${slug}/billing`, { timeout: 30_000 });
   await expect(page.getByRole("heading", { name: "Add your card" })).toBeVisible();
   await expect(page.getByText("R575").first()).toBeVisible();
@@ -36,10 +48,22 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await page.getByLabel("Name", { exact: true }).fill("Rooibos Candle");
   await page.getByLabel("Price (rand)", { exact: true }).fill("250");
   await page.getByLabel("Stock", { exact: true }).fill("12");
+  const saved = wholePageLoad(
+    page,
+    (url) => url.pathname === `/dashboard/${slug}/products` && url.searchParams.get("saved") === "1",
+  );
   await page.getByRole("button", { name: "Add product" }).click();
+  await saved;
   await page.waitForURL(`**/dashboard/${slug}/products?saved=1`);
   await page.goto(`/${slug}`);
-  await expect(page.getByRole("heading", { level: 1, name: "E2E Candle Shop" })).toBeVisible();
+  // The store's name is its mark in the header (it has no logo yet), linking
+  // to the store's home, and names the page. The page has one main heading.
+  const home = page.getByRole("banner").getByRole("link", { name: "E2E Candle Shop home", exact: true });
+  await expect(home).toBeVisible();
+  await expect(home).toHaveText("E2E Candle Shop");
+  await expect(home).toHaveAttribute("href", `/${slug}`);
+  await expect(page).toHaveTitle(/^E2E Candle Shop\b/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByText("Rooibos Candle").first()).toBeVisible();
   await expect(page.getByText("R250").first()).toBeVisible();
 
@@ -47,8 +71,17 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   // and the store doesn't start taking orders.
   await page.goto(`/dashboard/${slug}/billing`);
   await page.getByRole("link", { name: "Cancel my plan" }).click();
+  // The link opens the confirm step as a new page: wait until it is ready, as
+  // a person would, before ticking the box and pressing the button.
+  await page.waitForURL(`**/dashboard/${slug}/billing?cancel=confirm`);
+  await waitForHydration(page);
   await page.getByLabel("Yes, cancel my plan").check();
+  const cancelled = wholePageLoad(
+    page,
+    (url) => url.pathname === `/dashboard/${slug}/billing` && url.searchParams.get("cancelled") === "1",
+  );
   await page.getByRole("button", { name: "Cancel my plan" }).click();
+  await cancelled;
   await page.waitForURL(`**/dashboard/${slug}/billing?cancelled=1**`);
   await expect(page.getByText(/Your plan is cancelled\. No card was added, so nothing was charged/)).toBeVisible();
 
