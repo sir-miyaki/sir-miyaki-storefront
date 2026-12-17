@@ -5,6 +5,32 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Next.js 15.5.31 security update and safer test tools (fix/next-15.5.31)
+
+- Next.js goes from 15.5.29 to 15.5.31, the 15 Dec security release for the
+  15.5 line. It fixes five high-risk flaws (a Server Action redirect chain that
+  could leak server credentials, a build-folder setting that could expose
+  secret keys, a HEAD request that could exhaust memory on streaming routes,
+  and two crafted images that could stall image resizing) and three medium
+  ones (link prefetch scripting, duplicate query values getting past
+  middleware checks, and font downloads trusting bad certificates).
+  `eslint-config-next` moves to 15.5.31 with it. The lockfile changes only
+  `next` and `@next/*` for this part.
+- Test and lint tools get their patched versions, within the ranges already
+  allowed: vite 7.3.8, cross-spawn 7.1.2, js-yaml 4.3.3, brace-expansion,
+  esbuild 0.28.2, browserslist 4.29.6 and its browser data. Each fixed version
+  had been public for more than 7 days.
+- Nothing looks or behaves differently: the built site's stylesheets and
+  scripts from before and after the browser-data update are byte for byte the
+  same, and the stylesheets hold exactly the same rules as a develop build.
+  (Next sometimes writes one product-page block in a different place in the
+  file from one build to the next; develop does the same.)
+- `fastq`, a lint helper that came along with the Next update, stays at
+  1.20.3 because its newer release is under 7 days old.
+- Next.js 15.5.31 was 2 days old when added, so it skips the 7-day wait in
+  `.npmrc` on purpose: it is Vercel's own security release, announced on
+  nextjs.org, and published with signed build provenance.
+
 ### Product page faster on phones (perf/product-page-speed)
 
 - On a product page, the small photos under the main one now wait until the
