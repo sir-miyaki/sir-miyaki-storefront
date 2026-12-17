@@ -64,6 +64,9 @@ export function ProductGallery({ images, soldOut }: { images: string[]; soldOut?
             <img
               src={img}
               alt=""
+              // Thumbnails wait until the page is laid out, so on a slow phone
+              // connection the styles and the main photo get the bandwidth first.
+              loading="lazy"
               fetchPriority="low"
               decoding="async"
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
