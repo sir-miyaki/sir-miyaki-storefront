@@ -79,6 +79,37 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - When a store's saved PayFast passphrase can't be opened, its checkout is already closed so no payment is signed with the wrong passphrase. The owner's Settings page used to still say "Checkout pays into your own PayFast account." It now says "Checkout is closed: your saved PayFast passphrase can't be read. Enter it again." (wording approved by Tshepo), in the same notice line, so the owner knows to save it again.
 - `storeMerchant` (`lib/store-pay.ts`) now marks this case with `unreadable: true`; `payoutSummary` (`lib/dashboard/settings.ts`) uses it. Tests: `__tests__/store-pay-passphrase.test.ts`, `__tests__/dashboard-payout-closed.test.ts` (also the test-site account, PayFast switched off, and saving the passphrase again), and the settings page test in `__tests__/dashboard-pages.test.tsx` (its made-up passphrase can't be read, so it now expects the warning, then a real sealed one).
 
+### Kgosi CRM: the store page is now a client profile (2026-12-14)
+
+- The store page in the CRM gets a Health section with a plain verdict:
+  Healthy, Needs attention or At risk. Under it is each check and what it
+  found: the store on hold, the plan's state (no plan, waiting for a card, a
+  trial ending within 7 days with no card, a first or monthly charge that is
+  late or missing, cancelled), the last plan charge failing, no products, no
+  paid orders in the last 30 days (orders waiting for payment, failed or
+  cancelled don't count), a plan charge that came in after a cancel (refund
+  it), no owner yet, and no owner signed in for 30 days. The rules are written out at the top of `lib/crm/profile.ts`.
+- The Plan card keeps its name and labels and adds: monthly amount R0 for a
+  complimentary store, paid until, who cancelled (the Kgosi team, the owner or PayFast)
+  and, for a cancelled plan, the day its store stays open until and when it
+  was put on hold. A new Plan payments table lists the plan's PayFast notices
+  (newest 20) with what each one was, PayFast's status and the amount. The
+  PayFast token and the rest of the payload are never shown.
+- A new History section puts everything on record in one list, newest first:
+  the store and plan being set up, owners and staff joining, claim links, the
+  card going on file, plan charges and failed charges, emails queued and sent,
+  orders, the cancel and the hold when the plan ran out. It shows the newest
+  50. When a list was cut, it keeps only what is newer than the first row
+  that list left out, so nothing in between is skipped. A list that is only
+  full, with nothing left out, doesn't cut the history.
+- The People card shows when an owner last used Kgosi, read from their
+  sign-in sessions. Signing out removes the session, so "Not on record" never
+  counts against a store.
+- Nothing records when a store was put on hold or reopened by hand, a trial
+  extended, or a plan comped or changed, so those aren't in the history yet.
+- Every action on the page works as before, and the new sections use the
+  CRM's existing cards, tables and badges. Tests: `__tests__/crm-profile.test.tsx`.
+
 ### Original look restored across Kgosi (feature/original-look-restore)
 
 - Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
