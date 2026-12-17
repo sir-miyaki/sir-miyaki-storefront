@@ -142,6 +142,17 @@ describe("AC3 — ProductGrid renders cards from the SM_API seam with category c
     expect(products.length).toBe(SM_CATALOGUE.length); // 11 from the catalogue
   });
 
+  it("loads product card photos only when they come near the screen", async () => {
+    const products = await SM_API.getProducts();
+    render(<ProductGrid products={products} />);
+    const photos = screen.getAllByRole("link").map((a) => a.querySelector("img"));
+    expect(photos.length).toBeGreaterThan(0);
+    for (const img of photos) {
+      expect(img).toHaveAttribute("loading", "lazy");
+      expect(img).toHaveAttribute("decoding", "async");
+    }
+  });
+
   it("renders the category FilterChips with live counts (withCounts over the catalogue)", async () => {
     const products = await SM_API.getProducts();
     render(<ProductGrid products={products} />);

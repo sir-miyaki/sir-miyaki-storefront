@@ -11,6 +11,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (browsers gave them Arial). A new browser check reads the font of every
   control on 17 pages and fails if any uses a font outside the style rules.
 - Two test files now type-check against the current database fields.
+- Faster first screen on phones: product card photos load only when they
+  come near the screen, and on a product page the main photo downloads before
+  the thumbnails. Nothing looks different; the top photo just arrives sooner.
 - The privacy notice now says analytics cookies run only if a visitor accepts
   them in the cookie banner, which matches the banner (it used to say Kgosi
   sets no analytics cookies). Approved by Tshepo on 17 Dec.
