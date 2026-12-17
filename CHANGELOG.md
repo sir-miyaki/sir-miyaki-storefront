@@ -68,6 +68,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Pull requests that only touch documents (docs, specs, READMEs, the changelog, the deploy-user guide) skip the end-to-end tests, the speed budget and the test and build run. The security scans still run on them, because a secret can leak in a document too. Pushes to develop and main still run everything, so every merged change is tested and deployed.
 - Files: `.github/workflows/e2e.yml`, `.github/workflows/deploy.yml`, `.github/workflows/security.yml`, `.github/workflows/speed.yml`.
 
+### Checkout always hands the shopper over to PayFast (2026-12-14)
+
+- After "Continue to payment", the pay page could be drawn twice: once by the app's router and once by a full page load. The first drawing started the hand-over to PayFast, the full load cut it off, and the shopper could be left on the pay page with only the "Pay with PayFast" button. The pay page now hands over only from the full load, still once per order.
+- This was the cause of the checkout browser test that failed now and then on desktop. No look or wording changes.
+- Tests: `__tests__/auto-submit.test.tsx` (13 cases, every line and branch of `components/storefront/AutoSubmit.tsx`).
+
 ### Original look restored across Kgosi (feature/original-look-restore)
 
 - Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
