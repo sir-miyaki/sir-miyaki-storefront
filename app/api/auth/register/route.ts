@@ -9,16 +9,21 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { ok, fail } from "@/lib/http";
+import { ok, fail, readJson, BodyTooLargeError, tooLarge } from "@/lib/http";
+import { LIMITS, rateLimited } from "@/lib/rate-limit";
 import { RegisterSchema } from "@/lib/schemas";
 import { hashPassword, createSessionToken, setSessionCookie } from "@/lib/auth";
 import { customerSelect, serializeCustomer } from "@/lib/customer";
 
 export async function POST(req: NextRequest) {
+  const limited = rateLimited(req, "register", LIMITS.register);
+  if (limited) return limited;
+
   let raw: unknown;
   try {
-    raw = await req.json();
-  } catch {
+    raw = await readJson(req);
+  } catch (err) {
+    if (err instanceof BodyTooLargeError) return tooLarge();
     return fail("VALIDATION", "Invalid JSON body", 400);
   }
 

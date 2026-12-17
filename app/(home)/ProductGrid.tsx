@@ -4,29 +4,63 @@
 // module. Bound to data via SM_API.getProducts (mock until 0023).
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   FilterChips,
   Kicker,
   ProductCard,
   type SMProduct,
 } from "@/components/ui";
-import { SM_PRODUCT_CATEGORIES, filterProducts, withCounts } from "@/lib/sm-api";
+import { SM_PRODUCT_CATEGORIES, categoryOf, withCounts } from "@/lib/sm-api";
+import { Reveal } from "@/components/motion";
+import { REVEAL_STAGGER_MS } from "@/components/ui/reveal";
 import styles from "./ProductGrid.module.css";
+
+export interface GridCategory {
+  value: string;
+  label: string;
+}
 
 export interface ProductGridProps {
   /** Full product list (from SM_API.getProducts). */
   products: SMProduct[];
   onOpen?: (product: SMProduct) => void;
+  /** Chips to filter by; the shop's own categories by default. */
+  categories?: GridCategory[];
+  /** Which chip a product belongs to; the shop's own rule by default. */
+  categoryFor?: (product: SMProduct) => string;
+  /** Where each card links; `/product/<id>` by default. */
+  hrefFor?: (product: SMProduct) => string;
+  kicker?: ReactNode;
+  title?: ReactNode;
+  emptyLabel?: ReactNode;
+  id?: string;
 }
 
-export function ProductGrid({ products, onOpen }: ProductGridProps) {
+export function ProductGrid({
+  products,
+  onOpen,
+  categories = SM_PRODUCT_CATEGORIES,
+  categoryFor = categoryOf,
+  hrefFor,
+  kicker,
+  title = "The collection",
+  emptyLabel = "No pieces in this category",
+  id,
+}: ProductGridProps) {
   const [cat, setCat] = useState("all");
-  const options = useMemo(() => withCounts(SM_PRODUCT_CATEGORIES, products), [products]);
-  const list = useMemo(() => filterProducts(products, cat), [products, cat]);
+  const options = useMemo(
+    () => withCounts(categories, products, categoryFor),
+    [categories, products, categoryFor],
+  );
+  const list = useMemo(
+    () => (cat === "all" || cat === "All" ? products : products.filter((p) => categoryFor(p) === cat)),
+    [products, cat, categoryFor],
+  );
+  const showChips = categories.length > 1;
 
   return (
-    <section style={{ padding: "64px var(--gutter)" }}>
+    <section id={id} style={{ padding: "64px var(--gutter)" }}>
       <div
         style={{
           display: "flex",
@@ -39,7 +73,7 @@ export function ProductGrid({ products, onOpen }: ProductGridProps) {
       >
         <div>
           <Kicker style={{ display: "block", marginBottom: 10 }}>
-            Index — {products.length} pieces
+            {kicker ?? <>Index — {products.length} pieces</>}
           </Kicker>
           <h2
             style={{
@@ -49,20 +83,22 @@ export function ProductGrid({ products, onOpen }: ProductGridProps) {
               margin: 0,
             }}
           >
-            The collection
+            {title}
           </h2>
         </div>
-        <FilterChips options={options} value={cat} onChange={setCat} />
+        {showChips ? <FilterChips options={options} value={cat} onChange={setCat} /> : null}
       </div>
       {list.length > 0 ? (
         <div className={styles.grid}>
-          {list.map((p) => (
-            <ProductCard key={p.id} product={p} onOpen={onOpen} />
+          {list.map((p, i) => (
+            <Reveal key={p.id} delay={(i % 3) * REVEAL_STAGGER_MS}>
+              <ProductCard product={p} onOpen={onOpen} href={hrefFor?.(p)} />
+            </Reveal>
           ))}
         </div>
       ) : (
         <div style={{ padding: "48px 0", textAlign: "center" }}>
-          <Kicker>No pieces in this category</Kicker>
+          <Kicker>{emptyLabel}</Kicker>
         </div>
       )}
     </section>

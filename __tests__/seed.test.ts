@@ -80,6 +80,39 @@ const EXPECTED_ARTICLES: Record<string, { title: string; author: string; categor
 };
 
 const PRODUCT_IDS = Object.keys(EXPECTED_PRODUCTS);
+
+// Demo products added Dec 2026 so the shop has footwear and bags. They carry
+// their own size runs (shoe sizes / one size), not SM_SIZES.
+const NEW_PRODUCTS: Record<
+  string,
+  { name: string; cat: string; price: number; type: string; sizes: { size: string; stock: number }[] }
+> = {
+  p9a: {
+    name: "Court Low Sneaker",
+    cat: "core",
+    price: 1690,
+    type: "sneakers",
+    sizes: [
+      { size: "UK 6", stock: 3 },
+      { size: "UK 7", stock: 5 },
+      { size: "UK 8", stock: 6 },
+      { size: "UK 9", stock: 4 },
+      { size: "UK 10", stock: 0 },
+    ],
+  },
+  p9b: {
+    name: "Canvas Carry Tote",
+    cat: "access",
+    price: 790,
+    type: "bags",
+    sizes: [{ size: "One size", stock: 12 }],
+  },
+};
+const ALL_PRODUCT_IDS = [...PRODUCT_IDS, ...Object.keys(NEW_PRODUCTS)];
+const EXPECTED_TYPES: Record<string, string> = {
+  p1: "hoodies", p2: "pants", p3: "tees", p4: "jackets", p5: "hoodies",
+  p6: "hats", p7: "jackets", p8: "hats", p9: "shorts", p9a: "sneakers", p9b: "bags",
+};
 const DROP_IDS = Object.keys(EXPECTED_DROPS);
 const ARTICLE_IDS = Object.keys(EXPECTED_ARTICLES);
 
@@ -102,14 +135,34 @@ afterAll(async () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AC1 — 9 products, each with size variants; sold-out + low-stock states match.
+// AC1 — 11 products, each with size variants; sold-out + low-stock states match.
 // ─────────────────────────────────────────────────────────────────────────────
-describe("AC1 — 9 products with size variants; sold-out + low-stock match the prototype", () => {
-  it("seeds exactly 9 products with the prototype ids p1–p9", async () => {
+describe("AC1 — 11 products with size variants; sold-out + low-stock match the prototype", () => {
+  it("seeds exactly 11 products: the prototype ids p1–p9 plus p9a and p9b", async () => {
     const products = await prisma.product.findMany({ select: { id: true } });
     const ids = products.map((p) => p.id).sort();
-    expect(products).toHaveLength(9);
-    expect(ids).toEqual([...PRODUCT_IDS].sort());
+    expect(products).toHaveLength(11);
+    expect(ids).toEqual([...ALL_PRODUCT_IDS].sort());
+  });
+
+  it.each(Object.keys(NEW_PRODUCTS))("new product %s has its fields and its own size run", async (id) => {
+    const exp = NEW_PRODUCTS[id];
+    const p = await prisma.product.findUnique({ where: { id }, include: { variants: true } });
+    expect(p, `product ${id} missing`).not.toBeNull();
+    expect(p!.name).toBe(exp.name);
+    expect(p!.cat).toBe(exp.cat);
+    expect(p!.price).toBe(exp.price);
+    expect(p!.type).toBe(exp.type);
+    const bySize = Object.fromEntries(p!.variants.map((v) => [v.size, v.stock]));
+    expect(bySize).toEqual(Object.fromEntries(exp.sizes.map((s) => [s.size, s.stock])));
+  });
+
+  it("every product has a shop type and an added date", async () => {
+    const products = await prisma.product.findMany({ select: { id: true, type: true, createdAt: true } });
+    for (const p of products) {
+      expect(p.type, p.id).toBe(EXPECTED_TYPES[p.id]);
+      expect(p.createdAt).toBeInstanceOf(Date);
+    }
   });
 
   it.each(PRODUCT_IDS)("product %s has the ported fields (name/collection/price/cat)", async (id) => {
@@ -122,9 +175,9 @@ describe("AC1 — 9 products with size variants; sold-out + low-stock match the 
     expect(p!.cat).toBe(exp.cat);
   });
 
-  it("seeds exactly 45 variants (5 sizes × 9 products)", async () => {
+  it("seeds exactly 51 variants (5 sizes × 9 products + 5 shoe sizes + 1 one-size)", async () => {
     const count = await prisma.variant.count();
-    expect(count).toBe(45);
+    expect(count).toBe(51);
   });
 
   it.each(PRODUCT_IDS)("product %s has 5 variants reshaped from SM_SIZES (XS–XL)", async (id) => {
@@ -377,8 +430,8 @@ describe("AC5 — seed is idempotent (re-running produces no duplicates)", () =>
 
     expect(after).toEqual(before);
     // And the canonical catalogue counts are exactly right.
-    expect(after.products).toBe(9);
-    expect(after.variants).toBe(45);
+    expect(after.products).toBe(11);
+    expect(after.variants).toBe(51);
     expect(after.drops).toBe(3);
     expect(after.articles).toBe(5);
   }, 120_000);

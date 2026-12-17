@@ -12,7 +12,7 @@
  *
  * Tests render the home child components (Hero / Manifesto / ProductGrid) directly,
  * plus the composed async server page, and bind to the SM_API seam (NOT a hard-coded
- * count) — getProducts() returns the 9-item SM_CATALOGUE.
+ * count) — getProducts() returns the 11-item SM_CATALOGUE.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
@@ -22,7 +22,7 @@ import path from "node:path";
 import { Hero } from "@/app/(home)/Hero";
 import { Manifesto } from "@/app/(home)/Manifesto";
 import { ProductGrid } from "@/app/(home)/ProductGrid";
-import HomePage from "@/app/page";
+import HomePage from "@/app/(home)/LegacyHome";
 import { SM_API, SM_CATALOGUE, filterProducts } from "@/lib/sm-api";
 import type { SMProduct } from "@/components/ui";
 
@@ -139,16 +139,27 @@ describe("AC3 — ProductGrid renders cards from the SM_API seam with category c
     render(<ProductGrid products={products} />);
     // each ProductCard is an <a role=link>
     expect(screen.getAllByRole("link")).toHaveLength(products.length);
-    expect(products.length).toBe(SM_CATALOGUE.length); // 9 from the catalogue
+    expect(products.length).toBe(SM_CATALOGUE.length); // 11 from the catalogue
+  });
+
+  it("loads product card photos only when they come near the screen", async () => {
+    const products = await SM_API.getProducts();
+    render(<ProductGrid products={products} />);
+    const photos = screen.getAllByRole("link").map((a) => a.querySelector("img"));
+    expect(photos.length).toBeGreaterThan(0);
+    for (const img of photos) {
+      expect(img).toHaveAttribute("loading", "lazy");
+      expect(img).toHaveAttribute("decoding", "async");
+    }
   });
 
   it("renders the category FilterChips with live counts (withCounts over the catalogue)", async () => {
     const products = await SM_API.getProducts();
     render(<ProductGrid products={products} />);
-    expect(screen.getByRole("tab", { name: /All \(9\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /All \(11\)/ })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /Drop 002 \(3\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Core \(4\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Accessories \(2\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Core \(5\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: /Accessories \(3\)/ })).toBeInTheDocument();
   });
 
   it("defaults to 'All' selected and shows the full grid + the 'Index — N pieces' kicker", async () => {
@@ -171,13 +182,13 @@ describe("AC3 — ProductGrid renders cards from the SM_API seam with category c
     expect(screen.queryByText("Ronin Cargo Pant")).toBeNull();
   });
 
-  it("filtering by Accessories narrows to 2 and Core to 4", async () => {
+  it("filtering by Accessories narrows to 3 and Core to 5", async () => {
     const products = await SM_API.getProducts();
     render(<ProductGrid products={products} />);
     fireEvent.click(screen.getByRole("tab", { name: /Accessories/ }));
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByRole("link")).toHaveLength(3);
     fireEvent.click(screen.getByRole("tab", { name: /Core/ }));
-    expect(screen.getAllByRole("link")).toHaveLength(4);
+    expect(screen.getAllByRole("link")).toHaveLength(5);
   });
 
   it("renders a status tag and a low-stock pill on a card (tags / low-stock)", async () => {

@@ -1,7 +1,8 @@
-/* Kgosi — Collection (PLP) responsive layout.
-   Mobile-first: base ~360px = single column, rail behind a filter button →
-   drawer. Breakpoints layer up at 460px (2-up grid) and 720px (sticky rail +
-   3-up grid), matching README §Responsive contract. */
+/* Shop (PLP) responsive layout.
+   Mobile-first: base ~360px = a 2-up grid (or a one-column list), search and
+   type chips on top, rail behind a filter button → drawer. Breakpoints layer up
+   at 460px (roomier 2-up grid) and 720px (sticky rail + 3-up grid), matching
+   README §Responsive contract. */
 
 .page {
   padding: 0 20px 80px;
@@ -96,9 +97,185 @@
 
 .toolbar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-bottom: 24px;
+}
+
+.toolbarControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Department links (All · Clothing · Footwear · Accessories): one scrolling
+   row on phones so they never wrap into a block. */
+.deptNav {
+  border-bottom: 1px solid var(--border-default);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.deptList {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.deptLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  color: var(--fg-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.deptLink:hover {
+  color: var(--fg-heading);
+}
+
+.deptLink[aria-current="page"] {
+  color: var(--fg-heading);
+  border-bottom-color: var(--primary);
+}
+
+.deptCount,
+.chipCount {
+  font-size: 10px;
+  color: var(--fg-muted);
+}
+
+/* Search box */
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.searchIcon {
+  position: absolute;
+  left: 12px;
+  font-size: 20px;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 44px 0 40px;
+  background: var(--bg-surface);
+  color: var(--fg-heading);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 16px; /* 16px stops iOS zooming into the field */
+}
+
+.searchInput::placeholder {
+  color: var(--fg-muted);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.searchClear {
+  position: absolute;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+/* Product-type chips */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--fg-heading);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--fg-on-primary);
+}
+
+.chip[aria-pressed="true"] .chipCount {
+  color: inherit;
+}
+
+/* Grid / list switch */
+.viewToggle {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.viewButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 42px;
+  background: transparent;
+  border: 0;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+
+.viewButton + .viewButton {
+  border-left: 1px solid var(--border-strong);
+}
+
+.viewButton[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--fg-on-primary);
+}
+
+.deptLink:focus-visible,
+.chip:focus-visible,
+.viewButton:focus-visible,
+.searchInput:focus-visible,
+.searchClear:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .sortLabel {
@@ -119,10 +296,22 @@
   cursor: pointer;
 }
 
+/* Phones get a 2-up grid like most shops; list view is one column. */
 .grid {
   display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px 12px;
+}
+
+.list {
+  display: grid;
   grid-template-columns: 1fr;
-  gap: 24px;
+  gap: 16px;
+}
+
+.list > * {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .empty {
@@ -137,6 +326,7 @@
   }
   .grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 24px;
   }
 }
 

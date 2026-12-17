@@ -6,6 +6,10 @@
 #   push to develop → test, push images to GHCR, deploy staging (STAGING_DOMAIN)
 #   manual run      → same as a push to that branch, with an optional catalogue seed
 #
+# Draft pull requests and pull requests that only touch documents (docs, specs,
+# READMEs, the changelog) don't run it, to save build minutes; a draft runs
+# once it is marked ready for review. Deploys are never cut short.
+#
 # Production and staging are separate stacks on the same VPS: their own folder,
 # compose project, Postgres database and volume, secrets and Traefik route.
 # A develop push never touches the production stack or its data.
@@ -18,6 +22,9 @@
 #   POSTGRES_PASSWORD   production database password
 #   AUTH_SECRET         long random string used to sign session cookies
 #   STAGING_POSTGRES_PASSWORD, STAGING_AUTH_SECRET   the same, for staging only
+#   DATA_ENCRYPTION_KEY, STAGING_DATA_ENCRYPTION_KEY   32+ random characters that
+#                       encrypt stored PayFast passphrases; not the same as AUTH_SECRET.
+#                       Once set, never remove or change it: the passphrases need it.
 #   STAGING_PASSWORD    password that opens the staging site (you set it yourself;
 #                       until it exists, staging is locked with a throwaway one)
 #   PROD_SITE_PASSWORD  password that opens the live site while it is locked (you
@@ -40,6 +47,14 @@ name: CI / Deploy
 on:
   pull_request:
     branches: [main, develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - "docs/**"
+      - "specs/**"
+      - ".claude/**"
+      - "**/README.md"
+      - "CHANGELOG.md"
+      - "deploy/deploy-user.md"
   push:
     branches: [main, develop]
   workflow_dispatch:
@@ -62,6 +77,7 @@ env:
 jobs:
   test:
     name: Test
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -83,14 +99,18 @@ jobs:
       DATABASE_URL: postgresql://postgres@127.0.0.1:5433/sir_miyaki_test?schema=public
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
 
       - run: npm ci --no-audit --no-fund
+
+      # Style rules (STYLE_RULES.md): allowed fonts only, no wordmark beside the seal.
+      - name: Style rules
+        run: npm run style:check
 
       # scaffold.test.ts checks that a git-ignored .env exists locally.
       - name: Create test .env
@@ -104,7 +124,31 @@ jobs:
           npx prisma migrate deploy
           npx prisma db seed
 
-      - run: npm test
+      # Runs the whole suite with coverage; fails if coverage drops below the
+      # floor set in vitest.config.ts.
+      - name: Test with coverage
+        run: npm run test:coverage
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node -e '
+              const t = require("./coverage/coverage-summary.json").total;
+              const row = (k) => `| ${k} | ${t[k].pct}% | ${t[k].covered} / ${t[k].total} |`;
+              console.log(["### Test coverage", "", "| Kind | Covered | Lines |", "|---|---|---|",
+                ...["statements", "branches", "functions", "lines"].map(row)].join("\n"));
+            ' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the coverage report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage
+          path: coverage/
+          retention-days: 14
+          if-no-files-found: ignore
 
   build:
     name: Build images
@@ -118,7 +162,7 @@ jobs:
       app_image: ${{ steps.names.outputs.app }}
       migrate_image: ${{ steps.names.outputs.migrate }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Image names
         id: names
@@ -131,18 +175,18 @@ jobs:
           echo "app_latest=${repo}:${ch}" >> "$GITHUB_OUTPUT"
           echo "migrate_latest=${repo}-migrate:${ch}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build app image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           target: app
@@ -154,7 +198,7 @@ jobs:
           cache-to: type=gha,scope=app,mode=max
 
       - name: Build migrate image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           target: migrate
@@ -193,7 +237,7 @@ jobs:
       VPS_USER: ${{ secrets.VPS_USER }}
       RUN_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       # Picks every per-target value in one place, from the branch, so a
       # production deploy can never pick up a staging setting or the reverse.
@@ -213,6 +257,12 @@ jobs:
           PROD_USER: ${{ vars.PROD_USER }}
           PROD_PASS: ${{ secrets.PROD_SITE_PASSWORD }}
           PROD_OFFLINE: ${{ vars.PROD_OFFLINE }}
+          # Kgosi's PayFast SANDBOX account, staging only (test payments, no real money).
+          STG_PF_ID: ${{ secrets.STAGING_PAYFAST_MERCHANT_ID }}
+          STG_PF_KEY: ${{ secrets.STAGING_PAYFAST_MERCHANT_KEY }}
+          STG_PF_PASS: ${{ secrets.STAGING_PAYFAST_PASSPHRASE }}
+          # Emails allowed to claim the Kgosi admin role on staging (comma-separated).
+          STG_ADMIN_EMAILS: ${{ vars.STAGING_ADMIN_EMAILS }}
         run: |
           # Put the site behind a password (Traefik basic auth, layered on with
           # docker-compose.locked.yml) and ask search engines to stay out.
@@ -239,6 +289,10 @@ jobs:
             files=docker-compose.yml:docker-compose.locked.yml; private=true
           }
           offline=false
+          # PayFast stays off unless a branch below switches on the sandbox.
+          pf_mode=off; pf_id=""; pf_key=""; pf_pass=""
+          # Only staging offers the admin claim, so only staging gets the list.
+          admin_emails=""
           case "${GITHUB_REF_NAME}" in
             main)
               target=production; dir=/docker/sir-miyaki; stack=sir-miyaki
@@ -259,7 +313,22 @@ jobs:
               target=staging; dir=/docker/kgosi-staging; stack=kgosi-staging
               domain="$STG_DOMAIN"; brand="${STG_BRAND:-kgosi}"; pg="$STG_PG"; auth="$STG_AUTH"
               # Staging is always behind its own password.
-              lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD ;;
+              lock "${STG_USER:-kgosi}" "$STG_PASS" STAGING_PASSWORD
+              admin_emails="$STG_ADMIN_EMAILS"
+              # Checked here, before anything reaches GITHUB_ENV: plain email
+              # addresses and commas only (no line breaks or quotes), so the
+              # list can't add other settings to this job or the server's .env.
+              if [ -n "$admin_emails" ] && ! [[ "$admin_emails" =~ ^[A-Za-z0-9@._+,\ -]+$ ]]; then
+                echo "::error::STAGING_ADMIN_EMAILS may only hold email addresses separated by commas."
+                exit 1
+              fi
+              if [ -n "$STG_PF_ID" ] && [ -n "$STG_PF_KEY" ]; then
+                pf_mode=sandbox; pf_id="$STG_PF_ID"; pf_key="$STG_PF_KEY"; pf_pass="$STG_PF_PASS"
+                echo "::add-mask::${pf_key}"
+                if [ -n "$pf_pass" ]; then echo "::add-mask::${pf_pass}"; fi
+              else
+                echo "::warning::STAGING_PAYFAST_MERCHANT_ID / STAGING_PAYFAST_MERCHANT_KEY are not set, so test payments are off on staging."
+              fi ;;
             *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
           esac
           {
@@ -277,9 +346,48 @@ jobs:
             echo "BASIC_AUTH_USERS=${users}"
             echo "SITE_PRIVATE=${private}"
             echo "OFFLINE=${offline}"
+            echo "PAYFAST_MODE=${pf_mode}"
+            echo "PAYFAST_MERCHANT_ID=${pf_id}"
+            echo "PAYFAST_MERCHANT_KEY=${pf_key}"
+            echo "PAYFAST_PASSPHRASE=${pf_pass}"
+            echo "KGOSI_ADMIN_EMAILS=${admin_emails}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
           if [ "$offline" = true ]; then echo "${target} stays closed to visitors (PROD_OFFLINE is not false)"; fi
+
+      # The key that encrypts stored PayFast passphrases, kept apart from
+      # AUTH_SECRET (lib/crypto.ts). Optional for now: without it, passphrases
+      # stay sealed with the AUTH_SECRET key and the deploy warns.
+      - name: Pick data encryption key
+        env:
+          PROD_DEK: ${{ secrets.DATA_ENCRYPTION_KEY }}
+          STG_DEK: ${{ secrets.STAGING_DATA_ENCRYPTION_KEY }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main) dek="$PROD_DEK"; name=DATA_ENCRYPTION_KEY ;;
+            develop) dek="$STG_DEK"; name=STAGING_DATA_ENCRYPTION_KEY ;;
+            *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
+          esac
+          dek="${dek#"${dek%%[![:space:]]*}"}"
+          dek="${dek%"${dek##*[![:space:]]}"}"
+          if [ -z "$dek" ]; then
+            echo "::warning::${name} is not set. If it was set before, add it back now: stores whose PayFast details were saved with it can't take payments without it. Otherwise passphrases for ${TARGET} stay encrypted with AUTH_SECRET (see the secrets guide)."
+            exit 0
+          fi
+          # Check the shape first: a value with a line break must fail before
+          # anything echoes it.
+          if [[ ! "$dek" =~ ^[A-Za-z0-9+/=_.-]{32,}$ ]]; then
+            echo "::error::${name} must be at least 32 characters of letters, digits or + / = _ . - only."
+            exit 1
+          fi
+          echo "::add-mask::${dek}"
+          auth="${AUTH_SECRET#"${AUTH_SECRET%%[![:space:]]*}"}"
+          auth="${auth%"${auth##*[![:space:]]}"}"
+          if [ "$dek" = "$auth" ]; then
+            echo "::error::${name} must be different from the AUTH_SECRET for ${TARGET}."
+            exit 1
+          fi
+          echo "DATA_ENCRYPTION_KEY=${dek}" >> "$GITHUB_ENV"
 
       - name: Check deploy settings
         run: |
@@ -287,6 +395,15 @@ jobs:
           for v in VPS_HOST VPS_USER POSTGRES_PASSWORD AUTH_SECRET DOMAIN; do
             if [ -z "${!v}" ]; then echo "::error::Missing setting: $v"; missing=1; fi
           done
+          if [ "$VPS_USER" = root ]; then
+            echo "::warning::Deploying ${TARGET} as root. Move it to the deploy account: deploy/deploy-user.md"
+          fi
+          # Kgosi sign-in refuses to start in production with a short secret.
+          if [ -n "$AUTH_SECRET" ] && [ "${#AUTH_SECRET}" -lt 32 ]; then
+            echo "::error::The AUTH_SECRET for ${TARGET} is shorter than 32 characters. Replace it with a longer random value (see the secrets guide)."
+            missing=1
+          fi
+          case "$PAYFAST_PASSPHRASE" in *"'"*) echo "::error::The PayFast passphrase can't contain a single quote."; missing=1 ;; esac
           exit $missing
 
       - name: Set up SSH
@@ -321,6 +438,12 @@ jobs:
             echo "POSTGRES_DB=${POSTGRES_DB}"
             echo "POSTGRES_PASSWORD=${POSTGRES_PASSWORD}"
             echo "AUTH_SECRET=${AUTH_SECRET}"
+            echo "DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY:-}"
+            echo "PAYFAST_MODE=${PAYFAST_MODE}"
+            echo "PAYFAST_MERCHANT_ID=${PAYFAST_MERCHANT_ID}"
+            echo "PAYFAST_MERCHANT_KEY=${PAYFAST_MERCHANT_KEY}"
+            echo "PAYFAST_PASSPHRASE='${PAYFAST_PASSPHRASE}'"
+            echo "KGOSI_ADMIN_EMAILS='${KGOSI_ADMIN_EMAILS}'"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
             echo "SITE_PRIVATE=${SITE_PRIVATE}"

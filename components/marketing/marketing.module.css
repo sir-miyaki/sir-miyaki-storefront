@@ -1,0 +1,148 @@
+/* Kgosi site layout. Only the grids that place the original shop's pieces;
+   every colour, font and size comes from the original components and the
+   semantic tokens (STYLE_RULES). Mobile first. */
+
+/* Body copy inside a policy row: the policy page's 15px / 1.75 body. */
+.rowBody p,
+.rowBody li {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--fg-body);
+  line-height: 1.75;
+  margin: 0;
+}
+
+.rowBody p + p,
+.rowBody p + ul,
+.rowBody ul + p {
+  margin-top: 12px;
+}
+
+.rowBody ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The about page's pillars: stacked on phones, 3 up from 720px. */
+.pillars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 720px) {
+  .pillars {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Four pillars sit two by two, then in one row on wide screens. */
+  .pillars4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1100px) {
+  .pillars4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* The home "In motion" band: photo on top on phones, side by side from 720px. */
+.split {
+  display: grid;
+  gap: 32px;
+  padding: 72px var(--gutter);
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.splitMedia {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  justify-self: center;
+}
+
+@media (min-width: 720px) {
+  .split {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 64px;
+  }
+}
+
+/* Plan tiles: the pillars grid, with the button kept at the foot of each. */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.planFoot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.features li {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--fg-body);
+  line-height: 1.6;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+/* Sign-in and sign-up still use these names. Each one is the original page
+   masthead (PageHead) set as a class: kicker, display title and sub line. */
+.hero {
+  padding: 56px var(--gutter) 32px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.wrap {
+  width: 100%;
+}
+
+.eyebrow {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin: 0 0 14px;
+}
+
+.display {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 72px);
+  color: var(--fg-heading);
+  margin: 0;
+  line-height: 0.95;
+}
+
+.lead {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--fg-body);
+  line-height: 1.7;
+  max-width: 480px;
+  margin: 16px 0 0;
+}
+
+.textLink {
+  color: var(--fg-heading);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -2,60 +2,49 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { fontVariables, MATERIAL_SYMBOLS_HREF } from "./fonts";
-import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
-import { HeaderConnected } from "@/components/shell/HeaderConnected";
-import { Footer } from "@/components/shell/Footer";
-import { CartProvider } from "@/app/cart/CartProvider";
-import { CartDrawer } from "@/app/cart/CartDrawer";
-import { CookieBanner } from "@/app/_components/CookieBanner";
 // Side-effect import (server-only): registers the DB readers on globalThis so the
-// isomorphic SM_API seam renders server components straight from Postgres (0023).
+// isomorphic SM_API seam still renders the archived single-store screens.
 import "@/lib/server-data";
-import { getBrand } from "@/lib/brand";
 import { searchRobots } from "@/lib/env";
 import { StagingBanner } from "@/components/shell/StagingBanner";
+import { HydrationMark } from "@/components/shell/HydrationMark";
+import { CookieBanner } from "@/app/_components/CookieBanner";
 
 export function generateMetadata(): Metadata {
   const meta: Metadata = {
     title: "Kgosi",
-    description: "Kgosi — limited, numbered pieces, cut and finished in Johannesburg.",
+    description: "Kgosi gives small South African brands a store of their own, for one monthly price and no cut of their sales.",
   };
   // The staging site asks search engines not to index or follow it.
   const robots = searchRobots();
   return robots ? { ...meta, robots } : meta;
 }
 
-// Every screen reads live stock, prices and drop status from Postgres, so render
-// per request. Without this, `next build` prerenders pages like `/` at build time
-// (needing a database inside the image build) and then serves stale catalogue
-// data until the next deploy.
+// Pages read live data (stores, products, sessions) per request.
 export const dynamic = "force-dynamic";
 
+// One root for the whole platform. Each area brings its own chrome: the Kgosi
+// site (components/marketing), the Kgosi CRM and owner dashboard
+// (components/platform), and each store's storefront (components/storefront).
+// The original shop's POPIA cookie banner is mounted here, as it was in the
+// original shop, so every page asks once for cookie consent.
 export default function RootLayout({ children }: { children: ReactNode }) {
-  const brand = getBrand();
   return (
-    <html lang="en" data-theme="base" data-brand={brand.id} className={fontVariables}>
+    <html lang="en" data-theme="base" data-brand="kgosi" className={fontVariables}>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* The hero and product photos come from here; connecting early saves a round trip on phones. */}
+        <link rel="preconnect" href="https://images.unsplash.com" />
+        {/* The icon font, served from this site (see app/fonts.ts). */}
         <link rel="stylesheet" href={MATERIAL_SYMBOLS_HREF} />
       </head>
-      <body>
-        {/* Global cart context: the header bag badge + the slide-over drawer are
-            available on every route (spec 0023 shell wiring). */}
-        <CartProvider>
-          <div className="sm-app">
-            {/* Shows only on the staging site (APP_ENV=staging). */}
-            <StagingBanner />
-            <AnnouncementBar />
-            <HeaderConnected />
-            <main className="sm-app__main">{children}</main>
-            <Footer />
-          </div>
-          <CartDrawer />
-        </CartProvider>
-        {/* POPIA cookie consent (Essential on; Analytics/Marketing opt-in). */}
+      <body className="kgosi-body">
+        {/* Shows only on the staging site (APP_ENV=staging). */}
+        <StagingBanner />
+        {children}
+        {/* POPIA cookie consent, as in the original shop. */}
         <CookieBanner />
+        {/* Tells browser tests the page is ready for input. */}
+        <HydrationMark />
       </body>
     </html>
   );

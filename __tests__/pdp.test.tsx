@@ -228,6 +228,28 @@ describe("AC1 — product renders name / collection / price + variants", () => {
     expect(screen.getByRole("button", { name: /View image 1/ })).toBeInTheDocument();
     expect(screen.getAllByRole("img").length).toBeGreaterThan(0);
   });
+
+  it("downloads the main photo first and the thumbnails after it", async () => {
+    await renderPdp("p1");
+    const thumb = screen.getByRole("button", { name: /View image 1/ }).querySelector("img");
+    expect(thumb).toHaveAttribute("fetchpriority", "low");
+    const imgs = Array.from(document.querySelectorAll("img"));
+    const main = imgs.filter((i) => i.getAttribute("fetchpriority") === "high");
+    expect(main).toHaveLength(1);
+    expect(main[0].closest("button")).toBeNull();
+  });
+
+  it("holds every thumbnail back until layout, never the main photo", async () => {
+    await renderPdp("p1");
+    const thumbs = screen
+      .getAllByRole("button", { name: /View image \d/ })
+      .map((b) => b.querySelector("img"));
+    expect(thumbs.length).toBeGreaterThan(1);
+    for (const t of thumbs) expect(t).toHaveAttribute("loading", "lazy");
+    const main = document.querySelector('img[fetchpriority="high"]');
+    expect(main).not.toBeNull();
+    expect(main).not.toHaveAttribute("loading", "lazy");
+  });
 });
 
 /* ════════════════════════════════════════════════════════════════════════

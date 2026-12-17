@@ -12,9 +12,13 @@ export interface CartLineItemProps {
   disabled?: boolean;
   onQty: (lineId: string, qty: number) => void;
   onRemove: (lineId: string) => void;
+  /** Money is in cents (a Kgosi store's cart). */
+  cents?: boolean;
+  /** Largest quantity for this line. */
+  maxQty?: number;
 }
 
-export function CartLineItem({ line, disabled = false, onQty, onRemove }: CartLineItemProps) {
+export function CartLineItem({ line, disabled = false, onQty, onRemove, cents = false, maxQty }: CartLineItemProps) {
   return (
     <div
       style={{
@@ -56,11 +60,13 @@ export function CartLineItem({ line, disabled = false, onQty, onRemove }: CartLi
             >
               {line.name}
             </div>
-            <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>
-              Size {line.size}
-            </Kicker>
+            {line.size ? (
+              <Kicker style={{ fontSize: 10, display: "block", marginTop: 4 }}>
+                Size {line.size}
+              </Kicker>
+            ) : null}
           </div>
-          <Price amount={line.price * line.qty} size={15} />
+          <Price amount={line.price * line.qty} size={15} cents={cents} />
         </div>
         <div
           style={{
@@ -72,13 +78,14 @@ export function CartLineItem({ line, disabled = false, onQty, onRemove }: CartLi
         >
           <QuantityStepper
             value={line.qty}
+            max={maxQty}
             onChange={(v) => onQty(line.id, v)}
           />
           <button
             type="button"
             onClick={() => onRemove(line.id)}
             disabled={disabled}
-            aria-label={`Remove ${line.name}, size ${line.size}`}
+            aria-label={line.size ? `Remove ${line.name}, size ${line.size}` : `Remove ${line.name}`}
             style={{
               minHeight: 44,
               padding: "0 4px",

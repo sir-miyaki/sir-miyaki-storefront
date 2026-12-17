@@ -3,18 +3,56 @@
 // live/upcoming drop target. Semantic tokens only; copy verbatim.
 "use client";
 
+import type { ReactNode } from "react";
 import { DropCountdown, Kicker, SMButton } from "@/components/ui";
+import { unsplashSrcSet } from "@/lib/responsive-image";
+
+export interface HeroAction {
+  label: string;
+  href?: string;
+  onClick?: () => void;
+}
+
+export const SHOP_HERO_IMAGE = "https://images.unsplash.com/photo-1604644401890-0bd678c83788?w=1400&q=80";
 
 export interface HeroProps {
   /** Target timestamp (ms epoch) for the glass countdown card. */
-  dropTarget: number;
+  dropTarget?: number;
   /** Label for the countdown card (drop name). */
   dropLabel?: string;
   onShop?: () => void;
   grain?: number;
+  /** Everything below defaults to the shop's own drop hero. */
+  image?: string;
+  kicker?: ReactNode;
+  title?: ReactNode;
+  text?: ReactNode;
+  primary?: HeroAction;
+  secondary?: HeroAction | null;
+  /** The glass card on the right; the drop countdown by default, null for none. */
+  aside?: ReactNode | null;
 }
 
-export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps) {
+const scrollToRunway = () =>
+  document.getElementById("runway")?.scrollIntoView({ behavior: "smooth" });
+
+export function Hero({
+  dropTarget = 0,
+  dropLabel,
+  onShop,
+  grain = 0.18,
+  image = SHOP_HERO_IMAGE,
+  kicker = "Chapter 02 — The Shadow Cell",
+  title,
+  text,
+  primary,
+  secondary,
+  aside,
+}: HeroProps) {
+  const main: HeroAction = primary ?? { label: "Shop the drop", onClick: onShop };
+  const second: HeroAction | null =
+    secondary === undefined ? { label: "Watch the film", onClick: scrollToRunway } : secondary;
+  const card = aside === undefined ? <DropCountdown target={dropTarget} label={dropLabel} compact /> : aside;
   return (
     <section
       style={{
@@ -28,7 +66,10 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="https://images.unsplash.com/photo-1604644401890-0bd678c83788?w=1400&q=80"
+        src={image}
+        srcSet={unsplashSrcSet(image)}
+        sizes="100vw"
+        fetchPriority="high"
         alt=""
         style={{
           position: "absolute",
@@ -72,7 +113,7 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
       >
         <div style={{ maxWidth: 620 }}>
           <Kicker style={{ marginBottom: 18, display: "block" }}>
-            Chapter 02 — The Shadow Cell
+            {kicker}
           </Kicker>
           <h1
             style={{
@@ -84,10 +125,14 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
               letterSpacing: "-0.01em",
             }}
           >
-            Precision
-            <br />
-            worn as{" "}
-            <span style={{ fontStyle: "italic", color: "var(--primary)" }}>armour</span>.
+            {title ?? (
+              <>
+                Precision
+                <br />
+                worn as{" "}
+                <span style={{ fontStyle: "italic", color: "var(--primary)" }}>armour</span>.
+              </>
+            )}
           </h1>
           <p
             style={{
@@ -99,24 +144,25 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
               lineHeight: 1.6,
             }}
           >
-            A limited cut of 120 pieces. Cut, dyed and finished in Johannesburg. Once
-            it&apos;s gone, it stays gone.
+            {text ?? (
+              <>
+                A limited cut of 120 pieces. Cut, dyed and finished in Johannesburg. Once
+                it&apos;s gone, it stays gone.
+              </>
+            )}
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <SMButton variant="solid" size="lg" iconAfter="arrow_forward" onClick={onShop}>
-              Shop the drop
+            <SMButton variant="solid" size="lg" iconAfter="arrow_forward" href={main.href} onClick={main.onClick}>
+              {main.label}
             </SMButton>
-            <SMButton
-              variant="outline"
-              size="lg"
-              onClick={() =>
-                document.getElementById("runway")?.scrollIntoView({ behavior: "smooth" })
-              }
-            >
-              Watch the film
-            </SMButton>
+            {second ? (
+              <SMButton variant="outline" size="lg" href={second.href} onClick={second.onClick}>
+                {second.label}
+              </SMButton>
+            ) : null}
           </div>
         </div>
+        {card === null ? null : (
         <div
           style={{
             background: "color-mix(in srgb, var(--bg-surface) 70%, transparent)",
@@ -126,8 +172,9 @@ export function Hero({ dropTarget, dropLabel, onShop, grain = 0.18 }: HeroProps)
             backdropFilter: "blur(8px)",
           }}
         >
-          <DropCountdown target={dropTarget} label={dropLabel} compact />
+          {card}
         </div>
+        )}
       </div>
     </section>
   );

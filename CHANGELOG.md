@@ -5,7 +5,748 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-Nothing yet.
+### Next.js 15.5.31 security update and safer test tools (fix/next-15.5.31)
+
+- Next.js goes from 15.5.29 to 15.5.31, the 15 Dec security release for the
+  15.5 line. It fixes five high-risk flaws (a Server Action redirect chain that
+  could leak server credentials, a build-folder setting that could expose
+  secret keys, a HEAD request that could exhaust memory on streaming routes,
+  and two crafted images that could stall image resizing) and three medium
+  ones (link prefetch scripting, duplicate query values getting past
+  middleware checks, and font downloads trusting bad certificates).
+  `eslint-config-next` moves to 15.5.31 with it. The lockfile changes only
+  `next` and `@next/*` for this part.
+- Test and lint tools get their patched versions, within the ranges already
+  allowed: vite 7.3.8, cross-spawn 7.1.2, js-yaml 4.3.3, brace-expansion,
+  esbuild 0.28.2, browserslist 4.29.6 and its browser data. Each fixed version
+  had been public for more than 7 days.
+- Nothing looks or behaves differently: the built site's stylesheets and
+  scripts from before and after the browser-data update are byte for byte the
+  same, and the stylesheets hold exactly the same rules as a develop build.
+  (Next sometimes writes one product-page block in a different place in the
+  file from one build to the next; develop does the same.)
+- `fastq`, a lint helper that came along with the Next update, stays at
+  1.20.3 because its newer release is under 7 days old.
+- Next.js 15.5.31 was 2 days old when added, so it skips the 7-day wait in
+  `.npmrc` on purpose: it is Vercel's own security release, announced on
+  nextjs.org, and published with signed build provenance.
+
+### Product page faster on phones (perf/product-page-speed)
+
+- On a product page, the small photos under the main one now wait until the
+  page is laid out before they download. On a slow phone connection the
+  styles and the main photo get the bandwidth first, so the page shows sooner.
+  Nothing looks different: the small photos sit in the same place and appear
+  a moment later. A test checks that every thumbnail waits and the main
+  photo never does.
+
+### Develop checks fixed, store header, footer and home restored (fix/develop-checks)
+
+- Tabs, buttons, menus and form fields use the page's own font again
+  (browsers gave them Arial). A new browser check reads the font of every
+  control on 17 pages and fails if any uses a font outside the style rules.
+- Two test files now type-check against the current database fields.
+- Faster first screen on phones: product card photos load only when they
+  come near the screen, and on a product page the main photo downloads before
+  the thumbnails. Nothing looks different; the top photo just arrives sooner.
+- The icon font now comes from Kgosi's own server instead of Google Fonts. It is
+  the same file Google sent (saved by `scripts/fetch-icon-font.mjs`, checked by
+  `npm run style:check`), so the icons look exactly as before, but a phone no
+  longer opens two extra connections to Google before the page can show. The
+  security headers now allow styles and fonts from this site only, and the
+  Docker image now includes the `public` folder the font is served from.
+- The privacy notice now says analytics cookies run only if a visitor accepts
+  them in the cookie banner, which matches the banner (it used to say Kgosi
+  sets no analytics cookies). Approved by Tshepo on 17 Dec.
+- Browser tests: the owner test now waits for the dashboard's full page reload
+  after a form (it used to start the next step too early on phones), and the
+  store tests follow the restored size picker and bag drawer. An unsubscribe
+  link test no longer fails once in 64 runs by chance.
+- Phones now download hero photos near their own screen width instead of the
+  full desktop photo, and connect to the photo host early. Same photo, same
+  crop; this is for the phone speed budget.
+- The look check now also covers the privacy notice, terms, and a demo
+  store's wishlist and shipping pages.
+- Store mailing list, after review: signing up again with an address that
+  left the list no longer puts it back on (anyone can type any address, so
+  coming back will need the confirm link that arrives with store emails).
+  Sign-up limits now stop at the first one used up and only count stores that
+  exist and are open, so made-up store addresses can't crowd out other limits.
+- The wishlist page waits until it has read the saved list before showing it,
+  so it no longer flashes "Nothing saved yet". The font check now matches whole
+  font names, and phone photo sizes are skipped for a photo with a fixed crop.
+- Store header and footer match the original storefront again: the search icon
+  opens the store's own search box, the wishlist icon goes to a per-store
+  wishlist kept in the shopper's browser, and the footer has the original Shop,
+  Help and Brand columns with only links that work in that store (including a
+  new Shipping & returns page) and the POPIA, Terms and Privacy links. The
+  footer stays at the bottom of short pages. Kgosi now has its own privacy
+  notice (/privacy) and terms (/terms); the cookie banner and every footer link
+  to them, and the old /policy/privacy and /policy/terms addresses redirect
+  there.
+- Store home pages now follow the original home page section by section: the
+  hero has its glass card (the store's newest piece in stock) and second
+  button, the "In motion" band shows one of the store's own product photos in
+  the film's frame with its name, description and price, and "The list" band
+  at the foot lets shoppers join that store's own mailing list (no account
+  needed, rate-limited, same answer whether or not the email was already on
+  it). Owners see and download their list (CSV) under Mailing list in the
+  dashboard, and can remove people. Each subscriber can leave through a signed
+  unsubscribe link (/<store>/unsubscribe), which changes nothing until they
+  press Unsubscribe. New database table StoreSubscriber.
+
+### Fewer build minutes for each change (2026-12-14)
+
+- GitHub stopped running checks on 14 Dec because the account's free build minutes for December ran out. These changes make each change use fewer minutes without dropping any check.
+- A newer push to a branch now stops the older test run on that branch (end-to-end tests, security scans and the speed budget), on develop and main as well as on pull requests. Deploys are never cut short.
+- Draft pull requests skip the tests, builds and scans; they run once the pull request is marked ready for review.
+- Pull requests that only touch documents (docs, specs, READMEs, the changelog, the deploy-user guide) skip the end-to-end tests, the speed budget and the test and build run. The security scans still run on them, because a secret can leak in a document too. Pushes to develop and main still run everything, so every merged change is tested and deployed.
+- Files: `.github/workflows/e2e.yml`, `.github/workflows/deploy.yml`, `.github/workflows/security.yml`, `.github/workflows/speed.yml`.
+
+### Checkout always hands the shopper over to PayFast (2026-12-14)
+
+- After "Continue to payment", the pay page could be drawn twice: once by the app's router and once by a full page load. The first drawing started the hand-over to PayFast, the full load cut it off, and the shopper could be left on the pay page with only the "Pay with PayFast" button. The pay page now hands over only from the full load, still once per order.
+- This was the cause of the checkout browser test that failed now and then on desktop. No look or wording changes.
+- Tests: `__tests__/auto-submit.test.tsx` (13 cases, every line and branch of `components/storefront/AutoSubmit.tsx`).
+
+### Owner dashboard warns when checkout is closed by an unreadable passphrase (2026-12-17)
+
+- When a store's saved PayFast passphrase can't be opened, its checkout is already closed so no payment is signed with the wrong passphrase. The owner's Settings page used to still say "Checkout pays into your own PayFast account." It now says "Checkout is closed: your saved PayFast passphrase can't be read. Enter it again." (wording approved by Tshepo), in the same notice line, so the owner knows to save it again.
+- `storeMerchant` (`lib/store-pay.ts`) now marks this case with `unreadable: true`; `payoutSummary` (`lib/dashboard/settings.ts`) uses it. Tests: `__tests__/store-pay-passphrase.test.ts`, `__tests__/dashboard-payout-closed.test.ts` (also the test-site account, PayFast switched off, and saving the passphrase again), and the settings page test in `__tests__/dashboard-pages.test.tsx` (its made-up passphrase can't be read, so it now expects the warning, then a real sealed one).
+
+### Kgosi CRM: the store page is now a client profile (2026-12-14)
+
+- The store page in the CRM gets a Health section with a plain verdict:
+  Healthy, Needs attention or At risk. Under it is each check and what it
+  found: the store on hold, the plan's state (no plan, waiting for a card, a
+  trial ending within 7 days with no card, a first or monthly charge that is
+  late or missing, cancelled), the last plan charge failing, no products, no
+  paid orders in the last 30 days (orders waiting for payment, failed or
+  cancelled don't count), a plan charge that came in after a cancel (refund
+  it), no owner yet, and no owner signed in for 30 days. The rules are written out at the top of `lib/crm/profile.ts`.
+- The Plan card keeps its name and labels and adds: monthly amount R0 for a
+  complimentary store, paid until, who cancelled (the Kgosi team, the owner or PayFast)
+  and, for a cancelled plan, the day its store stays open until and when it
+  was put on hold. A new Plan payments table lists the plan's PayFast notices
+  (newest 20) with what each one was, PayFast's status and the amount. The
+  PayFast token and the rest of the payload are never shown.
+- A new History section puts everything on record in one list, newest first:
+  the store and plan being set up, owners and staff joining, claim links, the
+  card going on file, plan charges and failed charges, emails queued and sent,
+  orders, the cancel and the hold when the plan ran out. It shows the newest
+  50. When a list was cut, it keeps only what is newer than the first row
+  that list left out, so nothing in between is skipped. A list that is only
+  full, with nothing left out, doesn't cut the history.
+- The People card shows when an owner last used Kgosi, read from their
+  sign-in sessions. Signing out removes the session, so "Not on record" never
+  counts against a store.
+- Nothing records when a store was put on hold or reopened by hand, a trial
+  extended, or a plan comped or changed, so those aren't in the history yet.
+- Every action on the page works as before, and the new sections use the
+  CRM's existing cards, tables and badges. Tests: `__tests__/crm-profile.test.tsx`.
+
+### Original look restored across Kgosi (feature/original-look-restore)
+
+- Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
+- The Kgosi marketing site leads with the original home page layout (hero, manifesto, product-style grid of demo stores), in the original fonts (Instrument Serif, Archivo, JetBrains Mono). The "KGOSI" word beside the seal is removed.
+- The CRM, owner dashboard, sign-in and sign-up pages reuse the original components and styles.
+- Motion on top of the original look, switched off for anyone who asks for reduced motion: page and section reveals, loading skeletons instead of blank waits, a "new store being set up" film styled like the original runway band, pricing explainers for the free trial, monthly billing ("Pay yearly: coming soon") and refunds, a PayFast linking walkthrough, a one-time skippable owner welcome tour, and gentle product reveals.
+- Sign-in and sign-up now link to each other, with a browser test for the CRM → sign-in → sign-up journey.
+- Demo products gain sizes and photos (migration `20261213120000_store_sizes_photos`).
+- New strict style rules (`STYLE_RULES.md`, referenced from `CLAUDE.md` and `AGENTS.md`) and a pull request checklist.
+- New checks: `npm run style:check` (font allowlist, no wordmark) in the Test job; a look check (`e2e/visual.spec.ts`) comparing pages with approved pictures; a phone speed budget (Lighthouse, `speed.yml`); a "Visual baselines" workflow for approved picture updates; and a "Staging look" workflow that photographs staging after each deploy without exposing the staging password.
+- Removed unused older storefront components that the original parts replace.
+- The icon font now loads only the icons the site uses (about 32 KB instead of 4 MB, same icons), `npm run style:check` fails on an icon that is not listed, and the speed budget measures with real phone network and CPU slow-down.
+
+### Attack tests on staging after every change (2026-12-13)
+
+- New workflow `Attack tests` runs after each change reaches develop and
+  staging has finished redeploying (never against kgosi.shop). It waits for
+  any Staging checks run so the two never load the server together, and a
+  newer change waits for the running one instead of stopping it midway.
+- `tests/staging/attack.mjs` tries the attacks a stranger would try first and
+  writes a plain table of what was tried and whether it was blocked: the
+  staging door (no login, a wrong one, the Next.js middleware-skip header, a
+  double slash), sign-in guessing until the account lock, sign-in sent from
+  another site, redirects to other sites, made-up PayFast payment notices and
+  sign-up floods (including pretending to come from another address once
+  limited), the image service fetching other sites, other sites reading
+  account data, CRM and dashboards while signed out, secret files, keys in
+  the site's JavaScript and source maps, script and database code in links,
+  crash details in error pages, forged forwarded hosts and framing by other
+  sites. At most 300 requests, 300 ms apart, and it stops if staging
+  struggles. Sign-ins go in bursts of 4 with a quiet minute between, so the
+  per-address limit never hides what is being checked; a check that can't
+  reach what it tests fails instead of passing.
+- With a test shop owner account (secrets `STAGING_SCAN_EMAIL` and
+  `STAGING_SCAN_PASSWORD`) it also checks the session cookie, that the session
+  works, a forged or reused session, the account trying to make itself a
+  Kgosi admin, and an owner opening the CRM or another store's dashboard.
+- After pushes to develop and by hand (not on pull requests), an OWASP ZAP
+  full scan attacks every page it finds, signed in as the test owner when
+  those secrets are set: one request at a time, 500 ms apart, 20 minutes at
+  most, no forms submitted, no update checks. It never requests sign-in,
+  sign-out, payment notice or delete addresses (`tests/staging/zap-scan.prop`)
+  and has the rules that send PUT, DELETE or POST requests or call outside
+  services switched off (`tests/staging/zap-attack-rules.tsv`). A watcher
+  stops it if staging struggles, and it is skipped when the attack checks
+  already stopped for that reason. It fails on any medium or high finding not
+  accepted in that rules file, or if the test session ended during the scan.
+  The report is never kept if it holds a login, and the test owner is signed
+  out afterwards.
+
+### Steadier browser tests (2026-12-13)
+
+- Every page marks itself ready (`<html data-hydrated="1">`) once React has
+  taken over. The browser tests wait for that mark after each page load and
+  after signing up or in, and until every form and button on the page
+  belongs to React, so they no longer send a form while the page is still
+  loading. Two tests (owner trial, CRM create store) passed only on retry
+  before this.
+- The secrets scan no longer flags the made-up PayFast token in the cancel
+  test: the token is now plainly fake and the old finding is listed as not a
+  secret in `.gitleaksignore`.
+- After loading a page, the browser tests also wait (at most 5 seconds) for
+  the page's own background requests to go quiet before using a form.
+- The "Back to the collection" button on the 404 page now goes straight to the
+  streetwear demo store instead of the old `/shop` address, which only
+  redirected and left the browser's background load of it hanging.
+- The old single-shop pages now redirect to the site's configured public
+  address (`https://staging.kgosi.shop/kgosi-demo-streetwear` on staging).
+  Behind the staging proxy they pointed at `localhost`, so `/shop` and the
+  other old pages led nowhere. The address never comes from the request's
+  own or forwarded host, so it can't be forged.
+### Security checklist, account recovery policy, pen-test advice (2026-12-13)
+
+- `docs/security/checklist.md`: every attack type we test for, against the
+  OWASP Top 10 and the wider list Tshepo asked for, each marked pass, fixed,
+  fix ready, open, not checked yet or report only. Kept up to date with every
+  security change.
+- `docs/security/account-recovery.md`: owners, staff and the Kgosi team get
+  back in only through a reset link sent to the email already on the account
+  (password reset by email is still being built).
+  Nothing is changed because someone asked on a call or in a message.
+- `docs/security/pen-test.md`: recommends an independent human penetration test
+  before kgosi.shop opens to paying owners. Choosing and paying for one is
+  Tshepo's decision.
+- No change to the site, its look or its wording.
+
+### Staging load test uses the Kgosi store pages (2026-12-13)
+
+- The gentle staging load test (`tests/staging/load.js`) now browses the Kgosi
+  home page, pricing, the three demo stores and a product in each. It still
+  used the old single-shop addresses, which redirect since the platform build,
+  so it stopped itself after 22 seconds. The old product API read is gone with
+  them; the store and product pages now carry that load. Same limits as
+  before: at most 5 simulated shoppers, reads only, stops early on errors or
+  slow pages.
+
+### Payments: own key for stored PayFast passphrases, limit on fake payment notices (2026-12-13)
+
+- Store owners' PayFast passphrases are now encrypted with their own key,
+  `DATA_ENCRYPTION_KEY` (staging: `STAGING_DATA_ENCRYPTION_KEY`), instead of the
+  session secret. A leaked or changed session secret no longer exposes or
+  breaks them. Older values still open, and are moved to the new key when the
+  server next starts (`lib/reseal.ts`, `instrumentation.ts`). A value that
+  can't be opened is left as it is.
+- The key is optional for now: until it is set, deploys warn and passphrases
+  stay on the old key. Once set, it must never be removed or changed.
+- Deploys refuse a key shorter than 32 characters or equal to `AUTH_SECRET`,
+  and the server refuses one in production.
+- If a saved passphrase can't be opened (the key went missing or changed),
+  that store's checkout closes instead of signing with the wrong passphrase,
+  and a payment notice for it gets a 500 so PayFast sends it again once the
+  key is back. The server also logs an error at start when stored passphrases
+  need a key that isn't set. Rolling back to an image older than this change
+  is not safe once re-sealing has run: those stores would stop taking payments.
+  To keep a rollback possible, deploy this change first without the key, and
+  add the key in a later deploy once this version is running well.
+- A key set up wrongly in production closes checkout on pages instead of
+  showing an error page; payment notices still fail loudly so PayFast retries.
+- `/api/payfast/itn`: senders that aren't PayFast's servers get 429 after 30
+  notices in 10 minutes. A sender counts as PayFast when it is in PayFast's
+  published address ranges (as listed on 13 December 2026) or in the addresses
+  of PayFast's hostnames (cached 10 minutes; a partial DNS answer adds to the
+  last good list instead of replacing it). PayFast itself is never slowed down, and nothing is refused
+  when DNS can't answer, so no real payment is lost. Signature, amount and
+  PayFast confirmation checks are unchanged.
+- Tests: `__tests__/stored-secrets.test.ts`, `__tests__/payfast-source.test.ts`,
+  `__tests__/store-pay-passphrase.test.ts`, and a new case in
+  `__tests__/payfast-itn.test.ts`.
+
+### Sign-in protection against password guessing (2026-12-13)
+
+- Kgosi sign-in now locks an account for a while after 10 wrong passwords in
+  15 minutes, counted per email address, so guessing one owner's password from
+  many addresses no longer works. Each try is counted before the password is
+  checked, so a burst of tries sent at once can't slip past the limit. It
+  answers the same way for an email with no account, so the lock doesn't
+  reveal who signs up. Only a hash of the email typed is stored (table
+  `kgosi_login_failure`), never the email or password, and old rows are
+  cleared now and then.
+- Better Auth's sign-in limits (5 tries a minute per address, 3 sign-ups) are
+  now kept in Postgres (table `kgosi_rate_limit`), so a restart doesn't reset
+  them. Only Traefik's `X-Real-Ip` counts as the caller's address; callers
+  that send only `X-Forwarded-For` share one count.
+- A sign-in lasts at most 30 days, however often it's used, so a stolen
+  session cookie stops working. The database enforces this for every session.
+- Staging only: the variable `STAGING_ADMIN_EMAILS` (comma-separated) limits
+  who may press "Make me the Kgosi admin". Left empty, it works as before.
+  Register the listed account first, since sign-up doesn't confirm emails yet.
+- Tests: `__tests__/sign-in-protection.test.ts` runs the real sign-in against
+  the test database, including a burst of 30 tries at once;
+  `__tests__/session-cap.test.ts` checks the 30-day limit through Better Auth;
+  `__tests__/session-and-admin-claim.test.ts` covers the admin list.
+
+### Kgosi CRM: find stores faster, page through them and download them (2026-12-13)
+
+- The Stores list in the CRM now filters by status (on trial, paying, waiting
+  for a card, cancelled, complimentary, on hold, no plan), plan, what the
+  store sells, trials ending within 7 or 14 days, and demo stores. It sorts by
+  newest, oldest, name or most products, or shows live trials ending soonest.
+- The list shows 50 stores a page with Previous and Next, instead of stopping
+  at the newest 200. Every filtered view has its own address.
+- "Download CSV" gives Kgosi admins the filtered list as a spreadsheet file
+  (`/crm/export`, up to 5,000 stores). Cells that a spreadsheet could read as
+  a formula are made safe. Anyone else gets a plain 404, and the file is never
+  cached. A complimentary store's monthly amount shows as 0.00.
+- The "On trial" count on the CRM overview leaves out complimentary stores, so
+  it matches the "On trial" filter.
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month). Months are counted
+  in South African calendar days, as PayFast bills by date, so a charge at any
+  time on the charge date pays for the month that starts that day.
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- A store that a Kgosi admin reopens after its plan ran out stays open
+  (`planEndHeldAt` on the plan records that the hold was applied).
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
+### Secret scan: made-up PayFast token in a test (2026-12-13)
+
+- The secret scan (gitleaks) flagged a made-up PayFast subscription token in
+  `__tests__/dashboard-more.test.ts`, which came in with the Kgosi platform
+  build. It is test data, not a real token: nothing to rotate. The test now
+  uses an obviously fake value and `.gitleaksignore` lists the old finding,
+  so develop's secret scan passes again. Same change as in PR 25, split out so
+  the scan isn't blocked by that PR's browser-test work.
+### Forms no longer get stuck on "Saving…" (2026-12-13)
+
+- Every dashboard, CRM and checkout form that talks to the server now sends
+  itself and follows the server's redirect with a full page load, so the next
+  page always appears. Before, the page could stay on "Saving…" after the
+  server had already answered (a known fault in the React version that Next.js
+  15.5 ships, vercel/next.js#97990). This is what made the two browser tests
+  for creating a store and claiming the CRM fail.
+- Only addresses on this site are followed. Forms still post normally when
+  scripts haven't loaded, and after an answer the fields show the server's
+  values, as before. Looks and wording are unchanged.
+- New: `components/platform/serverForm.tsx` with its tests.
+
+### A cancelled plan keeps its store open to the end of the paid month (2026-12-13)
+
+- Cancelling a paid Kgosi plan stops future charges, and the store keeps taking
+  orders until the end of the month the owner already paid for (or the end of
+  its free trial, if that is later). Then the store goes on hold; it is never
+  deleted. Decided by Tshepo on 13 Dec 2026.
+- Each successful plan charge now records the end of the month it paid for
+  (`paidUntil` on the plan, new migration `20261213130000_subscription_paid_until`;
+  plans already paying get the end of their current month). Months are counted
+  in South African calendar days, as PayFast bills by date, so a charge at any
+  time on the charge date pays for the month that starts that day.
+- A store whose cancelled plan has run out is put on hold when its storefront is
+  opened or the CRM overview loads, so the dashboard and CRM show it as on hold.
+- A store that a Kgosi admin reopens after its plan ran out stays open
+  (`planEndHeldAt` on the plan records that the hold was applied).
+- The CRM's cancel message says the store stays open until its trial or paid
+  month ends.
+### Secret scan: made-up PayFast token in a test (2026-12-13)
+
+- The secret scan (gitleaks) flagged a made-up PayFast subscription token in
+  `__tests__/dashboard-more.test.ts`, which came in with the Kgosi platform
+  build. It is test data, not a real token: nothing to rotate. The test now
+  uses an obviously fake value and `.gitleaksignore` lists the old finding,
+  so develop's secret scan passes again. Same change as in PR 25, split out so
+  the scan isn't blocked by that PR's browser-test work.
+### Forms no longer get stuck on "Saving…" (2026-12-13)
+
+- Every dashboard, CRM and checkout form that talks to the server now sends
+  itself and follows the server's redirect with a full page load, so the next
+  page always appears. Before, the page could stay on "Saving…" after the
+  server had already answered (a known fault in the React version that Next.js
+  15.5 ships, vercel/next.js#97990). This is what made the two browser tests
+  for creating a store and claiming the CRM fail.
+- Only addresses on this site are followed. Forms still post normally when
+  scripts haven't loaded, and after an answer the fields show the server's
+  values, as before. Looks and wording are unchanged.
+- New: `components/platform/serverForm.tsx` with its tests.
+
+### Kgosi platform on staging: marketing site, CRM, owner dashboard, test checkout (2026-12-13)
+
+Marketing site
+- `/` now tells Kgosi's vision, values and goals, with the demo stores
+  ("Kgosi demo: Streetwear", "Kgosi demo: Bakery", "Kgosi demo: Beauty").
+- `/pricing` shows Starter R575, Middle R1,035 and Pro R1,725 a month (Pro opens
+  later), R69 per extra staff user, a free 14-day trial and owners keep 100% of
+  their sales. `/refunds` is the 30-day refund policy for Kgosi plans.
+- The old single-shop pages (`/shop`, `/product`, `/cart`, ...) now redirect to
+  the Streetwear demo store; their old APIs answer 410.
+
+Accounts and access
+- Sign-up and sign-in (`/signup`, `/signin`) with Better Auth at `/api/kauth`,
+  rate-limited, with "kgosi" cookies. Roles: Kgosi admin, store owner, staff,
+  shopper.
+- On staging only, the first signed-in user can claim the Kgosi admin role
+  while no admin exists.
+
+Kgosi CRM (`/crm`, admins only)
+- Create stores (optionally invite an owner by email with a 7-day claim link),
+  change plan, extend or end trials, put a store on hold, and see users,
+  plan payments and the email outbox.
+
+Store owner dashboard (`/dashboard`)
+- Create a store, then manage products, orders, settings (colours, logo,
+  contact, own PayFast details, stored encrypted) and the plan.
+- Billing shows the trial end date and the first charge date, and lets the
+  owner cancel before the trial ends. One-tap share links for Instagram,
+  Facebook and WhatsApp.
+
+Plans and trial
+- Free 14-day trial with no cut of sales. The card is added through PayFast at
+  sign-up; the plan charges from day 15 unless cancelled. Trial terms and a
+  reminder 7 days before the first charge are queued in the email outbox
+  (not sent yet; no mail service is connected).
+
+Shopping and payments
+- Each store lives at `/<store>` with product pages, cart, checkout and an
+  order page. An order is marked paid only after a PayFast payment notice
+  passes the signature, merchant, amount and PayFast confirmation checks.
+- Staging uses the PayFast sandbox only; production keeps payments off.
+  `/api/payfast/itn` is the one path that skips the staging password, so
+  PayFast can deliver payment notices.
+
+Security
+- The page security rules now let checkout forms post to PayFast (sandbox and
+  live hosts only) and show owners' product photos from any https address.
+- The deploy refuses an AUTH_SECRET shorter than 32 characters.
+
+Setup needed
+- Add GitHub secrets STAGING_PAYFAST_MERCHANT_ID, STAGING_PAYFAST_MERCHANT_KEY
+  and STAGING_PAYFAST_PASSPHRASE from a PayFast sandbox account. Until then,
+  test payments stay off on staging.
+
+Review fixes
+- Sign-in links only send people to paths on this site; tabs and other hidden
+  characters can no longer turn a path into a link to another site.
+- If an owner cancels before PayFast confirms their card, the plan stays
+  cancelled and the PayFast subscription is stopped, so they aren't charged.
+- A trial whose first charge never arrives stops taking orders 3 days after
+  the trial ends. A paid or complimentary plan isn't affected.
+- The CRM can't change the plan or trial of a store whose card is already on
+  file with PayFast, since PayFast would still charge the old amount and date.
+- Sign-in accepts the www address too, which the server already answers on.
+- Only one person can claim the staging admin role, even if two press Claim at
+  once.
+- Only payment notices that pass every check are saved, so junk posted to the
+  notice address can't fill the database. Store checkout is rate-limited per
+  address and per store.
+- A charge that arrives for a cancelled plan doesn't reopen it. It's logged so
+  the charge can be refunded.
+- Every /api address now runs through the routing checks, so the closed old
+  APIs can't be reached by adding a file ending like .js.
+- A sample PayFast token in a test was swapped for an obviously fake one, and
+  the old commit's secret-scan finding is listed in `.gitleaksignore`.
+- The browser tests in `e2e/` now walk the Kgosi platform instead of the old
+  single shop: the marketing pages, a demo store's cart and checkout up to the
+  hand-over to PayFast (answered by the test, never reached), an owner's free
+  trial with a product and a cancel, and a complimentary store made in the CRM.
+  The E2E check starts the server in PayFast sandbox mode with made-up merchant
+  values and `APP_ENV=staging`.
+
+Known limits
+- Claim links don't yet check that the person owns the email address.
+- Cancelling a paid plan closes the store at once rather than at the end of
+  the paid month.
+
+Tests and checks, second round
+- About 280 new tests cover every dashboard, CRM and store page. Line coverage
+  is now about 97%, and the CI floor is raised to 96% of lines and statements
+  and 92% of branches and functions.
+- Store and dashboard forms keep the kind, plan and fonts that were picked
+  after an error, so the plan shown always matches the plan that is sent.
+- The 14-day trial counts from the day the owner opens the card step, so
+  adding the card late no longer shortens the trial or sends PayFast a past
+  first-charge date.
+- Signing in from a deep dashboard page (billing, an order, a product) returns
+  to that page instead of the store overview.
+- Stored PayFast details use full 16-byte AES-GCM tags, and a shortened tag is
+  refused.
+- `.npmrc` only installs package versions that have been public for at least
+  7 days (`min-release-age=7`), and says why `legacy-peer-deps` is still
+  needed (better-auth asks for zod 4 while the app uses zod 3).
+- Browser tests check not-found pages by their "not found" screen and noindex
+  tag, since Next.js streams them with status 200, and the owner and admin
+  journeys wait for each page to finish loading.
+
+Fixes from the second review
+- An owner who cancels before adding a card no longer gets a store that takes
+  orders until the trial date. Nothing was charged, and the dashboard says so.
+- The trial end only moves forward once a day (in South African time), not on
+  every page load, and never right after the owner comes back from the card
+  step, so the date PayFast was given stays the stored one.
+- The store list, the store overview and the CRM list show a full trial from
+  today for a plan still waiting for its card.
+- Owners never type card details on a Kgosi page: the card goes in on
+  PayFast's own page, and Kgosi keeps only PayFast's token and status. The old
+  single-store checkout page, which had card fields and was already closed to
+  visitors, is removed.
+- Node no longer gzips responses (`compress: false`). With it on, browser
+  tests stuck on "Saving…" after a server action that redirects; the exact
+  cause in Next isn't confirmed. Known limit: pages go out uncompressed until
+  compression is set up in Traefik and checked there.
+- Back from PayFast's card page, the billing page shows "confirming" and no
+  second card form, so a second click can't start a second PayFast
+  subscription.
+- The CRM store page shows the same trial end as the lists, and "Extend
+  trial" on a store still waiting for its card adds 7 days to a full trial
+  from today instead of to an old date.
+- A cancelled paid plan whose trial is over says it no longer takes orders,
+  with no past "open until" date.
+- While PayFast confirms the card, the billing page links back to the plain
+  billing page ("Try again"), so an owner is never stuck without the card
+  form; once the card has landed it says "Your card is on file". Its trial
+  end matches the store list.
+- Known limit: an owner who opens PayFast's card page twice (second tab or
+  back button) can end up with two PayFast subscriptions in the sandbox; the
+  second isn't cancelled automatically yet.
+- Browser tests give each test its own visitor address, so the sign-up limit
+  (3 a minute per address) counts per test.
+- The CI floor for functions is raised to 93%.
+
+### Deploys move off the root login (2026-12-12)
+
+- New guide `deploy/deploy-user.md`: steps to make a separate `deploy`
+  account on the VPS that logs in only with its own key, marked `restrict` so
+  it can't open a terminal session or forward ports. The new login is checked
+  on the server first, then staging switches through the `staging`
+  environment's secrets while the live store keeps deploying as root, so it
+  can be undone by deleting two secrets. The last step closes root and
+  password SSH logins, after a personal admin login has been checked.
+- The deploy now warns when it still logs in as root.
+- `deploy/README.md` points to the guide for the one-time setup.
+- Nothing changed on the server: the owner runs the steps, and no private key
+  goes anywhere but GitHub's secrets page.
+
+### Mutation testing on the money and sign-in code (2026-12-12)
+
+- New `Mutation tests` workflow (`.github/workflows/mutation.yml`) runs
+  Stryker (`stryker.config.mjs`) on the code that handles orders, order
+  access, sign-in, the cart, stock, prices, shipping, rate limits and the
+  32 KB request-size limit. Stryker plants small deliberate bugs in that code and checks that
+  a test catches each one; the ones no test catches show where the tests are
+  thin.
+- It runs weekly early on Sunday, by hand, on a pull request that changes
+  its setup, and once when that reaches `develop`. It reports a score per
+  file in the run summary and an HTML report, and does not fail on a low
+  score yet. Once the first score is known, we'll set it as the floor
+  (`break` in `stryker.config.mjs`).
+- Run it locally with `npm run test:mutation` (Node 22 or newer and the test
+  database, like `npm test`). Adds `@stryker-mutator/core` and
+  `@stryker-mutator/vitest-runner` as dev dependencies.
+
+### Staging checks: headers, HTTPS, ZAP and a gentle load test (2026-12-12)
+
+- New `Staging checks` workflow (`.github/workflows/staging-checks.yml`) that
+  tests staging.kgosi.shop only, never kgosi.shop. It runs once when a change
+  to it reaches `develop` (after that commit's deploy has really updated
+  staging), weekly at 03:00 on Sunday once it is on `main`, and by hand.
+- Headers and HTTPS (`tests/staging/check-headers.sh`): security headers,
+  staging refuses visitors without its door login, plain HTTP redirects to
+  HTTPS, TLS 1.0 and 1.1 are refused and TLS 1.2 works, and the certificate
+  has at least 14 days left.
+- OWASP ZAP baseline: a 2-minute crawl with passive checks only. Form handling
+  is switched off, so it never submits a form or writes anything.
+- Gentle k6 load test (`tests/staging/load.js`): at most 5 simulated shoppers
+  for about 3 minutes, page reads only, never follows a redirect, blocked from
+  the live store, and it stops early if pages slow down or fail. It starts
+  only after the ZAP crawl ends, so the two never load the server together.
+- The door login comes from the existing GitHub secret and is masked; the ZAP
+  report is checked for it before upload.
+
+### End-to-end browser tests (2026-12-12)
+
+- New `E2E` check on every pull request and push to `develop` and `main`
+  (`.github/workflows/e2e.yml`). It builds the production server, starts it
+  against a throwaway Postgres with the seeded catalogue, and drives a real
+  Chromium at desktop and phone sizes with Playwright.
+- The journeys covered (`e2e/`): browsing, search and 404s; product pages and
+  sold-out items; a full checkout with the confirmation page, and a second
+  browser that can't open that order; missing contact details at checkout;
+  creating an account, signing out and back in, and a wrong password that
+  gets the same answer for a real and an unknown email; security headers, no
+  CSP errors in the browser, order ids that can't be guessed, account data that needs a
+  session, and request bodies over 32 KB refused.
+- Run them locally with `npm run test:e2e` (steps in `e2e/README.md`). The
+  config refuses any address that isn't this machine, so they can't run
+  against staging or the live store.
+
+### Secret scan checks only the change under test (2026-12-12)
+
+- On a pull request, the gitleaks check now scans the whole history of the
+  change merged onto its base branch, not every branch in the repository.
+  Before, a finding on one branch failed the check on every other pull
+  request. Pushes, the weekly run and manual runs still scan every branch, so
+  a secret pushed to a branch with no pull request is still found.
+
+### Request size cap on the API (2026-12-12)
+
+- Every API route that reads JSON (sign-in, register, cart, checkout,
+  newsletter, waitlist) now refuses a body over 32 KB with
+  `413 PAYLOAD_TOO_LARGE`, and stops reading as soon as it passes the cap
+  (`readJson` in `lib/http.ts`). The largest real request, a 50-line checkout,
+  is a few kilobytes. This stops a single request from making the server hold
+  or validate a huge payload.
+- Cart changes (add, change quantity, remove) now have a per-address limit
+  too: 300 in 10 minutes, roomy enough for shoppers on a shared mobile
+  address (`LIMITS.cart` in `lib/rate-limit.ts`).
+- The zod advisory on very large lists is now covered by that cap, so its
+  exception in `.github/audit-allowlist.json` is reworded and runs to
+  2027-01-31. Upgrading to zod 4 still removes it for good.
+
+### Security scans, coverage and Dependabot (2026-12-12)
+
+- New `Security` check on every pull request, push and Monday morning
+  (`.github/workflows/security.yml`):
+  - npm audit of the packages the live app ships, failing on high or critical
+    advisories (`scripts/audit-check.mjs`);
+  - gitleaks over the whole git history;
+  - Semgrep (JavaScript, TypeScript, React, Next.js, OWASP Top 10 and secrets
+    rules), failing on rules marked ERROR;
+  - Trivy over the repository and over the built production image, failing on
+    high or critical findings;
+  - a run of the migrate image against a throwaway database, to prove the
+    migrations and seed work as the non-root user.
+  Tools run from Docker images pinned by digest, and checkouts don't keep the
+  GitHub token.
+- Dependabot (`.github/dependabot.yml`) opens weekly update pull requests into
+  develop for npm packages, GitHub Actions and the Node base image in the
+  `Dockerfile`, waiting 7 days after each release. The scanner images in
+  `security.yml` are updated by hand.
+- Tests now run with coverage in CI (`npm run test:coverage`), the totals show
+  on each run's summary page, and the HTML report is kept for 14 days.
+- Coverage floor: CI fails if coverage drops below what it measured today
+  (94% statements and lines, 90% branches, 88% functions). The goal is 100%;
+  raise the floor as tests are added (`vitest.config.ts`).
+- Fixes from the first scan run:
+  - Updated `postcss` (and with it `nanoid` and `source-map-js`), `effect` and
+    `deepmerge-ts` through `overrides` in `package.json`.
+  - The production image installs Debian's security updates and no longer
+    contains npm, npx, corepack or yarn, which the server never uses. The
+    updates are picked up when the image is rebuilt without its build cache or
+    the base image changes.
+  - The migrate job runs as the unprivileged `node` user instead of root.
+  - GitHub Actions are pinned to exact commits.
+- One accepted finding, expiring 2026-12-31
+  (`.github/audit-allowlist.json`): `zod` can use a lot of memory checking a
+  very large list against a size limit. Only zod 4 fixes it. The request size
+  cap in the next change stops oversized lists before zod sees them.
+
+### Security hardening: order privacy, sign-in limits, headers (2026-12-12)
+
+Fixes from the security review. Nothing changes for shoppers who use the site
+normally.
+
+- Order privacy (high): `GET /api/order/:id` used to show any order (name,
+  email, phone, address) to anyone who typed its number, and order numbers were
+  `SM-` plus 5 digits, so all of them could be tried in minutes. Now only the
+  browser that placed the order (checkout sets a signed, httpOnly
+  `kg_order_access` cookie scoped to `/api/order`) or the signed-in owner can
+  read it; everyone else gets the same "Order not found" as a made-up number.
+  New order numbers are `SM-` plus 10 random characters (`lib/order-access.ts`,
+  `lib/order.ts`).
+- Session secret (medium): the app no longer falls back to the built-in
+  development secret in production. Without a real `AUTH_SECRET` it refuses to
+  sign or check sessions instead of letting anyone forge one (`lib/auth.ts`).
+  Staging and live already set it.
+- Rate limits (medium): sign-in (per address, plus wrong passwords per
+  account), sign-up, checkout, newsletter and waitlist now answer 429 "Too many
+  requests" when hammered (`lib/rate-limit.ts`). Per-address limits are roomy
+  because many phone users share one address. Only failed sign-ins count
+  against an account, so nobody can lock a customer out.
+- Security headers (medium): every page now sends a content security policy,
+  HSTS (live only), `X-Frame-Options: DENY`, `nosniff`, a strict referrer
+  policy and a permissions policy, and stops announcing Next.js
+  (`lib/security-headers.ts`, `next.config.ts`).
+- Input limits (low): emails, names, addresses, passwords, product ids, sizes,
+  quantities and basket length now have maximum sizes (`lib/schemas.ts`).
+- Tests: `__tests__/security-hardening.test.ts`, plus order-access cases in
+  `__tests__/checkout-api.test.ts`.
+
+### Shop search, categories, filters and grid / list (2026-12-12)
+
+Browsing
+- The shop (`/shop`) now has department links (All, Clothing, Footwear,
+  Accessories) and, inside a department, product-type chips (T-Shirts,
+  Hoodies & Knits, Jackets, Pants, Shorts, Sneakers, Hats & Caps, Bags).
+- A search box narrows the products as you type. It looks at the name, the
+  collection, the product type and the department.
+- New filters: Size (only the sizes still in stock show) next to the existing
+  Collection (was "Category"), Availability and Max price. There is no colour
+  filter yet, because the products don't record a colour.
+- Sort gains Newest, beside Featured, price low to high, price high to low and
+  name.
+- A grid / list switch. Phones now get a 2-up grid like most shops; the list
+  view shows one product per row with a small photo.
+- Filters, search, sort and layout live in the address
+  (`?q=&category=&type=&collection=&avail=&size=&max=&sort=&view=`), so a
+  filtered view can be shared as a link and the back button steps back through
+  earlier filters.
+- Accessibility: the result count is announced to screen readers, the chips and
+  layout buttons say whether they're on, every control is at least 44px, and
+  Escape closes the mobile filter drawer.
+- Code: `lib/catalog.ts` (taxonomy and browse helpers), `app/shop/page.tsx`,
+  `app/shop/FilterRail.tsx`, `app/shop/Collection.module.css`, and a `layout`
+  option on `components/ui/ProductCard.tsx`.
+
+Data
+- Products gain a `type` and a `createdAt` (migration
+  `20261212150000_shop_categories`). The migration also gives the nine existing
+  demo products their types and dates, so staging and live pick them up without
+  a re-seed.
+- `GET /api/products` returns each product's type, added date and in-stock
+  sizes, and takes `sort=newest`.
+- Two demo products so the new departments aren't empty: Court Low Sneaker
+  (UK 6 to UK 10) and Canvas Carry Tote (one size). The product page now shows a
+  product's own sizes instead of always XS to XL.
+- Free photos from Unsplash (Unsplash License): the sneaker by Jordan Hou, the
+  tote by He's Her Lobster.
+
+Tests
+- New: `__tests__/catalog.test.ts`, plus shop browsing tests in
+  `__tests__/collection-plp.test.tsx`, API tests for `sort=newest` and sizes,
+  and seed tests for the two new products. Catalogue counts in older tests move
+  from 9 products / 45 variants to 11 / 51.
+- `vitest.setup.ts` resets the page address after each browser test so one
+  test's filters can't leak into the next.
+
+### Steadier dev server test in CI (2026-12-12)
+
+- The test that starts `next dev` and loads the home page
+  (`__tests__/dev-server.test.ts`) failed one develop run at random (CI run
+  48984092212). The page had answered, but its 8-second time limit also
+  covered reading the page, which `next dev` sends in pieces while it is
+  still building, so the read was cut off.
+- Each try now gets up to 60 seconds for the whole page, inside the same
+  150-second overall limit, and a cut-off read is simply tried again. The test
+  still checks for a 200, the Kgosi name and the theme on the page.
+- Test change only. The site itself is unchanged.
 
 ## 2026-12-12: second release to kgosi.shop, kept closed
 

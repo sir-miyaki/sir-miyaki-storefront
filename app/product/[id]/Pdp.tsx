@@ -9,7 +9,7 @@
 // `id-size` is enforced server-side (BACKEND.md §3.6).
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,15 +23,20 @@ import {
   AddToCart,
   ProductCard,
 } from "@/components/ui";
-import type { DropPhase, SMProduct } from "@/components/ui";
+import type { DropPhase, SMProduct, SMSize } from "@/components/ui";
+import { useImageFade } from "@/components/ui/useImageFade";
+import { Reveal } from "@/components/motion";
+import { REVEAL_STAGGER_MS } from "@/components/ui/reveal";
 import { SM_API, SM_SIZES } from "@/lib/sm-api";
 import { galleryFor } from "@/lib/demo-gallery";
+import { sortSizes } from "@/lib/catalog";
 import { useCart } from "@/app/cart/CartProvider";
 import styles from "./Pdp.module.css";
 
 /* ── Product gallery (thumbnails + main) ──────────────────────────────── */
-function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boolean }) {
+export function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boolean }) {
   const [active, setActive] = useState(0);
+  const fade = useImageFade();
   return (
     <div className={styles.gallery}>
       <div className={styles.thumbs}>
@@ -56,7 +61,16 @@ function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boole
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <img
+              src={img}
+              alt=""
+              // Thumbnails wait until the page is laid out, so on a slow phone
+              // connection the styles and the main photo get the bandwidth first.
+              loading="lazy"
+              fetchPriority="low"
+              decoding="async"
+              style={{ width: "100%", height: "100%", objectFit: "cover" }}
+            />
           </button>
         ))}
       </div>
@@ -72,13 +86,19 @@ function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boole
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={fade.ref}
+          onLoad={fade.onLoad}
           src={images[active]}
           alt=""
+          // The main photo is what a shopper looks at first, so it downloads first.
+          fetchPriority="high"
           style={{
             width: "100%",
             height: "100%",
             objectFit: "cover",
             filter: soldOut ? "grayscale(0.6)" : "none",
+            transition: "opacity 400ms",
+            ...fade.style,
           }}
         />
       </div>
@@ -87,7 +107,7 @@ function ProductGallery({ images, soldOut }: { images: string[]; soldOut?: boole
 }
 
 /* ── Accordion row (expand/collapse) ──────────────────────────────────── */
-function AccordionRow({ h, b, defaultOpen = false }: { h: string; b: string; defaultOpen?: boolean }) {
+export function AccordionRow({ h, b, defaultOpen = false }: { h: string; b: string; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div style={{ padding: "16px 0", borderBottom: "1px solid var(--border-default)" }}>
@@ -118,7 +138,7 @@ function AccordionRow({ h, b, defaultOpen = false }: { h: string; b: string; def
 }
 
 /* ── Product detail page body ─────────────────────────────────────────── */
-const ACCORDIONS = [
+export const ACCORDIONS = [
   { h: "Materials & care", b: "480gsm organic cotton. Cold wash, dry flat, do not tumble." },
   { h: "Shipping", b: "Free over R1500. The Courier Guy, 2–4 working days nationwide." },
   { h: "Returns", b: "14-day returns on unworn pieces. Drops are final sale." },
@@ -131,8 +151,6 @@ export function Pdp({ id }: { id: string }) {
   const [related, setRelated] = useState<SMProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [size, setSize] = useState<string | null>(null);
-  const [qty, setQty] = useState(1);
 
   useEffect(() => {
     let alive = true;
@@ -200,20 +218,93 @@ export function Pdp({ id }: { id: string }) {
   }
 
   const images = galleryFor(product);
-  const phase: DropPhase = product.soldOut ? "soldout" : "live";
+  // Pieces sold in their own sizes (shoe sizes, one size) show those; the
+  // clothing pieces keep the shared XS–XL picker.
+  const variants = (product as SMProduct & { variants?: { size: string; stock: number }[] })
+    .variants;
+  const ownSizes =
+    variants && variants.length && !variants.every((v) => SM_SIZES.some((s) => s.label === v.size))
+      ? sortSizes(variants.map((v) => v.size)).map((label) => ({
+          label,
+          stock: variants.find((v) => v.size === label)?.stock ?? 0,
+        }))
+      : null;
 
   // Add to the SHARED server cart, then open the global drawer (server enforces
   // price/stock/drop-phase + de-dupe; we send identity + qty only).
-  const addToBag = async () => {
-    if (!size) return;
+  const addToBag = async (size: string, qty: number) => {
     await add({ productId: product.id, size, qty });
     openDrawer();
   };
 
   return (
+    <PdpView
+      product={product}
+      images={images}
+      sizes={ownSizes ?? SM_SIZES}
+      onAdd={addToBag}
+      busy={busy}
+      related={related}
+    />
+  );
+}
+
+export const SHOP_PDP_DESCRIPTION =
+  "Heavyweight 480gsm loopback cotton, garment-dyed to a deep shadow. Boxy cut with a dropped shoulder, ribbed cuffs, and a single tonal embroidery at the nape. Numbered 1 of 120.";
+
+export interface PdpViewProps {
+  product: SMProduct;
+  images: string[];
+  /** Sizes to pick from; null for a product sold without sizes. */
+  sizes: SMSize[] | null;
+  onAdd: (size: string, qty: number) => void | Promise<void>;
+  busy?: boolean;
+  related: SMProduct[];
+  /** The text under the price; the shop's own copy by default. */
+  description?: ReactNode;
+  /** Rows under the add button; the shop's own by default. */
+  accordions?: ReadonlyArray<{ h: string; b: string }>;
+  backHref?: string;
+  /** Where a related card goes; the shop's own product page by default. */
+  relatedHref?: (p: SMProduct) => string;
+  /** Largest quantity for the picked size (the stepper's 9 by default). */
+  maxQty?: (size: string) => number | undefined;
+  /** Anything to show under the accordion (e.g. share links). */
+  footer?: ReactNode;
+}
+
+/** The product page's look, shared by the shop and every Kgosi store. */
+export function PdpView({
+  product,
+  images,
+  sizes,
+  onAdd,
+  busy = false,
+  related,
+  description = SHOP_PDP_DESCRIPTION,
+  accordions = ACCORDIONS,
+  backHref = "/shop",
+  relatedHref,
+  maxQty,
+  footer,
+}: PdpViewProps) {
+  const router = useRouter();
+  const [size, setSize] = useState<string | null>(null);
+  const [qty, setQty] = useState(1);
+  const phase: DropPhase = product.soldOut ? "soldout" : "live";
+  const needsSize = sizes !== null;
+  const pickedSize = needsSize ? size : "";
+  const max = maxQty && pickedSize !== null ? maxQty(pickedSize) : undefined;
+
+  const addToBag = async () => {
+    if (pickedSize === null) return;
+    await onAdd(pickedSize, max !== undefined ? Math.min(qty, Math.max(1, max)) : qty);
+  };
+
+  return (
     <div className={styles.page}>
       <Link
-        href="/shop"
+        href={backHref}
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -237,7 +328,7 @@ export function Pdp({ id }: { id: string }) {
           <div>
             <div style={{ display: "flex", gap: 8, marginBottom: 14, flexWrap: "wrap" }}>
               {product.tag && <Tag tone={product.tagTone ?? "voltage"}>{product.tag}</Tag>}
-              <Tag tone="soft">{product.collection}</Tag>
+              {product.collection ? <Tag tone="soft">{product.collection}</Tag> : null}
             </div>
             <h1
               style={{
@@ -250,45 +341,50 @@ export function Pdp({ id }: { id: string }) {
             >
               {product.name}
             </h1>
-            <Price amount={product.price} compareAt={product.compareAt} size={18} />
+            <Price amount={product.price} compareAt={product.compareAt} size={18} cents={product.cents} />
           </div>
 
-          <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", lineHeight: 1.7, margin: 0 }}>
-            Heavyweight 480gsm loopback cotton, garment-dyed to a deep shadow. Boxy cut with a dropped shoulder,
-            ribbed cuffs, and a single tonal embroidery at the nape. Numbered 1 of 120.
-          </p>
+          {description ? (
+            <p style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--fg-body)", lineHeight: 1.7, margin: 0, whiteSpace: "pre-line" }}>
+              {description}
+            </p>
+          ) : null}
 
-          <SizeSelector sizes={SM_SIZES} value={size ?? undefined} onChange={setSize} />
+          {sizes ? <SizeSelector sizes={sizes} value={size ?? undefined} onChange={setSize} /> : null}
 
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
-            <QuantityStepper value={qty} onChange={setQty} />
+            <QuantityStepper value={qty} onChange={setQty} max={max !== undefined ? Math.max(1, max) : undefined} />
             <div style={{ flex: 1 }}>
-              <AddToCart phase={phase} disabled={!size || busy} onAdd={addToBag} onNotify={() => {}} />
+              <AddToCart phase={phase} disabled={pickedSize === null || busy} onAdd={addToBag} onNotify={() => {}} />
             </div>
           </div>
 
           {/* Detail accordion */}
           <div style={{ borderTop: "1px solid var(--border-default)" }}>
-            {ACCORDIONS.map((row, i) => (
+            {accordions.map((row, i) => (
               <AccordionRow key={row.h} h={row.h} b={row.b} defaultOpen={i === 0} />
             ))}
           </div>
+          {footer}
         </div>
       </div>
 
-      {/* Related products. ProductCard renders its own <a>, so we navigate via
+      {/* Related products, revealed gently in a short stagger as they scroll in.
+          ProductCard renders its own <a>, so we navigate via
           its onOpen handler instead of wrapping it in next/link (which would
           nest two anchors). */}
       {related.length > 0 && (
         <section style={{ marginTop: 72 }}>
           <Kicker style={{ display: "block", marginBottom: 20 }}>You may also like</Kicker>
           <div className={styles.related}>
-            {related.map((r) => (
-              <ProductCard
-                key={r.id}
-                product={r}
-                onOpen={(p) => router.push(`/product/${p.id}`)}
-              />
+            {related.map((r, i) => (
+              <Reveal key={r.id} delay={(i % 4) * REVEAL_STAGGER_MS}>
+                <ProductCard
+                  product={r}
+                  href={relatedHref?.(r)}
+                  onOpen={(p) => router.push(relatedHref ? relatedHref(p) : `/product/${p.id}`)}
+                />
+              </Reveal>
             ))}
           </div>
         </section>

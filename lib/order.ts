@@ -88,9 +88,19 @@ export function serializeOrder(order: OrderWithItems): OrderResponse {
   };
 }
 
-/** Human order id: "SM-" + a 5-digit number (matches SM_API.createCheckout). */
-function generateOrderId(): string {
-  return "SM-" + Math.floor(10000 + Math.random() * 90000);
+/**
+ * Order id: "SM-" + 10 characters of Crockford base32 (no I, L, O or U, so ids
+ * read cleanly over the phone), drawn from the crypto RNG. 32^10 ≈ 10^15 possible ids, so ids can't be
+ * guessed or enumerated (the old 5-digit Math.random ids could be). 256 is a
+ * multiple of 32, so every letter is equally likely.
+ */
+export const ORDER_ID_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+export function generateOrderId(): string {
+  const bytes = new Uint8Array(10);
+  globalThis.crypto.getRandomValues(bytes);
+  let out = "";
+  for (const b of bytes) out += ORDER_ID_ALPHABET[b % 32];
+  return "SM-" + out;
 }
 
 /**
