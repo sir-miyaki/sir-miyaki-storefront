@@ -60,7 +60,9 @@ let strain = 0;
 // One request to staging, never anywhere else, never following a redirect.
 async function hit(path, { method = "GET", headers = {}, body, door = true } = {}) {
   if (sent >= MAX_REQUESTS) throw new Stop(`stopped at the ${MAX_REQUESTS}-request cap`);
-  const url = new URL(path, BASE);
+  // A path starting with "/" is joined as text, so "//crm" stays a path on staging
+  // instead of being read as a link to another site.
+  const url = path.startsWith("/") ? new URL(BASE + path) : new URL(path, BASE);
   if (url.origin !== BASE) throw new Stop(`refused to leave staging (${url.origin})`);
   const wait = last + GAP_MS - Date.now();
   if (wait > 0) await sleep(wait);
