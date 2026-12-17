@@ -129,7 +129,32 @@ export interface FilterRailProps {
   onClear: () => void;
   /** Extra control at the end of the heading row (the mobile drawer's close). */
   trailing?: ReactNode;
+  /** The Collection block's options; the shop's own by default, empty hides the block. */
+  collectionOptions?: FilterBlockOption[];
+  /** The price slider's range and label; the shop's own (whole rand) by default. */
+  price?: PriceRange;
 }
+
+export interface PriceRange {
+  min: number;
+  max: number;
+  step: number;
+  /** How a price reads ("R1,500"). */
+  format: (amount: number) => string;
+}
+
+const SHOP_COLLECTIONS: FilterBlockOption[] = [
+  { v: "drop002", l: "Drop 002" },
+  { v: "core", l: "Core" },
+  { v: "access", l: "Accessories" },
+];
+
+const SHOP_PRICE: PriceRange = {
+  min: 450,
+  max: 3000,
+  step: 50,
+  format: (amount) => `R${amount.toLocaleString("en-ZA")}`,
+};
 
 export function FilterRail({
   cats,
@@ -145,6 +170,8 @@ export function FilterRail({
   onMaxPrice,
   onClear,
   trailing,
+  collectionOptions = SHOP_COLLECTIONS,
+  price = SHOP_PRICE,
 }: FilterRailProps) {
   return (
     <div>
@@ -167,17 +194,15 @@ export function FilterRail({
         </div>
       </div>
 
-      <FilterBlock
-        label="Collection"
-        options={[
-          { v: "drop002", l: "Drop 002" },
-          { v: "core", l: "Core" },
-          { v: "access", l: "Accessories" },
-        ]}
-        selected={cats}
-        onToggle={onToggleCat}
-        counts={categoryCounts}
-      />
+      {collectionOptions.length > 0 && (
+        <FilterBlock
+          label="Collection"
+          options={collectionOptions}
+          selected={cats}
+          onToggle={onToggleCat}
+          counts={categoryCounts}
+        />
+      )}
 
       <FilterBlock
         label="Availability"
@@ -197,13 +222,13 @@ export function FilterRail({
         <Kicker style={{ display: "block", marginBottom: 12 }}>Max price</Kicker>
         <input
           type="range"
-          min="450"
-          max="3000"
-          step="50"
+          min={String(price.min)}
+          max={String(price.max)}
+          step={String(price.step)}
           value={maxPrice}
           onChange={(e) => onMaxPrice(+e.target.value)}
           aria-label="Maximum price"
-          aria-valuetext={`Up to R${maxPrice.toLocaleString("en-ZA")}`}
+          aria-valuetext={`Up to ${price.format(maxPrice)}`}
           style={{ width: "100%", accentColor: "var(--primary)" }}
         />
         <div
@@ -214,7 +239,7 @@ export function FilterRail({
             marginTop: 6,
           }}
         >
-          Up to R{maxPrice.toLocaleString("en-ZA")}
+          Up to {price.format(maxPrice)}
         </div>
       </div>
     </div>

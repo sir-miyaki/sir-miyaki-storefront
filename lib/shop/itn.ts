@@ -117,6 +117,16 @@ async function handleOrder(
       if (marked.count !== 1) return false;
       for (const line of order.lines) {
         if (!line.productId) continue;
+        if (line.size) {
+          // A product sold in sizes: take the stock of the size bought, never below 0.
+          const sized = { productId: line.productId, label: line.size, product: { storeId: order.storeId } };
+          const takenSize = await tx.storeProductSize.updateMany({
+            where: { ...sized, stock: { gte: line.qty } },
+            data: { stock: { decrement: line.qty } },
+          });
+          if (takenSize.count === 0) await tx.storeProductSize.updateMany({ where: sized, data: { stock: 0 } });
+        }
+        // The product's own stock is the total across its sizes, so it goes down too.
         const taken = await tx.storeProduct.updateMany({
           where: { id: line.productId, storeId: order.storeId, stock: { gte: line.qty } },
           data: { stock: { decrement: line.qty } },

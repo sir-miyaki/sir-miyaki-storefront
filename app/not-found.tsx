@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 import { brandTitle } from "@/lib/brand";
+import { STREETWEAR_DEMO_SLUG } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: brandTitle("Page not found"),
@@ -29,7 +30,7 @@ export default function NotFound() {
         <Kicker style={{ display: "block", margin: "16px 0 28px" }}>
           This page sold out, or never existed
         </Kicker>
-        <Link href="/shop" style={{ textDecoration: "none" }}>
+        <Link href={`/${STREETWEAR_DEMO_SLUG}`} style={{ textDecoration: "none" }}>
           <SMButton variant="solid" size="lg" iconAfter="arrow_forward">
             Back to the collection
           </SMButton>

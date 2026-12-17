@@ -1,0 +1,105 @@
+# Kgosi — make the approved pictures for the look check (e2e/visual.spec.ts).
+#
+# Only for a feature branch whose change to the look has Tshepo's written
+# approval (STYLE_RULES.md). It builds the app exactly as the E2E workflow
+# does, photographs every page in e2e/visual.spec.ts on desktop and phone, and
+# commits the pictures to that same branch. Review the pictures in the pull
+# request before merging: they become the look every later change is held to.
+# It refuses to run on develop or main.
+
+name: Visual baselines
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: visual-baselines-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  baselines:
+    name: Make approved pictures
+    if: github.ref_name != 'main' && github.ref_name != 'develop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: kgosi_e2e
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway CI database; not a real credential.
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5433/kgosi_e2e?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+      E2E_BASE_URL: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Migrate and seed the database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Build the production server
+        run: |
+          node scripts/patch-next-font-ext.cjs
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Start the server
+        run: |
+          AUTH_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$AUTH_SECRET"
+          NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 AUTH_SECRET="$AUTH_SECRET" \
+            BETTER_AUTH_URL="$E2E_BASE_URL" APP_ENV=staging \
+            PAYFAST_MODE=sandbox PAYFAST_MERCHANT_ID=e2e-merchant PAYFAST_MERCHANT_KEY=e2e-key \
+            nohup node .next/standalone/server.js > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null "$E2E_BASE_URL/" && exit 0
+            sleep 1
+          done
+          echo "Server did not start"; cat server.log; exit 1
+
+      - name: Photograph the pages
+        run: npx playwright test e2e/visual.spec.ts --update-snapshots
+
+      - name: Commit the pictures to this branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add e2e/visual.spec.ts-snapshots
+          if git diff --cached --quiet; then echo "Pictures unchanged"; exit 0; fi
+          git commit -m "Look check: approved pictures from CI"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: visual-baselines
+          path: e2e/visual.spec.ts-snapshots
+          retention-days: 14
+          if-no-files-found: ignore

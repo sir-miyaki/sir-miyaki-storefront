@@ -8,6 +8,7 @@ import { FONT_PAIRINGS, payoutSummary, settingsView } from "@/lib/dashboard/sett
 import { STORE_KINDS } from "@/lib/dashboard/stores";
 import { saveSettingsAction } from "../../actions";
 import { SettingsForm } from "../../_components/SettingsForm";
+import { PayfastWalkthrough } from "@/components/platform/PayfastWalkthrough";
 
 export const metadata: Metadata = { title: "Store settings · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
     <AppShell area={store.name} nav={storeNav(store.slug, role)} who={viewer.email}>
       <div className={ui.stack}>
         <h1 className={ui.h1}>Settings</h1>
+        <PayfastWalkthrough sandbox={payfastMode() === "sandbox"} />
         <section className={ui.card}>
           <SettingsForm
             action={action}

@@ -5,10 +5,12 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { Price } from "./Price";
 import { Tag } from "./Tag";
 import { Kicker } from "./Kicker";
 import type { SMProduct } from "./types";
+import { useImageFade } from "./useImageFade";
 
 export interface ProductCardProps {
   product: SMProduct;
@@ -17,18 +19,21 @@ export interface ProductCardProps {
   layout?: "grid" | "list";
   /** Short line under the name in the list layout (e.g. the product type). */
   detail?: string;
+  /** Where the card links; the shop's own product page by default. */
+  href?: string;
 }
 
-export function ProductCard({ product, onOpen, layout = "grid", detail }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail, href }: ProductCardProps) {
   const list = layout === "list";
   const [hover, setHover] = useState(false);
   // On phones a tap fires mouseenter too; remember the touch so a tap opens the
   // product instead of swapping the photo first.
   const touched = useRef(false);
   const soldOut = !!product.soldOut;
+  const fade = useImageFade();
   return (
-    <a
-      href={`/product/${encodeURIComponent(product.id)}`}
+    <Link
+      href={href ?? `/product/${encodeURIComponent(product.id)}`}
       onClick={(e) => {
         // With a handler (app-router push, wishlist) the caller navigates;
         // without one the real link opens the product page.
@@ -66,6 +71,8 @@ export function ProductCard({ product, onOpen, layout = "grid", detail }: Produc
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={fade.ref}
+          onLoad={fade.onLoad}
           src={hover && product.hoverImage ? product.hoverImage : product.image}
           alt={product.name}
           style={{
@@ -75,6 +82,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail }: Produc
             transition: "transform 600ms cubic-bezier(0.4,0,0.2,1), opacity 400ms",
             transform: hover ? "scale(1.04)" : "scale(1)",
             filter: soldOut ? "grayscale(1) brightness(0.7)" : "none",
+            ...fade.style,
           }}
         />
         {!list && (
@@ -110,7 +118,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail }: Produc
           >
             {product.name}
           </span>
-          <Price amount={product.price} compareAt={product.compareAt} size={13} />
+          <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} />
         </div>
         <Kicker style={{ fontSize: 10 }}>
           {list && detail ? `${detail} · ${product.collection}` : product.collection}
@@ -123,7 +131,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail }: Produc
           </div>
         )}
       </div>
-    </a>
+    </Link>
   );
 }
 

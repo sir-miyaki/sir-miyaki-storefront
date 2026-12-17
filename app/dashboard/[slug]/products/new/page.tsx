@@ -4,7 +4,7 @@ import { AppShell, ui } from "@/components/platform/AppShell";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { saveProductAction } from "../../../actions";
-import { ProductForm } from "../../../_components/ProductForm";
+import { EMPTY_PRODUCT, ProductForm } from "../../../_components/ProductForm";
 
 export const metadata: Metadata = { title: "Add a product · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export default async function NewProductPage({ params }: { params: Promise<{ slu
           <ProductForm
             action={action}
             submitLabel="Add product"
-            initial={{ name: "", description: "", category: "", price: "", compareAt: "", imageUrl: "", stock: "0", active: true }}
+            initial={EMPTY_PRODUCT}
           />
         </section>
       </div>

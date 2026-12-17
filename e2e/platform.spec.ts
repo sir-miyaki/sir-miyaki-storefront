@@ -1,6 +1,6 @@
 // The two sides of running Kgosi: a store owner opening and managing a store,
 // and the Kgosi team making and managing stores in the CRM.
-import { test, expect, expectNotFound, signIn, signUp, uniqueEmail, uniqueSlug } from "./helpers";
+import { test, expect, expectNotFound, signIn, signUp, uniqueEmail, uniqueSlug, waitForHydration } from "./helpers";
 
 const PASSWORD = "e2e owner password 1";
 
@@ -87,3 +87,36 @@ test("the Kgosi admin makes a complimentary store in the CRM", async ({ page }) 
   await page.getByRole("link", { name: "Open the store in the CRM" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "E2E CRM Store" })).toBeVisible();
 });
+
+test("a signed-out visitor to the CRM can make an account and lands back in the CRM", async ({ page }) => {
+  // The way Tshepo found the CRM on staging: no account yet.
+  await page.goto("/crm");
+  await page.waitForURL((url) => url.pathname === "/signin" && url.searchParams.get("next") === "/crm");
+  await expect(page.getByText("Sign in to the Kgosi CRM.", { exact: false })).toBeVisible();
+
+  const create = page.getByRole("link", { name: "Create an account" });
+  await expect(create).toHaveAttribute("href", "/signup?next=%2Fcrm");
+  await create.click();
+  await page.waitForURL((url) => url.pathname === "/signup" && url.searchParams.get("next") === "/crm");
+  await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
+  await waitForHydration(page);
+
+  // The sign-up page links back to sign-in, keeping the way to the CRM.
+  const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Create account" }) });
+  await expect(form.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin?next=%2Fcrm");
+
+  await page.getByLabel("Your name", { exact: true }).fill("E2E Visitor");
+  await page.getByLabel("Email", { exact: true }).fill(uniqueEmail("crm-visitor"));
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  const button = page.getByRole("button", { name: "Create account" });
+  await expect(button).toBeEnabled();
+  await button.click();
+  await page.waitForURL((url) => url.pathname === "/crm", { timeout: 20_000 });
+  // Back in the CRM, signed in: either the staging admin offer, or (once an
+  // admin exists) the CRM's not-found screen for a non-admin. Never sign-in again.
+  await expect(page).not.toHaveURL(/\/signin/);
+  await expect(
+    page.getByRole("button", { name: "Make me the Kgosi admin" }).or(page.getByText("This page sold out, or never existed")),
+  ).toBeVisible({ timeout: 20_000 });
+});
+

@@ -1,5 +1,6 @@
 // Loads a store for its public storefront by the slug in the address.
 import { cache } from "react";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { slugProblem } from "@/lib/routes";
 
@@ -19,8 +20,20 @@ export const PUBLIC_PRODUCT_SELECT = {
   priceCents: true,
   compareAtCents: true,
   imageUrl: true,
+  hoverImageUrl: true,
+  galleryUrls: true,
+  tag: true,
+  description: true,
+  category: true,
   stock: true,
-} as const;
+  createdAt: true,
+  sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+} satisfies Prisma.StoreProductSelect;
+
+export interface PublicSize {
+  label: string;
+  stock: number;
+}
 
 export interface PublicProduct {
   id: string;
@@ -29,7 +42,23 @@ export interface PublicProduct {
   priceCents: number;
   compareAtCents: number | null;
   imageUrl: string | null;
+  hoverImageUrl: string | null;
+  galleryUrls: string[];
+  tag: string;
+  description: string;
+  category: string;
   stock: number;
+  createdAt: Date;
+  /** Sizes in picker order; empty for a product sold without sizes. */
+  sizes: PublicSize[];
+}
+
+/** One active product of a store by its slug, or null. */
+export async function activeProduct(storeId: string, slug: string): Promise<PublicProduct | null> {
+  return prisma.storeProduct.findFirst({
+    where: { storeId, slug, active: true },
+    select: PUBLIC_PRODUCT_SELECT,
+  });
 }
 
 export async function activeProducts(storeId: string): Promise<PublicProduct[]> {

@@ -115,6 +115,10 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
+      # Style rules (STYLE_RULES.md): allowed fonts only, no wordmark beside the seal.
+      - name: Style rules
+        run: npm run style:check
+
       # scaffold.test.ts checks that a git-ignored .env exists locally.
       - name: Create test .env
         run: |

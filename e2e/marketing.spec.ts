@@ -36,3 +36,41 @@ test("unknown pages return 404", async ({ page }) => {
   const res = await page.goto("/this-page-does-not-exist/at-all");
   expect(res?.status()).toBe(404);
 });
+
+test("pricing explains the trial, billing and refunds with motion and full text", async ({ page }) => {
+  await page.goto("/pricing");
+  for (const name of ["How the free trial works", "How billing works", "How refunds work"]) {
+    const fig = page.getByRole("figure", { name });
+    await fig.scrollIntoViewIfNeeded();
+    await expect(fig).toBeVisible();
+    await expect(fig).toHaveAttribute("data-play", /^(play|done|static)$/);
+  }
+  await expect(page.getByText("Pay yearly: coming soon. For now, every plan is billed monthly.")).toBeVisible();
+});
+
+test("home shows the store set-up film, which plays on screen", async ({ page }) => {
+  await page.goto("/");
+  const film = page.getByRole("figure", { name: "A store being set up on Kgosi" });
+  await film.scrollIntoViewIfNeeded();
+  await expect(film).toHaveAttribute("data-film", "playing");
+  await page.getByRole("button", { name: "Pause the store set-up film" }).click();
+  await expect(film).toHaveAttribute("data-film", "paused");
+});
+
+test.describe("for visitors who ask for less motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the film is a still list and the explainers rest on their final frame", async ({ page }) => {
+    await page.goto("/");
+    const film = page.getByRole("figure", { name: "A store being set up on Kgosi" });
+    await expect(film).toHaveAttribute("data-film", "still");
+    await expect(film.getByRole("listitem")).toHaveCount(6);
+
+    await page.goto("/pricing");
+    for (const name of ["How the free trial works", "How billing works", "How refunds work"]) {
+      await expect(page.getByRole("figure", { name })).toHaveAttribute("data-play", "static");
+    }
+    await expect(page.locator("[data-reveal='waiting']")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Play again/ })).toHaveCount(0);
+  });
+});

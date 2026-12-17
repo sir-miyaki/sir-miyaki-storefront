@@ -1,80 +1,67 @@
-// Kgosi marketing shell: header, footer and <main> for the public pages
-// (home, pricing, about, refund policy). Server component, no client JS: on a
-// phone the nav wraps onto its own row under the logo and the trial button.
-import Link from "next/link";
+// Kgosi site chrome for the public pages (home, pricing, about, refund policy,
+// sign-in and sign-up). It is the original shop's chrome with Kgosi's words:
+// the announcement bar, the header (Kgosi seal only, no word beside it) and
+// the footer, around the original app shell (.sm-app in globals.css).
 import type { ReactNode } from "react";
-import { KgosiSeal } from "@/components/brand/KgosiSeal";
-import styles from "./marketing.module.css";
+import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
+import { Header, type HeaderIcons, type HeaderLink } from "@/components/shell/Header";
+import { Footer, type FooterColumn, type FooterLink } from "@/components/shell/Footer";
+import { PLANS, TRIAL_DAYS, formatRand } from "@/lib/plans";
+import { Speculation } from "./Speculation";
 
 export const CONTACT_EMAIL = "hello@kgosi.shop";
 
-const NAV_LINKS = [
-  { href: "/#how-it-works", label: "How it works" },
-  { href: "/#demo-stores", label: "Demo stores" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/about", label: "About" },
-  { href: "/signin", label: "Sign in" },
+export const ANNOUNCEMENT = `Free ${TRIAL_DAYS}-day trial · ${formatRand(PLANS[0].priceCents)} a month · No cut of your sales`;
+
+export const NAV_LINKS: HeaderLink[] = [
+  { label: "How it works", href: "/#how-it-works" },
+  { label: "Demo stores", href: "/#demo-stores" },
+  { label: "Pricing", href: "/pricing" },
+  { label: "About", href: "/about" },
 ];
 
-const FOOTER_LINKS = [
-  { href: "/pricing", label: "Pricing" },
-  { href: "/about", label: "About" },
-  { href: "/refunds", label: "Refund policy" },
-  { href: "/signin", label: "Sign in" },
-  { href: `mailto:${CONTACT_EMAIL}`, label: CONTACT_EMAIL },
+/** Kgosi has no search, wishlist or cart of its own: only the account icon. */
+const ICONS: HeaderIcons = {
+  search: null,
+  wishlist: null,
+  cart: null,
+  account: "/signin",
+};
+
+export const FOOTER_COLUMNS: FooterColumn[] = [
+  {
+    heading: "Kgosi",
+    items: [
+      { label: "How it works", href: "/#how-it-works" },
+      { label: "Demo stores", href: "/#demo-stores" },
+      { label: "Pricing", href: "/pricing" },
+      { label: "About", href: "/about" },
+    ],
+  },
+  {
+    heading: "Your store",
+    items: [
+      { label: "Start free trial", href: "/signup" },
+      { label: "Sign in", href: "/signin" },
+      { label: "Refund policy", href: "/refunds" },
+    ],
+  },
+  {
+    heading: "Contact",
+    items: [{ label: CONTACT_EMAIL, href: `mailto:${CONTACT_EMAIL}` }],
+  },
 ];
+
+const LEGAL: FooterLink[] = [{ label: "Refund policy", href: "/refunds" }];
 
 export function MarketingShell({ children }: { children: ReactNode }) {
   return (
-    <div className={styles.site}>
-      <header className={styles.header}>
-        <div className={`${styles.wrap} ${styles.headerInner}`}>
-          <Link href="/" className={styles.brand} aria-label="Kgosi home">
-            <KgosiSeal className={styles.seal} aria-hidden="true" />
-            <span className={styles.wordmark}>KGOSI</span>
-          </Link>
-          <nav className={styles.nav} aria-label="Main">
-            <ul className={styles.navList}>
-              {NAV_LINKS.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href} className={styles.navLink}>
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-          <Link
-            href="/signup"
-            className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSmall} ${styles.headerCta}`}
-          >
-            Start free trial
-          </Link>
-        </div>
-      </header>
-
-      <main className={styles.main}>{children}</main>
-
-      <footer className={styles.footer}>
-        <div className={`${styles.wrap} ${styles.footerInner}`}>
-          <div>
-            <div className={styles.footerBrand}>
-              <KgosiSeal className={styles.seal} aria-hidden="true" />
-              <span className={styles.wordmark}>KGOSI</span>
-            </div>
-            <p className={styles.copyright}>© 2026 Kgosi</p>
-          </div>
-          <nav aria-label="Footer">
-            <ul className={styles.footerLinks}>
-              {FOOTER_LINKS.map((link) => (
-                <li key={link.href}>
-                  <a href={link.href}>{link.label}</a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-      </footer>
+    <div className="sm-app">
+      <AnnouncementBar>{ANNOUNCEMENT}</AnnouncementBar>
+      <Header nav={NAV_LINKS} homeHref="/" homeLabel="Kgosi home" icons={ICONS} />
+      <main className="sm-app__main">{children}</main>
+      <Footer columns={FOOTER_COLUMNS} legal={LEGAL} />
+      <Speculation />
     </div>
   );
 }

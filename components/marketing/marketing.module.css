@@ -1,534 +1,148 @@
-/* Kgosi marketing pages: "Bone and Forest". Mobile first (360px base),
-   breakpoints at 720px and 1080px. Colours are set here on .site so the
-   pages don't depend on the legacy store theme tokens. */
+/* Kgosi site layout. Only the grids that place the original shop's pieces;
+   every colour, font and size comes from the original components and the
+   semantic tokens (STYLE_RULES). Mobile first. */
 
-.site {
-  --bone: #f3eee4;
-  --bone-deep: #e9e1d2;
-  --forest: #1f4d3a;
-  --forest-deep: #163828;
-  --brass: #b8954f;
-  --ink: #1a1a1a;
-  --muted: #4d4a43;
-  --line: rgba(26, 26, 26, 0.14);
-  --serif: var(--font-instrument-serif), "Times New Roman", serif;
-  --sans: var(--font-archivo), system-ui, sans-serif;
-  --mono: var(--font-jetbrains-mono), ui-monospace, monospace;
-
-  background: var(--bone);
-  color: var(--ink);
-  font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.55;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
+/* Body copy inside a policy row: the policy page's 15px / 1.75 body. */
+.rowBody p,
+.rowBody li {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--fg-body);
+  line-height: 1.75;
+  margin: 0;
 }
 
-.site a {
-  color: inherit;
+.rowBody p + p,
+.rowBody p + ul,
+.rowBody ul + p {
+  margin-top: 12px;
+}
+
+.rowBody ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+/* The about page's pillars: stacked on phones, 3 up from 720px. */
+.pillars {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (min-width: 720px) {
+  .pillars {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Four pillars sit two by two, then in one row on wide screens. */
+  .pillars4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1100px) {
+  .pillars4 {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+/* The home "In motion" band: photo on top on phones, side by side from 720px. */
+.split {
+  display: grid;
+  gap: 32px;
+  padding: 72px var(--gutter);
+  align-items: center;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.splitMedia {
+  display: block;
+  width: 100%;
+  max-width: 420px;
+  justify-self: center;
+}
+
+@media (min-width: 720px) {
+  .split {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+    gap: 64px;
+  }
+}
+
+/* Plan tiles: the pillars grid, with the button kept at the foot of each. */
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.planFoot {
+  margin-top: auto;
+  padding-top: 8px;
+}
+
+.features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.features li {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--fg-body);
+  line-height: 1.6;
+  padding: 8px 0;
+  border-top: 1px solid var(--border-default);
+}
+
+/* Sign-in and sign-up still use these names. Each one is the original page
+   masthead (PageHead) set as a class: kicker, display title and sub line. */
+.hero {
+  padding: 56px var(--gutter) 32px;
+  max-width: 1100px;
+  margin: 0 auto;
 }
 
 .wrap {
   width: 100%;
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 0 20px;
-}
-
-/* Header */
-
-.header {
-  border-bottom: 1px solid var(--line);
-  background: var(--bone);
-}
-
-.headerInner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-  padding-top: 12px;
-  padding-bottom: 12px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-}
-
-.seal {
-  width: 34px;
-  height: auto;
-  flex: none;
-}
-
-.wordmark {
-  font-family: var(--serif);
-  font-size: 24px;
-  letter-spacing: 0.18em;
-  color: var(--forest);
-}
-
-.nav {
-  order: 3;
-  width: 100%;
-}
-
-.navList {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-}
-
-.navLink {
-  font-size: 14px;
-  text-decoration: none;
-  padding: 6px 0;
-  display: inline-block;
-}
-
-.navLink:hover,
-.navLink:focus-visible {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.headerCta {
-  order: 2;
-}
-
-/* Buttons */
-
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 10px 20px;
-  border-radius: 999px;
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-decoration: none;
-  border: 1px solid transparent;
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.site .btnPrimary {
-  background: var(--forest);
-  color: var(--bone);
-}
-
-.site .btnPrimary:hover,
-.site .btnPrimary:focus-visible {
-  background: var(--forest-deep);
-}
-
-.site .btnGhost {
-  background: transparent;
-  color: var(--forest);
-  border-color: var(--forest);
-}
-
-.site .btnGhost:hover,
-.site .btnGhost:focus-visible {
-  background: var(--bone-deep);
-}
-
-.site .btnSmall {
-  min-height: 38px;
-  padding: 8px 16px;
-  font-size: 13px;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
-}
-
-/* Sections and type */
-
-.main {
-  flex: 1;
-}
-
-.section {
-  padding: 56px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.sectionAlt {
-  background: var(--bone-deep);
 }
 
 .eyebrow {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.14em;
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--brass);
-  margin: 0 0 12px;
+  color: var(--fg-muted);
+  margin: 0 0 14px;
 }
 
 .display {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 46px;
-  line-height: 1.04;
+  font-family: var(--font-display);
+  font-size: clamp(40px, 6vw, 72px);
+  color: var(--fg-heading);
   margin: 0;
-  color: var(--forest);
-}
-
-.h2 {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 34px;
-  line-height: 1.1;
-  margin: 0 0 16px;
-  color: var(--forest);
-}
-
-.h3 {
-  font-family: var(--sans);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.3;
-  margin: 0 0 8px;
+  line-height: 0.95;
 }
 
 .lead {
-  font-size: 18px;
-  color: var(--muted);
-  max-width: 620px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--fg-body);
+  line-height: 1.7;
+  max-width: 480px;
   margin: 16px 0 0;
-}
-
-.text {
-  color: var(--muted);
-  margin: 0;
-}
-
-.text + .text {
-  margin-top: 12px;
-}
-
-.note {
-  font-size: 14px;
-  color: var(--muted);
-  margin: 20px 0 0;
 }
 
 .textLink {
-  font-weight: 600;
-  color: var(--forest);
-  text-underline-offset: 4px;
-}
-
-/* Hero */
-
-.hero {
-  padding: 64px 0 56px;
-  border-bottom: 1px solid var(--line);
-}
-
-.heroVision {
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 20px;
-  color: var(--muted);
-  margin: 0 0 20px;
-  max-width: 560px;
-}
-
-/* Grids */
-
-.grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  margin-top: 28px;
-  padding: 0;
-  list-style: none;
-}
-
-.card {
-  background: var(--bone);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 22px;
-}
-
-.sectionAlt .card {
-  background: #f8f4ec;
-}
-
-.stepNumber {
-  font-family: var(--mono);
-  font-size: 13px;
-  color: var(--brass);
-  display: block;
-  margin-bottom: 10px;
-}
-
-/* Demo stores */
-
-.demoCard {
-  display: block;
-  text-decoration: none;
-  height: 100%;
-  transition: border-color 0.15s ease;
-}
-
-.demoCard:hover,
-.demoCard:focus-visible {
-  border-color: var(--forest);
-}
-
-.demoKind {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--brass);
-  display: block;
-  margin-bottom: 8px;
-}
-
-.demoCta {
-  display: inline-block;
-  margin-top: 14px;
-  font-weight: 600;
-  color: var(--forest);
-}
-
-/* Prices */
-
-.price {
-  font-family: var(--mono);
-  font-size: 30px;
-  font-weight: 500;
-  color: var(--forest);
-}
-
-.per {
-  font-size: 14px;
-  color: var(--muted);
-  margin-left: 6px;
-}
-
-.planCard {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.planName {
-  font-family: var(--serif);
-  font-weight: 400;
-  font-size: 30px;
-  margin: 0;
-  color: var(--forest);
-}
-
-.featureList {
-  list-style: none;
-  margin: 4px 0 8px;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-
-.featureList li {
-  position: relative;
-  padding-left: 20px;
-  font-size: 15px;
-}
-
-.featureList li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.62em;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--brass);
-}
-
-.planCard .btn {
-  margin-top: auto;
-}
-
-/* Plain lists in prose */
-
-.list {
-  margin: 12px 0 0;
-  padding-left: 20px;
-  color: var(--muted);
-}
-
-.list li + li {
-  margin-top: 8px;
-}
-
-/* Prose pages: about and refund policy */
-
-.prose {
-  max-width: 680px;
-}
-
-.prose .h2 {
-  font-size: 28px;
-  margin-top: 40px;
-}
-
-.prose .h2:first-child {
-  margin-top: 0;
-}
-
-.meta {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  margin: 16px 0 0;
-}
-
-/* Footer */
-
-.footer {
-  background: var(--forest);
-  color: var(--bone);
-  padding: 40px 0 32px;
-}
-
-.footerInner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
-}
-
-.footerBrand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.footerBrand .wordmark {
-  color: var(--bone);
-}
-
-.footerLinks {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-
-.footerLinks a {
-  font-size: 14px;
-  text-decoration: none;
-}
-
-.footerLinks a:hover,
-.footerLinks a:focus-visible {
+  color: var(--fg-heading);
   text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.copyright {
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: var(--brass);
-  margin: 12px 0 0;
-}
-
-@media (min-width: 720px) {
-  .wrap {
-    padding: 0 32px;
-  }
-
-  .display {
-    font-size: 64px;
-  }
-
-  .h2 {
-    font-size: 42px;
-  }
-
-  .section {
-    padding: 80px 0;
-  }
-
-  .hero {
-    padding: 96px 0 80px;
-  }
-
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-  }
-
-  .footerInner {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-}
-
-@media (min-width: 1080px) {
-  .headerInner {
-    flex-wrap: nowrap;
-  }
-
-  .nav {
-    order: 2;
-    width: auto;
-    margin-left: auto;
-  }
-
-  .headerCta {
-    order: 3;
-  }
-
-  .navList {
-    gap: 4px 24px;
-  }
-
-  .display {
-    font-size: 80px;
-  }
-
-  .grid4 {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  .grid3 {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* A plan that's announced but not open for sign-up yet. */
-.planSoon {
-  margin: auto 0 0;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  font-family: var(--mono);
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--brass);
+  text-underline-offset: 2px;
 }

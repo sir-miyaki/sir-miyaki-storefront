@@ -16,6 +16,7 @@ function cancelledLine(until: Date | null): string {
     : "Your plan is cancelled, and your store doesn't take orders.";
 }
 import { CopyButton } from "../_components/CopyButton";
+import { WelcomeTour } from "@/components/platform/WelcomeTour";
 
 export const metadata: Metadata = { title: "Store overview · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -90,7 +91,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
           </div>
         </section>
 
-        <section className={ui.card} aria-labelledby="share-h">
+        <section className={ui.card} aria-labelledby="share-h" data-tour="share">
           <h2 id="share-h" className={ui.h2}>
             Share your store
           </h2>
@@ -116,6 +117,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
           </div>
         </section>
       </div>
+      {isOwner ? <WelcomeTour ownerId={viewer.id} slug={store.slug} /> : null}
     </AppShell>
   );
 }
