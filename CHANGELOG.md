@@ -60,6 +60,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   unsubscribe link (/<store>/unsubscribe), which changes nothing until they
   press Unsubscribe. New database table StoreSubscriber.
 
+### Fewer build minutes for each change (2026-12-14)
+
+- GitHub stopped running checks on 14 Dec because the account's free build minutes for December ran out. These changes make each change use fewer minutes without dropping any check.
+- A newer push to a branch now stops the older test run on that branch (end-to-end tests, security scans and the speed budget), on develop and main as well as on pull requests. Deploys are never cut short.
+- Draft pull requests skip the tests, builds and scans; they run once the pull request is marked ready for review.
+- Pull requests that only touch documents (docs, specs, READMEs, the changelog, the deploy-user guide) skip the end-to-end tests, the speed budget and the test and build run. The security scans still run on them, because a secret can leak in a document too. Pushes to develop and main still run everything, so every merged change is tested and deployed.
+- Files: `.github/workflows/e2e.yml`, `.github/workflows/deploy.yml`, `.github/workflows/security.yml`, `.github/workflows/speed.yml`.
+
 ### Original look restored across Kgosi (feature/original-look-restore)
 
 - Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.
