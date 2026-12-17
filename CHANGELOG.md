@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Product page faster on phones (perf/product-page-speed)
+
+- On a product page, the small photos under the main one now wait until the
+  page is laid out before they download. On a slow phone connection the
+  styles and the main photo get the bandwidth first, so the page shows sooner.
+  Nothing looks different: the small photos sit in the same place and appear
+  a moment later. A test checks that every thumbnail waits and the main
+  photo never does.
+
 ### Develop checks fixed, store header, footer and home restored (fix/develop-checks)
 
 - Tabs, buttons, menus and form fields use the page's own font again
