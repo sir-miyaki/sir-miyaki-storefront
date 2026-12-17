@@ -9,3 +9,8 @@ independent reviewers and all tests before any merge; never merge into main
 without Tshepo's yes; no secret values anywhere.
 
 Then read [`CLAUDE.md`](CLAUDE.md) for how the code is organised.
+
+Then read the development playbook in [`docs/playbook/`](docs/playbook/README.md):
+how designs become code, the pull request workflow, security and testing, and
+the lessons learned so far. When a review, test, check or Tshepo's correction
+shows a miss, add the lesson there in the same pull request.

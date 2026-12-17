@@ -15,6 +15,7 @@ After:
 - [ ] Style rules, look check (visual), speed budget and security checks are green; no approved picture was updated without Tshepo's written approval
 - [ ] No secret values in code, commits, this description or the changelog
 - [ ] CHANGELOG.md updated
+- [ ] If a review, test, check or Tshepo caught a miss, the lesson is added to `docs/playbook/lessons.md` (and the matching playbook file)
 - [ ] Targets `develop` (only Tshepo approves merges into `main`)
 
 ## Independent reviewers (none wrote this code)
@@ -24,5 +25,9 @@ After:
 - Security:
 - Tester:
 - Test reviewer:
+
+## Playbook
+
+Lessons or rules added or changed in `docs/playbook/` (or "none"):
 
 ## Not done

@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Development playbook (docs/dev-playbook)
+
+- A new playbook in `docs/playbook/` writes down how Kgosi is built: designs
+  approved before any screen code and then matched exactly, the pull request
+  workflow, security and testing rules, and a lessons file. Each time a
+  review, test, check or Tshepo catches a miss, the lesson is added there in
+  the same pull request, so the rules get stronger as work goes on.
+  `STYLE_RULES.md` still wins over it. AGENTS.md, CLAUDE.md and the pull
+  request template now point to it. No code or look changes.
+
 ### Next.js 15.5.31 security update and safer test tools (fix/next-15.5.31)
 
 - Next.js goes from 15.5.29 to 15.5.31, the 15 Dec security release for the
