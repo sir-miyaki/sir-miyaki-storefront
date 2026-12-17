@@ -27,13 +27,31 @@ export const LIST_LIMITS = {
 
 export const TOO_MANY = "Too many tries from here just now. Please wait a few minutes and try again.";
 
-/** Counts one sign-up from `ip` to the store; false when any limit is used up. */
-export function joinAllowed(ip: string, slug: string, now = Date.now()): boolean {
+/**
+ * Counts one sign-up from `ip`, across all stores; false when used up. Checked
+ * before the store is looked up, so a script can't make the site look up
+ * stores without limit.
+ */
+export function joinIpAllowed(ip: string, now = Date.now()): boolean {
   if (!rateLimitEnabled()) return true;
-  const a = hit(`store-list:${ip}`, LIST_LIMITS.perIp, now).ok;
-  const b = hit(`store-list:${ip}:${slug}`, LIST_LIMITS.perIpStore, now).ok;
-  const c = hit(`store-list-store:${slug}`, LIST_LIMITS.perStore, now).ok;
-  return a && b && c;
+  return hit(`store-list:${ip}`, LIST_LIMITS.perIp, now).ok;
+}
+
+/**
+ * Counts one sign-up from `ip` to the store with id `storeId`; false when used
+ * up. Only called for a store that exists and is open, so made-up store
+ * addresses never fill the shared rate-limit table. Stops at the first limit
+ * used up, so a refused try doesn't also count against the store.
+ */
+export function joinStoreAllowed(ip: string, storeId: string, now = Date.now()): boolean {
+  if (!rateLimitEnabled()) return true;
+  if (!hit(`store-list:${ip}:${storeId}`, LIST_LIMITS.perIpStore, now).ok) return false;
+  return hit(`store-list-store:${storeId}`, LIST_LIMITS.perStore, now).ok;
+}
+
+/** Both sign-up limits in order, stopping at the first one used up. */
+export function joinAllowed(ip: string, storeId: string, now = Date.now()): boolean {
+  return joinIpAllowed(ip, now) && joinStoreAllowed(ip, storeId, now);
 }
 
 /** Counts one unsubscribe press from `ip`; false when the limit is used up. */
@@ -54,25 +72,27 @@ export const JOIN_ERRORS = {
  * people never see it, so anything in it means a script, which gets the same
  * answer as everyone else and is not saved.
  */
-export async function joinList(slug: string, input: { email: string; company?: string }): Promise<JoinResult> {
+export async function joinList(
+  slug: string,
+  input: { email: string; company?: string },
+  ip?: string,
+): Promise<JoinResult> {
   const parsed = StoreSubscribeSchema.safeParse({ email: input.email });
   if (!parsed.success) return { ok: false, error: JOIN_ERRORS.email };
   const store = await loadStore(slug);
   if (!store || store.status !== "open") return { ok: false, error: JOIN_ERRORS.closed };
+  if (ip !== undefined && !joinStoreAllowed(ip, store.id)) return { ok: false, error: TOO_MANY };
   if ((input.company ?? "").trim() !== "") return { ok: true };
-  // New on the list, or back after unsubscribing: either way they agree now.
-  // Someone already on the list is left as they were.
   try {
     await prisma.storeSubscriber.create({
       data: { storeId: store.id, email: parsed.data.email, consentAt: new Date() },
     });
   } catch (err) {
-    // Already on this store's list: answer exactly as for a new email.
+    // Already on this store's list, or left it: answer exactly as for a new
+    // email, and change nothing. Anyone can type any address here, so the form
+    // must never undo someone's own unsubscribe; coming back will need the
+    // confirm link that arrives with the store's emails.
     if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
-    await prisma.storeSubscriber.updateMany({
-      where: { storeId: store.id, email: parsed.data.email, unsubscribedAt: { not: null } },
-      data: { unsubscribedAt: null, consentAt: new Date() },
-    });
   }
   return { ok: true };
 }

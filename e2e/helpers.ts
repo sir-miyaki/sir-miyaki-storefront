@@ -94,7 +94,6 @@ function rand255() {
   return Math.floor(Math.random() * 254) + 1;
 }
 
-/** The streetwear demo store, seeded by the kgosi_demo_stores migration. */
 /**
  * Waits until the browser has finished loading the page at an address matching
  * `match` as a whole new page. A dashboard form first moves to its next address in
@@ -106,6 +105,7 @@ export function wholePageLoad(page: Page, match: (url: URL) => boolean) {
   return page.waitForEvent("load", { predicate: (p) => match(new URL(p.url())), timeout: 30_000 });
 }
 
+/** The streetwear demo store, seeded by the kgosi_demo_stores migration. */
 export const DEMO = "kgosi-demo-streetwear";
 
 /** PayFast's payment page. The tests never reach it: requests are answered here. */

@@ -6,7 +6,7 @@ import { headers } from "next/headers";
 import { clientIp } from "@/lib/rate-limit";
 import { slugProblem } from "@/lib/routes";
 import type { ListFormState } from "@/components/storefront/StoreNewsletter";
-import { JOIN_ERRORS, joinAllowed, joinList, leaveAllowed, leaveList, TOO_MANY } from "@/lib/shop/subscribers";
+import { JOIN_ERRORS, joinIpAllowed, joinList, leaveAllowed, leaveList, TOO_MANY } from "@/lib/shop/subscribers";
 
 const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");
 
@@ -15,8 +15,11 @@ export async function joinListAction(slug: string, _prev: ListFormState, form: F
   const store = String(slug);
   // Only a well-formed store address gets as far as the rate-limit windows.
   if (slugProblem(store) !== null) return { done: false, error: JOIN_ERRORS.closed };
-  if (!joinAllowed(clientIp(await headers()), store)) return { done: false, error: TOO_MANY };
-  const res = await joinList(store, { email: text(form.get("email")), company: text(form.get("company")) });
+  const ip = clientIp(await headers());
+  // The address limit comes before the store is looked up; the store's own
+  // limits are counted inside joinList, once the store is known to be open.
+  if (!joinIpAllowed(ip)) return { done: false, error: TOO_MANY };
+  const res = await joinList(store, { email: text(form.get("email")), company: text(form.get("company")) }, ip);
   return res.ok ? { done: true } : { done: false, error: res.error };
 }
 

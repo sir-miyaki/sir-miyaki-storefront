@@ -18,13 +18,15 @@ const session = vi.hoisted(() => ({
 vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
 
 import { prisma } from "@/lib/db";
-import { resetRateLimits } from "@/lib/rate-limit";
+import { bucketCount, resetRateLimits } from "@/lib/rate-limit";
 import {
   JOIN_ERRORS,
   LEAVE_ERROR,
   LIST_LIMITS,
   TOO_MANY,
   joinAllowed,
+  joinIpAllowed,
+  joinStoreAllowed,
   joinList,
   leaveAllowed,
   leaveList,
@@ -162,16 +164,16 @@ describe("joining a store's list", () => {
     expect((await listSubscribers(shop.id)).map((r) => r.email)).toContain(mail("ana"));
   });
 
-  it("brings someone who left back on with a fresh consent time", async () => {
+  it("never undoes an unsubscribe, though it answers the same", async () => {
     await joinList(shop.slug, { email: mail("back") });
     const row = await prisma.storeSubscriber.findFirstOrThrow({ where: { storeId: shop.id, email: mail("back") } });
     const left = new Date(Date.now() - 60_000);
     await prisma.storeSubscriber.update({ where: { id: row.id }, data: { unsubscribedAt: left, consentAt: left } });
-    expect((await listSubscribers(shop.id)).some((r) => r.id === row.id)).toBe(false);
     expect(await joinList(shop.slug, { email: mail("back") })).toEqual({ ok: true });
     const again = await prisma.storeSubscriber.findUniqueOrThrow({ where: { id: row.id } });
-    expect(again.unsubscribedAt).toBeNull();
-    expect(again.consentAt.getTime()).toBeGreaterThan(left.getTime());
+    expect(again.unsubscribedAt).toEqual(left);
+    expect(again.consentAt).toEqual(left);
+    expect((await listSubscribers(shop.id)).some((r) => r.id === row.id)).toBe(false);
   });
 });
 
@@ -201,6 +203,29 @@ describe("rate limits", () => {
     // One store from many addresses.
     for (let i = 0; i < LIST_LIMITS.perStore.limit; i++) joinAllowed(`3.0.${Math.floor(i / 200)}.${i % 200}`, "busy", now);
     expect(joinAllowed("4.4.4.4", "busy", now)).toBe(false);
+  });
+
+  it("stop at the first limit used up, so a refused try doesn't count against the store", () => {
+    process.env.RATE_LIMIT = "on";
+    const now = 2_000_000;
+    for (let i = 0; i < LIST_LIMITS.perIp.limit; i++) expect(joinIpAllowed("7.7.7.7", now)).toBe(true);
+    const before = bucketCount();
+    expect(joinAllowed("7.7.7.7", "store-q", now)).toBe(false);
+    expect(bucketCount()).toBe(before);
+    // The store's limit is untouched by those refused tries.
+    for (let i = 0; i < LIST_LIMITS.perIpStore.limit; i++) expect(joinStoreAllowed("8.8.8.8", "store-q", now)).toBe(true);
+  });
+
+  it("count nothing for a made-up or closed store, so it can't fill the shared table", async () => {
+    process.env.RATE_LIMIT = "on";
+    const before = bucketCount();
+    for (let i = 0; i < 20; i++) {
+      expect(await joinList(`no-such-store-${i}`, { email: mail("ghost") }, "9.9.9.9")).toEqual({
+        ok: false,
+        error: JOIN_ERRORS.closed,
+      });
+    }
+    expect(bucketCount()).toBe(before);
   });
 
   it("cap unsubscribe presses per address", () => {

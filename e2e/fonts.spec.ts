@@ -42,7 +42,14 @@ async function wrongFonts(page: Page): Promise<string[]> {
         const style = getComputedStyle(el);
         if (style.visibility === "hidden") continue;
         const first = style.fontFamily.split(",")[0].trim().replace(/^["']|["']$/g, "");
-        const ok = allowed.some((name) => first.replace(/_/g, " ").includes(name));
+        // next/font names a family like "__Archivo_5a9e3b" (or its "_Fallback_"
+        // twin), so drop that wrapping and compare the whole name: "Archivo"
+        // must not let "Archivo Black" through.
+        const family = first
+          .replace(/^_+/, "")
+          .replace(/(_Fallback)?_[0-9a-f]{4,}$/, "")
+          .replace(/_/g, " ");
+        const ok = allowed.includes(family);
         if (!ok) {
           const label = (el.getAttribute("aria-label") || el.textContent || el.getAttribute("name") || "").trim().slice(0, 40);
           bad.push(`<${el.tagName.toLowerCase()}> "${label}" uses ${first}`);

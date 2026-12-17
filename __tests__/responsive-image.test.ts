@@ -24,6 +24,8 @@ describe("unsplashSrcSet", () => {
     "https://images.unsplash.com.evil.example/photo",
     "not a url",
     "",
+    "https://images.unsplash.com/photo-1?w=1400&h=900&fit=crop",
+    "https://images.unsplash.com/photo-1?w=1400&rect=0,0,800,800",
   ])("leaves %s alone", (src) => {
     expect(unsplashSrcSet(src)).toBeUndefined();
   });

@@ -25,7 +25,7 @@ export interface StoreWishlistProps {
 
 export function StoreWishlist({ slug, products }: StoreWishlistProps) {
   const router = useRouter();
-  const { ids, remove } = useStoreWishlist(
+  const { ids, ready, remove } = useStoreWishlist(
     slug,
     products.map((p) => p.id),
   );
@@ -56,7 +56,8 @@ export function StoreWishlist({ slug, products }: StoreWishlistProps) {
       </section>
 
       <section style={{ padding: "32px var(--gutter) 80px" }}>
-        {list.length === 0 ? (
+        {/* Nothing until the saved list is read, so it never flashes "Nothing saved yet". */}
+        {!ready ? null : list.length === 0 ? (
           <div style={{ textAlign: "center", padding: "48px 0" }}>
             <Kicker style={{ display: "block", marginBottom: 16 }}>Nothing saved yet</Kicker>
             <SMButton variant="outline" onClick={goShop}>

@@ -15,10 +15,14 @@ function unsplashUrl(src: string): URL | null {
   }
 }
 
+/** Settings that fix a crop or height: changing only the width would change the crop. */
+const CROP_PARAMS = ["h", "fit", "crop", "rect", "ar"];
+
 /** A srcset of phone to desktop widths for an Unsplash photo, or undefined. */
 export function unsplashSrcSet(src: string): string | undefined {
   const base = unsplashUrl(src);
   if (!base) return undefined;
+  if (CROP_PARAMS.some((k) => base.searchParams.has(k))) return undefined;
   return RESPONSIVE_WIDTHS.map((w) => {
     const u = new URL(base.toString());
     u.searchParams.set("w", String(w));

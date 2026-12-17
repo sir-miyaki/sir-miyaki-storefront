@@ -20,6 +20,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   crop; this is for the phone speed budget.
 - The look check now also covers the privacy notice, terms, and a demo
   store's wishlist and shipping pages.
+- Store mailing list, after review: signing up again with an address that
+  left the list no longer puts it back on (anyone can type any address, so
+  coming back will need the confirm link that arrives with store emails).
+  Sign-up limits now stop at the first one used up and only count stores that
+  exist and are open, so made-up store addresses can't crowd out other limits.
+- The wishlist page waits until it has read the saved list before showing it,
+  so it no longer flashes "Nothing saved yet". The font check now matches whole
+  font names, and phone photo sizes are skipped for a photo with a fixed crop.
 - Store header and footer match the original storefront again: the search icon
   opens the store's own search box, the wishlist icon goes to a per-store
   wishlist kept in the shopper's browser, and the footer has the original Shop,
