@@ -4,6 +4,10 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-18: The zod 4 update changed how three messages that people see are
+  set, and no test checked those words, so a passing suite didn't prove the
+  wording stayed the same. Rule: a dependency update that touches input checks
+  adds tests that pin the messages people see.
 - 2026-12-18: Screens were going to be built before their designs were
   finished, and the owner welcome tour on staging felt unfriendly. Rule: no
   screen code until Tshepo approves the finished mockup in writing; the code

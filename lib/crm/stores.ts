@@ -49,7 +49,7 @@ export const createStoreSchema = z.object({
       const problem = slugProblem(s);
       if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
     }),
-  kind: z.enum(STORE_KINDS, { errorMap: () => ({ message: "Pick what the store sells." }) }),
+  kind: z.enum(STORE_KINDS, { error: "Pick what the store sells." }),
   plan: z.string().refine(isPlanId, "Pick a plan."),
   ownerEmail: emailSchema,
   complimentary: z.boolean().default(false),
