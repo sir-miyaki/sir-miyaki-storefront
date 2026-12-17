@@ -22,6 +22,8 @@ export interface SMProduct {
   createdAt?: string;
   /** Size labels that still have stock (list endpoint only). */
   sizes?: string[];
+  /** True when price and compareAt are in cents (a Kgosi store's products). */
+  cents?: boolean;
 }
 
 export interface SMSize {

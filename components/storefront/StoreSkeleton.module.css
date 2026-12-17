@@ -1,0 +1,71 @@
+/* Placeholders while a store page loads, drawn only with the original shop's
+   tokens: the raised surface for photos and text lines, the original radius
+   and gutter. A soft pulse, off under reduced motion. */
+.page {
+  padding: 48px var(--gutter) 80px;
+}
+.block {
+  background: var(--bg-raised);
+  border-radius: var(--radius-md);
+  animation: pulse 1400ms ease-in-out infinite;
+}
+.hero {
+  composes: block;
+  height: min(72vh, 620px);
+  border-radius: 0;
+}
+.line {
+  composes: block;
+  height: 14px;
+  border-radius: var(--radius-sm);
+}
+.title {
+  composes: block;
+  height: 38px;
+  width: min(320px, 70%);
+  margin: 12px 0 32px;
+  border-radius: var(--radius-sm);
+}
+.photo {
+  composes: block;
+  aspect-ratio: 3 / 4;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pdp {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+}
+@media (min-width: 720px) {
+  .pdp {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 56px;
+  }
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .block,
+  .hero,
+  .line,
+  .title,
+  .photo {
+    animation: none;
+  }
+}

@@ -150,6 +150,57 @@ describe("order ITN", () => {
     }
   });
 
+  it("takes the stock of the size bought, never below 0, and the product's total too", async () => {
+    const tee = await prisma.storeProduct.create({
+      data: {
+        storeId: store.id,
+        slug: "tee",
+        name: "Tee",
+        priceCents: 10000,
+        stock: 5,
+        sizes: {
+          create: [
+            { label: "S", stock: 1, sortOrder: 0 },
+            { label: "M", stock: 4, sortOrder: 1 },
+          ],
+        },
+      },
+    });
+    const reference = newReference();
+    refIds.push(reference);
+    const order = await prisma.storeOrder.create({
+      data: {
+        reference,
+        storeId: store.id,
+        email: "thandi@example.com",
+        name: "Thandi",
+        address: "1 Test Road",
+        subtotalCents: 40000,
+        deliveryCents: 0,
+        totalCents: 40000,
+        lines: {
+          create: [
+            { productId: tee.id, name: "Tee", size: "M", unitCents: 10000, qty: 2 },
+            // Two small ones bought while one was left: the size goes to 0, not below.
+            { productId: tee.id, name: "Tee", size: "S", unitCents: 10000, qty: 2 },
+          ],
+        },
+      },
+    });
+    const pairs = signed(orderPairs(order.reference, "400.00"), OWN.pass);
+    expect(await handleItn(pairs, { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid" });
+    const sizes = await prisma.storeProductSize.findMany({ where: { productId: tee.id }, orderBy: { sortOrder: "asc" } });
+    expect(sizes.map((x) => [x.label, x.stock])).toEqual([
+      ["S", 0],
+      ["M", 2],
+    ]);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: tee.id } })).stock).toBe(1);
+
+    // A replay takes nothing more.
+    expect(await handleItn(pairs, { fetcher: valid })).toMatchObject({ applied: "none" });
+    expect((await prisma.storeProductSize.findFirstOrThrow({ where: { productId: tee.id, label: "M" } })).stock).toBe(2);
+  });
+
   it("bad signature, wrong amount, wrong merchant and an unconfirmed notice change nothing", async () => {
     await prisma.storeProduct.update({ where: { id: productA.id }, data: { stock: 5 } });
     const order = await newOrder();

@@ -1,0 +1,232 @@
+/* Pricing explainers. Motion only, on top of the original type and tokens:
+   the resting frame ("static" and "done") is the finished timeline, which is
+   also what reduced motion and no JavaScript show. */
+
+.figure {
+  margin: 4px 0 20px;
+}
+
+/* ── Timeline: stacked down a line on phones, along a line from 720px ── */
+.rail {
+  --step-ms: 700ms;
+  position: relative;
+  padding: 0 0 0 28px;
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 18px;
+}
+
+.track,
+.progress {
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+}
+
+.track {
+  background: var(--border-default);
+}
+
+.progress {
+  background: var(--primary);
+  transform-origin: top;
+}
+
+.step {
+  position: relative;
+  margin: 0;
+}
+
+.dot {
+  position: absolute;
+  left: -28px;
+  top: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--bg-page);
+}
+
+.stepTitle {
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--fg-heading);
+  margin: 6px 0 4px;
+  line-height: 1.15;
+}
+
+.stepText {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--fg-body);
+  line-height: 1.6;
+  margin: 0;
+}
+
+@media (min-width: 720px) {
+  .rail {
+    padding: 30px 0 0;
+  }
+
+  .steps {
+    grid-template-columns: repeat(var(--steps), minmax(0, 1fr));
+    gap: 20px;
+  }
+
+  .track,
+  .progress {
+    left: 5px;
+    right: 0;
+    top: 5px;
+    bottom: auto;
+    width: auto;
+    height: 1px;
+  }
+
+  .progress {
+    transform-origin: left;
+  }
+
+  .dot {
+    left: 0;
+    top: -30px;
+  }
+}
+
+/* ── Day strip: one cell per day, the charge day picked out ── */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+  gap: 3px;
+  margin: 0 0 22px;
+}
+
+.cell {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 34px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--fg-muted);
+  padding-bottom: 3px;
+}
+
+.cellAccent {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--fg-on-primary);
+}
+
+.stripLegend {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -14px 0 22px;
+}
+
+/* ── Play again: the runway film's pause button, set inline ── */
+.again {
+  min-height: 44px;
+  margin-top: 14px;
+  padding: 0 14px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-heading);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ── Waiting: hydrated, below the fold, not yet seen ── */
+[data-play="idle"] .progress {
+  transform: scaleY(0);
+}
+[data-play="idle"] .step,
+[data-play="idle"] .cell {
+  opacity: 0;
+}
+[data-play="idle"] .dot {
+  transform: scale(0);
+}
+
+/* ── Playing ── */
+[data-play="play"] .progress {
+  animation: growY calc(var(--steps) * var(--step-ms)) linear both;
+}
+[data-play="play"] .step {
+  animation: stepIn 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * var(--step-ms));
+}
+[data-play="play"] .dot {
+  animation: dotIn 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i) * var(--step-ms));
+}
+[data-play="play"] .cell {
+  animation: cellIn 260ms ease-out both;
+  animation-delay: calc(var(--c) * var(--cell-ms, 60ms));
+}
+[data-play="play"] .cellAccent {
+  animation: cellIn 260ms ease-out both, accentPulse 900ms ease-out both;
+  animation-delay: calc(var(--c) * var(--cell-ms, 60ms)), calc(var(--c) * var(--cell-ms, 60ms) + 260ms);
+}
+
+@media (min-width: 720px) {
+  [data-play="idle"] .progress {
+    transform: scaleX(0);
+  }
+  [data-play="play"] .progress {
+    animation-name: growX;
+  }
+}
+
+@keyframes growY {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes growX {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes stepIn {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes dotIn {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes cellIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes accentPulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 55%, transparent); }
+  100% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--primary) 0%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .progress,
+  .step,
+  .dot,
+  .cell,
+  .cellAccent {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

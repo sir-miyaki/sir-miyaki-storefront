@@ -90,7 +90,7 @@ export function SignInForm({ next, signupHref }: { next: string; signupHref: str
         {busy ? "Signing in..." : "Sign in"}
       </button>
       <p className={styles.switchLine}>
-        New to Kgosi? <a href={signupHref}>Start a free trial</a>
+        No account yet? <a href={signupHref}>Create an account</a>
       </p>
     </form>
   );

@@ -1,10 +1,12 @@
+// A store's checkout in the original shop's checkout design (components/storefront/CheckoutForm).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { storeTakesOrders } from "@/lib/billing";
 import { storeMerchant } from "@/lib/store-pay";
-import { activeProducts, loadStore } from "@/lib/shop/store";
+import { loadStore } from "@/lib/shop/store";
+import { PageHead } from "@/app/cart/CartPageView";
+import { SMButton } from "@/components/ui";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
-import styles from "@/components/storefront/storefront.module.css";
 import { checkoutAction } from "./actions";
 
 export const metadata: Metadata = { title: "Checkout" };
@@ -18,25 +20,15 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
   const open = storeTakesOrders(store, store.subscription) && storeMerchant(store).creds !== null;
   if (!open) {
     return (
-      <>
-        <h1 className={styles.h1}>Checkout</h1>
-        <p className={styles.notice}>This store isn&apos;t taking orders yet.</p>
-        <a className={styles.btn} href={`/${store.slug}`}>
-          Back to the store
-        </a>
-      </>
+      <main>
+        <PageHead kicker="Checkout" title="This store isn't taking orders yet" />
+        <section style={{ padding: "32px var(--gutter) 80px", maxWidth: 1100, margin: "0 auto" }}>
+          <SMButton variant="solid" size="lg" iconAfter="arrow_forward" href={`/${store.slug}`}>
+            Back to the store
+          </SMButton>
+        </section>
+      </main>
     );
   }
-  const products = await activeProducts(store.id);
-  return (
-    <>
-      <h1 className={styles.h1}>Checkout</h1>
-      <CheckoutForm
-        slug={store.slug}
-        products={products}
-        deliveryCents={store.deliveryCents}
-        action={checkoutAction.bind(null, store.slug)}
-      />
-    </>
-  );
+  return <CheckoutForm slug={store.slug} isDemo={store.isDemo} action={checkoutAction.bind(null, store.slug)} />;
 }

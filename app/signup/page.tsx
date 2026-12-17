@@ -4,10 +4,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
-import mk from "@/components/marketing/marketing.module.css";
 import styles from "@/components/auth/auth.module.css";
+import { AuthSplit } from "@/components/auth/AuthSplit";
 import { SignUpForm } from "@/components/auth/SignUpForm";
 import { choosePlan, firstParam, trialSummary } from "@/components/auth/plan-choice";
+import { isCrmPath, switchHref } from "@/components/auth/destination";
 import { getViewer, safeNext } from "@/lib/platform";
 import { formatRand } from "@/lib/plans";
 
@@ -22,41 +23,55 @@ export default async function SignUpPage({ searchParams }: { searchParams: Searc
 
   if (await getViewer()) redirect(next);
 
-  const signinHref = `/signin?next=${encodeURIComponent(next)}`;
+  const signinHref = switchHref("/signin", next);
+
+  // The Kgosi team on its way to the CRM gets an account, not a store plan.
+  if (isCrmPath(next)) {
+    return (
+      <MarketingShell>
+        <AuthSplit
+          kicker="Kgosi CRM"
+          title="Create your account"
+          titleId="signup-title"
+          tabs={[{ label: "Sign in", href: signinHref }, { label: "Create" }]}
+          aside={
+            <p className={styles.small}>Once your account is made, you go straight back to the Kgosi CRM.</p>
+          }
+        >
+          <SignUpForm next={next} signinHref={signinHref} />
+        </AuthSplit>
+      </MarketingShell>
+    );
+  }
 
   return (
     <MarketingShell>
-      <section className={mk.hero} aria-labelledby="signup-title">
-        <div className={mk.wrap}>
-          <p className={mk.eyebrow}>Free trial</p>
-          <h1 id="signup-title" className={mk.display}>
-            Start your store
-          </h1>
-          <div className={`${styles.layout} ${styles.layoutTwo}`}>
-            <aside className={styles.planBox} aria-label="Your plan">
-              <p className={styles.planLabel}>Your plan</p>
-              <h2 className={styles.planName}>{plan.name}</h2>
-              <p className={styles.planPrice}>
-                <strong>{formatRand(plan.priceCents)}</strong> a month
-              </p>
-              <p className={styles.small}>{trialSummary(plan)}</p>
-              {notOpen ? (
-                <p className={styles.small}>
-                  {notOpen.name} is opening later, so we&apos;ve picked {plan.name} for now.
-                </p>
-              ) : null}
+      <AuthSplit
+        kicker="Free trial"
+        title="Start your store"
+        titleId="signup-title"
+        tabs={[{ label: "Sign in", href: signinHref }, { label: "Create" }]}
+        aside={
+          <aside className={styles.plan} aria-label="Your plan">
+            <p className={styles.kicker}>Your plan</p>
+            <h2 className={styles.planName}>{plan.name}</h2>
+            <p className={styles.planPrice}>
+              <strong>{formatRand(plan.priceCents)}</strong> a month
+            </p>
+            <p className={styles.small}>{trialSummary(plan)}</p>
+            {notOpen ? (
               <p className={styles.small}>
-                <Link href="/pricing" className={mk.textLink}>
-                  Compare plans
-                </Link>
+                {notOpen.name} is opening later, so we&apos;ve picked {plan.name} for now.
               </p>
-            </aside>
-            <div className={styles.panel}>
-              <SignUpForm next={next} signinHref={signinHref} />
-            </div>
-          </div>
-        </div>
-      </section>
+            ) : null}
+            <p className={styles.small}>
+              <Link href="/pricing">Compare plans</Link>
+            </p>
+          </aside>
+        }
+      >
+        <SignUpForm next={next} signinHref={signinHref} />
+      </AuthSplit>
     </MarketingShell>
   );
 }

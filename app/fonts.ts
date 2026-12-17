@@ -43,6 +43,46 @@ export const fontVariables = [
   jetbrainsMono.variable,
 ].join(" ");
 
+/**
+ * Every Material Symbols icon the site shows. The stylesheet asks Google for
+ * only these, so the icon font is about 32 KB instead of 4 MB, while the icons
+ * themselves (shape, weight, fill) look exactly as before. Add a name here
+ * when you use a new icon: `npm run style:check` fails on any icon not listed.
+ * Keep the list in alphabetical order (Google requires it).
+ */
+export const ICON_NAMES = [
+  "add",
+  "arrow_back",
+  "arrow_forward",
+  "auto_awesome",
+  "bolt",
+  "call",
+  "chat",
+  "check",
+  "close",
+  "credit_card",
+  "favorite",
+  "forum",
+  "grid_view",
+  "inventory_2",
+  "location_on",
+  "lock",
+  "mail",
+  "notifications",
+  "payments",
+  "person",
+  "refresh",
+  "remove",
+  "schedule",
+  "search",
+  "sell",
+  "share",
+  "shopping_bag",
+  "smartphone",
+  "view_list",
+] as const;
+
 /** Material Symbols Outlined stylesheet (loaded via <link> in the root layout). */
 export const MATERIAL_SYMBOLS_HREF =
-  "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=block";
+  "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" +
+  `&icon_names=${ICON_NAMES.join(",")}&display=block`;
