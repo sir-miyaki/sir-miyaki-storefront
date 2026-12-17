@@ -83,7 +83,7 @@ describe("storeHealth", () => {
     expect(h.reasons.every((r) => r.severity === "ok")).toBe(true);
     expect(reason({}, "Plan")?.finding).toBe(`Paying. Paid until ${formatDate(ahead(10))}.`);
     expect(reason({}, "Charges")?.finding).toBe(`The last plan charge came in on ${formatDate(ago(20))}.`);
-    expect(reason({}, "Orders")?.finding).toBe(`Last order on ${formatDate(ago(2))}.`);
+    expect(reason({}, "Orders")?.finding).toBe(`Last paid order on ${formatDate(ago(2))}.`);
     expect(reason({}, "Owner")?.finding).toBe(`An owner last used Kgosi on ${formatDate(ago(1))}.`);
   });
 
