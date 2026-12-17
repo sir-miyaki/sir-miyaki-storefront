@@ -32,7 +32,9 @@ export const checkoutSchema = z.object({
     .regex(/^[0-9+() -]*$/, "Use only numbers, spaces and + ( ) - in the phone number."),
   address: z.string().trim().min(1, "Please add a delivery address.").max(500, "The address is too long."),
   lines: z
-    .array(lineSchema, { invalid_type_error: "Your cart couldn't be read.", required_error: "Your cart is empty." })
+    .array(lineSchema, {
+      error: (issue) => (issue.input === undefined ? "Your cart is empty." : "Your cart couldn't be read."),
+    })
     .min(1, "Your cart is empty.")
     .max(MAX_LINES, `A cart can hold up to ${MAX_LINES} different items.`),
 });

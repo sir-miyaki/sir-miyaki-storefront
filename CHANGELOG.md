@@ -5,6 +5,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### zod 4 security update (deps/zod-4)
+
+- zod, which checks form and checkout input, goes from 3.25.76 to 4.6.7. This
+  closes a high-risk advisory for versions before 4.6.6. 4.6.7 has been public
+  since 12 Oct, well past the 7-day wait.
+- zod 4 renamed one option, so three checks now pass their message as `error`
+  instead of `errorMap` or `required_error`: the store kind on the CRM and
+  owner store forms, and the empty or unreadable cart at checkout. The words
+  people see are exactly the same.
+- New tests in `__tests__/zod-messages.test.ts` pin those three messages, so a
+  later zod update can't change the words without a failing test.
+- Nothing looks or behaves differently. The type check and the full test suite
+  (74 files, 1,841 tests, with coverage) pass against a fresh test database.
+- Covers Dependabot PR #48, which targeted `main` and had no code changes.
+- Adds the lesson to `docs/playbook/lessons.md`.
+
 ### Development playbook (docs/dev-playbook)
 
 - A new playbook in `docs/playbook/` writes down how Kgosi is built: designs

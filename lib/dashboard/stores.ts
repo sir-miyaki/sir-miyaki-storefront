@@ -73,7 +73,7 @@ const createSchema = z.object({
     const problem = slugProblem(v) ?? (DASHBOARD_PATHS.has(v) ? "That address is taken by a Kgosi page. Try another." : null);
     if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem });
   }),
-  kind: z.enum(STORE_KINDS, { errorMap: () => ({ message: "Pick what your store sells." }) }),
+  kind: z.enum(STORE_KINDS, { error: "Pick what your store sells." }),
   plan: z.string().refine((v) => isPlanId(v) && getPlan(v).open, "Pick a plan that is open for sign-up."),
 });
 
