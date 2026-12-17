@@ -4,6 +4,7 @@ import { activeProducts, loadStore } from "@/lib/shop/store";
 import { safeImageSrc } from "@/lib/shop/theme";
 import { storeCategories, toSMProduct } from "@/lib/shop/view";
 import { StoreHome } from "@/components/storefront/StoreHome";
+import { joinListAction } from "./list-actions";
 
 export default async function StoreHomePage({ params }: { params: Promise<{ store: string }> }) {
   const { store: slug } = await params;
@@ -15,12 +16,15 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
   return (
     <StoreHome
       slug={store.slug}
+      name={store.name}
       kind={store.kind}
       tagline={store.tagline}
       about={store.about}
       heroImage={safeImageSrc(store.heroImageUrl)}
       products={products.map(toSMProduct)}
       categories={storeCategories(products)}
+      descriptions={Object.fromEntries(products.map((p) => [p.id, p.description]))}
+      joinAction={joinListAction.bind(null, store.slug)}
     />
   );
 }

@@ -75,6 +75,10 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href }: 
           onLoad={fade.onLoad}
           src={hover && product.hoverImage ? product.hoverImage : product.image}
           alt={product.name}
+          // Cards sit below the first screen on phones: wait until they're near,
+          // so the photo at the top of the page downloads first.
+          loading="lazy"
+          decoding="async"
           style={{
             width: "100%",
             height: "100%",

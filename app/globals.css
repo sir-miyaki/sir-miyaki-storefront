@@ -254,6 +254,10 @@ html[data-brand="kgosi"] {
    ========================================================================== */
 *, *::before, *::after { box-sizing: border-box; }
 
+/* Buttons, tabs and form fields use the page's own font, not the browser's
+   default (browsers don't pass the page font down to these on their own). */
+button, input, select, textarea, optgroup { font-family: inherit; }
+
 html, body {
     font-family: var(--font-sans);
     font-size: var(--fs-base);

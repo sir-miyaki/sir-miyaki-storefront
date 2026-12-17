@@ -230,17 +230,24 @@ describe("store layout", () => {
     // The store's name sits in the mark's slot, linking home.
     expect(screen.getByRole("link", { name: `${shop.name} home` })).toHaveAttribute("href", `/${shop.slug}`);
     expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("href", `/${shop.slug}/shop`);
-    // No shop search, wishlist or account in a store.
-    expect(screen.queryByRole("link", { name: "Search" })).toBeNull();
+    // The original header's search (the store's own search box) and wishlist;
+    // no account icon, since shoppers have no accounts.
+    expect(screen.getAllByRole("link", { name: "Search" })[0]).toHaveAttribute("href", `/${shop.slug}/shop#search`);
+    expect(screen.getAllByRole("link", { name: "Wishlist" })[0]).toHaveAttribute("href", `/${shop.slug}/wishlist`);
     expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
     // The cart opens the original drawer.
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cart" }));
     });
     expect(screen.getByRole("dialog", { name: "Your bag" })).toBeInTheDocument();
-    // The footer: the store's WhatsApp, and the Kgosi link.
+    // The footer: the original Shop / Help / Brand columns with the store's
+    // own links (its WhatsApp), and Kgosi's privacy notice and terms.
     expect(screen.getByRole("link", { name: "WhatsApp" })).toHaveAttribute("href", "https://wa.me/27821234567");
-    expect(screen.getByRole("link", { name: "Store runs on Kgosi" })).toHaveAttribute("href", "/");
+    for (const [name, href] of [["POPIA", "/privacy#popia"], ["Terms", "/terms"], ["Privacy", "/privacy"]]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+    // The page sits in the original app shell, so the footer stays at the bottom.
+    expect(screen.getByText("inside").closest(".sm-app__main")?.parentElement).toHaveClass("sm-app");
   });
 
   it("merges the demo note into the announcement for a demo store", async () => {

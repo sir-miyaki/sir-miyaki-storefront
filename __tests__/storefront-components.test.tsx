@@ -11,6 +11,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
@@ -36,6 +37,7 @@ import {
   StoreShell,
   storeFooterColumns,
   storeNav,
+  storeSearchHref,
   type StoreContact,
 } from "@/components/storefront/StoreShell";
 import { StoreHome, splitAbout } from "@/components/storefront/StoreHome";
@@ -293,7 +295,7 @@ describe("OrderPanel", () => {
         icon="check"
         kicker="Order KG-1"
         title="Thank you."
-        actions={<a href="/x">Next</a>}
+        actions={<a href="https://example.com/next">Next</a>}
         summary={<p>sum</p>}
       >
         All done.
@@ -530,27 +532,64 @@ describe("StoreShell", () => {
       instagram: "https://www.instagram.com/s",
       facebook: "https://www.facebook.com/s",
     };
-    expect(storeFooterColumns("s", full)).toEqual([
+    // The original footer's Shop / Help / Brand columns, with only links
+    // that work inside this store.
+    expect(storeFooterColumns("s", full, { hasAbout: true })).toEqual([
       {
         heading: "Shop",
         items: [
           { label: "Shop all", href: "/s/shop" },
-          { label: "About", href: "/s#about" },
+          { label: "Wishlist", href: "/s/wishlist" },
           { label: "Cart", href: "/s/cart" },
         ],
       },
       {
-        heading: "Contact",
+        heading: "Help",
         items: [
-          { label: "hi@example.test", href: "mailto:hi@example.test" },
+          { label: "Shipping & returns", href: "/s/shipping" },
+          { label: "Contact", href: "mailto:hi@example.test" },
           { label: "WhatsApp", href: "https://wa.me/27821234567" },
+        ],
+      },
+      {
+        heading: "Brand",
+        items: [
+          { label: "About", href: "/s#about" },
           { label: "Instagram", href: "https://www.instagram.com/s" },
           { label: "Facebook", href: "https://www.facebook.com/s" },
         ],
       },
     ]);
-    expect(storeFooterColumns("s", contact)).toHaveLength(1);
-    expect(storeFooterColumns("s", contact, false)).toEqual([]);
+    // No contact email: no Shipping & returns page to link to; no about band: no About.
+    expect(storeFooterColumns("s", { ...full, email: null })[1]).toEqual({
+      heading: "Help",
+      items: [{ label: "WhatsApp", href: "https://wa.me/27821234567" }],
+    });
+    expect(storeFooterColumns("s", full)[2].items.map((i) => i.label)).toEqual(["Instagram", "Facebook"]);
+    // Nothing but the shop's own pages, and empty columns are left out.
+    expect(storeFooterColumns("s", contact).map((c) => c.heading)).toEqual(["Shop"]);
+    // A store on hold links to none of its pages, only its contact links.
+    expect(storeFooterColumns("s", contact, { open: false })).toEqual([]);
+    expect(storeFooterColumns("s", full, { open: false, hasAbout: true })).toEqual([
+      {
+        heading: "Help",
+        items: [
+          { label: "Contact", href: "mailto:hi@example.test" },
+          { label: "WhatsApp", href: "https://wa.me/27821234567" },
+        ],
+      },
+      {
+        heading: "Brand",
+        items: [
+          { label: "Instagram", href: "https://www.instagram.com/s" },
+          { label: "Facebook", href: "https://www.facebook.com/s" },
+        ],
+      },
+    ]);
+  });
+
+  it("links the header's search icon to the store's own search box", () => {
+    expect(storeSearchHref("s")).toBe("/s/shop#search");
   });
 
   it("shows the store's logo once in the mark's slot, its colours, and a cart that opens the bag", async () => {
@@ -603,8 +642,35 @@ describe("StoreShell", () => {
       screen.getByRole("dialog", { name: "Your bag" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "hi@example.test" }),
+      screen.getByRole("link", { name: "Contact" }),
     ).toHaveAttribute("href", "mailto:hi@example.test");
+    expect(
+      screen.getByRole("link", { name: "Shipping & returns" }),
+    ).toHaveAttribute("href", `/${SLUG}/shipping`);
+    // The header's search and wishlist icons, and no account icon (shoppers
+    // have no accounts).
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("link", { name: "Search" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/shop#search`,
+    );
+    expect(within(header).getByRole("link", { name: "Wishlist" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/wishlist`,
+    );
+    expect(screen.queryByRole("link", { name: "Account" })).toBeNull();
+    // Kgosi's legal links, in the original footer's order.
+    for (const [name, href] of [
+      ["POPIA", "/privacy#popia"],
+      ["Terms", "/terms"],
+      ["Privacy", "/privacy"],
+    ]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+    }
+    // The original app shell keeps the footer at the bottom of a short page.
+    const shell = container.firstElementChild as HTMLElement;
+    expect(shell).toHaveClass("sm-app");
+    expect(shell.querySelector(":scope > .sm-app__main")).toHaveTextContent("inside");
     expect(
       screen.getByText(new RegExp(`© ${new Date().getFullYear()} Comp Shop`)),
     ).toBeInTheDocument();
@@ -632,6 +698,10 @@ describe("StoreShell", () => {
     expect(screen.queryByRole("img", { name: "Comp Shop" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Cart" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Shop" })).toBeNull();
+    for (const name of ["Search", "Wishlist", "Account", "Shop all"]) {
+      expect(screen.queryByRole("link", { name })).toBeNull();
+    }
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
     expect(
       (container.firstElementChild as HTMLElement).getAttribute("style"),
     ).toBeNull();
@@ -653,6 +723,8 @@ describe("StoreHome", () => {
       inCart(
         <StoreHome
           slug={SLUG}
+          name="Comp Shop"
+          joinAction={async () => ({ done: true })}
           kind="Streetwear"
           tagline="Made in Soweto"
           about={"We cut and sew.\nEvery piece is numbered."}
@@ -687,6 +759,8 @@ describe("StoreHome", () => {
       inCart(
         <StoreHome
           slug={SLUG}
+          name="Comp Shop"
+          joinAction={async () => ({ done: true })}
           kind="Bakery"
           tagline=""
           about="Only one line."
