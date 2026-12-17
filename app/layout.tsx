@@ -34,6 +34,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* The hero and product photos come from here; connecting early saves a round trip on phones. */}
+        <link rel="preconnect" href="https://images.unsplash.com" />
         <link rel="stylesheet" href={MATERIAL_SYMBOLS_HREF} />
       </head>
       <body className="kgosi-body">

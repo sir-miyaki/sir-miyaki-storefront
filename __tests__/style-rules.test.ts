@@ -1,6 +1,5 @@
 // The build check behind STYLE_RULES.md: only the original fonts, seal only.
 import { describe, expect, it } from "vitest";
-// @ts-expect-error plain .mjs script, no types
 import {
   checkRepo,
   fileProblems,

@@ -8,7 +8,7 @@ import { notFound } from "next/navigation";
 import { formatRand } from "@/lib/plans";
 import { activeProducts, loadStore, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
-import { storeAnnouncement, storeCategories } from "@/lib/shop/view";
+import { hasAboutBand, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
@@ -56,6 +56,8 @@ export default async function StoreLayout({ children, params }: { children: Reac
     categories,
     contact: contactOf(store),
     brand: brandStyle(store),
+    hasAbout: hasAboutBand(store.about),
+    productIds: products.map((p) => p.id),
   };
   return (
     <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents}>

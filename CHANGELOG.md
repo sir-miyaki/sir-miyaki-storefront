@@ -5,6 +5,41 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Develop checks fixed, store header, footer and home restored (fix/develop-checks)
+
+- Tabs, buttons, menus and form fields use the page's own font again
+  (browsers gave them Arial). A new browser check reads the font of every
+  control on 17 pages and fails if any uses a font outside the style rules.
+- Two test files now type-check against the current database fields.
+- Browser tests: the owner test now waits for the dashboard's full page reload
+  after a form (it used to start the next step too early on phones), and the
+  store tests follow the restored size picker and bag drawer. An unsubscribe
+  link test no longer fails once in 64 runs by chance.
+- Phones now download hero photos near their own screen width instead of the
+  full desktop photo, and connect to the photo host early. Same photo, same
+  crop; this is for the phone speed budget.
+- The look check now also covers the privacy notice, terms, and a demo
+  store's wishlist and shipping pages.
+- Store header and footer match the original storefront again: the search icon
+  opens the store's own search box, the wishlist icon goes to a per-store
+  wishlist kept in the shopper's browser, and the footer has the original Shop,
+  Help and Brand columns with only links that work in that store (including a
+  new Shipping & returns page) and the POPIA, Terms and Privacy links. The
+  footer stays at the bottom of short pages. Kgosi now has its own privacy
+  notice (/privacy) and terms (/terms); the cookie banner and every footer link
+  to them, and the old /policy/privacy and /policy/terms addresses redirect
+  there.
+- Store home pages now follow the original home page section by section: the
+  hero has its glass card (the store's newest piece in stock) and second
+  button, the "In motion" band shows one of the store's own product photos in
+  the film's frame with its name, description and price, and "The list" band
+  at the foot lets shoppers join that store's own mailing list (no account
+  needed, rate-limited, same answer whether or not the email was already on
+  it). Owners see and download their list (CSV) under Mailing list in the
+  dashboard, and can remove people. Each subscriber can leave through a signed
+  unsubscribe link (/<store>/unsubscribe), which changes nothing until they
+  press Unsubscribe. New database table StoreSubscriber.
+
 ### Original look restored across Kgosi (feature/original-look-restore)
 
 - Demo stores now use the original storefront's parts and styles exactly: the same header, announcement bar, hero, product grid with names under each photo, product page, cart drawer and footer. Each demo shows its own name and products, with no other brand.

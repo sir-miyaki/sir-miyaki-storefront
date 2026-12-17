@@ -123,7 +123,10 @@ describe("AC3 — Footer renders verbatim columns + legal links", () => {
       "href",
       "/policy/shipping",
     );
-    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policy/terms");
+    // The legal links go to Kgosi's own privacy notice and terms.
+    expect(screen.getByRole("link", { name: "POPIA" })).toHaveAttribute("href", "/privacy#popia");
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 });
 

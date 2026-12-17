@@ -15,6 +15,12 @@ export const LEGACY_API_PREFIXES = [
   "/api/newsletter", "/api/order", "/api/products", "/api/waitlist",
 ] as const;
 
+/** The old shop's legal pages, now Kgosi's own privacy notice and terms. */
+export const LEGACY_LEGAL_PAGES: ReadonlyMap<string, string> = new Map([
+  ["/policy/privacy", "/privacy"],
+  ["/policy/terms", "/terms"],
+]);
+
 export const STREETWEAR_DEMO_SLUG = "kgosi-demo-streetwear";
 
 function matches(path: string, prefix: string): boolean {

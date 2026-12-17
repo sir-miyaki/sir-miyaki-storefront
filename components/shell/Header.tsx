@@ -7,7 +7,7 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { SMIcon } from "../ui/SMIcon";
 import { KgosiSeal } from "../brand/KgosiSeal";
@@ -56,6 +56,9 @@ export interface HeaderProps {
   /** When provided, the bag icon opens the global cart drawer instead of
    *  navigating to /cart (spec 0023 shell wiring). */
   onBag?: () => void;
+  /** Runs when the search icon is clicked; it may call preventDefault() to
+   *  handle the search itself (a store focusing its own search box). */
+  onSearch?: (event: MouseEvent<HTMLAnchorElement>) => void;
 }
 
 export function Header({
@@ -67,6 +70,7 @@ export function Header({
   cartCount = 0,
   wishCount = 0,
   onBag,
+  onSearch,
 }: HeaderProps) {
   const pathname = usePathname() ?? "";
   const isActive = (href: string) =>
@@ -93,7 +97,7 @@ export function Header({
 
         <div className={styles.icons}>
           {icons.search ? (
-            <Link href={icons.search} aria-label="Search" className={styles.iconBtn}>
+            <Link href={icons.search} aria-label="Search" className={styles.iconBtn} onClick={onSearch}>
               <SMIcon name="search" size={20} />
             </Link>
           ) : null}

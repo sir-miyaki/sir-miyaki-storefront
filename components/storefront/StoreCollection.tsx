@@ -12,6 +12,8 @@ import { formatRand } from "@/lib/plans";
 import {
   DEFAULT_BROWSE,
   PRICE_STEP_CENTS,
+  SEARCH_HASH,
+  SEARCH_INPUT_ID,
   applyBrowse,
   browseFilterCount,
   browseToQuery,
@@ -55,6 +57,16 @@ export function StoreCollection({ slug, products, categories }: StoreCollectionP
     window.addEventListener("popstate", read);
     return () => window.removeEventListener("popstate", read);
   }, [categories]);
+
+  // Arriving from the header's search icon: the cursor goes in the search box,
+  // as the original header's search opened with its box focused. The fragment
+  // is then dropped so a reload or Back doesn't do it again.
+  const searchRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (window.location.hash !== SEARCH_HASH) return;
+    searchRef.current?.focus();
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, []);
 
   const update = useCallback((patch: Partial<StoreBrowseState>, opts?: { replace?: boolean }) => {
     const next = { ...shopRef.current, ...patch };
@@ -175,6 +187,8 @@ export function StoreCollection({ slug, products, categories }: StoreCollectionP
               search
             </span>
             <input
+              ref={searchRef}
+              id={SEARCH_INPUT_ID}
               type="search"
               value={shop.q}
               onChange={(e) => update({ q: e.target.value }, { replace: true })}

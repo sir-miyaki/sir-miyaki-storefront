@@ -81,6 +81,15 @@ export function productHref(storeSlug: string, productSlug: string): string {
   return `/${storeSlug}/p/${encodeURIComponent(productSlug)}`;
 }
 
+/**
+ * Whether the store's home page shows an about band to link to: its about
+ * text has more than one paragraph (the first goes in the hero, the rest in
+ * the band), as StoreHome's splitAbout divides it.
+ */
+export function hasAboutBand(about: string): boolean {
+  return about.split(/\n+/).filter((s) => s.trim()).length > 1;
+}
+
 /** "All" first, then each category the store uses, in first-seen order. */
 export function storeCategories(products: Pick<ViewProduct, "category">[]): { value: string; label: string }[] {
   const seen: string[] = [];

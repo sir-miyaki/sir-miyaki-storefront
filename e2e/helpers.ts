@@ -95,6 +95,17 @@ function rand255() {
 }
 
 /** The streetwear demo store, seeded by the kgosi_demo_stores migration. */
+/**
+ * Waits until the browser has finished loading the page at an address matching
+ * `match` as a whole new page. A dashboard form first moves to its next address in
+ * place, then reloads that address in full (so the page can never stay stuck),
+ * so waiting for the address alone can return before that reload, and the
+ * reload then cuts off the test's next step. Start this before the click.
+ */
+export function wholePageLoad(page: Page, match: (url: URL) => boolean) {
+  return page.waitForEvent("load", { predicate: (p) => match(new URL(p.url())), timeout: 30_000 });
+}
+
 export const DEMO = "kgosi-demo-streetwear";
 
 /** PayFast's payment page. The tests never reach it: requests are answered here. */
@@ -111,12 +122,35 @@ export async function stubPayfast(page: Page): Promise<Array<URLSearchParams>> {
   return posts;
 }
 
-/** Open a demo product and add `qty` of it to the cart. */
-export async function addToCart(page: Page, store: string, product: string, qty = 1) {
+/**
+ * Open a product and add `qty` of it to the cart. A product sold in sizes
+ * keeps its add button disabled ("Select a size") until a size is picked:
+ * pass `size`, or the first size still in stock is picked. Adding opens the
+ * cart drawer, which must then hold the product.
+ */
+export async function addToCart(page: Page, store: string, product: string, qty = 1, size?: string) {
   await page.goto(`/${store}/p/${product}`);
-  for (let i = 1; i < qty; i++) await page.getByRole("button", { name: "One more" }).click();
-  await page.getByRole("button", { name: "Add to cart" }).click();
-  await expect(page.getByText("Added to your cart.")).toBeVisible();
+  const name = ((await page.getByRole("heading", { level: 1 }).textContent()) ?? "").trim();
+  expect(name).not.toBe("");
+  const pickSize = page.getByRole("button", { name: "Select a size", exact: true });
+  if (size !== undefined || (await pickSize.isVisible())) {
+    await expect(pickSize).toBeDisabled();
+    // The size buttons sit in the size selector, under its "Select size" label.
+    const sizes = page.getByText("Select size", { exact: true }).locator("xpath=../..").getByRole("button");
+    const choice = size !== undefined ? sizes.filter({ hasText: new RegExp(`^${escapeRegExp(size)}$`) }) : sizes.and(page.locator(":enabled")).first();
+    await choice.click();
+  }
+  for (let i = 1; i < qty; i++) await page.getByRole("button", { name: "Increase quantity" }).click();
+  const add = page.getByRole("button", { name: "Add to bag", exact: true });
+  await expect(add).toBeEnabled();
+  await add.click();
+  const drawer = page.getByRole("dialog", { name: "Your bag" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: new RegExp(`^Remove ${escapeRegExp(name)}(, size |$)`) })).toBeVisible();
+}
+
+function escapeRegExp(s: string) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** A unique address so accounts never clash between runs. */
