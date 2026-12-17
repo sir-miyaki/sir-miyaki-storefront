@@ -181,13 +181,13 @@ describe("storeHealth", () => {
       expect(reason(trial(ahead(2)), "Plan")).toMatchObject({ severity: "ok", finding: `On trial until ${formatDate(ahead(2))}, with a card on file.` });
     });
 
-    it("ended up to 3 days ago with no charge Needs attention", () => {
+    it("ended less than 3 days ago with no charge Needs attention", () => {
       expect(reason(trial(NOW), "Plan")).toMatchObject({ severity: "attention", finding: expect.stringContaining("The first charge was due on") });
-      expect(reason(trial(ago(3)), "Plan")?.severity).toBe("attention");
+      expect(reason(trial(new Date(ago(3).getTime() + 1)), "Plan")?.severity).toBe("attention");
     });
 
-    it("ended more than 3 days ago with no charge is At risk", () => {
-      expect(reason(trial(new Date(ago(3).getTime() - 1)), "Plan")).toMatchObject({
+    it("ended 3 or more days ago with no charge is At risk, the moment the store stops taking orders", () => {
+      expect(reason(trial(ago(3)), "Plan")).toMatchObject({
         severity: "risk",
         finding: expect.stringContaining("the first charge hasn't come in"),
       });
@@ -240,6 +240,22 @@ describe("storeHealth", () => {
       expect(reason({ planEvents: [{ at: ago(5), kind: "failed" }, { at: ago(2), kind: "charge" }] }, "Charges")?.severity).toBe("ok");
     });
 
+    it("a charge after the plan was cancelled is At risk and asks for a refund", () => {
+      const sub = plan({ status: "cancelled", cancelledAt: ago(5) });
+      const over = { sub, planEvents: [{ at: ago(30), kind: "charge" as const }, { at: ago(2), kind: "charge" as const }, { at: ago(1), kind: "failed" as const }] };
+      expect(reason(over, "Charges")).toEqual({
+        check: "Charges",
+        severity: "risk",
+        finding: `A plan charge came in on ${formatDate(ago(2))}, after the plan was cancelled on ${formatDate(ago(5))}. Refund it.`,
+      });
+    });
+
+    it("a cancelled plan charged only before its cancel, or with no cancel day, has no charge check", () => {
+      const before = [{ at: ago(30), kind: "charge" as const }, { at: ago(5), kind: "charge" as const }, { at: ago(1), kind: "failed" as const }];
+      expect(reason({ sub: plan({ status: "cancelled", cancelledAt: ago(5) }), planEvents: before }, "Charges")).toBeUndefined();
+      expect(reason({ sub: plan({ status: "cancelled", cancelledAt: null }), planEvents: [{ at: ago(1), kind: "charge" }] }, "Charges")).toBeUndefined();
+    });
+
     it("no charges yet (or only card and other notices) leaves the check out", () => {
       expect(reason({ planEvents: [] }, "Charges")).toBeUndefined();
       expect(reason({ planEvents: [{ at: ago(1), kind: "card" }, { at: ago(1), kind: "rejected" }] }, "Charges")).toBeUndefined();
@@ -260,14 +276,14 @@ describe("storeHealth", () => {
     it("none in the last 30 days Needs attention, naming the last one", () => {
       expect(reason({ lastOrderAt: new Date(ago(30).getTime() - 1) }, "Orders")).toMatchObject({
         severity: "attention",
-        finding: `No orders in the last 30 days. The last one was on ${formatDate(ago(30))}.`,
+        finding: `No paid orders in the last 30 days. The last one was on ${formatDate(ago(30))}.`,
       });
     });
 
     it("none ever, in a store at least 30 days old, Needs attention", () => {
       expect(reason({ lastOrderAt: null, store: { status: "open", createdAt: ago(30) } }, "Orders")).toMatchObject({
         severity: "attention",
-        finding: "No orders in the last 30 days, and none before.",
+        finding: "No paid orders in the last 30 days, and none before.",
       });
     });
 
@@ -423,7 +439,7 @@ function section(name: string): HTMLElement {
   return screen.getByRole("heading", { name }).closest("section") as HTMLElement;
 }
 
-/** The value next to a label in the Billing or People card. */
+/** The value next to a label in the Plan or People card. */
 function value(label: string): string | null | undefined {
   return screen.getByText(label, { selector: "dt" }).nextElementSibling?.textContent;
 }
@@ -449,6 +465,8 @@ let pending: { id: string };
 let noPlan: { id: string };
 let timeline: { id: string };
 let busy: { id: string };
+let unpaid: { id: string };
+let capped: { id: string };
 // One of each kind of history event for the timeline store, a day apart, so the order is known.
 const T = {
   created: D(-12),
@@ -600,6 +618,42 @@ beforeAll(async () => {
     })),
   });
   paymentIds.push(...notices.map((n) => n.id));
+
+  // Selling nothing: its only recent orders were never paid for.
+  unpaid = await makeStore("unpaid", {
+    createdAt: D(-60),
+    subscription: { create: { plan: "starter", status: "active", amountCents: 57500, trialEndsAt: D(-46), cardAddedAt: D(-60), paidUntil: D(14) } },
+    products: { create: [{ slug: "tee", name: "Tee", priceCents: 30000 }] },
+  });
+  await prisma.storeOrder.createMany({
+    data: (["pending_payment", "failed", "cancelled"] as const).map((status, i) => ({
+      reference: `KP-U${i}-${SUF.toUpperCase()}`,
+      storeId: unpaid.id,
+      status,
+      email: "s@example.test",
+      name: "Shopper",
+      subtotalCents: 10000,
+      totalCents: 10000,
+      createdAt: D(-1 - i),
+    })),
+  });
+
+  // 25 plan notices (only the newest 20 are read) and an email older than all
+  // of those 20: the history stops at the oldest notice it read, so it never
+  // shows the old email with five notices missing in between.
+  capped = await makeStore("capped", { createdAt: D(-50) });
+  const cappedNotices = await prisma.paymentEvent.createManyAndReturn({
+    data: Array.from({ length: 25 }, (_, i) => ({
+      kind: "subscription",
+      refId: capped.id,
+      valid: true,
+      reason: "ok",
+      payload: { payment_status: "COMPLETE" },
+      createdAt: D(-30 + i),
+    })),
+  });
+  paymentIds.push(...cappedNotices.map((n) => n.id));
+  await prisma.emailOutbox.create({ data: { to: "o@example.test", subject: `Old ${SUF}`, body: "b", kind: "trial_terms", storeId: capped.id, createdAt: D(-28) } });
 });
 
 afterAll(async () => {
@@ -628,7 +682,7 @@ describe("who may open the client profile", () => {
 
   it("a Kgosi admin sees the profile", async () => {
     render(await StorePage(props(healthy.id)));
-    for (const name of ["Health", "Billing", "Plan payments", "History", "Actions"]) {
+    for (const name of ["Health", "Plan", "Plan payments", "History", "Actions"]) {
       expect(screen.getByRole("heading", { name })).toBeInTheDocument();
     }
   });
@@ -641,7 +695,7 @@ describe("health on the page", () => {
     const health = section("Health");
     expect(within(health).getAllByText("Fine")).toHaveLength(6);
     expect(within(health).getByText("1 product listed.")).toBeInTheDocument();
-    expect(within(health).getByText(`Last order on ${formatDate(D(-2))}.`)).toBeInTheDocument();
+    expect(within(health).getByText(`Last paid order on ${formatDate(D(-2))}.`)).toBeInTheDocument();
     expect(within(health).getByText(`An owner last used Kgosi on ${formatDate(D(-1))}.`)).toBeInTheDocument();
     expect(within(health).getByText(`Paying. Paid until ${formatDate(D(14))}.`)).toBeInTheDocument();
   });
@@ -663,6 +717,12 @@ describe("health on the page", () => {
     expect(screen.getByText("No owner yet. The claim link hasn't been used.")).toBeInTheDocument();
   });
 
+  it("orders waiting for payment, failed or cancelled don't count as selling", async () => {
+    render(await StorePage(props(unpaid.id)));
+    expect(verdict()).toBe("Needs attention");
+    expect(within(section("Health")).getByText("No paid orders in the last 30 days, and none before.")).toBeInTheDocument();
+  });
+
   it("a store with no plan is At risk", async () => {
     render(await StorePage(props(noPlan.id)));
     expect(verdict()).toBe("At risk");
@@ -671,13 +731,13 @@ describe("health on the page", () => {
 });
 
 describe("billing on the page", () => {
-  it("a paying plan: amount, paid until, card on file and its charge, never the token", async () => {
+  it("a paying plan: amount, paid until, when the card was added and its charge, never the token", async () => {
     render(await StorePage(props(healthy.id)));
     expect(value("Plan · amount")).toMatch(/^Starter · R575 a month$/);
     expect(value("Status")).toBe("Paying");
     expect(value("Trial ends")).toBe(formatDate(D(-46)));
     expect(value("Paid until")).toBe(formatDate(D(14)));
-    expect(value("Card on file")).toBe(`Yes, since ${formatWhen(D(-60))}`);
+    expect(value("Card added")).toBe(formatWhen(D(-60)));
     expect(value("Owner last used Kgosi")).toBe(formatWhen(D(-1)));
     expect(screen.queryByText("Store open until", { selector: "dt" })).not.toBeInTheDocument();
     const payments = section("Plan payments");
@@ -694,7 +754,7 @@ describe("billing on the page", () => {
     expect(value("Plan · amount")).toBe("Middle · R0 a month");
     expect(value("Status")).toBe("Complimentary (no card needed)");
     expect(value("Paid until")).toBe("Not charged: complimentary");
-    expect(value("Card on file")).toBe("No, not needed while complimentary");
+    expect(value("Card added")).toBe("—");
     expect(value("Owner last used Kgosi")).toBe("Not on record");
     expect(screen.getByText("No plan payments yet.")).toBeInTheDocument();
   });
@@ -723,13 +783,13 @@ describe("billing on the page", () => {
     expect(value("Status")).toBe("On trial");
     expect(value("Trial ends")).toBe(formatDate(D(3)));
     expect(value("Paid until")).toBe("No charge yet");
-    expect(value("Card on file")).toBe(`Yes, since ${formatWhen(D(-11))}`);
+    expect(value("Card added")).toBe(formatWhen(D(-11)));
   });
 
   it("a plan waiting for its card has none on file", async () => {
     render(await StorePage(props(pending.id)));
     expect(value("Status")).toBe("Waiting for a card");
-    expect(value("Card on file")).toBe("No");
+    expect(value("Card added")).toBe("—");
     expect(value("Paid until")).toBe("No charge yet");
   });
 
@@ -781,17 +841,31 @@ describe("history on the page", () => {
     expect(historyTexts()).toEqual(["Card confirmed by PayFast", "Plan set up", "Store created"]);
   });
 
-  it("is cut at the newest 50, and orders count only the last 10", async () => {
+  it("is cut at the newest 50, and every order newer than the cut is in it", async () => {
     render(await StorePage(props(busy.id)));
     const texts = historyTexts();
     expect(texts).toHaveLength(HISTORY_LIMIT);
     expect(within(section("History")).getByText(`Showing the newest ${HISTORY_LIMIT}.`)).toBeInTheDocument();
     expect(texts[0]).toBe(`Order KP-B11-${SUF.toUpperCase()} placed: R100, now paid`);
-    expect(texts.filter((t) => t.startsWith("Order "))).toHaveLength(10);
-    expect(texts.some((t) => t.startsWith(`Order KP-B0-${SUF.toUpperCase()} `))).toBe(false);
-    expect(texts.some((t) => t.startsWith(`Order KP-B1-${SUF.toUpperCase()} `))).toBe(false);
+    expect(texts.filter((t) => t.startsWith("Order "))).toHaveLength(12);
+    expect(texts.some((t) => t.startsWith(`Order KP-B0-${SUF.toUpperCase()} `))).toBe(true);
     expect(texts).toContain("Plan charge received");
     expect(texts).not.toContain("Store created");
+  });
+
+  it("stops at the oldest row of a list that was cut, so nothing is skipped", async () => {
+    render(await StorePage(props(capped.id)));
+    const texts = historyTexts();
+    expect(texts).toHaveLength(PLAN_PAYMENT_LIMIT);
+    expect(new Set(texts)).toEqual(new Set(["Plan charge received"]));
+    expect(texts).not.toContain(`Email queued: Old ${SUF}`);
+    expect(texts).not.toContain("Store created");
+    expect(within(section("History")).getByText(`Showing the newest ${PLAN_PAYMENT_LIMIT}.`)).toBeInTheDocument();
+  });
+
+  it("lists an email's queueing and its sending as two items", async () => {
+    render(await StorePage(props(timeline.id)));
+    expect(historyTexts()).toEqual(expect.arrayContaining([`Email sent: Terms ${SUF}`, `Email queued: Terms ${SUF}`]));
   });
 });
 

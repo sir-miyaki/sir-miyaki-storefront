@@ -18,7 +18,6 @@ import {
 import { NewClaimLinkForm } from "./NewClaimLinkForm";
 import { ActionForm } from "@/components/platform/serverForm";
 import {
-  HISTORY_LIMIT,
   PLAN_PAYMENT_LIMIT,
   SEVERITY,
   cancelledByLabel,
@@ -171,7 +170,7 @@ export default async function CrmStorePage({
 
         <section className={ui.card} aria-labelledby="plan-h">
           <h2 id="plan-h" className={ui.h3}>
-            Billing
+            Plan
           </h2>
           {sub ? (
             <dl className={ui.stack} style={{ margin: 0, gap: 10 }}>
@@ -203,14 +202,8 @@ export default async function CrmStorePage({
                 </dd>
               </div>
               <div>
-                <dt className={ui.statLabel}>Card on file</dt>
-                <dd style={{ margin: 0 }}>
-                  {sub.cardAddedAt
-                    ? `Yes, since ${formatWhen(sub.cardAddedAt)}`
-                    : sub.complimentary
-                      ? "No, not needed while complimentary"
-                      : "No"}
-                </dd>
+                <dt className={ui.statLabel}>Card added</dt>
+                <dd style={{ margin: 0 }}>{formatWhen(sub.cardAddedAt)}</dd>
               </div>
               {sub.cancelledAt ? (
                 <div>
@@ -539,7 +532,7 @@ export default async function CrmStorePage({
             </tbody>
           </table>
         </div>
-        {history.total > history.items.length ? <p className={ui.small}>Showing the newest {HISTORY_LIMIT}.</p> : null}
+        {profile.historyCut ? <p className={ui.small}>Showing the newest {history.items.length}.</p> : null}
       </section>
     </AppShell>
   );

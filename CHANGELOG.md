@@ -12,11 +12,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   found: the store on hold, the plan's state (no plan, waiting for a card, a
   trial ending within 7 days with no card, a first or monthly charge that is
   late or missing, cancelled), the last plan charge failing, no products, no
-  orders in the last 30 days, no owner yet, and no owner signed in for 30
-  days. The rules are written out at the top of `lib/crm/profile.ts`.
-- The Plan card is now Billing: plan and monthly amount (R0 for a
-  complimentary store), status, trial end, paid until, whether a card is on
-  file and since when, who cancelled (the Kgosi team, the owner or PayFast)
+  paid orders in the last 30 days (orders waiting for payment, failed or
+  cancelled don't count), a plan charge that came in after a cancel (refund
+  it), no owner yet, and no owner signed in for 30 days. The rules are written out at the top of `lib/crm/profile.ts`.
+- The Plan card keeps its name and labels and adds: monthly amount R0 for a
+  complimentary store, paid until, who cancelled (the Kgosi team, the owner or PayFast)
   and, for a cancelled plan, the day its store stays open until and when it
   was put on hold. A new Plan payments table lists the plan's PayFast notices
   (newest 20) with what each one was, PayFast's status and the amount. The
@@ -24,8 +24,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - A new History section puts everything on record in one list, newest first:
   the store and plan being set up, owners and staff joining, claim links, the
   card going on file, plan charges and failed charges, emails queued and sent,
-  the last 10 orders, the cancel and the hold when the plan ran out. It shows
-  the newest 50.
+  orders, the cancel and the hold when the plan ran out. It shows the newest
+  50, and stops at the oldest row of any list that was cut so nothing in
+  between is skipped.
 - The People card shows when an owner last used Kgosi, read from their
   sign-in sessions. Signing out removes the session, so "Not on record" never
   counts against a store.

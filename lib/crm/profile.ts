@@ -13,11 +13,14 @@
 // - Plan: the plan is cancelled (whether or not the store is still open until
 //   the end of its trial or paid month).
 // - Plan: a trial with no card on file has ended.
-// - Plan: a trial with a card on file ended more than TRIAL_GRACE_DAYS (3) days
-//   ago and its first charge hasn't come in, or a paying plan's paid month
-//   (StoreSubscription.paidUntil) ended more than TRIAL_GRACE_DAYS days ago
-//   with no new charge.
+// - Plan: a trial with a card on file ended TRIAL_GRACE_DAYS (3) or more days
+//   ago and its first charge hasn't come in (the moment lib/billing
+//   storeTakesOrders stops the store taking orders), or a paying plan's paid
+//   month (StoreSubscription.paidUntil) ended more than TRIAL_GRACE_DAYS days
+//   ago with no new charge.
 // - Charges: the newest plan charge PayFast told us about (PaymentEvent) failed.
+// - Charges: a plan charge came in after the plan was cancelled, so the owner
+//   was charged for a plan they no longer have and is owed a refund.
 // Needs attention
 // - Plan: the plan is waiting for the owner's card, so the trial hasn't
 //   started and the store can't take orders.
@@ -26,15 +29,17 @@
 //   no more than TRIAL_GRACE_DAYS days late (PayFast retries for a few days).
 // - Plan: the plan's status isn't one Kgosi knows.
 // - Products: the store has no products.
-// - Orders: no orders in the last QUIET_DAYS (30) days. A store younger than
-//   that can't be judged on it, so a new store with no orders is Not counted.
+// - Orders: no paid orders (status paid or fulfilled) in the last QUIET_DAYS
+//   (30) days. Orders still waiting for payment, failed or cancelled don't
+//   count. A store younger than that can't be judged on it, so a new store with
+//   no paid orders is Not counted.
 // - Owner: the store has no owner yet.
 // - Owner: no owner has used Kgosi for QUIET_DAYS days. This reads the owners'
 //   sign-in sessions (kgosi_session.updatedAt, which Better Auth refreshes
 //   once a day while the session is used). Signing out deletes the session,
 //   so with no session on record the check is Not counted.
 // A complimentary plan is never charged, so it skips the charge checks; a
-// cancelled plan skips them too. There is no column for when a store was put
+// cancelled plan is only checked for a charge that came in after the cancel. There is no column for when a store was put
 // on hold or reopened by hand, or when a trial was extended or a plan comped,
 // so those don't appear in the history.
 import type { StoreSubscription } from "@prisma/client";
@@ -50,6 +55,7 @@ export const QUIET_DAYS = 30;
 export const TRIAL_WARNING_DAYS = 7;
 export const HISTORY_LIMIT = 50;
 export const PLAN_PAYMENT_LIMIT = 20;
+const CLAIM_LIMIT = 5;
 
 export type Severity = "risk" | "attention" | "ok" | "unknown";
 export type Verdict = "Healthy" | "Needs attention" | "At risk";
@@ -144,7 +150,7 @@ function planReason(sub: PlanFields | null, now: Date): HealthReason {
         }
         return { check, severity: "ok", finding: `On trial until ${trialDay}. No card on file yet.` };
       }
-      if (late(trialEnd) > grace) {
+      if (late(trialEnd) >= grace) {
         return {
           check,
           severity: "risk",
@@ -180,7 +186,22 @@ function planReason(sub: PlanFields | null, now: Date): HealthReason {
 }
 
 function chargeReason(sub: PlanFields | null, events: HealthInput["planEvents"]): HealthReason | null {
-  if (!sub || sub.complimentary || sub.status === "cancelled") return null;
+  if (!sub || sub.complimentary) return null;
+  if (sub.status === "cancelled") {
+    const cancelledAt = sub.cancelledAt;
+    if (!cancelledAt) return null;
+    let afterCancel: Pick<PlanEvent, "at" | "kind"> | null = null;
+    for (const e of events) {
+      if (e.kind !== "charge" || e.at.getTime() <= cancelledAt.getTime()) continue;
+      if (!afterCancel || e.at.getTime() > afterCancel.at.getTime()) afterCancel = e;
+    }
+    if (!afterCancel) return null;
+    return {
+      check: "Charges",
+      severity: "risk",
+      finding: `A plan charge came in on ${formatDate(afterCancel.at)}, after the plan was cancelled on ${formatDate(cancelledAt)}. Refund it.`,
+    };
+  }
   let newest: Pick<PlanEvent, "at" | "kind"> | null = null;
   for (const e of events) {
     if (e.kind !== "charge" && e.kind !== "failed") continue;
@@ -200,20 +221,20 @@ function productsReason(count: number): HealthReason {
 
 function ordersReason(input: HealthInput, now: Date): HealthReason {
   const check = "Orders";
-  const window = QUIET_DAYS * DAY;
+  const quietSpan = QUIET_DAYS * DAY;
   const { lastOrderAt } = input;
-  if (lastOrderAt && now.getTime() - lastOrderAt.getTime() <= window) {
-    return { check, severity: "ok", finding: `Last order on ${formatDate(lastOrderAt)}.` };
+  if (lastOrderAt && now.getTime() - lastOrderAt.getTime() <= quietSpan) {
+    return { check, severity: "ok", finding: `Last paid order on ${formatDate(lastOrderAt)}.` };
   }
-  if (now.getTime() - input.store.createdAt.getTime() < window) {
-    return { check, severity: "unknown", finding: `No orders yet. The store is less than ${QUIET_DAYS} days old, so this isn't counted.` };
+  if (now.getTime() - input.store.createdAt.getTime() < quietSpan) {
+    return { check, severity: "unknown", finding: `No paid orders yet. The store is less than ${QUIET_DAYS} days old, so this isn't counted.` };
   }
   return {
     check,
     severity: "attention",
     finding: lastOrderAt
-      ? `No orders in the last ${QUIET_DAYS} days. The last one was on ${formatDate(lastOrderAt)}.`
-      : `No orders in the last ${QUIET_DAYS} days, and none before.`,
+      ? `No paid orders in the last ${QUIET_DAYS} days. The last one was on ${formatDate(lastOrderAt)}.`
+      : `No paid orders in the last ${QUIET_DAYS} days, and none before.`,
   };
 }
 
@@ -313,35 +334,57 @@ type StoreDetail = NonNullable<Awaited<ReturnType<typeof getStoreDetail>>>;
 
 /** Everything the profile shows beyond getStoreDetail. Every query is bounded. */
 export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
-  const { store, orders } = detail;
+  const { store } = detail;
   const sub = store.subscription;
   const ownerIds = store.members.filter((m) => m.role === "owner").map((m) => m.user.id);
-  const [eventRows, emails, claims, lastSession] = await Promise.all([
+  const [eventRows, queued, sent, claims, lastSession, orders, lastPaidOrder] = await Promise.all([
     // The plan's notices carry the store id (lib/shop/itn) or "s_<storeId>".
     prisma.paymentEvent.findMany({
       where: { refId: { in: [store.id, `s_${store.id}`] }, kind: { not: "order" } },
       orderBy: { createdAt: "desc" },
-      take: PLAN_PAYMENT_LIMIT,
+      // One extra row says whether there are more than the page shows.
+      take: PLAN_PAYMENT_LIMIT + 1,
       select: { id: true, valid: true, reason: true, payload: true, createdAt: true },
     }),
     prisma.emailOutbox.findMany({
       where: { storeId: store.id },
       orderBy: { createdAt: "desc" },
       take: HISTORY_LIMIT,
-      select: { id: true, subject: true, createdAt: true, sentAt: true },
+      select: { subject: true, createdAt: true },
+    }),
+    // Sent apart from queued: an email queued long ago can be sent recently.
+    prisma.emailOutbox.findMany({
+      where: { storeId: store.id, sentAt: { not: null } },
+      orderBy: { sentAt: "desc" },
+      take: HISTORY_LIMIT,
+      select: { subject: true, sentAt: true },
     }),
     prisma.verification.findMany({
       where: { identifier: CLAIM_PREFIX + store.id },
       orderBy: { createdAt: "desc" },
-      take: 5,
+      take: CLAIM_LIMIT,
       select: { createdAt: true, expiresAt: true },
     }),
     // Only the time is read, never the session token.
     ownerIds.length > 0
       ? prisma.session.findFirst({ where: { userId: { in: ownerIds } }, orderBy: { updatedAt: "desc" }, select: { updatedAt: true } })
       : Promise.resolve(null),
+    // As many orders as the history can show, so none is skipped between the
+    // newest and the oldest item it lists.
+    prisma.storeOrder.findMany({
+      where: { storeId: store.id },
+      orderBy: { createdAt: "desc" },
+      take: HISTORY_LIMIT,
+      select: { reference: true, totalCents: true, status: true, createdAt: true },
+    }),
+    // Only an order that was paid for shows the store is selling.
+    prisma.storeOrder.findFirst({
+      where: { storeId: store.id, status: { in: ["paid", "fulfilled"] } },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    }),
   ]);
-  const planEvents = eventRows.map(planEvent);
+  const planEvents = eventRows.slice(0, PLAN_PAYMENT_LIMIT).map(planEvent);
   const ownerLastActiveAt = lastSession?.updatedAt ?? null;
 
   const items: HistoryItem[] = [];
@@ -353,10 +396,8 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
   for (const m of store.members) add(m.createdAt, m.role === "owner" ? "An owner joined the store" : "A staff member joined the store");
   for (const c of claims) add(c.createdAt, `Claim link made, valid until ${formatDate(c.expiresAt)}`);
   if (sub) add(sub.cardAddedAt, "Card added");
-  for (const e of [...emails].reverse()) {
-    add(e.createdAt, `Email queued: ${e.subject}`);
-    add(e.sentAt, `Email sent: ${e.subject}`);
-  }
+  for (const e of [...queued].reverse()) add(e.createdAt, `Email queued: ${e.subject}`);
+  for (const e of [...sent].reverse()) add(e.sentAt, `Email sent: ${e.subject}`);
   for (const o of [...orders].reverse()) {
     add(o.createdAt, `Order ${o.reference} placed: ${formatRand(o.totalCents)}, now ${o.status.replace(/_/g, " ")}`);
   }
@@ -371,12 +412,26 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
     add(sub.planEndHeldAt, "Put on hold: the cancelled plan ran out");
   }
 
+  // A list cut at its limit may have older rows it didn't return. So the
+  // history stops at the oldest row any cut list returned, and skips nothing
+  // between that and now.
+  const cutoffs = [
+    orders.length >= HISTORY_LIMIT ? (orders.at(-1)?.createdAt ?? null) : null,
+    queued.length >= HISTORY_LIMIT ? (queued.at(-1)?.createdAt ?? null) : null,
+    sent.length >= HISTORY_LIMIT ? (sent.at(-1)?.sentAt ?? null) : null,
+    claims.length >= CLAIM_LIMIT ? (claims.at(-1)?.createdAt ?? null) : null,
+    eventRows.length > PLAN_PAYMENT_LIMIT ? (planEvents.at(-1)?.at ?? null) : null,
+  ].filter((d): d is Date => d !== null);
+  const cutoff = cutoffs.length > 0 ? Math.max(...cutoffs.map((d) => d.getTime())) : null;
+  const kept = cutoff === null ? items : items.filter((h) => h.at.getTime() >= cutoff);
+  const history = mergeHistory(kept);
+
   const health = storeHealth(
     {
       store,
       sub,
       productCount: store._count.products,
-      lastOrderAt: orders[0]?.createdAt ?? null,
+      lastOrderAt: lastPaidOrder?.createdAt ?? null,
       ownerCount: ownerIds.length,
       ownerLastActiveAt,
       planEvents,
@@ -387,8 +442,10 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
   return {
     health,
     planEvents,
-    planEventsCapped: eventRows.length >= PLAN_PAYMENT_LIMIT,
-    history: mergeHistory(items),
+    planEventsCapped: eventRows.length > PLAN_PAYMENT_LIMIT,
+    history,
+    /** True when older history exists than the page shows. */
+    historyCut: kept.length < items.length || history.total > history.items.length,
     ownerLastActiveAt,
     openUntil: sub && sub.status === "cancelled" ? openUntil(sub, now) : null,
   };
