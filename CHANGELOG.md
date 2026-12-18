@@ -3,6 +3,35 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
+## 2026-12-18: fourth release to kgosi.shop, kept closed
+
+This release brings the qs, ws and semver fixes for the test tools to `main`,
+which closes the two qs alerts GitHub opened with the third release.
+kgosi.shop stays closed to visitors: `PROD_OFFLINE` is still not set to
+`false`, so the address answers "not found", and the production deploy's
+smoke test checks that.
+
+### A fifth failure time for the server checks (docs/runner-reach-check-1731)
+
+- `deploy/runner-reach-check.md` now lists the 18 Dec staging deploy that
+  couldn't open its SSH connection to the server between 17:30 and 17:33
+  (UTC), half an hour after the production deploy had reached it. A re-run
+  got through. The kernel-log check now reaches to 17:35, and the notes on
+  `sshd` bans and on Traefik name this time too.
+
+### Fixed qs, ws and semver for the test tools (fix/qs-ws-semver-alerts)
+
+- Makes the copy of qs that Stryker pulls in (through `typed-rest-client`) use
+  6.16.1 or later with an override (6.17.2 in the lockfile). This clears the
+  two qs alerts GitHub opened when the 18 Dec release reached `main`.
+- Updates ws from 8.21.0 to 8.23.2 (used by jsdom in the tests) and semver
+  from 6.3.1 to 6.3.2 and 7.8.2 to 7.8.6 (used by Babel and the lint tools),
+  which `npm audit` reported the same day.
+- All of these only run on a developer's machine or in CI; the site doesn't
+  change. Every new version was public for at least seven days.
+- The 18 Dec release closed 45 open alerts on GitHub, not the 34 its note
+  below says.
+
 ## 2026-12-18: third release to kgosi.shop, kept closed
 
 This release puts everything built and tested on staging since 12 Dec on the
