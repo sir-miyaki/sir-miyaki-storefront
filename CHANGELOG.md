@@ -3,7 +3,15 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
-## Unreleased
+## 2026-12-18: third release to kgosi.shop, kept closed
+
+This release puts everything built and tested on staging since 12 Dec on the
+live server: the Kgosi platform (marketing site, CRM, owner dashboard and test
+checkout), sign-in protection, the security and attack tests, and the Next.js
+15.5.31, zod 4 and Vitest 4 updates. kgosi.shop stays closed to visitors until
+sign-in is built: `PROD_OFFLINE` is not set to `false`, so the address answers
+"not found", and the production deploy's smoke test checks that. The release
+also clears the 34 open dependency alerts, which GitHub reads from `main`.
 
 ### Fixed minimatch for the lint and mutation test tools (fix/minimatch-alerts)
 
