@@ -42,6 +42,13 @@ The full status of every check is in
    `.github/dependabot.yml` does this for its own pull requests).
 3. Security patches (for example a Next.js patch release) go first, on their
    own branch, and own `package.json` and the lockfile until merged.
+4. npm 10 doesn't read `min-release-age` from `.npmrc`, so it doesn't hold
+   back new releases when an update is run by hand. Pass `--before` with the
+   date seven days back, for example `npm update <name> --before=2026-12-11`,
+   and check the versions in the lockfile afterwards.
+5. Dependabot alerts read the lockfile on `main`, GitHub's default branch. Check
+   `develop`'s lockfile before planning a fix: an alert already fixed there
+   stays open on GitHub until the next release to `main`.
 
 ## Server and GitHub
 
