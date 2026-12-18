@@ -49,3 +49,8 @@ lesson changes how work is done, also update the matching playbook file.
 - 2026-12-13: Turning on gzip in the Node server left a form that redirects
   after saving stuck on "Saving...". Rule: keep `compress: false` in
   `next.config.ts` until compression is set up and checked in front of the app.
+- 2026-12-18: A plan to fix 34 security alerts assumed `develop` needed every
+  update, but 32 were already fixed there: GitHub's alerts read `main`. And a
+  hand-run `npm update` picked versions released that day, because npm 10
+  ignores `min-release-age`. Rule: check `develop`'s lockfile first, and update
+  with `--before` set seven days back (security-testing.md).

@@ -3,7 +3,32 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
-## Unreleased
+## 2026-12-18: third release to kgosi.shop, kept closed
+
+This release puts everything built and tested on staging since 12 Dec on the
+live server: the Kgosi platform (marketing site, CRM, owner dashboard and test
+checkout), sign-in protection, the security and attack tests, and the Next.js
+15.5.31, zod 4 and Vitest 4 updates. kgosi.shop stays closed to visitors until
+sign-in is built: `PROD_OFFLINE` is not set to `false`, so the address answers
+"not found", and the production deploy's smoke test checks that. The release
+also clears the 34 open dependency alerts, which GitHub reads from `main`.
+
+### Fixed minimatch for the lint and mutation test tools (fix/minimatch-alerts)
+
+- Updates the TypeScript lint packages (`@typescript-eslint/*`) from 8.60.1 to
+  8.75.0, which brings minimatch 11.0.12 and semver 7.8.6 inside them, and
+  makes Stryker's own copy of minimatch use 11.0.8 or later with an override
+  (11.0.12 in the lockfile). This clears the two minimatch alerts (a slow
+  pattern, and an escape whose output can match more or less than the text it
+  escapes). Both tools only run on a developer's machine or in CI; the site
+  doesn't change. Every new version was public for at least seven days.
+- The other 32 open alerts are already fixed on `develop`. GitHub still lists
+  them because it checks `main`, so they close with the next release to
+  `main`.
+- Adds two dependency rules to `docs/playbook/security-testing.md` (npm 10
+  ignores `min-release-age`, so use `--before`; alerts read `main`), the
+  lesson to `docs/playbook/lessons.md`, and a note in `.npmrc` that npm 10
+  ignores that setting.
 
 ### A fourth failure time for the server checks (docs/runner-reach-check-0310)
 
