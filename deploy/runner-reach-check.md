@@ -2,12 +2,15 @@
 
 Sometimes a GitHub Actions run can't reach staging at all for a few minutes,
 while another run gets through and the server itself is idle. On 18 Dec 2026
-(times in UTC) that happened twice:
+(times in UTC) that happened three times:
 
 - 01:15:37 to 01:17:37: every request from one Staging checks run timed out
   while opening the connection. A re-run on another machine passed.
 - 01:19:40 to 01:20:00: the load test's first page timed out. k6 doesn't say
   whether that connection ever opened.
+- 01:47:15 to 01:49:28: the staging deploy couldn't open its SSH connection
+  (port 22) to copy files to the server, after a deploy at 01:09 had worked.
+  So SSH connections went unanswered too, not only web requests.
 
 Each GitHub run gets a different machine with its own internet address, so
 this looks like the server, or the network in front of it, refusing some
@@ -48,7 +51,9 @@ grep -E " Ban | Unban " /var/log/fail2ban.log | tail -n 40
 **Points to a block:** a `Ban` line just before one of the times above, for an
 address that step 6 says belongs to GitHub Actions, in a jail that covers web
 traffic (ports 80 and 443, or every port). A ban in the `sshd` jail only
-closes SSH, so it can't stop web requests.
+closes SSH: it can explain the 01:47 deploy failure, but not the web
+requests that timed out. So an `sshd` ban for a GitHub address just before
+01:47 points to the deploy failure.
 
 ## 3. CrowdSec (blocks addresses it thinks are attacking)
 
@@ -141,14 +146,15 @@ part from `python3 -c '` to the closing `'`.
 
 ```bash
 docker ps --format '{{.Names}}' | grep -i traefik
-docker logs --since 2026-12-18T01:10:00Z --until 2026-12-18T01:25:00Z traefik 2>&1 | tail -n 40
+docker logs --since 2026-12-18T01:10:00Z --until 2026-12-18T01:55:00Z traefik 2>&1 | tail -n 200
 ```
 
 The first command shows the Traefik container's name. If it isn't `traefik`
 (for example `traefik-traefik-1`), use that name in the second. Traefik has
 no access log, so this only shows its errors. Nothing at all around those
 times means the requests never reached it, which fits a block in steps 2 to 5
-or in front of the server.
+or in front of the server. Traefik only handles web traffic, so it shows
+nothing about the 01:47 SSH failure either way.
 
 ## What the results mean
 
