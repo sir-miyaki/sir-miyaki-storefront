@@ -3,6 +3,21 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
+## Unreleased
+
+### Fixed qs, ws and semver for the test tools (fix/qs-ws-semver-alerts)
+
+- Makes the copy of qs that Stryker pulls in (through `typed-rest-client`) use
+  6.16.1 or later with an override (6.17.2 in the lockfile). This clears the
+  two qs alerts GitHub opened when the 18 Dec release reached `main`.
+- Updates ws from 8.21.0 to 8.23.2 (used by jsdom in the tests) and semver
+  from 6.3.1 to 6.3.2 and 7.8.2 to 7.8.6 (used by Babel and the lint tools),
+  which `npm audit` reported the same day.
+- All of these only run on a developer's machine or in CI; the site doesn't
+  change. Every new version was public for at least seven days.
+- The 18 Dec release closed 45 open alerts on GitHub, not the 34 its note
+  below says.
+
 ## 2026-12-18: third release to kgosi.shop, kept closed
 
 This release puts everything built and tested on staging since 12 Dec on the
