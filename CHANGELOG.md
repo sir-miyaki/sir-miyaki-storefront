@@ -5,6 +5,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Read-only checks for GitHub runs that can't reach staging (docs/runner-reach-check)
+
+- Adds `deploy/runner-reach-check.md`: commands to run on the server that only
+  read, each with what it shows and what result points to a block (Fail2ban,
+  CrowdSec, the server's firewall rules, dropped new connections, whether a
+  blocked address is GitHub's, and Traefik's errors). Linked from
+  `deploy/README.md`.
+- After the 18 Dec merge of fix/gentle-staging-scan, one GitHub run couldn't
+  reach staging for about two minutes and a re-run on another machine passed.
+  Then the load test's first page timed out. Its new second try didn't fire,
+  because k6 reported the failure as a page timeout, not as a connection that
+  never opened. If that drop lasted as long as the two-minute one, a single
+  second try would have failed too. Adds the lesson to
+  `docs/playbook/lessons.md` and a matching rule to
+  `docs/playbook/security-testing.md`. Docs only; the site doesn't change.
+
 ### Slower staging scan and a load test that rides out a dropped connection (fix/gentle-staging-scan)
 
 - The ZAP attack scan now sends one request a second instead of two, and

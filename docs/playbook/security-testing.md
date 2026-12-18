@@ -15,6 +15,9 @@ The full status of every check is in
    stopped by the rate limit (429) or answered with a streamed sign-in page is
    blocked, not open; a redirect only counts as open when the browser would
    actually leave the site.
+4. Before adding a retry or other handling for a network failure, read how
+   the tool reported that failure in a real failed run. A retry built on a
+   guessed error code may never fire.
 
 ## Rules that never bend
 

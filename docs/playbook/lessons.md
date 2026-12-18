@@ -4,6 +4,12 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-18: The load test's second try for a page whose connection never
+  opened didn't fire on the next real failure, because k6 reported that
+  failure as a page timeout, not with the connection error codes the retry
+  looked for. Rule: before writing a retry for a failure, read how the
+  tool reported that failure in a real failed run, and build the retry on
+  that.
 - 2026-12-18: One dropped connection between GitHub and staging failed the
   load test on its first page while the server sat idle, because it gave up
   on a page after one try and stopped the whole run on that one miss. Rule:
