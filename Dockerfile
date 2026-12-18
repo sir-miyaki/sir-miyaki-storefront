@@ -13,7 +13,7 @@
 # propose updates to it.
 
 # ── deps: full install (dev deps included; the build and the migrator need them)
-FROM node:22-bookworm-slim AS deps
+FROM node:25-bookworm-slim AS deps
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
@@ -43,7 +43,7 @@ USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 # ── app: minimal runtime from Next's standalone output
-FROM node:22-bookworm-slim AS app
+FROM node:25-bookworm-slim AS app
 # Pull Debian's latest security fixes; the base image can lag behind them.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
   && apt-get install -y --no-install-recommends openssl ca-certificates \
