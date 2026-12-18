@@ -57,9 +57,9 @@ zgrep -hE "^2026-12-1[78] .* (Ban|Unban) " /var/log/fail2ban.log* | sort
 **Points to a block:** a `Ban` line just before one of the times above, for an
 address that step 6 says belongs to GitHub Actions, in a jail that covers web
 traffic (ports 80 and 443, or every port). A ban in the `sshd` jail only
-closes SSH: it can explain the 01:47, 03:10 and 17:31 deploy failures, but not the
-web requests that timed out. So an `sshd` ban for a GitHub address just
-before 01:47, 03:10 or 17:31 points to a deploy failure.
+closes SSH: it can explain the 01:47, 03:10 and 17:31 deploy failures, but
+not the web requests that timed out. So an `sshd` ban for a GitHub address
+just before 01:47, 03:10 or 17:31 points to a deploy failure.
 
 ## 3. CrowdSec (blocks addresses it thinks are attacking)
 
@@ -167,8 +167,8 @@ The first command shows the Traefik container's name. If it isn't `traefik`
 no access log, so this only shows its errors. Nothing at all around the web
 failures (01:15 to 01:20) means the requests never reached it, which fits a
 block in steps 2 to 5 or in front of the server. Traefik only handles web
-traffic, so it shows nothing about the 01:47, 03:10 and 17:31 SSH failures either
-way.
+traffic, so it shows nothing about the 01:47, 03:10 and 17:31 SSH failures
+either way.
 
 ## What the results mean
 
