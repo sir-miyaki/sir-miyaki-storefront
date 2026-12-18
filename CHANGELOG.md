@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### A fourth failure time for the server checks (docs/runner-reach-check-0310)
+
+- `deploy/runner-reach-check.md` now lists the 18 Dec staging deploy that
+  couldn't open its SSH connection to the server between 03:10 and 03:12
+  (UTC), another SSH failure that night. The note on bans that only close SSH
+  covers both times. So that the checks still reach back to those times when
+  run hours or days later, the Fail2ban step now lists every ban on 17 and 18
+  Dec (older log files included) instead of the last 40, the CrowdSec alerts
+  cover two days with no 50-line limit, the kernel message check stops at
+  03:15 and reads across restarts, and the GitHub address check also looks at
+  past Fail2ban bans and CrowdSec alerts, not only the ones still in force.
+  Docs only; the site doesn't change.
+
 ### A third failure time for the server checks (docs/runner-reach-check-ssh)
 
 - `deploy/runner-reach-check.md` now lists the 18 Dec staging deploy that

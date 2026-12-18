@@ -2,7 +2,7 @@
 
 Sometimes a GitHub Actions run can't reach staging at all for a few minutes,
 while another run gets through and the server itself is idle. On 18 Dec 2026
-(times in UTC) that happened three times:
+(times in UTC) that happened four times:
 
 - 01:15:37 to 01:17:37: every request from one Staging checks run timed out
   while opening the connection. A re-run on another machine passed.
@@ -11,6 +11,8 @@ while another run gets through and the server itself is idle. On 18 Dec 2026
 - 01:47:15 to 01:49:28: the staging deploy couldn't open its SSH connection
   (port 22) to copy files to the server, after a deploy at 01:09 had worked.
   So SSH connections went unanswered too, not only web requests.
+- 03:10:06 to 03:12:20: another staging deploy couldn't open its SSH
+  connection either, after its tests and build had passed.
 
 Each GitHub run gets a different machine with its own internet address, so
 this looks like the server, or the network in front of it, refusing some
@@ -39,34 +41,36 @@ above. The Fail2ban log in step 2 uses the server's local time.
 ```bash
 systemctl is-active fail2ban
 fail2ban-client status
-grep -E " Ban | Unban " /var/log/fail2ban.log | tail -n 40
+zgrep -hE "^2026-12-1[78] .* (Ban|Unban) " /var/log/fail2ban.log* | sort
 ```
 
 - `inactive`, or "command not found": Fail2ban isn't running, so it isn't the
   cause. Go to step 3.
 - `active`: the second command lists its jails (sets of ban rules, one per
-  service), and the last shows recent bans with their times and the jail
-  name in square brackets, such as `[sshd]`.
+  service), and the last shows every ban and unban on 17 and 18 Dec (server
+  time) in time order, including ones in older, rotated log files, with the
+  jail name in square brackets, such as `[sshd]`.
 
 **Points to a block:** a `Ban` line just before one of the times above, for an
 address that step 6 says belongs to GitHub Actions, in a jail that covers web
 traffic (ports 80 and 443, or every port). A ban in the `sshd` jail only
-closes SSH: it can explain the 01:47 deploy failure, but not the web
-requests that timed out. So an `sshd` ban for a GitHub address just before
-01:47 points to the deploy failure.
+closes SSH: it can explain the 01:47 and 03:10 deploy failures, but not the
+web requests that timed out. So an `sshd` ban for a GitHub address just
+before 01:47 or 03:10 points to a deploy failure.
 
 ## 3. CrowdSec (blocks addresses it thinks are attacking)
 
 ```bash
 systemctl is-active crowdsec
 cscli decisions list --all
-cscli alerts list --since 24h
+cscli alerts list --since 48h -l 0
 ```
 
 - `inactive`, or "command not found": CrowdSec isn't installed. Go to step 4.
 - Otherwise the first list shows addresses blocked right now, including the
   shared community blocklist, which can hold cloud addresses like GitHub's.
-  The second shows what it reacted to in the last day.
+  The second shows what it reacted to in the last two days. If you run it
+  after 19 Dec, raise `48h` so it reaches back to 01:00 UTC on 18 Dec.
 
 **Points to a block:** a decision or alert for a GitHub Actions address
 (step 6), around the times above.
@@ -93,16 +97,20 @@ says is GitHub's, or a rule or set named like `f2b-...` or `crowdsec...`
 ```bash
 nstat -asz | grep -Ei "ListenOverflows|ListenDrops|TCPReqQFullDrop|SyncookiesSent"
 sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max 2>/dev/null
-journalctl -k --since "2026-12-18 00:00 UTC" | grep -Ei "conntrack|syn flooding" | tail -n 20
+journalctl _TRANSPORT=kernel --since "2026-12-18 00:00 UTC" --until "2026-12-18 03:15 UTC" | grep -Ei "conntrack|syn flooding" | tail -n 20
 ```
 
 - The first command counts new connections the server had no room for since
   it started. Run it twice, a minute apart: numbers that grow mean it's
-  dropping them now.
+  dropping them now. These counts start again from zero when the server
+  restarts, so they can't show drops from before the last restart.
 - The second shows how full the connection table is. A count close to the max
   means new connections get dropped.
 - The third shows kernel messages such as "nf_conntrack: table full" or
-  "SYN flooding" since the start of 18 Dec (UTC).
+  "SYN flooding" from the start of 18 Dec to 03:15 (UTC), across restarts.
+  Nothing printed can also mean the server didn't keep its logs from before
+  a restart: `journalctl --list-boots` lists the restarts it kept, and if
+  none covers 00:00 to 03:15 on 18 Dec, treat this check as unknown.
 
 **Points to a block:** growing drop counts, a nearly full table, or one of
 those messages near the times above. That would be the server running out of
@@ -110,11 +118,13 @@ room rather than a ban.
 
 ## 6. Is an address GitHub's?
 
-Collect every address that steps 2 to 4 show as blocked and check each one
-against GitHub's published list of Actions addresses:
+Collect every address that steps 2 to 4 show as blocked, now or on 17 and
+18 Dec, and check each one against GitHub's published list of Actions
+addresses. As in step 3, raise `48h` if you run it after 19 Dec:
 
 ```bash
-{ fail2ban-client banned 2>/dev/null; cscli decisions list --all -o raw 2>/dev/null; \
+{ fail2ban-client banned 2>/dev/null; zgrep -hE "^2026-12-1[78] .* Ban " /var/log/fail2ban.log* 2>/dev/null; \
+  cscli decisions list --all -o raw 2>/dev/null; cscli alerts list --since 48h -l 0 -o raw 2>/dev/null; \
   iptables -S 2>/dev/null | grep -Ei "drop|reject"; nft list ruleset 2>/dev/null | grep -Ei "f2b|crowdsec|drop|reject"; } \
   | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}(/[0-9]{1,2})?' | sort -u \
   | python3 -c '
@@ -151,10 +161,11 @@ docker logs --since 2026-12-18T01:10:00Z --until 2026-12-18T01:55:00Z traefik 2>
 
 The first command shows the Traefik container's name. If it isn't `traefik`
 (for example `traefik-traefik-1`), use that name in the second. Traefik has
-no access log, so this only shows its errors. Nothing at all around those
-times means the requests never reached it, which fits a block in steps 2 to 5
-or in front of the server. Traefik only handles web traffic, so it shows
-nothing about the 01:47 SSH failure either way.
+no access log, so this only shows its errors. Nothing at all around the web
+failures (01:15 to 01:20) means the requests never reached it, which fits a
+block in steps 2 to 5 or in front of the server. Traefik only handles web
+traffic, so it shows nothing about the 01:47 and 03:10 SSH failures either
+way.
 
 ## What the results mean
 
