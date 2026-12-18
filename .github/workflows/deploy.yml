@@ -99,7 +99,7 @@ jobs:
       DATABASE_URL: postgresql://postgres@127.0.0.1:5433/sir_miyaki_test?schema=public
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -162,7 +162,7 @@ jobs:
       app_image: ${{ steps.names.outputs.app }}
       migrate_image: ${{ steps.names.outputs.migrate }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Image names
         id: names
@@ -237,7 +237,7 @@ jobs:
       VPS_USER: ${{ secrets.VPS_USER }}
       RUN_SEED: ${{ github.event_name == 'workflow_dispatch' && inputs.seed }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Picks every per-target value in one place, from the branch, so a
       # production deploy can never pick up a staging setting or the reverse.
