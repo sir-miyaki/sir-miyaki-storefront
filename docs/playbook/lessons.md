@@ -1,0 +1,56 @@
+# Lessons
+
+One dated line per miss, newest first: what went wrong, why, and the rule that
+now stops it. Add the line in the same pull request that fixes the miss. If a
+lesson changes how work is done, also update the matching playbook file.
+
+- 2026-12-18: The load test's second try for a page whose connection never
+  opened didn't fire on the next real failure, because k6 reported that
+  failure as a page timeout, not with the connection error codes the retry
+  looked for. Rule: before writing a retry for a failure, read how the
+  tool reported that failure in a real failed run, and build the retry on
+  that.
+- 2026-12-18: One dropped connection between GitHub and staging failed the
+  load test on its first page while the server sat idle, because it gave up
+  on a page after one try and stopped the whole run on that one miss. Rule:
+  a staging check asks once more for a request whose connection never
+  opened, so one short network drop alone never ends a run.
+- 2026-12-18: Two attack runs on staging lost contact with the server and
+  reported "2 need fixing" with only "TypeError" as the reason, which read
+  like security holes and gave no clue why. Rule: a check that can't reach
+  its target says "couldn't be checked", never "needs fixing", and names
+  the network reason.
+- 2026-12-18: The zod 4 update changed how three messages that people see are
+  set, and no test checked those words, so a passing suite didn't prove the
+  wording stayed the same. Rule: a dependency update that touches input checks
+  adds tests that pin the messages people see.
+- 2026-12-18: Screens were going to be built before their designs were
+  finished, and the owner welcome tour on staging felt unfriendly. Rule: no
+  screen code until Tshepo approves the finished mockup in writing; the code
+  then matches it exactly (design-to-code.md).
+- 2026-12-17: The design mockups had screens in the wrong place and hundreds of
+  buttons that led nowhere. Rule: every control in a mockup maps to a real
+  route, action or state before code starts (design-to-code.md).
+- 2026-12-17: The product page sat at 2.98 s against the 3 s phone speed budget
+  and sometimes failed. Cause: the second gallery thumbnail downloaded at the
+  same time as the styles and the main photo. Fix: thumbnails load after
+  layout (PR 41, now 2.71 s). Rule: before first paint, only the styles, fonts
+  and the main photo may use the connection (design-to-code.md).
+- 2026-12-17: The attack tests reported three attacks as not blocked when they
+  were (rate limit answered 429 before the account lock, redirects that never
+  left the site, streamed sign-in pages read as open). Rule: attack checks
+  judge the real response (security-testing.md).
+- 2026-12-17: An upload of the updated attack test file was refused by a tool.
+  Rule: a refused step goes back to Tshepo; never route around it
+  (pr-workflow.md).
+- 2026-12-17: After a small change, 24 product page tests failed at once.
+  Cause: the local test database was not running. Rule: check the database
+  before reading a wall of failures (pr-workflow.md).
+- 2026-12-13: Turning on gzip in the Node server left a form that redirects
+  after saving stuck on "Saving...". Rule: keep `compress: false` in
+  `next.config.ts` until compression is set up and checked in front of the app.
+- 2026-12-18: A plan to fix 34 security alerts assumed `develop` needed every
+  update, but 32 were already fixed there: GitHub's alerts read `main`. And a
+  hand-run `npm update` picked versions released that day, because npm 10
+  ignores `min-release-age`. Rule: check `develop`'s lockfile first, and update
+  with `--before` set seven days back (security-testing.md).

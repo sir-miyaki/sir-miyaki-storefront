@@ -1,0 +1,4 @@
+# Accepted findings for Trivy, each with an expiry so it gets looked at again.
+# npm audit exceptions live in .github/audit-allowlist.json.
+# None today: deepmerge-ts is updated through package.json overrides, and Trivy
+# does not report the zod advisory.

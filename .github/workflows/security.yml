@@ -1,0 +1,186 @@
+# Kgosi storefront — security scans.
+#
+# Runs on every pull request into develop or main (once it is out of draft),
+# on pushes to them, every Monday at 04:00 SAST, and by hand. A newer push to
+# the same branch stops an older run. Document-only changes still run it,
+# because a secret can leak in a document too. Each job fails the check when it finds a
+# high or critical problem, so a pull request can't merge with one.
+#
+#   Dependencies  npm audit of the packages the live app ships (high and up)
+#   Secrets       gitleaks over the whole git history (passwords, keys, tokens)
+#   Code          Semgrep rules for JavaScript, TypeScript, React, Next.js and
+#                 the OWASP Top 10 (errors only; warnings go in the report)
+#   Files         Trivy over the repository: vulnerable packages, leaked
+#                 secrets, Dockerfile mistakes
+#   Image         Trivy over the built production image (OS and app packages)
+#   Migrate       builds the one-shot migrate image and runs its migrations and
+#                 seed against a throwaway database, as the non-root user it
+#                 uses on the server
+#
+# Tools run from Docker images pinned by digest rather than third-party
+# actions, and checkouts don't keep the GitHub token, so a moved tag can't run
+# code with this repository's token.
+
+name: Security
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [develop, main]
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.ref }}
+  # A newer push makes an older run on the same branch moot, so it stops.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+  TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
+
+jobs:
+  dependencies:
+    name: Dependencies (npm audit)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Audit the packages the live app ships (fails on high or critical)
+        run: node scripts/audit-check.mjs
+      - name: Audit everything, including test and build tools (report only)
+        if: always()
+        run: npm audit --audit-level=critical || echo "::warning::npm audit found issues in dev tools; see the log"
+
+  secrets:
+    name: Secrets (gitleaks)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan git history for secrets
+        # A pull request scans the whole history of the change merged onto its
+        # base, so another branch's finding can't fail it. Pushes, the weekly
+        # run and manual runs scan every branch, so a secret pushed to a branch
+        # with no pull request is still found.
+        env:
+          LOG_OPTS: ${{ github.event_name == 'pull_request' && 'HEAD' || '--all' }}
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --log-opts="$LOG_OPTS" --redact --no-banner --verbose --exit-code 1
+
+  code:
+    name: Code (Semgrep)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Static analysis
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --config p/javascript --config p/typescript --config p/react \
+            --config p/nextjs --config p/owasp-top-ten --config p/secrets \
+            --exclude designs --exclude __tests__ --exclude "*.test.ts" --exclude "*.test.tsx" \
+            --metrics off --severity ERROR --error \
+            --sarif-output=/src/semgrep.sarif
+      - name: Full report, warnings included (does not fail the check)
+        if: always()
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --config p/javascript --config p/typescript --config p/react \
+            --config p/nextjs --config p/owasp-top-ten --config p/secrets \
+            --exclude designs --exclude semgrep.sarif --metrics off || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: semgrep
+          path: semgrep.sarif
+          if-no-files-found: ignore
+
+  files:
+    name: Files (Trivy)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Scan the repository (packages, secrets, Dockerfile)
+        run: |
+          docker run --rm -v "$PWD:/src" -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            fs --db-repository mirror.gcr.io/aquasec/trivy-db --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /src/.trivyignore \
+            --skip-dirs /src/node_modules --skip-dirs /src/designs \
+            --exit-code 1 /src
+
+  image:
+    name: Image (Trivy)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the production image (not pushed anywhere)
+        run: docker build --target app -t kgosi-app:scan .
+      - name: Scan the image
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/src:ro" \
+            -v "$HOME/.cache/trivy:/root/.cache/trivy" "$TRIVY_IMAGE" \
+            image --db-repository mirror.gcr.io/aquasec/trivy-db --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /src/.trivyignore \
+            --exit-code 1 kgosi-app:scan
+
+  migrate:
+    name: Migrate image (non-root)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kgosi
+          POSTGRES_PASSWORD: kgosi
+          POSTGRES_DB: kgosi_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kgosi -d kgosi_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the migrate image (not pushed anywhere)
+        run: docker build --target migrate -t kgosi-migrate:ci .
+      - name: Run migrations and the seed the way the server does
+        env:
+          # Throwaway CI database only; not a real credential.
+          DATABASE_URL: postgresql://kgosi:kgosi@127.0.0.1:5432/kgosi_ci?schema=public
+        run: |
+          test "$(docker run --rm kgosi-migrate:ci id -un)" = node
+          docker run --rm --network host -e DATABASE_URL kgosi-migrate:ci
+          docker run --rm --network host -e DATABASE_URL kgosi-migrate:ci npx prisma db seed

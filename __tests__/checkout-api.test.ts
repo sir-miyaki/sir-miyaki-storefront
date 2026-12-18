@@ -83,6 +83,9 @@ async function callCheckout(payload: unknown) {
   // If an order was created, register it AND its decrements for cleanup.
   if (res.status === 201 && body?.id) {
     createdOrderIds.add(body.id);
+    // Remember the order-access cookie the shopper's browser would now hold.
+    const access = res.cookies.get("kg_order_access")?.value;
+    if (access) orderAccessCookies.set(body.id, access);
     for (const line of body.items ?? []) {
       // The order snapshots productId + size + qty; map back to the variant.
       const variant = await prisma.variant.findFirst({
@@ -95,10 +98,19 @@ async function callCheckout(payload: unknown) {
   return { status: res.status, body };
 }
 
-async function callGetOrder(id: string) {
-  const res = await getOrder(new NextRequest(`http://test.local/api/order/${id}`), {
-    params: Promise.resolve({ id }),
-  });
+// The order read is only open to the browser that placed the order (it holds
+// the kg_order_access cookie set by checkout) or the signed-in owner. By
+// default we send the cookie checkout handed out; pass `access: null` to read
+// as a stranger.
+const orderAccessCookies = new Map<string, string>();
+async function callGetOrder(id: string, access?: string | null) {
+  const token = access === undefined ? orderAccessCookies.get(id) : access;
+  const res = await getOrder(
+    new NextRequest(`http://test.local/api/order/${id}`, {
+      headers: token ? { cookie: `kg_order_access=${token}` } : {},
+    }),
+    { params: Promise.resolve({ id }) },
+  );
   return { status: res.status, body: await res.json() };
 }
 
@@ -421,5 +433,31 @@ describe("GET /api/order/:id — confirmation read", () => {
     const { status, body } = await callGetOrder("SM-00000-nope");
     expect(status).toBe(404);
     expect(body.error.code).toBe("NOT_FOUND");
+  });
+
+  it("hides an order from a stranger without the access cookie (same 404 as unknown)", async () => {
+    const { body: created } = await callCheckout(payload({ items: [{ id: "p6", size: "XS", qty: 1 }] }));
+    const { status, body } = await callGetOrder(created.id, null);
+    expect(status).toBe(404);
+    expect(body.error.code).toBe("NOT_FOUND");
+    expect(JSON.stringify(body)).not.toContain(CONTACT.email);
+  });
+
+  it("hides an order from another shopper's access cookie", async () => {
+    const { body: a } = await callCheckout(payload({ items: [{ id: "p6", size: "XS", qty: 1 }] }));
+    const { body: b } = await callCheckout(payload({ items: [{ id: "p6", size: "S", qty: 1 }] }));
+    const { status } = await callGetOrder(a.id, orderAccessCookies.get(b.id));
+    expect(status).toBe(404);
+  });
+
+  it("rejects a forged access cookie", async () => {
+    const { body: created } = await callCheckout(payload({ items: [{ id: "p6", size: "XS", qty: 1 }] }));
+    const { status } = await callGetOrder(created.id, "not-a-real-token");
+    expect(status).toBe(404);
+  });
+
+  it("issues order ids that are not short sequential numbers", async () => {
+    const { body: created } = await callCheckout(payload({ items: [{ id: "p6", size: "XS", qty: 1 }] }));
+    expect(created.id).toMatch(/^SM-[0-9A-HJKMNP-TV-Z]{10}$/);
   });
 });

@@ -1,0 +1,30 @@
+/* Placeholders while a part of the page streams in: the shapes of the
+   original pieces in the raised colour, pulsing like the original loading
+   label. Still under reduced motion. */
+.block {
+  display: block;
+  background: var(--bg-raised);
+  border-radius: var(--radius-sm);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.card {
+  aspect-ratio: 3 / 4;
+  border-radius: var(--radius-md);
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .block {
+    animation: none;
+  }
+}

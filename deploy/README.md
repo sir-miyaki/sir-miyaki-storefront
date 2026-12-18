@@ -15,33 +15,24 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
                                                            Traefik (HTTPS, Let's Encrypt)
 ```
 
-## One-time setup (nothing below has been done yet)
+## One-time setup
 
-1. **Deploy user on the VPS.** A dedicated user that can run Docker, so the
-   workflow never logs in as root:
-   ```bash
-   adduser --disabled-password --gecos "" deploy
-   usermod -aG docker deploy
-   mkdir -p /docker/sir-miyaki && chown deploy:deploy /docker/sir-miyaki
-   ```
-   Note: membership of the `docker` group is effectively root on that machine.
-2. **SSH key for GitHub Actions.** On your own computer:
-   ```bash
-   ssh-keygen -t ed25519 -f sir-miyaki-deploy -C "github-actions sir-miyaki" -N ""
-   ```
-   Put `sir-miyaki-deploy.pub` in `/home/deploy/.ssh/authorized_keys` on the VPS.
-3. **Repository secrets** (Settings → Secrets and variables → Actions → Secrets):
+1. **Deploy account and SSH key.** Follow [deploy-user.md](deploy-user.md): a
+   separate `deploy` account that logs in only with its own restricted key, tried
+   on staging first while the live store keeps working. Deploys used `root`
+   until that guide is done, and the workflow warns while they still do.
+2. **Repository secrets** (Settings → Secrets and variables → Actions → Secrets):
 
    | Secret | Value |
    | --- | --- |
    | `VPS_HOST` | the VPS host name or IP |
-   | `VPS_USER` | `deploy` |
-   | `VPS_SSH_KEY` | contents of the private key `sir-miyaki-deploy` |
+   | `VPS_USER` | `deploy` (`root` until [deploy-user.md](deploy-user.md) step 7) |
+   | `VPS_SSH_KEY` | contents of the private key `kgosi-deploy` |
    | `VPS_KNOWN_HOSTS` | output of `ssh-keyscan <VPS_HOST>` (check the fingerprint) |
    | `POSTGRES_PASSWORD` | a long random password (`openssl rand -base64 32`) |
    | `AUTH_SECRET` | a long random string (`openssl rand -base64 48`) |
 
-4. **Repository variables** (same page → Variables):
+3. **Repository variables** (same page → Variables):
 
    | Variable | Value |
    | --- | --- |
@@ -51,7 +42,7 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
    | `POSTGRES_USER` | optional, default `sirmiyaki` |
    | `POSTGRES_DB` | optional, default `sir_miyaki` |
 
-5. **Environment** `production` (Settings → Environments) is created by the first
+4. **Environment** `production` (Settings → Environments) is created by the first
    run; add yourself as a required reviewer there if you want to approve each deploy.
 
 ## Staging (develop → staging.kgosi.shop)
@@ -69,6 +60,7 @@ can be checked before they go from `develop` to `main`.
 | Secrets | `POSTGRES_PASSWORD`, `AUTH_SECRET` | `STAGING_POSTGRES_PASSWORD`, `STAGING_AUTH_SECRET` |
 | Brand | `STORE_BRAND` | `STAGING_STORE_BRAND` (default `kgosi`) |
 | `APP_ENV` | `production` | `staging` |
+| Who may claim the Kgosi admin role | nobody (never offered) | `STAGING_ADMIN_EMAILS` variable, comma-separated (empty: anyone signed in). Register that account before setting it: sign-up doesn't confirm emails yet |
 
 On staging, `APP_ENV=staging` shows a yellow "Test site, not live" banner on
 every page, and the site asks search engines not to index it (`robots.txt`
@@ -125,6 +117,8 @@ password); leave **seed** off for later runs.
   tagged by commit), or set `APP_IMAGE`/`MIGRATE_IMAGE` in
   `/docker/sir-miyaki/.env` to an older tag and `docker compose up -d`.
 - Logs: `cd /docker/sir-miyaki && docker compose logs -f app`.
+- A GitHub run can't reach staging while others can: run the read-only checks
+  in [runner-reach-check.md](runner-reach-check.md).
 - Database data lives in the `sir-miyaki_pgdata` Docker volume; back it up with
   `docker compose exec db pg_dump -U sirmiyaki sir_miyaki > backup.sql`.
 

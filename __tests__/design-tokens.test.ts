@@ -184,6 +184,7 @@ describe("AC2 — fonts + Material Symbols are self-hosted via next/font", () =>
   it("exports a Material Symbols Outlined stylesheet href", () => {
     expect(FONTS).toMatch(/MATERIAL_SYMBOLS_HREF/);
     expect(FONTS).toMatch(/Material\+Symbols\+Outlined/);
+    expect(FONTS).toMatch(/MATERIAL_SYMBOLS_HREF = "\/fonts\/material-symbols-outlined\.css"/);
   });
 
   it("globals.css maps the semantic --font-* roles to the next/font vars", () => {

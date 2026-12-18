@@ -1,0 +1,19 @@
+# ZAP rule settings for the full attack scan of Kgosi staging: rule id, action, note.
+# Actions: IGNORE (rule switched off), INFO, WARN, FAIL. Same header checks as
+# zap-rules.tsv, plus rules switched off because they would change data or
+# call outside services.
+10038	FAIL	Content Security Policy header not set
+10020	FAIL	Anti-clickjacking header missing
+10021	FAIL	X-Content-Type-Options missing
+10035	FAIL	Strict-Transport-Security missing
+10037	FAIL	Server leaks X-Powered-By
+10010	FAIL	Cookie without HttpOnly
+10011	FAIL	Cookie without Secure
+10054	WARN	Cookie without SameSite
+10055	WARN	CSP weakness (unsafe-inline is known and tracked)
+90028	IGNORE	Off: sends PUT and DELETE requests that could change data
+20018	IGNORE	Off: sends POST requests to pages (remote code tests)
+40043	IGNORE	Off: Log4Shell test calls an outside callback service
+40045	IGNORE	Off: Spring4Shell test calls an outside callback service
+40046	IGNORE	Off: server-side request test calls an outside callback service
+40047	IGNORE	Off: text4shell test calls an outside callback service

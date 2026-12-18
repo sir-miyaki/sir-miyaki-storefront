@@ -1,6 +1,6 @@
-// Kgosi — Collection (PLP) filter rail. Ported from designs/components/
-// collection.jsx (FilterBlock + the rail markup). Category / Availability /
-// Max-price + Clear. Pure presentational — state lives in the page.
+// Shop filter rail. Ported from designs/components/collection.jsx (FilterBlock +
+// the rail markup). Collection / Availability / Size / Max price + Clear.
+// Pure presentational — state lives in the page (and the page's URL).
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
@@ -112,30 +112,66 @@ function FilterBlock({
 }
 
 export interface FilterRailProps {
+  /** Selected collection buckets (drop002 / core / access). */
   cats: Set<string>;
   avail: Set<string>;
+  /** Selected sizes. */
+  sizes?: Set<string>;
+  /** Sizes on offer in the current view, in picker order. */
+  sizeOptions?: string[];
   maxPrice: number;
   categoryCounts: Record<string, number>;
   activeCount: number;
   onToggleCat: (v: string) => void;
   onToggleAvail: (v: string) => void;
+  onToggleSize?: (v: string) => void;
   onMaxPrice: (v: number) => void;
   onClear: () => void;
   /** Extra control at the end of the heading row (the mobile drawer's close). */
   trailing?: ReactNode;
+  /** The Collection block's options; the shop's own by default, empty hides the block. */
+  collectionOptions?: FilterBlockOption[];
+  /** The price slider's range and label; the shop's own (whole rand) by default. */
+  price?: PriceRange;
 }
+
+export interface PriceRange {
+  min: number;
+  max: number;
+  step: number;
+  /** How a price reads ("R1,500"). */
+  format: (amount: number) => string;
+}
+
+const SHOP_COLLECTIONS: FilterBlockOption[] = [
+  { v: "drop002", l: "Drop 002" },
+  { v: "core", l: "Core" },
+  { v: "access", l: "Accessories" },
+];
+
+const SHOP_PRICE: PriceRange = {
+  min: 450,
+  max: 3000,
+  step: 50,
+  format: (amount) => `R${amount.toLocaleString("en-ZA")}`,
+};
 
 export function FilterRail({
   cats,
   avail,
+  sizes,
+  sizeOptions = [],
   maxPrice,
   categoryCounts,
   activeCount,
   onToggleCat,
   onToggleAvail,
+  onToggleSize,
   onMaxPrice,
   onClear,
   trailing,
+  collectionOptions = SHOP_COLLECTIONS,
+  price = SHOP_PRICE,
 }: FilterRailProps) {
   return (
     <div>
@@ -158,17 +194,15 @@ export function FilterRail({
         </div>
       </div>
 
-      <FilterBlock
-        label="Category"
-        options={[
-          { v: "drop002", l: "Drop 002" },
-          { v: "core", l: "Core" },
-          { v: "access", l: "Accessories" },
-        ]}
-        selected={cats}
-        onToggle={onToggleCat}
-        counts={categoryCounts}
-      />
+      {collectionOptions.length > 0 && (
+        <FilterBlock
+          label="Collection"
+          options={collectionOptions}
+          selected={cats}
+          onToggle={onToggleCat}
+          counts={categoryCounts}
+        />
+      )}
 
       <FilterBlock
         label="Availability"
@@ -180,16 +214,21 @@ export function FilterRail({
         onToggle={onToggleAvail}
       />
 
+      {onToggleSize && sizeOptions.length > 0 && (
+        <SizeBlock options={sizeOptions} selected={sizes ?? new Set()} onToggle={onToggleSize} />
+      )}
+
       <div style={{ marginBottom: 20 }}>
         <Kicker style={{ display: "block", marginBottom: 12 }}>Max price</Kicker>
         <input
           type="range"
-          min="450"
-          max="3000"
-          step="50"
+          min={String(price.min)}
+          max={String(price.max)}
+          step={String(price.step)}
           value={maxPrice}
           onChange={(e) => onMaxPrice(+e.target.value)}
           aria-label="Maximum price"
+          aria-valuetext={`Up to ${price.format(maxPrice)}`}
           style={{ width: "100%", accentColor: "var(--primary)" }}
         />
         <div
@@ -200,8 +239,60 @@ export function FilterRail({
             marginTop: 6,
           }}
         >
-          Up to R{maxPrice.toLocaleString("en-ZA")}
+          Up to {price.format(maxPrice)}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Size picker: a wrap of square toggles (44px targets), one per size on offer. */
+function SizeBlock({
+  options,
+  selected,
+  onToggle,
+}: {
+  options: string[];
+  selected: Set<string>;
+  onToggle: (v: string) => void;
+}) {
+  return (
+    <div
+      style={{
+        marginBottom: 22,
+        paddingBottom: 20,
+        borderBottom: "1px solid var(--border-default)",
+      }}
+    >
+      <Kicker style={{ display: "block", marginBottom: 12 }}>Size</Kicker>
+      <div role="group" aria-label="Size" style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {options.map((size) => {
+          const on = selected.has(size);
+          return (
+            <button
+              key={size}
+              type="button"
+              aria-pressed={on}
+              aria-label={`Size ${size}`}
+              onClick={() => onToggle(size)}
+              style={{
+                minWidth: 44,
+                minHeight: 44,
+                padding: "0 10px",
+                border: `1px solid ${on ? "var(--primary)" : "var(--border-strong)"}`,
+                background: on ? "var(--primary)" : "transparent",
+                color: on ? "var(--fg-on-primary)" : "var(--fg-heading)",
+                borderRadius: "var(--radius-sm)",
+                fontFamily: "var(--font-mono)",
+                fontSize: 11,
+                letterSpacing: "0.04em",
+                cursor: "pointer",
+              }}
+            >
+              {size}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

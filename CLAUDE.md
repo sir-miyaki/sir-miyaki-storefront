@@ -1,6 +1,16 @@
 # CLAUDE.md — Kgosi
 
-Operating manual for building the Kgosi storefront. Read this first, every session.
+Operating manual for building the Kgosi storefront.
+
+> **Read [`STYLE_RULES.md`](STYLE_RULES.md) first, every session.** It holds
+> Tshepo's rules and wins over everything below: the original storefront is the
+> only design ("No look should change"), only the original fonts, the seal with no
+> "KGOSI" word beside it, "Do not ever take a shortcut to build something",
+> independent reviewers and all tests before any merge, never merge into main
+> without Tshepo's yes. `npm run style:check` enforces part of it in CI.
+>
+> Then read the development playbook in [`docs/playbook/`](docs/playbook/README.md)
+> and add a lesson there whenever a miss is caught.
 
 ## What this project is
 

@@ -123,7 +123,10 @@ describe("AC3 — Footer renders verbatim columns + legal links", () => {
       "href",
       "/policy/shipping",
     );
-    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/policy/terms");
+    // The legal links go to Kgosi's own privacy notice and terms.
+    expect(screen.getByRole("link", { name: "POPIA" })).toHaveAttribute("href", "/privacy#popia");
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
   });
 });
 
@@ -177,17 +180,23 @@ describe("AC5 — root layout carries data-theme=base and wraps every route", ()
     expect(el.props.className?.length).toBeGreaterThan(0);
   });
 
-  it("layout source wraps children with AnnouncementBar + Header + main + Footer", () => {
+  // Each area brings its own chrome (Kgosi site, CRM and dashboard, each
+  // store). The root mounts only the staging bar, the page, and the original
+  // shop's POPIA cookie banner, as the original shop did.
+  it("layout renders {children} straight after <StagingBanner /> and mounts the cookie banner", () => {
     const src = read("app/layout.tsx");
-    expect(src).toMatch(/<AnnouncementBar/);
-    expect(src).toMatch(/<Header/);
-    expect(src).toMatch(/<main[^>]*>\{children\}<\/main>/);
-    expect(src).toMatch(/<Footer/);
+    expect(src).toMatch(/<StagingBanner \/>\s*\{children\}/);
+    expect(src).toMatch(/<CookieBanner \/>/);
+    for (const old of ["AnnouncementBar", "HeaderConnected", "Footer", "CartDrawer"]) {
+      expect(src, `layout mounts ${old}`).not.toMatch(new RegExp(`<${old}\\b`));
+    }
   });
 
   it("layout links the Material Symbols stylesheet in <head>", () => {
     const src = read("app/layout.tsx");
     expect(src).toMatch(/MATERIAL_SYMBOLS_HREF/);
     expect(src).toMatch(/<link[^>]*rel="stylesheet"[^>]*href=\{MATERIAL_SYMBOLS_HREF\}/);
+    // The icon font comes from this site, so the page opens no connection to Google.
+    expect(src).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
   });
 });

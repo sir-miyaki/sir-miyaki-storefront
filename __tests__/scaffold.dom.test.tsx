@@ -12,6 +12,7 @@ import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import RootLayout from "@/app/layout";
 import HomePage from "@/app/page";
+import { TAGLINE, VISION } from "@/components/marketing/Home";
 
 describe('AC3 — root layout sets data-theme="base" on <html>', () => {
   it('RootLayout renders an <html> element carrying data-theme="base"', () => {
@@ -34,15 +35,13 @@ describe('AC3 — root layout sets data-theme="base" on <html>', () => {
 });
 
 describe("AC2 — a page renders at /", () => {
-  // The spec-0001 placeholder page has been superseded by the real Home (spec
-  // 0013): app/page.tsx is now an async server component. We assert that a page
-  // renders at `/` by awaiting it and confirming the real Home content shows.
-  // (Full Home coverage lives in __tests__/home.test.tsx.)
-  it("HomePage renders the Home route content", async () => {
+  // app/page.tsx is now the Kgosi marketing home: an async server component
+  // that reads the demo stores from the DB (and shows none if it can't).
+  // Full coverage lives in __tests__/marketing.test.tsx.
+  it("HomePage renders the Kgosi marketing home", async () => {
     const el = await HomePage();
     render(el);
-    expect(
-      screen.getByText("Chapter 02 — The Shadow Cell"),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(TAGLINE);
+    expect(screen.getByText(VISION)).toBeInTheDocument();
   });
 });

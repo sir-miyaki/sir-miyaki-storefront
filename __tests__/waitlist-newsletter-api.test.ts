@@ -25,6 +25,7 @@
  *   prisma/seed.ts — drops d001/d002/d003, products p1–p9
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { POST as postWaitlist } from "@/app/api/waitlist/route";
 import { POST as postNewsletter } from "@/app/api/newsletter/route";
@@ -36,14 +37,13 @@ interface ErrorEnvelope {
   error: { code: string; message: string; details?: unknown };
 }
 
-// ── Tiny NextRequest stand-in (route only calls `req.json()`) ─────────────────
+// ── A real request: the routes read the body as a stream (lib/http readJson) ──
 function makeReq(body: unknown, opts?: { badJson?: boolean }) {
-  return {
-    json: async () => {
-      if (opts?.badJson) throw new SyntaxError("Unexpected token");
-      return body;
-    },
-  } as unknown as Parameters<typeof postWaitlist>[0];
+  return new NextRequest("http://localhost/api/test", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: opts?.badJson ? "{not json" : JSON.stringify(body),
+  });
 }
 
 async function callWaitlist(body: unknown, opts?: { badJson?: boolean }) {

@@ -1,0 +1,72 @@
+# Kgosi — pictures of the staging site, for checking how the deployed pages look.
+#
+# Opens staging.kgosi.shop with the staging password from the STAGING_PASSWORD
+# secret (it is never printed), photographs each page on desktop and phone, and
+# keeps the pictures as a download on the run for 14 days. Read-only: it opens
+# pages and changes nothing. The staging password stays on.
+#
+# Run it from Actions → "Staging look" → Run workflow, optionally with a list
+# of paths, e.g. "/ /pricing /kgosi-demo-bakery".
+
+name: Staging look
+
+on:
+  workflow_dispatch:
+    inputs:
+      paths:
+        description: "Space-separated paths to photograph (empty = the main pages)"
+        type: string
+        default: ""
+  workflow_run:
+    workflows: ["CI / Deploy"]
+    types: [completed]
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-look
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Photograph staging
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: staging
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Photograph the pages
+        env:
+          STAGING_URL: https://${{ vars.STAGING_DOMAIN || 'staging.kgosi.shop' }}
+          STAGING_USER: ${{ vars.STAGING_USER || 'kgosi' }}
+          STAGING_PASS: ${{ secrets.STAGING_PASSWORD }}
+          PATHS: ${{ inputs.paths }}
+        run: |
+          # Paths come in as one input; split them on spaces without letting
+          # the shell read anything else from them.
+          read -r -a list <<< "${PATHS}"
+          node scripts/staging-screens.mjs staging-screens "${list[@]}"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: staging-screens
+          path: staging-screens
+          retention-days: 14
+          if-no-files-found: ignore

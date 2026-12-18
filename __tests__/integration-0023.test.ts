@@ -113,6 +113,8 @@ async function checkout(payload: unknown) {
   const body = await res.json();
   if (res.status === 201 && body?.id) {
     createdOrderIds.add(body.id);
+    const access = res.cookies.get("kg_order_access")?.value;
+    if (access) orderAccess.set(body.id, access);
     for (const line of body.items ?? []) {
       const v = await prisma.variant.findFirst({
         where: { productId: line.productId, size: line.size },
@@ -123,10 +125,17 @@ async function checkout(payload: unknown) {
   }
   return { status: res.status, body };
 }
+// Checkout hands the placing browser a kg_order_access cookie; the order read
+// requires it (or the owner's session).
+const orderAccess = new Map<string, string>();
 async function orderGet(id: string) {
-  const res = await getOrder(new NextRequest(`http://test.local/api/order/${id}`), {
-    params: Promise.resolve({ id }),
-  });
+  const token = orderAccess.get(id);
+  const res = await getOrder(
+    new NextRequest(`http://test.local/api/order/${id}`, {
+      headers: token ? { cookie: `kg_order_access=${token}` } : {},
+    }),
+    { params: Promise.resolve({ id }) },
+  );
   return { status: res.status, body: await res.json() };
 }
 async function stockOf(productId: string, size: string): Promise<number> {
@@ -152,9 +161,9 @@ describe("AC1 — SM_API is LIVE: reads the DB, not the in-memory mock arrays", 
     expect(SM_CONFIG.api.order).toBe("/api/order/:id");
   });
 
-  it("getProducts() returns the 9 seeded products — NOT the 6-item SM_PRODUCTS mock", async () => {
+  it("getProducts() returns the 11 seeded products — NOT the 6-item SM_PRODUCTS mock", async () => {
     const list = await SM_API.getProducts();
-    expect(list).toHaveLength(9); // SM_PRODUCTS mock is only 6
+    expect(list).toHaveLength(11); // SM_PRODUCTS mock is only 6
     expect(list.length).not.toBe(SM_PRODUCTS.length);
     // The DB rows match the catalogue by id (and carry a derived soldOut flag the
     // static SM_PRODUCTS array does not compute the same way).
@@ -271,11 +280,26 @@ describe("AC3 — global loading + error states exist on the data-driven app", (
 describe("AC2 — app shell wires the global cart + cookie consent + connected header", () => {
   const layout = fs.readFileSync(path.join(process.cwd(), "app/layout.tsx"), "utf8");
 
-  it("layout mounts CartProvider + CartDrawer + HeaderConnected + CookieBanner", () => {
-    expect(layout).toMatch(/<CartProvider>/);
-    expect(layout).toMatch(/<CartDrawer\s*\/>/);
-    expect(layout).toMatch(/<HeaderConnected\s*\/>/);
-    expect(layout).toMatch(/<CookieBanner\s*\/>/);
+  // The Kgosi root layout is a plain shell now; the old store pages redirect to
+  // the streetwear demo store. The single-store chrome stays as modules for the
+  // archived screens, but the root layout no longer mounts it.
+  it("the root layout mounts the original cookie banner on every page", () => {
+    const src = fs.readFileSync(path.join(process.cwd(), "app/_components/CookieBanner.tsx"), "utf8");
+    expect(src).toMatch(/export (default )?function CookieBanner\b/);
+    expect(layout).toMatch(/<CookieBanner\b/);
+  });
+
+  it("the single-shop cart and connected header stay out of the root layout (each store mounts its own)", () => {
+    const modules: Array<[string, string]> = [
+      ["CartProvider", "app/cart/CartProvider.tsx"],
+      ["CartDrawer", "app/cart/CartDrawer.tsx"],
+      ["HeaderConnected", "components/shell/HeaderConnected.tsx"],
+    ];
+    for (const [name, file] of modules) {
+      const src = fs.readFileSync(path.join(process.cwd(), file), "utf8");
+      expect(src, `${file} exports ${name}`).toMatch(new RegExp(`export (default )?function ${name}\\b`));
+      expect(layout, `layout still mounts ${name}`).not.toMatch(new RegExp(`<${name}\\b`));
+    }
   });
 
   it("the side-effect import registers the server DB readers (renders from Postgres)", () => {
@@ -284,8 +308,10 @@ describe("AC2 — app shell wires the global cart + cookie consent + connected h
 
   it("header search icon points at the /search overlay route (was /shop)", () => {
     const header = fs.readFileSync(path.join(process.cwd(), "components/shell/Header.tsx"), "utf8");
-    expect(header).toMatch(/href="\/search"[^>]*aria-label="Search"|aria-label="Search"[^>]*href="\/search"/);
-    expect(header).not.toMatch(/aria-label="Search"[^>]*href="\/shop"/);
+    // The shop's own icon links are the Header's defaults; stores pass their own.
+    expect(header).toMatch(/const SHOP_ICONS[^}]*search: "\/search"/);
+    expect(header).toMatch(/href=\{icons\.search\} aria-label="Search"/);
+    expect(header).not.toMatch(/search: "\/shop"/);
   });
 });
 

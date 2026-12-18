@@ -106,12 +106,12 @@ describe("Fixtures (SM_LOOKS + SM_API.getProducts seam)", () => {
     }
   });
 
-  it("SM_API.getProducts() returns the full 9-item catalogue to search (from the DB)", async () => {
+  it("SM_API.getProducts() returns the full 11-item catalogue to search (from the DB)", async () => {
     // Spec 0023: SM_API now reads the seeded DB (richer 12-key rows), NOT the
     // static SM_CATALOGUE mock. Assert the ids/length + the fields search uses
     // (name, collection, price) match the catalogue, rather than deep-equal.
     const pool = await SM_API.getProducts();
-    expect(pool).toHaveLength(9);
+    expect(pool).toHaveLength(11);
     expect(pool.map((p) => p.id).sort()).toEqual(SM_CATALOGUE.map((p) => p.id).sort());
     for (const expected of SM_CATALOGUE) {
       const got = pool.find((p) => p.id === expected.id)!;

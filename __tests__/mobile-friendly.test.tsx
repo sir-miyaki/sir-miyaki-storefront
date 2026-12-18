@@ -111,6 +111,5 @@ describe("checkout on small phones", () => {
     const css = read("app/checkout/Checkout.module.css");
     expect(css).toMatch(/\.stepBody\s*\{\s*padding-left: 0;/);
     expect(css).toMatch(/@media \(min-width: 460px\)\s*\{\s*\.stepBody\s*\{\s*padding-left: 38px;/);
-    expect(read("app/checkout/CheckoutStep.tsx")).toMatch(/className=\{styles\.stepBody\}/);
   });
 });

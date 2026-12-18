@@ -1,0 +1,247 @@
+# Kgosi — attack tests against STAGING ONLY, after every change to develop.
+#
+#   Attacks  tests/staging/attack.mjs: sign-in guessing, cross-site sign-in,
+#            redirects to other sites, fake payment notices, admin pages,
+#            secret files, secrets in browser code, injection, error leaks,
+#            cache poisoning, clickjacking, and (with a test owner account)
+#            session cookies, forged and reused sessions, an owner reaching
+#            the CRM or another store. At most 300 requests, 300 ms apart.
+#   ZAP      OWASP ZAP full scan: a 3-minute crawl, then ZAP's attacks on
+#            every page it found, signed in as the test owner when the
+#            STAGING_SCAN_EMAIL and STAGING_SCAN_PASSWORD secrets are set.
+#            One request at a time, 1 second apart, 30 minutes at most. It
+#            never submits forms, skips sign-in, sign-out and payment
+#            addresses (tests/staging/zap-scan.prop), and has the rules that
+#            send PUT, DELETE or POST requests or call outside services
+#            switched off (tests/staging/zap-attack-rules.tsv). A watcher
+#            stops it if staging starts to struggle. Runs after pushes to
+#            develop and by hand, not on pull requests. Fails on any medium
+#            or high finding not accepted in zap-attack-rules.tsv.
+#
+# On a pull request that changes these files, only the attack checks run.
+# Each run writes a plain table of what was tried and whether it was blocked
+# to the run's summary page. Staging and the live store share one small
+# server, so this never targets kgosi.shop, waits for the deploy and for any
+# Staging checks run to finish, and only the newest change is scanned.
+
+name: Attack tests
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+    paths:
+      - "tests/staging/attack.mjs"
+      - ".github/workflows/attack-tests.yml"
+  workflow_dispatch:
+
+# One run at a time; a newer change waits rather than stopping a scan midway.
+concurrency:
+  group: staging-attack
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TARGET: https://staging.kgosi.shop
+  STAGING_USER: ${{ vars.STAGING_USER || 'kgosi' }}
+  ZAP_IMAGE: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
+jobs:
+  wait:
+    name: Wait for staging to be ready
+    # Never on a fork: forks have no secrets and must not attack staging.
+    if: >-
+      github.repository == 'sir-miyaki/sir-miyaki-storefront' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for the deploy and any Staging checks run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # On a push, wait for this commit's own deploy and make sure it
+          # really redeployed staging. Otherwise wait for any deploy running.
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?event=push&branch=develop&per_page=1"
+          [ "$EVENT" = push ] && api="$api&head_sha=$GITHUB_SHA"
+          ready=""
+          for i in $(seq 1 60); do
+            if ! run=$(gh api "$api" --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"'); then
+              echo "GitHub API call failed; trying again in 30 seconds"; sleep 30; continue
+            fi
+            echo "deploy run: $run"
+            set -- $run
+            if [ "${2:-}" = completed ]; then
+              if [ "$EVENT" = push ]; then
+                if [ "$3" != success ]; then echo "::error::The staging deploy did not succeed; not testing it."; exit 1; fi
+                job=""
+                for try in 1 2 3; do
+                  if job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1/jobs" \
+                    --jq '.jobs[] | select(.name == "Deploy to VPS") | .conclusion'); then break; fi
+                  echo "GitHub API call failed; trying again"; sleep 10
+                done
+                if [ "$job" != success ]; then
+                  echo "::error::The deploy job ended '${job:-missing}', so staging was not updated. Not testing an old version."; exit 1
+                fi
+              fi
+              ready=1; break
+            fi
+            if [ "${1:-null}" = null ] && [ "$EVENT" != push ]; then ready=1; break; fi
+            sleep 30
+          done
+          [ -n "$ready" ] || { echo "::error::Timed out waiting for the staging deploy."; exit 1; }
+          # Never load the server together with the ZAP crawl or load test.
+          # Two quiet reads in a row, so a run that is just starting is seen.
+          quiet=0
+          for i in $(seq 1 40); do
+            busy=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/staging-checks.yml/runs?per_page=20" \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length' 2>/dev/null || echo 1)
+            if [ "$busy" = 0 ]; then
+              quiet=$((quiet + 1)); [ "$quiet" -ge 2 ] && exit 0
+            else
+              quiet=0; echo "Staging checks are running; waiting"
+            fi
+            sleep 30
+          done
+          echo "::error::Staging checks were still running after 20 minutes."; exit 1
+
+  attacks:
+    name: Attack checks
+    needs: wait
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      strain: ${{ steps.attack.outputs.strain }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Attack staging (gentle, at most 300 requests)
+        id: attack
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+          STAGING_SCAN_EMAIL: ${{ secrets.STAGING_SCAN_EMAIL }}
+          STAGING_SCAN_PASSWORD: ${{ secrets.STAGING_SCAN_PASSWORD }}
+        run: node tests/staging/attack.mjs
+
+  zap:
+    name: ZAP attack scan
+    needs: [wait, attacks]
+    # After the attack checks, whatever they found, so the two never load the
+    # server at the same time. Not on pull requests, not after a cancel, and
+    # not when the attack checks stopped because staging was struggling.
+    if: >-
+      ${{ !cancelled() && github.event_name != 'pull_request' &&
+      needs.wait.result == 'success' && needs.attacks.outputs.strain != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Sign the test owner in for ZAP
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+          STAGING_SCAN_EMAIL: ${{ secrets.STAGING_SCAN_EMAIL }}
+          STAGING_SCAN_PASSWORD: ${{ secrets.STAGING_SCAN_PASSWORD }}
+        run: |
+          mkdir -p zap && chmod 777 zap
+          node tests/staging/attack.mjs session zap
+      - name: Scan staging (attacks, one request at a time, 30 minutes at most)
+        id: scan
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: |
+          # Trimmed exactly as the deploy trims it before hashing.
+          pass="$STAGING_PASSWORD"
+          pass="${pass#"${pass%%[![:space:]]*}"}"
+          pass="${pass%"${pass##*[![:space:]]}"}"
+          test -n "$pass" || { echo "::error::STAGING_PASSWORD secret is not set"; exit 1; }
+          echo "::add-mask::$pass"
+          token="$(printf '%s:%s' "$STAGING_USER" "$pass" | base64 -w0)"
+          echo "::add-mask::$token"
+          ZAP_AUTH_HEADER_VALUE="Basic $token"
+          export ZAP_AUTH_HEADER_VALUE
+          cp tests/staging/zap-attack-rules.tsv zap/
+          # Addresses ZAP must skip, plus the test owner's session cookie if
+          # signed in, read from a file so it never shows in the process
+          # list or the log.
+          cp tests/staging/zap-scan.prop zap/scan.prop
+          [ -f zap/auth.prop ] && cat zap/auth.prop >> zap/scan.prop
+          opts="-config spider.postform=false -config spider.processform=false -config spider.thread=1"
+          # One attack request a second, so the small shared server stays
+          # calm. The 30-minute cap leaves more room at that slower pace; each
+          # rule still gets at most 3 minutes, so a slow rule tries fewer inputs.
+          opts="$opts -config scanner.threadPerHost=1 -config scanner.delayInMs=1000"
+          opts="$opts -config scanner.maxScanDurationInMins=30 -config scanner.maxRuleDurationInMins=3"
+          opts="$opts -configfile /zap/wrk/scan.prop"
+          # No update checks or other calls to outside services.
+          opts="$opts -silent"
+          # Stops the scan if staging starts to struggle.
+          node tests/staging/attack.mjs watch kgosi-zap zap &
+          watcher=$!
+          set +e
+          docker run --rm --name kgosi-zap -v "$PWD/zap:/zap/wrk:rw" \
+            -e ZAP_AUTH_HEADER=Authorization -e ZAP_AUTH_HEADER_VALUE \
+            -e ZAP_AUTH_HEADER_SITE=staging.kgosi.shop \
+            "$ZAP_IMAGE" zap-full-scan.py -t "$TARGET" -m 3 -I \
+            -c zap-attack-rules.tsv -r zap-attack-report.html -J zap-attack-report.json -z "$opts"
+          status=$?
+          kill "$watcher" 2>/dev/null
+          set -e
+          cookie=""
+          [ -f zap/session.txt ] && cookie="$(cut -d= -f2- zap/session.txt)"
+          rm -f zap/auth.prop zap/scan.prop
+          # Never upload a report that holds the door login or the session.
+          # grep exits 1 only when it read everything and found nothing.
+          found=0
+          if [ -n "$cookie" ]; then
+            grep -rqF --exclude=session.txt -e "$pass" -e "$token" -e "$cookie" zap/ || found=$?
+          else
+            grep -rqF --exclude=session.txt -e "$pass" -e "$token" zap/ || found=$?
+          fi
+          if [ "$found" -ne 1 ]; then
+            rm -f zap/zap-attack-report.html zap/zap-attack-report.json
+            echo "::error::The ZAP report may hold a login (grep exit $found), so it was deleted."
+            exit 1
+          fi
+          # 0, 1 and 2 mean ZAP finished (the findings are judged below);
+          # 3 or anything else means ZAP itself failed.
+          if [ -f zap/strain ]; then
+            echo "::error::The scan was stopped because staging was struggling."; exit 1
+          fi
+          [ "$status" -le 2 ] || { echo "::error::ZAP failed (exit $status)."; exit 1; }
+      - name: Check the test owner is still signed in and not an admin
+        if: steps.scan.outcome == 'success'
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: node tests/staging/attack.mjs check-session zap
+      - name: Sign the test owner out
+        if: always()
+        env:
+          STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
+        run: node tests/staging/attack.mjs sign-out zap || true
+      - name: Judge the findings (fails on medium or high)
+        if: always() && steps.scan.outcome == 'success'
+        run: node tests/staging/attack.mjs zap-report zap/zap-attack-report.json tests/staging/zap-attack-rules.tsv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: zap-attack-report
+          path: |
+            zap/zap-attack-report.html
+            zap/zap-attack-report.json
+          retention-days: 30
+          if-no-files-found: ignore

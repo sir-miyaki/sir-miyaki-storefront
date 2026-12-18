@@ -13,3 +13,11 @@ services:
       - traefik.http.routers.${STACK_NAME:?set STACK_NAME}.middlewares=${STACK_NAME}-auth
       - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.users=${SITE_BASIC_AUTH:?set SITE_BASIC_AUTH}
       - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.realm=Kgosi
+      # PayFast's payment notices can't type the site password. This one path
+      # (POST only in the app; every notice is signature-checked and confirmed
+      # with PayFast) skips the password; everything else stays locked.
+      - traefik.http.routers.${STACK_NAME}-itn.rule=Host(`${DOMAIN}`) && Path(`/api/payfast/itn`)
+      - traefik.http.routers.${STACK_NAME}-itn.entrypoints=websecure
+      - traefik.http.routers.${STACK_NAME}-itn.tls.certresolver=letsencrypt
+      - traefik.http.routers.${STACK_NAME}-itn.service=${STACK_NAME}
+      - traefik.http.routers.${STACK_NAME}-itn.priority=1000

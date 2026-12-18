@@ -14,6 +14,10 @@ next-env.d.ts
 
 # testing / coverage
 /coverage
+/playwright-report
+/test-results
+/reports
+.stryker-tmp
 
 # env files (never commit real secrets)
 .env

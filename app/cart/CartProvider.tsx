@@ -25,6 +25,24 @@ import { cartClient, type CartState } from "@/lib/cart-client";
 
 const EMPTY: CartState = { lines: [], subtotal: 0, shipping: 0, total: 0 };
 
+/** How a cart shows money and where its buttons go. The shop's own cart uses
+ *  every default; a Kgosi store's cart passes its own. */
+export interface CartMeta {
+  /** Money is in cents (R12.50 shown as such), not whole rand. */
+  cents?: boolean;
+  checkoutHref?: string;
+  cartHref?: string;
+  shopHref?: string;
+  /** Free-shipping goal for the progress bar; null hides the bar. */
+  freeShipThreshold?: number | null;
+  /** Small print under the drawer's checkout button. */
+  drawerNote?: string;
+  /** Small print under the order summary. */
+  summaryNote?: string;
+  /** Largest quantity a line may have. */
+  maxQtyFor?: (lineId: string) => number;
+}
+
 export interface CartContextValue {
   cart: CartState;
   /** True until the first GET resolves. */
@@ -42,9 +60,12 @@ export interface CartContextValue {
   add: (input: { productId: string; size: string; qty?: number }) => Promise<void>;
   setQty: (lineId: string, qty: number) => Promise<void>;
   remove: (lineId: string) => Promise<void>;
+  /** Display settings; the shop's own defaults when absent. */
+  meta?: CartMeta;
 }
 
-const CartContext = createContext<CartContextValue | null>(null);
+/** Shared with the store cart (components/storefront/StoreCartProvider). */
+export const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [cart, setCart] = useState<CartState>(EMPTY);
