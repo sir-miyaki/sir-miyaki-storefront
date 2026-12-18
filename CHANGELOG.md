@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### A third failure time for the server checks (docs/runner-reach-check-ssh)
+
+- `deploy/runner-reach-check.md` now lists the 18 Dec staging deploy that
+  couldn't open its SSH connection to the server between 01:47 and 01:49
+  (UTC), after the 01:09 deploy had worked. It says a ban that only closes
+  SSH can explain that failure but not the web ones. The Traefik log check
+  now runs to 01:55 and shows more lines, and notes that Traefik can't see
+  SSH. Docs only; the site doesn't change.
+
 ### Read-only checks for GitHub runs that can't reach staging (docs/runner-reach-check)
 
 - Adds `deploy/runner-reach-check.md`: commands to run on the server that only
