@@ -4,6 +4,11 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-18: One dropped connection between GitHub and staging failed the
+  load test on its first page while the server sat idle, because it gave up
+  on a page after one try and stopped the whole run on that one miss. Rule:
+  a staging check asks once more for a request whose connection never
+  opened, so one short network drop alone never ends a run.
 - 2026-12-18: Two attack runs on staging lost contact with the server and
   reported "2 need fixing" with only "TypeError" as the reason, which read
   like security holes and gave no clue why. Rule: a check that can't reach
