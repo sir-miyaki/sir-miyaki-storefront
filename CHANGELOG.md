@@ -3,7 +3,21 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
-## Unreleased
+## 2026-12-18: fourth release to kgosi.shop, kept closed
+
+This release brings the qs, ws and semver fixes for the test tools to `main`,
+which closes the two qs alerts GitHub opened with the third release.
+kgosi.shop stays closed to visitors: `PROD_OFFLINE` is still not set to
+`false`, so the address answers "not found", and the production deploy's
+smoke test checks that.
+
+### A fifth failure time for the server checks (docs/runner-reach-check-1731)
+
+- `deploy/runner-reach-check.md` now lists the 18 Dec staging deploy that
+  couldn't open its SSH connection to the server between 17:30 and 17:33
+  (UTC), half an hour after the production deploy had reached it. A re-run
+  got through. The kernel-log check now reaches to 17:35, and the notes on
+  `sshd` bans and on Traefik name this time too.
 
 ### Fixed qs, ws and semver for the test tools (fix/qs-ws-semver-alerts)
 
