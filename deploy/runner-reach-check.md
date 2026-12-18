@@ -2,7 +2,7 @@
 
 Sometimes a GitHub Actions run can't reach staging at all for a few minutes,
 while another run gets through and the server itself is idle. On 18 Dec 2026
-(times in UTC) that happened four times:
+(times in UTC) that happened five times:
 
 - 01:15:37 to 01:17:37: every request from one Staging checks run timed out
   while opening the connection. A re-run on another machine passed.
@@ -13,6 +13,9 @@ while another run gets through and the server itself is idle. On 18 Dec 2026
   So SSH connections went unanswered too, not only web requests.
 - 03:10:06 to 03:12:20: another staging deploy couldn't open its SSH
   connection either, after its tests and build had passed.
+- 17:30:58 to 17:33:13: a third staging deploy couldn't open its SSH
+  connection, half an hour after the production deploy had reached the same
+  server. A re-run at 17:34 got through.
 
 Each GitHub run gets a different machine with its own internet address, so
 this looks like the server, or the network in front of it, refusing some
@@ -54,9 +57,9 @@ zgrep -hE "^2026-12-1[78] .* (Ban|Unban) " /var/log/fail2ban.log* | sort
 **Points to a block:** a `Ban` line just before one of the times above, for an
 address that step 6 says belongs to GitHub Actions, in a jail that covers web
 traffic (ports 80 and 443, or every port). A ban in the `sshd` jail only
-closes SSH: it can explain the 01:47 and 03:10 deploy failures, but not the
+closes SSH: it can explain the 01:47, 03:10 and 17:31 deploy failures, but not the
 web requests that timed out. So an `sshd` ban for a GitHub address just
-before 01:47 or 03:10 points to a deploy failure.
+before 01:47, 03:10 or 17:31 points to a deploy failure.
 
 ## 3. CrowdSec (blocks addresses it thinks are attacking)
 
@@ -97,7 +100,7 @@ says is GitHub's, or a rule or set named like `f2b-...` or `crowdsec...`
 ```bash
 nstat -asz | grep -Ei "ListenOverflows|ListenDrops|TCPReqQFullDrop|SyncookiesSent"
 sysctl net.netfilter.nf_conntrack_count net.netfilter.nf_conntrack_max 2>/dev/null
-journalctl _TRANSPORT=kernel --since "2026-12-18 00:00 UTC" --until "2026-12-18 03:15 UTC" | grep -Ei "conntrack|syn flooding" | tail -n 20
+journalctl _TRANSPORT=kernel --since "2026-12-18 00:00 UTC" --until "2026-12-18 17:35 UTC" | grep -Ei "conntrack|syn flooding" | tail -n 20
 ```
 
 - The first command counts new connections the server had no room for since
@@ -107,10 +110,10 @@ journalctl _TRANSPORT=kernel --since "2026-12-18 00:00 UTC" --until "2026-12-18 
 - The second shows how full the connection table is. A count close to the max
   means new connections get dropped.
 - The third shows kernel messages such as "nf_conntrack: table full" or
-  "SYN flooding" from the start of 18 Dec to 03:15 (UTC), across restarts.
+  "SYN flooding" from the start of 18 Dec to 17:35 (UTC), across restarts.
   Nothing printed can also mean the server didn't keep its logs from before
   a restart: `journalctl --list-boots` lists the restarts it kept, and if
-  none covers 00:00 to 03:15 on 18 Dec, treat this check as unknown.
+  none covers 00:00 to 17:35 on 18 Dec, treat this check as unknown.
 
 **Points to a block:** growing drop counts, a nearly full table, or one of
 those messages near the times above. That would be the server running out of
@@ -164,7 +167,7 @@ The first command shows the Traefik container's name. If it isn't `traefik`
 no access log, so this only shows its errors. Nothing at all around the web
 failures (01:15 to 01:20) means the requests never reached it, which fits a
 block in steps 2 to 5 or in front of the server. Traefik only handles web
-traffic, so it shows nothing about the 01:47 and 03:10 SSH failures either
+traffic, so it shows nothing about the 01:47, 03:10 and 17:31 SSH failures either
 way.
 
 ## What the results mean
