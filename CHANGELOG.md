@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Clearer attack check reports when staging can't be reached (fix/attack-network-errors)
+
+- When staging doesn't answer, the attack checks now name the network reason
+  (for example a dropped or timed-out connection) instead of only
+  "TypeError", and the summary counts those checks as "couldn't be checked"
+  rather than "need fixing". The run still fails, so no problem is hidden.
+  Two runs late on 17 Dec (UTC) lost contact this way, which hid why. Adds
+  the lesson to `docs/playbook/lessons.md`. Test tools only; the site
+  doesn't change.
+
 ### Vitest 4 test runner update (deps/vitest-4)
 
 - The test runner goes from Vitest 3.2.6 to 4.1.12, with its coverage tool,

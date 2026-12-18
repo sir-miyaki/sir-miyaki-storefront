@@ -4,6 +4,11 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-18: Two attack runs on staging lost contact with the server and
+  reported "2 need fixing" with only "TypeError" as the reason, which read
+  like security holes and gave no clue why. Rule: a check that can't reach
+  its target says "couldn't be checked", never "needs fixing", and names
+  the network reason.
 - 2026-12-18: The zod 4 update changed how three messages that people see are
   set, and no test checked those words, so a passing suite didn't prove the
   wording stayed the same. Rule: a dependency update that touches input checks
