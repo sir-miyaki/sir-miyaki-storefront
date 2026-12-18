@@ -117,6 +117,8 @@ password); leave **seed** off for later runs.
   tagged by commit), or set `APP_IMAGE`/`MIGRATE_IMAGE` in
   `/docker/sir-miyaki/.env` to an older tag and `docker compose up -d`.
 - Logs: `cd /docker/sir-miyaki && docker compose logs -f app`.
+- A GitHub run can't reach staging while others can: run the read-only checks
+  in [runner-reach-check.md](runner-reach-check.md).
 - Database data lives in the `sir-miyaki_pgdata` Docker volume; back it up with
   `docker compose exec db pg_dump -U sirmiyaki sir_miyaki > backup.sql`.
 
