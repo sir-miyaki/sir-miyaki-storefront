@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Slower staging scan and a load test that rides out a dropped connection (fix/gentle-staging-scan)
+
+- The ZAP attack scan now sends one request a second instead of two, and
+  may run for 30 minutes instead of 20 to leave room at that pace. Each rule
+  still gets at most 3 minutes, so a slow rule tries fewer inputs than
+  before. Its job time limit goes from 45 to 50 minutes to match.
+- The load test asks once more, 2 seconds later, for a page whose
+  connection never opened (nothing reached staging), gives each page 20
+  seconds instead of k6's 60, and keeps its failed-request limit at 2% of
+  the run without ending the run early, since its page checks already do
+  that.
+- On 18 Dec (UTC) one dropped connection failed the load test on its first
+  page while the server was idle, and stopped the ZAP scan after about 2
+  minutes. Not in this change: the ZAP watcher stopping only on misses in a
+  row, and the attack checks trying an unopened connection once more. Both
+  live in `tests/staging/attack.mjs`, which waits for Tshepo to commit
+  himself. Adds the lesson to `docs/playbook/lessons.md`. Test tools only;
+  the site doesn't change.
+
 ### Clearer attack check reports when staging can't be reached (fix/attack-network-errors)
 
 - When staging doesn't answer, the attack checks now name the network reason

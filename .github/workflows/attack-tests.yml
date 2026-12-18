@@ -9,7 +9,7 @@
 #   ZAP      OWASP ZAP full scan: a 3-minute crawl, then ZAP's attacks on
 #            every page it found, signed in as the test owner when the
 #            STAGING_SCAN_EMAIL and STAGING_SCAN_PASSWORD secrets are set.
-#            One request at a time, 500 ms apart, 20 minutes at most. It
+#            One request at a time, 1 second apart, 30 minutes at most. It
 #            never submits forms, skips sign-in, sign-out and payment
 #            addresses (tests/staging/zap-scan.prop), and has the rules that
 #            send PUT, DELETE or POST requests or call outside services
@@ -143,7 +143,7 @@ jobs:
       ${{ !cancelled() && github.event_name != 'pull_request' &&
       needs.wait.result == 'success' && needs.attacks.outputs.strain != 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -159,7 +159,7 @@ jobs:
         run: |
           mkdir -p zap && chmod 777 zap
           node tests/staging/attack.mjs session zap
-      - name: Scan staging (attacks, one request at a time, 20 minutes at most)
+      - name: Scan staging (attacks, one request at a time, 30 minutes at most)
         id: scan
         env:
           STAGING_PASSWORD: ${{ secrets.STAGING_PASSWORD }}
@@ -181,8 +181,11 @@ jobs:
           cp tests/staging/zap-scan.prop zap/scan.prop
           [ -f zap/auth.prop ] && cat zap/auth.prop >> zap/scan.prop
           opts="-config spider.postform=false -config spider.processform=false -config spider.thread=1"
-          opts="$opts -config scanner.threadPerHost=1 -config scanner.delayInMs=500"
-          opts="$opts -config scanner.maxScanDurationInMins=20 -config scanner.maxRuleDurationInMins=3"
+          # One attack request a second, so the small shared server stays
+          # calm. The 30-minute cap leaves more room at that slower pace; each
+          # rule still gets at most 3 minutes, so a slow rule tries fewer inputs.
+          opts="$opts -config scanner.threadPerHost=1 -config scanner.delayInMs=1000"
+          opts="$opts -config scanner.maxScanDurationInMins=30 -config scanner.maxRuleDurationInMins=3"
           opts="$opts -configfile /zap/wrk/scan.prop"
           # No update checks or other calls to outside services.
           opts="$opts -silent"
