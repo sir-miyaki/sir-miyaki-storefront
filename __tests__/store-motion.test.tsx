@@ -49,7 +49,7 @@ function motionAllowed(allowed: boolean) {
 
 afterEach(() => {
   cleanup();
-  // jsdom has no matchMedia of its own: put it back to "none".
+  // Drop the test's matchMedia, so jsdom's own (31 and later have one) is back.
   delete (window as { matchMedia?: unknown }).matchMedia;
 });
 

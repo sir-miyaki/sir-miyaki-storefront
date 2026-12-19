@@ -44,6 +44,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   93.46% branches, above the floors.
 - Replaces Dependabot pull request #69.
 
+### jsdom 31 for the component tests (deps/jsdom-31)
+
+- jsdom, the stand-in browser the component tests run in, goes from 26.1.0
+  to 31.2.0 (out on 11 Dec, past the 7-day wait). It was installed with a
+  cutoff seven days back, so a ws release from 18 Dec that Dependabot's pull
+  request #71 pulled in stays out.
+- jsdom 31 behaves more like a real browser, so three tests change how they
+  look, not what they check:
+  - The runway clip test and the runway band test now take away jsdom's new
+    `matchMedia` to stand for a browser that can't say whether motion is
+    welcome, which shows the still poster as before.
+  - The hero test reads the "armour" word's inline colour, because jsdom 31
+    works out `var()` colours and the test page has no `--primary`.
+- An out-of-date comment in `__tests__/store-motion.test.tsx` now says jsdom
+  has its own `matchMedia`. Test tools only; the site doesn't change.
+- Replaces Dependabot pull request #71.
+
 ### Dependabot updates merged on 19 Dec
 
 - #68: React and React DOM 19.2.7 to 19.3.1, jose 6.2.3 to 6.3.1, the React

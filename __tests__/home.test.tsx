@@ -58,7 +58,9 @@ describe("AC1 — Hero copy verbatim + italic-crimson 'armour' + CTAs", () => {
     const armour = screen.getByText("armour");
     expect(armour.tagName).toBe("SPAN");
     expect(armour).toHaveStyle({ fontStyle: "italic" });
-    expect(armour).toHaveStyle({ color: "var(--primary)" });
+    // The span sets the colour inline; jsdom 31 works out var() in computed
+    // styles, and the test page has no --primary, so read the inline style.
+    expect(armour.style.color).toBe("var(--primary)");
   });
 
   it("renders the verbatim body copy", () => {
