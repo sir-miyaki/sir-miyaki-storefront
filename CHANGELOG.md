@@ -5,6 +5,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### checkout 7, and fewer unwanted major updates (deps/checkout-7)
+
+- `actions/checkout`, which fetches the code in each CI job, goes from 4.4.0
+  to 7.0.1 in all 19 places it is used, pinned to the release's commit like
+  before. 7.0.1 came out on 20 Jul. Jobs that turned off saved Git logins
+  keep them off; the look-check job that pushes approved pictures still can.
+- Redoes Dependabot pull request #67 on our own branch: on Dependabot's
+  branch the attack checks couldn't use the staging password, so they
+  failed before sending a single request.
+- `.github/dependabot.yml` stops offering major updates for Prisma, the Node
+  type definitions and the Node server image. Dependabot had offered Prisma
+  7 (#70), Node 26 types (#72) and the Node 25 image (#62). Node 25 isn't a
+  long-term-support release and the site runs on Node 22, so these wait for
+  planned changes of their own. Minor and patch updates, security fixes
+  included, still come within each package's current major version.
+
 ### setup-node 7 for every workflow (deps/setup-node-7)
 
 - `actions/setup-node`, which installs Node in each CI job, goes from 4.4.0 to
