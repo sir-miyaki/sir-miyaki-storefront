@@ -3,6 +3,29 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
+## Unreleased
+
+### setup-node 7 for every workflow (deps/setup-node-7)
+
+- `actions/setup-node`, which installs Node in each CI job, goes from 4.4.0 to
+  7.2.0 in all nine places it is used, pinned to the release's commit like
+  before. 7.2.0 came out on 2 Dec, past the 7-day wait. CI still installs
+  Node 22, the version the site runs on.
+- Redoes Dependabot pull request #63 on our own branch: on Dependabot's
+  branch the attack checks couldn't use the staging password, so they
+  failed before sending a single request.
+
+### Dependabot updates merged on 19 Dec
+
+- #68: React and React DOM 19.2.7 to 19.3.1, jose 6.2.3 to 6.3.1, the React
+  type definitions, Testing Library and tsx, all minor or patch updates.
+- #64: `actions/upload-artifact` 4.6.2 to 7.0.2, which saves test reports.
+- #65: `docker/build-push-action` 6.19.2 to 7.4.0 and #66:
+  `docker/login-action` 3.7.0 to 4.8.0, which build and push the site's
+  images.
+- Each passed every check on its own pull request, and every version had
+  been public for more than seven days. The actions stay pinned to commits.
+
 ## 2026-12-18: fourth release to kgosi.shop, kept closed
 
 This release brings the qs, ws and semver fixes for the test tools to `main`,
