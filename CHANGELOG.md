@@ -15,6 +15,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   branch the attack checks couldn't use the staging password, so they
   failed before sending a single request.
 
+### Vite 8 for the test runner (deps/vite-8)
+
+- Vite, which Vitest uses to load the test files, goes from 7.3.8 to 8.4.2,
+  and the React test plugin (`@vitejs/plugin-react`) from 4.7.0 to 6.3.1.
+  Vite 8 reads code with a new parser, and the old React plugin no longer
+  turned the JSX in 38 test files into code it could run, so they failed to
+  load on Dependabot's pull request #69. Plugin 6 is the version made for
+  Vite 8. Both releases are past the 7-day wait (8 Dec and 2 Dec).
+- Test tools only; the site doesn't change. Lint, the type check and all 75
+  test files (1,880 tests) pass with coverage at 96.14% statements and
+  93.46% branches, above the floors.
+- Replaces Dependabot pull request #69.
+
 ### Dependabot updates merged on 19 Dec
 
 - #68: React and React DOM 19.2.7 to 19.3.1, jose 6.2.3 to 6.3.1, the React
