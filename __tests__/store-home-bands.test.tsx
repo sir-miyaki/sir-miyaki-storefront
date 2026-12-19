@@ -67,6 +67,7 @@ async function mount(items: StoreItem[], extra: Partial<Parameters<typeof StoreH
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 describe("featuredProduct and spotlightProduct", () => {
@@ -164,6 +165,9 @@ describe("StoreHome hero photo and chips", () => {
 
 describe("RunwayBand", () => {
   it("keeps the original clip and words by default", () => {
+    // Without matchMedia the band shows its still poster, which carries the
+    // clip's description (jsdom 31 has matchMedia, so take it away here).
+    vi.stubGlobal("matchMedia", undefined);
     render(<RunwayBand />);
     const band = document.getElementById("runway")!;
     expect(band).toHaveAttribute("aria-label", "In motion");

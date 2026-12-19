@@ -84,6 +84,8 @@ describe("runway loop", () => {
     );
 
   it("shows only the still poster when motion can't be checked", () => {
+    // jsdom 31 has matchMedia, so take it away to stand for a browser without it.
+    vi.stubGlobal("matchMedia", undefined);
     expect(prefersStill()).toBe(true);
     const { container } = render(<RunwayLoop />);
     expect(container.querySelector("video")).toBeNull();
