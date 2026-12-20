@@ -6,6 +6,7 @@ import {
   dashboardColours,
   hoverShade,
   LIGHT_TEXT,
+  passes,
   ratioLabel,
   READABLE_RATIO,
   scaleColour,
@@ -18,6 +19,14 @@ describe("contrastRatio", () => {
   });
   it("does not depend on the order of the colours", () => {
     expect(contrastRatio("#FFFDF5", "#8A6E22")).toBeCloseTo(contrastRatio("#8A6E22", "#FFFDF5"), 10);
+  });
+});
+
+describe("passes", () => {
+  it("passes at exactly 4.5 to 1 and fails just below it", () => {
+    expect(passes(4.5)).toBe(true);
+    expect(passes(4.4999)).toBe(false);
+    expect(passes(21)).toBe(true);
   });
 });
 
@@ -34,6 +43,9 @@ describe("scaleColour and hoverShade", () => {
     expect(scaleColour("#E7B83A", 0.6)).toBe("#8A6E22");
     expect(scaleColour("#E7B83A", 1)).toBe("#E7B83A");
     expect(scaleColour("#FFFFFF", 0)).toBe("#000000");
+  });
+  it("does not lose a step to floating-point error (180 x 0.7 is 126, not 125)", () => {
+    expect(scaleColour("#5AAAB4", 0.7)).toBe("#3F777E");
   });
   it("makes the design's hover shade", () => {
     expect(hoverShade("#8A6E22")).toBe("#876C21");
@@ -70,6 +82,22 @@ describe("dashboardColours", () => {
     expect(c.hover).toBe("#876C21");
   });
 
+  it("does not use the store's own hover when the text would not read on it", () => {
+    const c = dashboardColours({ colorPrimary: "#3E5A1E", colorBackground: "#F5F2E8", colorPrimaryHover: "#FFFFFF" });
+    expect(c.hover).toBe(hoverShade("#3E5A1E"));
+  });
+
+  it("falls back to a derived hover when the store's hover is not a colour", () => {
+    const c = dashboardColours({ colorPrimary: "#3E5A1E", colorBackground: "#F5F2E8", colorPrimaryHover: "nope" });
+    expect(c.hover).toBe(hoverShade("#3E5A1E"));
+  });
+
+  it("keeps a just-light background as the text and darkens as far as it takes (seven steps)", () => {
+    const c = dashboardColours({ colorPrimary: "#E7B83A", colorBackground: "#B0B0B0" });
+    expect(c).toMatchObject({ text: "#B0B0B0", shade: "#453711", adjusted: true });
+    expect(passes(c.shadeRatio)).toBe(true);
+  });
+
   it("derives a hover when the store set none", () => {
     expect(dashboardColours({ colorPrimary: "#1F4D3A", colorBackground: "#F3EEE4" }).hover).toBe(hoverShade("#1F4D3A"));
   });
@@ -93,6 +121,9 @@ describe("dashboardColours", () => {
   });
 
   it("accepts lower-case input and answers in upper case", () => {
-    expect(dashboardColours({ colorPrimary: "#e7b83a", colorBackground: "#fffdf5" }).shade).toBe("#8A6E22");
+    const c = dashboardColours({ colorPrimary: "#e7b83a", colorBackground: "#fffdf5" });
+    expect(c).toMatchObject({ main: "#E7B83A", text: "#FFFDF5", shade: "#8A6E22" });
+    const g = dashboardColours({ colorPrimary: "#3e5a1e", colorBackground: "#f5f2e8", colorPrimaryHover: "#4c6b27" });
+    expect(g).toMatchObject({ text: "#F5F2E8", hover: "#4C6B27" });
   });
 });

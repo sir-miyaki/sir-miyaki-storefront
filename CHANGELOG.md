@@ -16,7 +16,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   time until the text passes. The store itself keeps the exact colour.
 - Matches the approved design exactly: Sunflower yellow #E7B83A reads 1.8 to
   1, so the dashboard uses #8A6E22 (4.8 to 1) with #876C21 for hover. The
-  Grocery green #3E5A1E reads 7.0 to 1 and is kept as it is.
+  Grocery green #3E5A1E reads 7.0 to 1 and the Beauty colour #3D3A5C reads
+  9.6 to 1, so both are kept as they are.
 - Nothing looks different yet: the Look page and the dashboard colours are
   built in step 3 and use this check.
 

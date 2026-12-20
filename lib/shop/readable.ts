@@ -18,8 +18,10 @@ export const READABLE_RATIO = 4.5;
 /** Text colour when the store's background is too dark to sit on its colour. */
 export const LIGHT_TEXT = "#FFFDF5";
 
+// The helpers below expect valid #rrggbb input; dashboardColours checks the
+// store's values with safeHex before using them.
 const toHex = (channels: number[]) =>
-  `#${channels.map((c) => Math.max(0, Math.min(255, c)).toString(16).padStart(2, "0").toUpperCase()).join("")}`;
+  `#${channels.map((c) => c.toString(16).padStart(2, "0").toUpperCase()).join("")}`;
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
@@ -27,6 +29,11 @@ const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i +
 export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** True when text at this contrast passes (4.5 to 1 or more). */
+export function passes(ratio: number): boolean {
+  return ratio >= READABLE_RATIO;
 }
 
 /** A ratio as people read it on the Look page: one decimal, "4.8". */
@@ -39,7 +46,10 @@ export function scaleColour(hex: string, keep: number): string {
   return toHex(channels(hex).map((c) => Math.floor(c * keep + 1e-9)));
 }
 
-/** Hover shade for a dashboard colour: 98% of every channel, rounded. */
+/**
+ * Hover shade for a dashboard colour: 98% of every channel, rounded. (Pure
+ * black stays black; the owner palettes have no black.)
+ */
 export function hoverShade(hex: string): string {
   return toHex(channels(hex).map((c) => Math.round(c * 0.98)));
 }
@@ -77,11 +87,13 @@ export function dashboardColours(store: DashboardColourSource): DashboardColours
   const mainRatio = contrastRatio(text, main);
 
   let shade = main;
-  for (let step = 1; contrastRatio(text, shade) < READABLE_RATIO && step <= 10; step += 1) {
+  for (let step = 1; !passes(contrastRatio(text, shade)) && step <= 10; step += 1) {
     shade = scaleColour(main, (10 - step) / 10);
   }
   const adjusted = shade !== main;
-  const ownHover = safeHex(store.colorPrimaryHover, "");
-  const hover = !adjusted && ownHover ? ownHover.toUpperCase() : hoverShade(shade);
+  // The store's own hover is used only for its exact colour, and only when the
+  // text still reads on it.
+  const ownHover = safeHex(store.colorPrimaryHover, "").toUpperCase();
+  const hover = !adjusted && ownHover && passes(contrastRatio(text, ownHover)) ? ownHover : hoverShade(shade);
   return { main, text, shade, hover, mainRatio, shadeRatio: contrastRatio(text, shade), adjusted };
 }
