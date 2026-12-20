@@ -1,0 +1,14 @@
+/* The parts of the document page that change on a phone (designs
+   DOC-plan-invoice and DOC-plan-invoice-p, approved 19 Dec). Desktop first:
+   the A4 page as the PDF shows it; under 720px the phone design. */
+.page { padding: 48px; gap: 28px; }
+.title { font-size: 44px; }
+.parties { grid-template-columns: 1fr 1fr; }
+.facts { gap: 32px; }
+
+@media (max-width: 719px) {
+  .page { padding: 20px; gap: 18px; }
+  .title { font-size: 32px; }
+  .parties { grid-template-columns: 1fr; }
+  .facts { gap: 16px; }
+}

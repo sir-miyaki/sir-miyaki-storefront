@@ -41,6 +41,9 @@ we design must be implemented exactly as is."
 6. Before the first paint on a phone, only the styles, the fonts and the main
    photo may use the connection. Anything else on the page (thumbnails,
    related products, photos further down) waits until the page is laid out.
+7. Build and test every size the mockup draws. A design file ending in `-p`
+   is the phone version of the one without it. In email HTML, a `font:`
+   shorthand resets `line-height`, so write the line height inside it.
 
 ## Before calling it ready
 

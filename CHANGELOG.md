@@ -5,6 +5,28 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Shared frames for emails and documents (feature/shared-email-frame)
+
+- Build plan step 1. Builds once the frame every email uses and the page
+  every invoice and receipt uses, from the designs approved on 19 and 20 Dec
+  (EM-plan-receipt, EM-welcome, DOC-plan-invoice, DOC-order-receipt):
+  - emails: a 600px card on the light page, a forest band with the Kgosi
+    seal (Kgosi's emails) or the store's name (a store's emails), then the
+    kicker, heading, paragraphs, one button, the attached files and a small
+    grey footer. Drawn with tables and inline styles so mail apps show it as
+    designed (on a phone the card runs edge to edge, as EM-plan-receipt-p
+    shows), with a plain-text copy of every email. Every piece of text is
+    escaped and a button only links to an https address;
+  - the seal and the attachment icon for emails as PNG pictures, drawn by
+    `scripts/render-email-images.mjs` from the site's own seal and fonts,
+    because Gmail shows neither SVG nor web fonts;
+  - documents: one A4 page, 794px wide: brand, title and number, from and
+    to, a strip of facts, the lines and total, a stamp and a note, with the
+    phone design (DOC-plan-invoice-p) under 720px.
+- The icon font gains the verified icon used on the stamp.
+- Nothing is sent or shown yet: the first emails and documents that use the
+  frames are the plan receipt and invoice in step 2.
+
 ### Readable dashboard colours: the colour check behind the owner's Look page (feature/readable-colours)
 
 - Build plan step 1. Adds the check that decides which colour an owner's

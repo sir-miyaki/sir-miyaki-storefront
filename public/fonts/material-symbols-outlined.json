@@ -1,5 +1,5 @@
 {
-  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,close,credit_card,favorite,forum,grid_view,inventory_2,location_on,lock,mail,menu,notifications,payments,person,refresh,remove,schedule,search,sell,share,shopping_bag,smartphone,view_list&display=block",
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,close,credit_card,favorite,forum,grid_view,inventory_2,location_on,lock,mail,menu,notifications,payments,person,refresh,remove,schedule,search,sell,share,shopping_bag,smartphone,verified,view_list&display=block",
   "iconNames": [
     "add",
     "arrow_back",
@@ -30,7 +30,8 @@
     "share",
     "shopping_bag",
     "smartphone",
+    "verified",
     "view_list"
   ],
-  "sha256": "d50f5e509d02a443e37eb83b82740bd26095f8857bb7d5f6ab1971f711760961"
+  "sha256": "81ce1ed50c389aa95d23c256397c9d85727176045898a6b90215ae02d795efb7"
 }
