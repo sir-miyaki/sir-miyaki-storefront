@@ -17,7 +17,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import { KgosiSeal } from "@/components/brand/KgosiSeal";
 import { SMIcon } from "@/components/ui/SMIcon";
-import type { FrameColours } from "@/lib/platform/frame-colours";
+import { KGOSI_FRAME_COLOURS, type FrameColours } from "@/lib/platform/frame-colours";
+import { safeHex } from "@/lib/shop/theme";
+import type { ICON_NAMES } from "@/app/fonts";
 import styles from "./AppFrame.module.css";
 
 /** The colours that are the same in every frame. */
@@ -36,7 +38,7 @@ export interface FrameLink {
   href: string;
   label: string;
   /** A Material Symbols name listed in ICON_NAMES (app/fonts.ts). */
-  icon: string;
+  icon: (typeof ICON_NAMES)[number];
 }
 
 export interface FrameSearch {
@@ -80,6 +82,14 @@ export interface AppFrameProps {
   children: ReactNode;
 }
 
+/** Only #rrggbb colours reach the page's styles; anything else is Kgosi's. */
+function safeColours(colours: FrameColours): FrameColours {
+  const pick = (key: keyof FrameColours) => safeHex(colours[key], KGOSI_FRAME_COLOURS[key]);
+  return { primary: pick("primary"), hover: pick("hover"), text: pick("text"), accent: pick("accent"), metal: pick("metal") };
+}
+
+const linkKey = (link: FrameLink) => `${link.href}|${link.label}`;
+
 const alertsLabel = (count: number) => (count > 0 ? `Alerts, ${count} new` : "Alerts");
 
 function SideLink({ link, current }: { link: FrameLink; current: boolean }) {
@@ -93,7 +103,7 @@ function SideLink({ link, current }: { link: FrameLink; current: boolean }) {
 }
 
 export function AppFrame({
-  colours,
+  colours: given,
   kicker,
   name,
   navLabel,
@@ -109,6 +119,7 @@ export function AppFrame({
   sampleData = false,
   children,
 }: AppFrameProps) {
+  const colours = safeColours(given);
   const vars = {
     "--frame-primary": colours.primary,
     "--frame-hover": colours.hover,
@@ -123,7 +134,7 @@ export function AppFrame({
     "--frame-heading": FRAME_FIXED.heading,
     "--frame-alert": FRAME_FIXED.alert,
   } as CSSProperties;
-  const initial = person.name.trim().charAt(0).toUpperCase();
+  const initial = (Array.from(person.name.trim())[0] ?? "").toUpperCase();
   // The first thing after the title sits at the right of the top bar.
   const first = search ? "search" : sampleData ? "tag" : "bell";
   const right = (item: string) => (item === first ? ` ${styles.pushRight}` : "");
@@ -139,13 +150,13 @@ export function AppFrame({
         </div>
         <nav aria-label={navLabel} className={styles.navList}>
           {nav.map((link) => (
-            <SideLink key={link.href} link={link} current={link.href === current} />
+            <SideLink key={linkKey(link)} link={link} current={link.href === current} />
           ))}
         </nav>
         <div className={styles.divider} />
         <nav aria-label="Shortcuts" className={styles.navList}>
           {shortcuts.map((link) => (
-            <SideLink key={link.href} link={link} current={link.href === current} />
+            <SideLink key={linkKey(link)} link={link} current={link.href === current} />
           ))}
         </nav>
         <div className={styles.person}>
@@ -211,7 +222,7 @@ export function AppFrame({
         {phoneNav.map((link) => {
           const on = link.href === phoneCurrent;
           return (
-            <a key={link.href} href={link.href} className={on ? `${styles.tab} ${styles.tabOn}` : styles.tab} aria-current={on ? "page" : undefined}>
+            <a key={linkKey(link)} href={link.href} className={on ? `${styles.tab} ${styles.tabOn}` : styles.tab} aria-current={on ? "page" : undefined}>
               <SMIcon name={link.icon} fill={on} />
               {link.label}
             </a>

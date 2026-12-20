@@ -10,6 +10,7 @@
   height: 100dvh;
   overflow: hidden;
   position: relative;
+  transform: translateZ(0);
   background: var(--frame-page);
   font-family: var(--font-sans);
   color: var(--frame-body);
@@ -41,7 +42,7 @@
   background: var(--frame-primary);
   color: var(--frame-text);
 }
-.phoneSeal { width: 34px; height: auto; display: block; flex-shrink: 0; }
+.phoneSeal { width: 34px; height: auto; display: block; }
 .phoneKicker {
   font: 500 10px var(--font-mono);
   letter-spacing: .14em;
@@ -135,7 +136,7 @@
 }
 
 .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
-.seal { width: 44px; height: auto; display: block; flex-shrink: 0; }
+.seal { width: 44px; height: auto; display: block; }
 .brandText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .brandKicker {
   font: 500 11px var(--font-mono);

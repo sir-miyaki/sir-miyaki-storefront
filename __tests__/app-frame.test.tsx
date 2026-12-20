@@ -79,7 +79,338 @@ function rule(selector: string, source = css): string {
   expect(at, `rule ${selector}`).toBeGreaterThan(-1);
   return source.slice(at, source.indexOf("}", at));
 }
-const desktop = css.slice(css.indexOf("@media (min-width: 800px)"));
+/**
+ * Every rule of the frame's styles, declaration by declaration, as copied
+ * from the designs (the phone frame first, then the computer frame from
+ * 800px). A rule added, removed or changed fails here.
+ */
+const PHONE_RULES: Record<string, string[]> = {
+  ".frame": [
+    "display: flex",
+    "flex-direction: column",
+    "height: 100vh",
+    "height: 100dvh",
+    "overflow: hidden",
+    "position: relative",
+    "transform: translateZ(0)",
+    "background: var(--frame-page)",
+    "font-family: var(--font-sans)",
+    "color: var(--frame-body)",
+  ],
+  ".frame a:not([class])": [
+    "color: var(--frame-primary)",
+  ],
+  ".frame a:not([class]):hover": [
+    "color: #163A2B",
+  ],
+  ".btn": [
+    "display: inline-flex",
+    "align-items: center",
+    "gap: 8px",
+    "min-height: 44px",
+    "padding: 0 16px",
+    "border-radius: 2px",
+    "font: 500 14px var(--font-sans)",
+    "text-decoration: none",
+    "cursor: pointer",
+    "box-sizing: border-box",
+  ],
+  ".phoneTop": [
+    "display: flex",
+    "align-items: center",
+    "gap: 12px",
+    "padding: 16px 20px",
+    "background: var(--frame-primary)",
+    "color: var(--frame-text)",
+  ],
+  ".phoneSeal": [
+    "width: 34px",
+    "height: auto",
+    "display: block",
+  ],
+  ".phoneKicker": [
+    "font: 500 10px var(--font-mono)",
+    "letter-spacing: .14em",
+    "text-transform: uppercase",
+    "color: var(--frame-accent)",
+  ],
+  ".phoneName": [
+    "font-size: 13px",
+    "white-space: nowrap",
+    "overflow: hidden",
+    "text-overflow: ellipsis",
+  ],
+  ".phoneBtn": [
+    "padding: 0 10px",
+    "background: transparent",
+    "border: 1px solid var(--frame-hover)",
+    "color: var(--frame-text)",
+  ],
+  ".phoneSearch": [
+    "margin-left: auto",
+  ],
+  ".main": [
+    "flex: 1",
+    "min-width: 0",
+    "min-height: 0",
+    "display: flex",
+    "flex-direction: column",
+    "overflow-y: auto",
+  ],
+  ".content": [
+    "padding: 20px",
+    "display: flex",
+    "flex-direction: column",
+    "gap: 16px",
+    "box-sizing: border-box",
+    "width: 100%",
+  ],
+  ".tabs": [
+    "display: flex",
+    "background: var(--frame-text)",
+    "border-top: 1px solid var(--frame-line)",
+  ],
+  ".tab": [
+    "flex: 1",
+    "display: flex",
+    "flex-direction: column",
+    "align-items: center",
+    "justify-content: center",
+    "gap: 4px",
+    "min-height: 56px",
+    "text-decoration: none",
+    "color: var(--frame-body)",
+    "font: 400 12px var(--font-sans)",
+  ],
+  ".tabOn": [
+    "color: var(--frame-primary)",
+    "font-weight: 600",
+  ],
+  ".side, .bar": [
+    "display: none",
+  ],
+  ".brand": [
+    "display: flex",
+    "align-items: center",
+    "gap: 12px",
+    "padding: 0 8px",
+  ],
+  ".seal": [
+    "width: 44px",
+    "height: auto",
+    "display: block",
+  ],
+  ".brandText": [
+    "display: flex",
+    "flex-direction: column",
+    "gap: 2px",
+    "min-width: 0",
+  ],
+  ".brandKicker": [
+    "font: 500 11px var(--font-mono)",
+    "letter-spacing: .14em",
+    "text-transform: uppercase",
+    "color: var(--frame-accent)",
+  ],
+  ".brandName": [
+    "font: 13px var(--font-sans)",
+    "color: var(--frame-text)",
+  ],
+  ".navList": [
+    "display: flex",
+    "flex-direction: column",
+    "gap: 2px",
+  ],
+  ".navLink": [
+    "display: flex",
+    "align-items: center",
+    "gap: 12px",
+    "min-height: 44px",
+    "padding: 0 12px",
+    "border-radius: 2px",
+    "color: var(--frame-text)",
+    "text-decoration: none",
+    "font-size: 14px",
+  ],
+  ".navLink:hover, .navLink[aria-current=\"page\"]": [
+    "background: var(--frame-hover)",
+    "color: var(--frame-text)",
+  ],
+  ".dot": [
+    "margin-left: auto",
+    "width: 6px",
+    "height: 6px",
+    "border-radius: 50%",
+    "background: var(--frame-accent)",
+  ],
+  ".divider": [
+    "height: 1px",
+    "background: var(--frame-hover)",
+  ],
+  ".person": [
+    "margin-top: auto",
+    "display: flex",
+    "align-items: center",
+    "gap: 12px",
+    "padding: 12px 8px",
+    "border-top: 1px solid var(--frame-hover)",
+  ],
+  ".avatar": [
+    "width: 36px",
+    "height: 36px",
+    "flex-shrink: 0",
+    "border-radius: 50%",
+    "background: var(--frame-accent)",
+    "color: var(--frame-heading)",
+    "display: flex",
+    "align-items: center",
+    "justify-content: center",
+    "font: 500 14px var(--font-sans)",
+  ],
+  ".personText": [
+    "display: flex",
+    "flex-direction: column",
+    "gap: 2px",
+    "font: 13px var(--font-sans)",
+  ],
+  ".role": [
+    "color: var(--frame-accent)",
+  ],
+  ".barTitle": [
+    "font-family: var(--font-mono)",
+    "font-size: 11px",
+    "letter-spacing: .14em",
+    "text-transform: uppercase",
+    "color: var(--frame-body)",
+  ],
+  ".searchForm": [
+    "margin: 0 0 0 auto",
+    "width: 320px",
+    "max-width: 100%",
+  ],
+  ".search": [
+    "display: flex",
+    "align-items: center",
+    "gap: 8px",
+    "min-height: 44px",
+    "padding: 0 12px",
+    "width: 100%",
+    "box-sizing: border-box",
+    "background: var(--frame-field)",
+    "border: 1px solid var(--frame-line)",
+    "border-radius: 2px",
+    "color: var(--frame-body)",
+  ],
+  ".search:focus-within": [
+    "outline: 2px solid var(--frame-primary)",
+    "outline-offset: 2px",
+  ],
+  ".searchInput": [
+    "flex: 1",
+    "min-width: 0",
+    "border: none",
+    "background: transparent",
+    "font: 14px var(--font-sans)",
+    "color: var(--frame-heading)",
+    "outline: none",
+  ],
+  ".tag": [
+    "display: inline-flex",
+    "align-items: center",
+    "gap: 4px",
+    "padding: 3px 8px",
+    "border-radius: 2px",
+    "font: 500 12px var(--font-mono)",
+    "letter-spacing: .08em",
+    "white-space: nowrap",
+    "background: var(--frame-tag)",
+    "color: var(--frame-body)",
+  ],
+  ".bell": [
+    "padding: 0 12px",
+    "background: transparent",
+    "border: 1px solid var(--frame-border)",
+    "color: var(--frame-heading)",
+    "position: relative",
+  ],
+  ".bellDot": [
+    "position: absolute",
+    "top: 8px",
+    "right: 9px",
+    "width: 8px",
+    "height: 8px",
+    "border-radius: 50%",
+    "background: var(--frame-alert)",
+  ],
+  ".pushRight": [
+    "margin-left: auto",
+  ],
+};
+
+const COMPUTER_RULES: Record<string, string[]> = {
+  ".frame": [
+    "flex-direction: row",
+    "flex-wrap: wrap",
+    "height: 100vh",
+  ],
+  ".phoneTop, .tabs": [
+    "display: none",
+  ],
+  ".side": [
+    "flex: 1 1 232px",
+    "background: var(--frame-primary)",
+    "color: var(--frame-text)",
+    "padding: 28px 16px",
+    "box-sizing: border-box",
+    "display: flex",
+    "flex-direction: column",
+    "gap: 28px",
+  ],
+  ".main": [
+    "flex: 999 1 560px",
+    "height: 100%",
+  ],
+  ".bar": [
+    "display: flex",
+    "flex-wrap: wrap",
+    "align-items: center",
+    "gap: 16px",
+    "padding: 16px 40px",
+    "border-bottom: 1px solid var(--frame-line)",
+    "background: var(--frame-text)",
+  ],
+  ".content": [
+    "padding: 32px 40px 48px",
+    "gap: 24px",
+    "max-width: 1240px",
+  ],
+};
+
+/** The stylesheet's rules: the phone ones and those inside the 800px query. */
+function parseRules(source: string) {
+  const css = source.replace(/\/\*[\s\S]*?\*\//g, "");
+  const at = css.indexOf("@media (min-width: 800px)");
+  expect(at).toBeGreaterThan(-1);
+  const open = css.indexOf("{", at);
+  let depth = 0;
+  let end = open;
+  for (; end < css.length; end++) {
+    if (css[end] === "{") depth++;
+    else if (css[end] === "}" && --depth === 0) break;
+  }
+  const rules = (src: string) => {
+    const out: Record<string, string[]> = {};
+    for (const m of src.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      out[m[1].trim().replace(/\s+/g, " ")] = m[2]
+        .split(";")
+        .map((x) => x.trim().replace(/\s+/g, " "))
+        .filter(Boolean);
+    }
+    return out;
+  };
+  return { phone: rules(css.slice(0, at) + css.slice(end + 1)), computer: rules(css.slice(open + 1, end)) };
+}
+
 
 const navs = () => screen.getAllByRole("navigation", { hidden: true });
 const nav = (name: string, index = 0) =>
@@ -237,6 +568,25 @@ describe("AppFrame colours", () => {
     });
   });
 
+  it("lets only #rrggbb colours into the page's styles, and uses Kgosi's for anything else", () => {
+    const hostile = { primary: "red;background:url(//x)", hover: "#2a6249", text: "", accent: "#D4B97A}", metal: "expression(1)" };
+    const { container } = render(<AppFrame {...store} colours={hostile} />);
+    const root = container.firstChild as HTMLElement;
+    expect(root.getAttribute("style")).not.toMatch(/url|expression|;background/);
+    expect(root.style.getPropertyValue("--frame-primary")).toBe("#1F4D3A");
+    expect(root.style.getPropertyValue("--frame-hover")).toBe("#2a6249");
+    expect(root.style.getPropertyValue("--frame-text")).toBe("#F3EEE4");
+    expect(root.style.getPropertyValue("--frame-accent")).toBe("#D4B97A");
+    const stops = [...container.querySelectorAll("svg stop")].map((x) => x.getAttribute("stop-color"));
+    expect(stops.filter((c) => c === "#B8954F")).toHaveLength(6);
+  });
+
+  it("takes the first letter of a name whole, even outside the Latin alphabet", () => {
+    // A letter written with two code units (Deseret), which charAt(0) would split.
+    render(<AppFrame {...store} person={{ name: "\u{10428}na", role: "Store owner" }} />);
+    expect(screen.getByText("\u{10400}")).not.toBeNull();
+  });
+
   it("tints both seals with the store's accent and main colour (TH-overview)", () => {
     const grocery = frameColours({ colorPrimary: "#3E5A1E", colorPrimaryHover: "#4C6B27", colorAccent: "#E0892B", colorBackground: "#F5F2E8" });
     const { container } = render(<AppFrame {...store} colours={grocery} />);
@@ -299,58 +649,30 @@ describe("KgosiSeal", () => {
 });
 
 describe("AppFrame sizes, copied from the designs", () => {
-  it("draws the phone frame first (OO-first-p)", () => {
-    expect(rule(".frame")).toContain("flex-direction: column;");
-    expect(rule(".frame")).toContain("height: 100dvh;");
-    expect(rule(".frame")).toContain("overflow: hidden;");
-    expect(rule(".phoneTop")).toMatch(/gap: 12px;[\s\S]*padding: 16px 20px;[\s\S]*background: var\(--frame-primary\);[\s\S]*color: var\(--frame-text\);/);
-    expect(rule(".phoneSeal")).toContain("width: 34px;");
-    expect(rule(".phoneKicker")).toMatch(/font: 500 10px var\(--font-mono\);[\s\S]*letter-spacing: \.14em;[\s\S]*color: var\(--frame-accent\);/);
-    expect(rule(".phoneName")).toMatch(/font-size: 13px;[\s\S]*text-overflow: ellipsis;/);
-    expect(rule(".phoneBtn")).toMatch(/padding: 0 10px;[\s\S]*border: 1px solid var\(--frame-hover\);/);
-    expect(rule(".content")).toMatch(/padding: 20px;[\s\S]*gap: 16px;/);
-    expect(rule(".tabs")).toMatch(/background: var\(--frame-text\);[\s\S]*border-top: 1px solid var\(--frame-line\);/);
-    expect(rule(".tab")).toMatch(/gap: 4px;[\s\S]*min-height: 56px;[\s\S]*color: var\(--frame-body\);[\s\S]*font: 400 12px var\(--font-sans\);/);
-    expect(rule(".tabOn")).toBe(".tabOn { color: var(--frame-primary); font-weight: 600; ");
-    expect(rule(".side, .bar")).toContain("display: none;");
+  const { phone, computer } = parseRules(css);
+
+  it("draws the phone frame exactly (OO-first-p, OS-details-p, CO-overview-p, TH-look-fallback-p)", () => {
+    expect(phone).toEqual(PHONE_RULES);
   });
 
-  it("switches to the side menu at 800px, where 232px of menu and 560px of page fit (CO-overview)", () => {
-    expect(desktop).toMatch(/\.phoneTop, \.tabs \{ display: none; \}/);
-    expect(rule(".side", desktop)).toMatch(
-      /flex: 1 1 232px;[\s\S]*background: var\(--frame-primary\);[\s\S]*color: var\(--frame-text\);[\s\S]*padding: 28px 16px;[\s\S]*gap: 28px;/,
-    );
-    expect(rule(".main", desktop)).toContain("flex: 999 1 560px;");
-    expect(rule(".bar", desktop)).toMatch(
-      /gap: 16px;[\s\S]*padding: 16px 40px;[\s\S]*border-bottom: 1px solid var\(--frame-line\);[\s\S]*background: var\(--frame-text\);/,
-    );
-    expect(rule(".content", desktop)).toMatch(/padding: 32px 40px 48px;[\s\S]*gap: 24px;[\s\S]*max-width: 1240px;/);
+  it("switches to the side menu at 800px, where 232px of menu and 560px of page fit (CO-overview, TH-overview)", () => {
+    expect(computer).toEqual(COMPUTER_RULES);
   });
 
-  it("matches the side menu's parts", () => {
-    expect(rule(".brand")).toBe(".brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; ");
-    expect(rule(".seal")).toContain("width: 44px;");
-    expect(rule(".brandKicker")).toMatch(/font: 500 11px var\(--font-mono\);[\s\S]*letter-spacing: \.14em;[\s\S]*text-transform: uppercase;[\s\S]*color: var\(--frame-accent\);/);
-    expect(rule(".brandName")).toContain("font: 13px var(--font-sans); color: var(--frame-text);");
-    expect(rule(".navList")).toContain("gap: 2px;");
-    expect(rule(".navLink")).toMatch(/gap: 12px;[\s\S]*min-height: 44px;[\s\S]*padding: 0 12px;[\s\S]*border-radius: 2px;[\s\S]*font-size: 14px;/);
-    expect(rule('.navLink:hover, .navLink[aria-current="page"]')).toContain("background: var(--frame-hover);");
-    expect(rule(".dot")).toMatch(/margin-left: auto;[\s\S]*width: 6px;[\s\S]*height: 6px;[\s\S]*background: var\(--frame-accent\);/);
-    expect(rule(".divider")).toContain("height: 1px; background: var(--frame-hover);");
-    expect(rule(".person")).toMatch(/margin-top: auto;[\s\S]*padding: 12px 8px;[\s\S]*border-top: 1px solid var\(--frame-hover\);/);
-    expect(rule(".avatar")).toMatch(/width: 36px;[\s\S]*height: 36px;[\s\S]*background: var\(--frame-accent\);[\s\S]*color: var\(--frame-heading\);[\s\S]*font: 500 14px var\(--font-sans\);/);
-    expect(rule(".role")).toContain("color: var(--frame-accent);");
-  });
-
-  it("matches the top bar's parts", () => {
-    expect(rule(".barTitle")).toMatch(/font-size: 11px;[\s\S]*letter-spacing: \.14em;[\s\S]*text-transform: uppercase;/);
-    expect(rule(".searchForm")).toContain("width: 320px; max-width: 100%;");
-    expect(rule(".search")).toMatch(/min-height: 44px;[\s\S]*padding: 0 12px;[\s\S]*background: var\(--frame-field\);[\s\S]*border: 1px solid var\(--frame-line\);[\s\S]*border-radius: 2px;/);
-    expect(rule(".searchInput")).toMatch(/font: 14px var\(--font-sans\);[\s\S]*color: var\(--frame-heading\);/);
-    expect(rule(".tag")).toMatch(/padding: 3px 8px;[\s\S]*font: 500 12px var\(--font-mono\);[\s\S]*letter-spacing: \.08em;[\s\S]*background: var\(--frame-tag\);/);
-    expect(rule(".bell")).toMatch(/padding: 0 12px;[\s\S]*border: 1px solid var\(--frame-border\);[\s\S]*color: var\(--frame-heading\);/);
-    expect(rule(".bellDot")).toMatch(/top: 8px;[\s\S]*right: 9px;[\s\S]*width: 8px;[\s\S]*height: 8px;[\s\S]*background: var\(--frame-alert\);/);
-    expect(rule(".btn")).toMatch(/min-height: 44px;[\s\S]*padding: 0 16px;[\s\S]*font: 500 14px var\(--font-sans\);/);
+  it("keeps the values that tell the frame apart from the designs' own numbers", () => {
+    const has = (rules: Record<string, string[]>, selector: string, decl: string) => expect(rules[selector]).toContain(decl);
+    has(computer, ".side", "flex: 1 1 232px");
+    has(computer, ".side", "padding: 28px 16px");
+    has(computer, ".main", "flex: 999 1 560px");
+    has(computer, ".bar", "padding: 16px 40px");
+    has(computer, ".content", "padding: 32px 40px 48px");
+    has(computer, ".content", "max-width: 1240px");
+    has(phone, ".frame", "transform: translateZ(0)");
+    has(phone, ".phoneTop", "padding: 16px 20px");
+    has(phone, ".seal", "width: 44px");
+    has(phone, ".phoneSeal", "width: 34px");
+    has(phone, ".tab", "min-height: 56px");
+    has(phone, ".navLink", "min-height: 44px");
   });
 
   it("shows keyboard focus on the search box, since the field has no outline of its own", () => {
