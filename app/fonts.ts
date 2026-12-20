@@ -70,6 +70,7 @@ export const ICON_NAMES = [
   "location_on",
   "lock",
   "mail",
+  "menu",
   "notifications",
   "payments",
   "person",

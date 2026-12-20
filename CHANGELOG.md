@@ -21,6 +21,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Nothing looks different yet: the Look page and the dashboard colours are
   built in step 3 and use this check.
 
+### Shared store parts: the small product grid, the aisle or category bar and their words (feature/shared-store-parts)
+
+- Build plan step 1. Builds once the parts every store page will share, from
+  the grid spec and the Grocery designs approved on 20 Dec:
+  - the small product grid: 2 across on a phone and 6 across from 720px, with
+    the spec's gaps (20px by 12px on a phone, 28px by 16px on a desktop);
+  - a compact product card for it: a square photo, an 8px gap and a 13px name
+    at line height 1.3, with an optional line under the name such as
+    "Pantry · R258/litre"; the price is unchanged;
+  - the aisle or category bar under the header: "All aisles" with the menu
+    icon, then each aisle, on one 44px line that scrolls sideways on a phone,
+    with the current page underlined;
+  - the wording rule: Grocery stores say Aisles, every other store says
+    Categories (design CT-list-categories).
+- The store chrome can now show the bar right under its header; a store on
+  hold never shows it. The icon font gains the menu icon.
+- Nothing looks different yet: no store page uses these parts until the
+  Grocery store is built in step 6. Existing cards keep their 3:4 photos.
+
 ### checkout 7, and fewer unwanted major updates (deps/checkout-7)
 
 - `actions/checkout`, which fetches the code in each CI job, goes from 4.4.0

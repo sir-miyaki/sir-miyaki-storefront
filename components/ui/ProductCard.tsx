@@ -21,10 +21,19 @@ export interface ProductCardProps {
   detail?: string;
   /** Where the card links; the shop's own product page by default. */
   href?: string;
+  /**
+   * "compact" is the small grid card of the grid spec (approved 20 Dec): a
+   * square photo, an 8px gap and a 13px name at line height 1.3. Price and the
+   * line under the name are unchanged.
+   */
+  size?: "standard" | "compact";
+  /** The line under the name in place of the collection, e.g. "Pantry · R258/litre". */
+  kicker?: string;
 }
 
-export function ProductCard({ product, onOpen, layout = "grid", detail, href }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker }: ProductCardProps) {
   const list = layout === "list";
+  const compact = !list && size === "compact";
   const [hover, setHover] = useState(false);
   // On phones a tap fires mouseenter too; remember the touch so a tap opens the
   // product instead of swapping the photo first.
@@ -53,7 +62,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href }: 
         display: "flex",
         flexDirection: list ? "row" : "column",
         alignItems: list ? "center" : undefined,
-        gap: list ? 16 : 14,
+        gap: list ? 16 : compact ? 8 : 14,
         textDecoration: "none",
         cursor: "pointer",
       }}
@@ -63,7 +72,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href }: 
           position: "relative",
           flexShrink: 0,
           width: list ? 96 : undefined,
-          aspectRatio: "3 / 4",
+          aspectRatio: compact ? "1 / 1" : "3 / 4",
           overflow: "hidden",
           background: "var(--bg-raised)",
           borderRadius: "var(--radius-md)",
@@ -118,6 +127,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href }: 
               fontWeight: 600,
               color: "var(--fg-heading)",
               letterSpacing: "0.01em",
+              lineHeight: compact ? 1.3 : undefined,
             }}
           >
             {product.name}
@@ -125,7 +135,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href }: 
           <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} />
         </div>
         <Kicker style={{ fontSize: 10 }}>
-          {list && detail ? `${detail} · ${product.collection}` : product.collection}
+          {kicker ?? (list && detail ? `${detail} · ${product.collection}` : product.collection)}
         </Kicker>
         {list && (product.tag || soldOut || (product.lowStock && !soldOut)) && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
