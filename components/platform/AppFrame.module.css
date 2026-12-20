@@ -1,0 +1,253 @@
+/* The shared frame of the owner dashboard and the Kgosi CRM
+   (components/platform/AppFrame.tsx). Every value is copied from the approved
+   designs named there. The colours come in as --frame-* variables.
+   Phone first (OO-first-p, CO-overview-p); the computer frame from 800px. */
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  position: relative;
+  background: var(--frame-page);
+  font-family: var(--font-sans);
+  color: var(--frame-body);
+}
+.frame a:not([class]) { color: var(--frame-primary); }
+.frame a:not([class]):hover { color: #163A2B; }
+
+/* Buttons in the top bars (.btn in the designs). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* ---------- Phone: top bar, page, tabs ---------- */
+
+.phoneTop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: var(--frame-primary);
+  color: var(--frame-text);
+}
+.phoneSeal { width: 34px; height: auto; display: block; flex-shrink: 0; }
+.phoneKicker {
+  font: 500 10px var(--font-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--frame-accent);
+}
+.phoneName {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phoneBtn {
+  padding: 0 10px;
+  background: transparent;
+  border: 1px solid var(--frame-hover);
+  color: var(--frame-text);
+}
+.phoneSearch { margin-left: auto; }
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.content {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.tabs {
+  display: flex;
+  background: var(--frame-text);
+  border-top: 1px solid var(--frame-line);
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 56px;
+  text-decoration: none;
+  color: var(--frame-body);
+  font: 400 12px var(--font-sans);
+}
+.tabOn { color: var(--frame-primary); font-weight: 600; }
+
+/* The side menu and the light top bar belong to the computer frame. */
+.side, .bar { display: none; }
+
+/* ---------- Computer: side menu and page ---------- */
+
+@media (min-width: 800px) {
+  .frame { flex-direction: row; flex-wrap: wrap; height: 100vh; }
+  .phoneTop, .tabs { display: none; }
+
+  .side {
+    flex: 1 1 232px;
+    background: var(--frame-primary);
+    color: var(--frame-text);
+    padding: 28px 16px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+  .main { flex: 999 1 560px; height: 100%; }
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 40px;
+    border-bottom: 1px solid var(--frame-line);
+    background: var(--frame-text);
+  }
+  .content {
+    padding: 32px 40px 48px;
+    gap: 24px;
+    max-width: 1240px;
+  }
+}
+
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px; }
+.seal { width: 44px; height: auto; display: block; flex-shrink: 0; }
+.brandText { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.brandKicker {
+  font: 500 11px var(--font-mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--frame-accent);
+}
+.brandName { font: 13px var(--font-sans); color: var(--frame-text); }
+
+.navList { display: flex; flex-direction: column; gap: 2px; }
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 2px;
+  color: var(--frame-text);
+  text-decoration: none;
+  font-size: 14px;
+}
+.navLink:hover, .navLink[aria-current="page"] { background: var(--frame-hover); color: var(--frame-text); }
+.dot {
+  margin-left: auto;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--frame-accent);
+}
+.divider { height: 1px; background: var(--frame-hover); }
+
+.person {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 8px;
+  border-top: 1px solid var(--frame-hover);
+}
+.avatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--frame-accent);
+  color: var(--frame-heading);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 14px var(--font-sans);
+}
+.personText { display: flex; flex-direction: column; gap: 2px; font: 13px var(--font-sans); }
+.role { color: var(--frame-accent); }
+
+.barTitle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--frame-body);
+}
+.searchForm { margin: 0 0 0 auto; width: 320px; max-width: 100%; }
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  width: 100%;
+  box-sizing: border-box;
+  background: var(--frame-field);
+  border: 1px solid var(--frame-line);
+  border-radius: 2px;
+  color: var(--frame-body);
+}
+/* The designs drop the field's own outline, so the box shows keyboard focus. */
+.search:focus-within { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font: 14px var(--font-sans);
+  color: var(--frame-heading);
+  outline: none;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font: 500 12px var(--font-mono);
+  letter-spacing: .08em;
+  white-space: nowrap;
+  background: var(--frame-tag);
+  color: var(--frame-body);
+}
+.bell {
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid var(--frame-border);
+  color: var(--frame-heading);
+  position: relative;
+}
+.bellDot {
+  position: absolute;
+  top: 8px;
+  right: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--frame-alert);
+}
+.pushRight { margin-left: auto; }

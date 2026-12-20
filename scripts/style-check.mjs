@@ -112,6 +112,7 @@ export const ICON_EXPRESSION_FILES = new Set([
   "components/marketing/Sections.tsx",
   "app/contact/page.tsx",
   "app/about/LegacyAbout.tsx",
+  "components/platform/AppFrame.tsx",
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */
