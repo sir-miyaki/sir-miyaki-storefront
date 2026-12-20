@@ -82,6 +82,11 @@ describe("dashboardColours", () => {
     expect(c.hover).toBe("#876C21");
   });
 
+  it("does not use the store's own hover once the dashboard had to darken the colour, even if it reads", () => {
+    const c = dashboardColours({ colorPrimary: "#E7B83A", colorBackground: "#FFFDF5", colorPrimaryHover: "#6B5518" });
+    expect(c.hover).toBe("#876C21");
+  });
+
   it("does not use the store's own hover when the text would not read on it", () => {
     const c = dashboardColours({ colorPrimary: "#3E5A1E", colorBackground: "#F5F2E8", colorPrimaryHover: "#FFFFFF" });
     expect(c.hover).toBe(hoverShade("#3E5A1E"));
