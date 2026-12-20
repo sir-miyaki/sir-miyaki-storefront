@@ -8,6 +8,7 @@
 import type { CSSProperties } from "react";
 import { KgosiSeal } from "@/components/brand/KgosiSeal";
 import { SMIcon } from "@/components/ui/SMIcon";
+import styles from "./DocumentPage.module.css";
 
 export const DOC_COLOURS = {
   paper: "#FFFDF8",
@@ -69,14 +70,13 @@ export function DocumentPage({ doc }: { doc: DocumentSpec }) {
   return (
     <article
       aria-label={`${doc.title} ${doc.number}`}
+      className={styles.page}
       style={{
         background: DOC_COLOURS.paper,
         border: `1px solid ${DOC_COLOURS.line}`,
         borderRadius: 2,
-        padding: 48,
         display: "flex",
         flexDirection: "column",
-        gap: 28,
         color: DOC_COLOURS.body,
         fontFamily: sans,
         fontSize: 16,
@@ -92,13 +92,15 @@ export function DocumentPage({ doc }: { doc: DocumentSpec }) {
           <span style={{ font: `400 26px/1 ${serif}`, color: DOC_COLOURS.heading }}>{doc.brand.name}</span>
         )}
         <div style={{ textAlign: "right" }}>
-          <div style={{ font: `400 44px/1 ${serif}`, color: DOC_COLOURS.heading }}>{doc.title}</div>
+          <div className={styles.title} style={{ fontFamily: serif, fontWeight: 400, lineHeight: 1, color: DOC_COLOURS.heading }}>
+            {doc.title}
+          </div>
           <div style={{ ...monoValue, marginTop: 6 }}>{doc.number}</div>
         </div>
       </div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-        {doc.parties.map((p) => (
-          <div key={p.label} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <div className={styles.parties} style={{ display: "grid", gap: 16 }}>
+        {doc.parties.map((p, i) => (
+          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={label}>{p.label}</span>
             <span style={{ color: DOC_COLOURS.heading, fontWeight: 600 }}>{p.name}</span>
             <span style={{ fontSize: 13 }}>{p.detail}</span>
@@ -106,17 +108,17 @@ export function DocumentPage({ doc }: { doc: DocumentSpec }) {
         ))}
       </div>
       <div
+        className={styles.facts}
         style={{
           display: "flex",
           flexWrap: "wrap",
-          gap: 32,
           padding: "14px 0",
           borderTop: `1px solid ${DOC_COLOURS.line}`,
           borderBottom: `1px solid ${DOC_COLOURS.line}`,
         }}
       >
-        {doc.facts.map((f) => (
-          <div key={f.label} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {doc.facts.map((f, i) => (
+          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={label}>{f.label}</span>
             <span style={monoValue}>{f.value}</span>
           </div>

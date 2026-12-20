@@ -67,23 +67,27 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ESCAPES[c]);
 }
 
-/** Only https links, or http on this machine for tests, go into a button. */
+/**
+ * Only https links go into an email, never with a user name or password in
+ * them. Outside production, http on this machine is allowed for local runs.
+ */
 export function safeHref(href: string): string | null {
   try {
     const u = new URL(href);
-    if (u.protocol === "https:" || (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1"))) {
-      return u.toString();
-    }
+    if (u.username || u.password) return null;
+    const local = process.env.NODE_ENV !== "production" && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    if (u.protocol === "https:" || local) return u.toString();
   } catch {
     /* not an absolute address */
   }
   return null;
 }
 
+/** The site's own origin (no path), where /email/... pictures are served. */
 function siteBase(siteUrl: string): string {
   const href = safeHref(siteUrl);
   if (!href) throw new Error("siteUrl must be an https address");
-  return href.replace(/\/+$/, "");
+  return escapeHtml(new URL(href).origin);
 }
 
 function bandHtml(brand: EmailBrand, base: string): string {
@@ -102,7 +106,7 @@ function partHtml(part: EmailPart, base: string): string {
     case "button": {
       const href = safeHref(part.href);
       if (!href) throw new Error(`email button "${part.label}" needs an https link`);
-      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${EMAIL_COLOURS.button};border-radius:2px"><a href="${escapeHtml(href)}" style="display:inline-block;height:48px;line-height:48px;padding:0 24px;color:${EMAIL_COLOURS.onButton};text-decoration:none;font:700 12px ${SANS};letter-spacing:.04em;text-transform:uppercase;border-radius:2px">${escapeHtml(part.label)}</a></td></tr></table>`;
+      return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${EMAIL_COLOURS.button};border-radius:2px"><a href="${escapeHtml(href)}" style="display:inline-block;height:48px;padding:0 24px;color:${EMAIL_COLOURS.onButton};text-decoration:none;font:700 12px/48px ${SANS};letter-spacing:.04em;text-transform:uppercase;border-radius:2px">${escapeHtml(part.label)}</a></td></tr></table>`;
     }
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
@@ -123,6 +127,8 @@ function partText(part: EmailPart): string {
 /** The email as HTML (the approved design) and as plain text. */
 export function renderEmail(spec: EmailSpec): RenderedEmail {
   const base = siteBase(spec.siteUrl);
+  // A subject is one line: a line break could add mail headers.
+  const subject = spec.subject.replace(/[\r\n]+/g, " ").trim();
   const body = [
     `<p style="margin:0;font:500 11px ${MONO};letter-spacing:.18em;text-transform:uppercase;color:${EMAIL_COLOURS.muted}">${escapeHtml(spec.kicker)}</p>`,
     `<h1 style="margin:0;font:400 36px/1.05 ${SERIF};color:${EMAIL_COLOURS.heading}">${escapeHtml(spec.heading)}</h1>`,
@@ -132,16 +138,22 @@ export function renderEmail(spec: EmailSpec): RenderedEmail {
     .join("");
   const html = [
     `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">`,
-    `<title>${escapeHtml(spec.subject)}</title></head>`,
+    `<title>${escapeHtml(subject)}</title>`,
+    // Phones (EM-*-p): the card runs edge to edge with no border.
+    `<style>@media (max-width:600px){.kg-outer{padding:0 !important}.kg-card{border:0 !important}}</style></head>`,
     `<body style="margin:0;padding:0;background:${EMAIL_COLOURS.page}">`,
-    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${EMAIL_COLOURS.page}"><tr><td align="center" style="padding:32px 12px">`,
-    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:${EMAIL_COLOURS.card};border:1px solid ${EMAIL_COLOURS.line};border-radius:2px;border-collapse:separate">`,
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${EMAIL_COLOURS.page}"><tr><td align="center" class="kg-outer" style="padding:32px 12px">`,
+    // Outlook on Windows ignores max-width: hold the card at 600px there.
+    `<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`,
+    `<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" class="kg-card" style="width:100%;max-width:600px;background:${EMAIL_COLOURS.card};border:1px solid ${EMAIL_COLOURS.line};border-radius:2px;border-collapse:separate">`,
     `<tr>${bandHtml(spec.brand, base)}</tr>`,
     `<tr><td style="padding:28px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${body}</table></td></tr>`,
     `<tr><td style="padding:20px 28px;border-top:1px solid ${EMAIL_COLOURS.line};font-family:${SANS};font-size:12px;line-height:1.6;color:${EMAIL_COLOURS.muted}">${escapeHtml(spec.footer)}</td></tr>`,
-    `</table></td></tr></table></body></html>`,
+    `</table>`,
+    `<!--[if mso]></td></tr></table><![endif]-->`,
+    `</td></tr></table></body></html>`,
   ].join("");
   const from = spec.brand.kind === "kgosi" ? "Kgosi" : spec.brand.name;
   const text = [from, spec.kicker, spec.heading, ...spec.parts.map(partText), spec.footer].join("\n\n");
-  return { subject: spec.subject, html, text };
+  return { subject, html, text };
 }

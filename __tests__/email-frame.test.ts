@@ -50,10 +50,13 @@ describe("renderEmail", () => {
     expect(html).toContain("font:500 11px 'JetBrains Mono', ui-monospace, monospace;letter-spacing:.18em;text-transform:uppercase;color:#6E746C\">Kgosi · Receipt KGR-0042</p>");
     expect(html).toContain("<h1 style=\"margin:0;font:400 36px/1.05 'Instrument Serif', Georgia, serif;color:#1E2A24\">Your December payment went through, Amahle.</h1>");
     expect(html).toContain("font-size:15px;line-height:1.6;color:#3A4740\">PayFast took");
-    expect(html).toContain("height:48px;line-height:48px;padding:0 24px;color:#F3EEE4;text-decoration:none;font:700 12px Archivo, system-ui, sans-serif;letter-spacing:.04em;text-transform:uppercase");
+    // The line height rides in the font shorthand, so the label sits in the middle of the 48px button.
+    expect(html).toContain("display:inline-block;height:48px;padding:0 24px;color:#F3EEE4;text-decoration:none;font:700 12px/48px Archivo, system-ui, sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:2px\">See your plan and payments</a>");
+    expect(html).not.toMatch(/line-height:48px;[^"]*font:/);
     expect(html).toContain(`<td style="background:#1E2A24;border-radius:2px">`);
-    expect(html).toContain(`<img src="https://kgosi.shop/email/attach_file.png" width="16" height="16" alt=""`);
-    expect(html).toContain("KGB-0042.pdf · KGR-0042.pdf</p>");
+    expect(html).toContain(
+      `<p style="margin:0;font-family:Archivo, system-ui, sans-serif;font-size:13px;line-height:1.6;color:#3A4740"><img src="https://kgosi.shop/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> KGB-0042.pdf · KGR-0042.pdf</p>`,
+    );
   });
 
   it("keeps 16px between the parts of the body, none above the kicker", () => {
@@ -110,6 +113,32 @@ describe("renderEmail", () => {
     }
   });
 
+  it("lets the card run edge to edge with no border on a phone, as EM-plan-receipt-p shows", () => {
+    const { html } = renderEmail(receipt);
+    expect(html).toContain("<style>@media (max-width:600px){.kg-outer{padding:0 !important}.kg-card{border:0 !important}}</style>");
+    expect(html).toContain(`<td align="center" class="kg-outer" style="padding:32px 12px">`);
+    expect(html).toContain(`class="kg-card" style="width:100%;max-width:600px;`);
+  });
+
+  it("holds the card at 600px in Outlook on Windows", () => {
+    const { html } = renderEmail(receipt);
+    expect(html).toContain(`<!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->`);
+    expect(html).toContain(`<!--[if mso]></td></tr></table><![endif]-->`);
+    expect(html.indexOf("<!--[if mso]><table")).toBeLessThan(html.indexOf(`class="kg-card"`));
+  });
+
+  it("serves its pictures from the site's own origin, whatever page address it is given", () => {
+    const { html } = renderEmail({ ...receipt, siteUrl: "https://kgosi.shop/streetwear?x=1#y" });
+    expect(html).toContain(`src="https://kgosi.shop/email/kgosi-seal.png"`);
+    expect(html).not.toContain("/streetwear/email");
+  });
+
+  it("keeps the subject on one line", () => {
+    const r = renderEmail({ ...receipt, subject: "Hello\r\nBcc: someone@example.com\n" });
+    expect(r.subject).toBe("Hello Bcc: someone@example.com");
+    expect(r.html).toContain("<title>Hello Bcc: someone@example.com</title>");
+  });
+
   it("needs an https site address for its pictures", () => {
     expect(() => renderEmail({ ...receipt, siteUrl: "ftp://x" })).toThrow(/https address/);
     expect(renderEmail({ ...receipt, siteUrl: "http://localhost:3000" }).html).toContain("http://localhost:3000/email/kgosi-seal.png");
@@ -117,7 +146,8 @@ describe("renderEmail", () => {
 
   it("only uses the approved colours", () => {
     const { html } = renderEmail(receipt);
-    const used = new Set(html.match(/#[0-9A-F]{6}/g));
+    const used = new Set((html.match(/#[0-9a-f]{6}\b/gi) ?? []).map((c) => c.toUpperCase()));
+    expect(used.size).toBeGreaterThan(5);
     const approved = new Set<string>(Object.values(EMAIL_COLOURS));
     for (const c of used) expect(approved.has(c)).toBe(true);
   });
@@ -128,6 +158,22 @@ describe("escapeHtml and safeHref", () => {
     expect(escapeHtml(`&<>"'`)).toBe("&amp;&lt;&gt;&quot;&#39;");
     expect(escapeHtml("plain")).toBe("plain");
   });
+  it("refuses an address with a user name or password in it", () => {
+    expect(safeHref("https://a:b@kgosi.shop/x")).toBeNull();
+    expect(safeHref("https://a@kgosi.shop/x")).toBeNull();
+  });
+
+  it("allows http on this machine only outside production", () => {
+    const was = process.env.NODE_ENV;
+    try {
+      (process.env as Record<string, string>).NODE_ENV = "production";
+      expect(safeHref("http://localhost:3000/")).toBeNull();
+      expect(safeHref("https://kgosi.shop/")).toBe("https://kgosi.shop/");
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = was;
+    }
+  });
+
   it("accepts https anywhere and http only on this machine", () => {
     expect(safeHref("https://kgosi.shop/x")).toBe("https://kgosi.shop/x");
     expect(safeHref("http://127.0.0.1:3000/")).toBe("http://127.0.0.1:3000/");

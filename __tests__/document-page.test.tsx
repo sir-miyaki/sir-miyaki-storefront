@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { DOC_COLOURS, DocumentPage, type DocumentSpec } from "@/components/documents/DocumentPage";
 import { ICON_NAMES } from "@/app/fonts";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 afterEach(cleanup);
 
@@ -31,8 +33,7 @@ describe("DocumentPage", () => {
     render(<DocumentPage doc={invoice} />);
     const page = screen.getByRole("article", { name: "Invoice KGB-0042" });
     expect(page.style.maxWidth).toBe("794px");
-    expect(page.style.padding).toBe("48px");
-    expect(page.style.gap).toBe("28px");
+    expect(page.className).toMatch(/page/);
     expect(page.style.background).toBe("rgb(255, 253, 248)");
     expect(page.style.fontSize).toBe("16px");
   });
@@ -53,7 +54,8 @@ describe("DocumentPage", () => {
   it("puts the title at 44px and the number in mono under it", () => {
     render(<DocumentPage doc={invoice} />);
     const title = screen.getByText("Invoice", { selector: "div" });
-    expect(title.style.font).toContain("44px");
+    expect(title.className).toMatch(/title/);
+    expect(title.style.lineHeight).toBe("1");
     expect((title.nextElementSibling as HTMLElement).textContent).toBe("KGB-0042");
     expect((title.nextElementSibling as HTMLElement).style.fontSize).toBe("13px");
   });
@@ -88,7 +90,53 @@ describe("DocumentPage", () => {
     expect(from.getAttribute("style")).toBeNull();
   });
 
+  it("styles the parties, lines and stamp as the design does", () => {
+    render(<DocumentPage doc={invoice} />);
+    const name = screen.getByText("Amahle");
+    expect(name.style.fontWeight).toBe("600");
+    expect(name.style.color).toBe("rgb(30, 42, 36)");
+    expect(screen.getByText("kgosi.shop").style.fontSize).toBe("13px");
+    const label = screen.getByText("Middle plan, December 2026");
+    expect(label.style.fontSize).toBe("14px");
+    expect(label.style.padding).toBe("12px 0px");
+    expect(label.style.borderBottom).toBe("1px solid rgb(221, 210, 190)");
+    const stamp = screen.getByText("Paid in full on 01 Dec 2026");
+    expect(stamp.style.padding).toBe("8px 12px");
+    expect(stamp.style.letterSpacing).toBe("0.1em");
+    expect(stamp.style.gap).toBe("8px");
+    const parties = name.parentElement!.parentElement!;
+    expect(parties.className).toMatch(/parties/);
+    expect(parties.style.gap).toBe("16px");
+    const facts = screen.getByText("01 Dec 2026").parentElement!.parentElement!;
+    expect(facts.className).toMatch(/facts/);
+    expect(facts.style.padding).toBe("14px 0px");
+  });
+
+  it("keeps two parties or facts with the same label apart", () => {
+    render(<DocumentPage doc={{ ...invoice, facts: [{ label: "Date", value: "a" }, { label: "Date", value: "b" }] }} />);
+    expect(screen.getAllByText("Date")).toHaveLength(2);
+  });
+
   it("uses only the approved colours", () => {
     expect(Object.values(DOC_COLOURS)).toEqual(["#FFFDF8", "#DDD2BE", "#1E2A24", "#3A4740", "#6E746C", "#1F4D3A"]);
+  });
+});
+
+describe("DocumentPage stylesheet: desktop A4 and the phone design", () => {
+  const css = readFileSync(path.join(__dirname, "../components/documents/DocumentPage.module.css"), "utf8");
+  const [desktop, phone] = css.split("@media (max-width: 719px)");
+
+  it("keeps the A4 values on a desktop", () => {
+    expect(desktop).toContain(".page { padding: 48px; gap: 28px; }");
+    expect(desktop).toContain(".title { font-size: 44px; }");
+    expect(desktop).toContain(".parties { grid-template-columns: 1fr 1fr; }");
+    expect(desktop).toContain(".facts { gap: 32px; }");
+  });
+
+  it("switches to DOC-plan-invoice-p's values under 720px", () => {
+    expect(phone).toContain(".page { padding: 20px; gap: 18px; }");
+    expect(phone).toContain(".title { font-size: 32px; }");
+    expect(phone).toContain(".parties { grid-template-columns: 1fr; }");
+    expect(phone).toContain(".facts { gap: 16px; }");
   });
 });
