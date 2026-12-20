@@ -5,6 +5,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Readable dashboard colours: the colour check behind the owner's Look page (feature/readable-colours)
+
+- Build plan step 1. Adds the check that decides which colour an owner's
+  dashboard can use (designs TH-look, TH-look-fallback and
+  TH-overview-fallback, approved 20 Dec). The dashboard paints its side menu
+  and buttons in the store's main colour with the store's light background
+  colour as the text. When that text would read below 4.5 to 1, it uses a
+  darker shade of the same colour instead, taking 10% off every channel at a
+  time until the text passes. The store itself keeps the exact colour.
+- Matches the approved design exactly: Sunflower yellow #E7B83A reads 1.8 to
+  1, so the dashboard uses #8A6E22 (4.8 to 1) with #876C21 for hover. The
+  Grocery green #3E5A1E reads 7.0 to 1 and the Beauty colour #3D3A5C reads
+  9.6 to 1, so both are kept as they are.
+- Nothing looks different yet: the Look page and the dashboard colours are
+  built in step 3 and use this check.
+
 ### checkout 7, and fewer unwanted major updates (deps/checkout-7)
 
 - `actions/checkout`, which fetches the code in each CI job, goes from 4.4.0
