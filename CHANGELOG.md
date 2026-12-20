@@ -5,6 +5,32 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The shared frame for the owner dashboard and the Kgosi CRM (feature/dashboard-crm-frames)
+
+- Build plan step 1. Builds once the frame every owner dashboard and Kgosi
+  CRM page sits in (`components/platform/AppFrame.tsx`), from the approved
+  designs OO-first, OS-details, FD-saved, TH-overview, TH-overview-beauty,
+  TH-overview-fallback and CO-overview, and the phone designs OO-first-p,
+  OS-details-p, CO-overview-p and TH-look-fallback-p:
+  - on a computer, a side menu in the frame's main colour (the seal, a small
+    label and the store's name, the sections, the shortcuts and the person),
+    and a light top bar over the page (the page's name, a search box, a
+    "Sample data" tag for demo stores and the alerts bell);
+  - on a phone, a top bar in the main colour, the page, and four tabs at the
+    bottom. The phone frame shows below 800px, the width the computer frame
+    needs for its 232px menu beside a 560px page.
+- The frame's colours (`lib/platform/frame-colours.ts`): a store on Kgosi's
+  own colours, and the CRM, use the Kgosi palette; any other store uses its
+  own colours through the readability check, with the darker shade when its
+  colour is too light, exactly as the designs show.
+- The seal can take a store's colours (its metal and its centre), as the
+  store dashboards show, and the frame's two seals each get their own
+  gradient names. The seal everywhere else is unchanged.
+- The icon font gains the frame's icons: dashboard, receipt_long, group,
+  settings, open_in_new, storefront, support_agent, history and add_business.
+- Nothing uses the frame yet: each dashboard and CRM page moves into it when
+  its approved screen is built (step 3 onwards, and the CRM in step 18).
+
 ### Shared frames for emails and documents (feature/shared-email-frame)
 
 - Build plan step 1. Builds once the frame every email uses and the page

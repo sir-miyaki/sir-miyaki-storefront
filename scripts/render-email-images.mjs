@@ -26,9 +26,24 @@ export function sealSvg(componentSource) {
   const end = componentSource.lastIndexOf("</svg>") + "</svg>".length;
   if (start < 0 || end < start) throw new Error("KgosiSeal.tsx: no <svg> found");
   const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-  return componentSource
+  // The seal's default colours and its untinted gradient names, so the email
+  // seal is the plain Kgosi seal.
+  const constant = (name) => {
+    const value = componentSource.match(new RegExp(`${name} = "(#[0-9A-Fa-f]{6})"`))?.[1];
+    if (!value) throw new Error(`KgosiSeal.tsx: no ${name}`);
+    return value;
+  };
+  const metal = constant("SEAL_METAL");
+  const centre = constant("SEAL_CENTRE");
+  const svg = componentSource
     .slice(start, end)
     .replace(" {...props}", "")
+    .replace(/\{`url\(#\$\{id\("([a-z]+)"\)\}\)`\}/g, '"url(#kg-$1)"')
+    .replace(/\{id\("([a-z]+)"\)\}/g, '"kg-$1"')
+    .replace(/\{metal\}/g, `"${metal}"`)
+    .replace(/\{centre\}/g, `"${centre}"`);
+  if (/[{}]/.test(svg)) throw new Error("KgosiSeal.tsx: an expression the email seal cannot draw");
+  return svg
     .replace(/\b(stopColor|stopOpacity|floodColor|floodOpacity|strokeOpacity|strokeWidth|textAnchor|fontFamily|fontSize|letterSpacing|fillOpacity)=/g, (_, n) => `${kebab(n)}=`)
     .replace(/ \/>/g, "/>");
 }

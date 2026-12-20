@@ -4,6 +4,11 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-20: The first tests of the dashboard and CRM frame matched only
+  parts of each style rule, and the test review got 8 of 8 deliberate style
+  breakages past them. Rule: a shared frame's tests compare every style
+  rule's whole list of declarations with the values copied from the design
+  (design-to-code.md).
 - 2026-12-20: The first build of the email and document frames had two
   misses the code review caught: the email button's text sat off centre
   because a `font:` shorthand reset its line height, and only the desktop
