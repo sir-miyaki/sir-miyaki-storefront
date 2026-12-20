@@ -82,6 +82,7 @@ export const ICON_NAMES = [
   "share",
   "shopping_bag",
   "smartphone",
+  "verified",
   "view_list",
 ] as const;
 
