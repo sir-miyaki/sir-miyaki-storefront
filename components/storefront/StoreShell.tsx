@@ -20,6 +20,7 @@ import { useCart } from "@/app/cart/CartProvider";
 import { KGOSI_LEGAL } from "@/lib/legal";
 import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { useStoreWishlist } from "./useStoreWishlist";
+import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
 
 export interface StoreContact {
   email: string | null;
@@ -46,6 +47,11 @@ export interface StoreShellProps {
   hasAbout?: boolean;
   /** Ids of the store's active products: the wishlist counts only these. */
   productIds?: string[];
+  /**
+   * The aisle or category bar right under the header (grid spec). Left out on a
+   * store on hold, which shows no shop header links.
+   */
+  categoryBar?: Omit<CategoryBarProps, "current">;
   children: ReactNode;
 }
 
@@ -144,7 +150,8 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds }: Omi
 }
 
 export function StoreShell(props: StoreShellProps) {
-  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, children } = props;
+  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, children } = props;
+  const pathname = usePathname();
   return (
     <div
       className="sm-app"
@@ -152,6 +159,7 @@ export function StoreShell(props: StoreShellProps) {
     >
       <AnnouncementBar>{announcement}</AnnouncementBar>
       <StoreHeader {...props} showCart={showCart} />
+      {categoryBar && showCart ? <CategoryBar {...categoryBar} current={pathname} /> : null}
       {/* The page brings its own <main>, so the shell's grows as a plain box. */}
       <div className="sm-app__main">{children}</div>
       <Footer

@@ -1,0 +1,33 @@
+/* The aisle or category bar under a store's header (grid spec, designs GA-*
+   and the five new demo stores, approved 20 Dec). One line that scrolls
+   sideways on a phone; 44px tall links; the current one underlined. Values
+   copied from the approved design's own CSS. */
+.bar {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 0 var(--gutter);
+  border-bottom: 1px solid var(--border-default);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  white-space: nowrap;
+  font: 600 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+.link:hover { text-decoration: none; }
+
+.link[aria-current] {
+  color: var(--fg-heading);
+  border-bottom-color: var(--fg-heading);
+}
+

@@ -1,0 +1,16 @@
+/* The small product grid of the grid spec (approved 20 Dec): every product
+   list in a store (home, aisle or category, search, "More from the store",
+   wishlist). Phones: 2 across, gaps 20px down and 12px across. From 720px (the
+   repo's desktop breakpoint): 6 across, gaps 28px down and 16px across. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 12px;
+}
+
+@media (min-width: 720px) {
+  .grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 28px 16px;
+  }
+}
