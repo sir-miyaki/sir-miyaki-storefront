@@ -4,6 +4,13 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-20: The first build of the email and document frames had two
+  misses the code review caught: the email button's text sat off centre
+  because a `font:` shorthand reset its line height, and only the desktop
+  layouts were built although the approved designs also draw phone versions
+  (the `-p` files). Rule: build and test every size a design draws, and in
+  email HTML write the line height inside the `font:` shorthand
+  (design-to-code.md).
 - 2026-12-18: The load test's second try for a page whose connection never
   opened didn't fire on the next real failure, because k6 reported that
   failure as a page timeout, not with the connection error codes the retry
