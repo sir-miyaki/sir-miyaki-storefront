@@ -18,6 +18,7 @@ import {
   docCovers,
   docDate,
   docDateTime,
+  DOWNLOAD_LIMIT,
   EMAIL_ME_LIMIT,
   emailCovers,
   emailDay,
@@ -173,8 +174,7 @@ describe("the plan invoice and receipt (DOC-plan-invoice, DOC-plan-receipt)", ()
     });
   });
 
-  it("says there are no more payments on a cancelled plan, and a refund for money taken after the cancel", () => {
-    expect(planReceiptSpec({ ...DEC, next: null }).note).toBe("Thank you. Your plan is cancelled, so there are no more payments.");
+  it("says the Kgosi team will refund money taken after the plan was cancelled", () => {
     expect(planReceiptSpec({ ...DEC, next: null, payment: { ...DEC.payment, refundDue: true } }).note).toBe(
       "Thank you. Your plan was already cancelled, so the Kgosi team will refund this payment.",
     );
@@ -216,6 +216,52 @@ describe("the PDF", () => {
     for (const ch of "ReceiptKGR0042FromgosihpdvyAunCa,1Dc2:6Th.xJ") expect(drawn, ch).toContain(ch);
   });
 
+  it("places each part where the design does: 48px in, 28px between parts", async () => {
+    const { default: PDFDocument } = await import("pdfkit");
+    const proto = PDFDocument.prototype as unknown as { text: (...a: unknown[]) => unknown };
+    const spy = vi.spyOn(proto, "text");
+    try {
+      await renderDocumentPdf(planInvoiceSpec(DEC));
+      const at = (value: string) => {
+        const call = spy.mock.calls.find((c) => c[0] === value);
+        expect(call, value).toBeTruthy();
+        return { x: Number(call![1]) / PT, y: Number(call![2]) / PT };
+      };
+      // The title's 44px line box starts at the page padding; its glyphs (1.3em
+      // tall in Instrument Serif) sit centred in it, as CSS draws them.
+      expect(at("Invoice").y).toBeCloseTo(48 - ((1.3 - 1) * 44) / 2, 3);
+      // Header: the title (44px) + 6px + the number's line (13px x 1.32), then the gap.
+      const partiesTop = 48 + 44 + 6 + 13 * 1.32 + 28;
+      expect(at("From").y).toBeCloseTo(partiesTop, 3);
+      expect(at("From").x).toBeCloseTo(48, 3);
+      // The second party starts half the width plus half the 16px gap along.
+      expect(at("To").x).toBeCloseTo(48 + (794 - 96 - 16) / 2 + 16, 3);
+      // Label, 4px, name, 4px, detail (16px x 1.088 twice, 13px x 1.088), the gap,
+      // then the line and 14px inside the facts strip.
+      const factsTop = partiesTop + 16 * 1.088 + 4 + 16 * 1.088 + 4 + 13 * 1.088 + 28 + 1 + 14;
+      expect(at("Date").y).toBeCloseTo(factsTop, 3);
+      expect(at("01 Dec 2026").y).toBeCloseTo(factsTop + 16 * 1.088 + 2, 3);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("wraps the facts onto a second row when they don't fit", async () => {
+    const long = "x".repeat(40);
+    const spec = { ...planInvoiceSpec(DEC), facts: [1, 2, 3, 4].map((i) => ({ label: `Fact ${i}`, value: long })) };
+    const { default: PDFDocument } = await import("pdfkit");
+    const proto = PDFDocument.prototype as unknown as { text: (...a: unknown[]) => unknown };
+    const spy = vi.spyOn(proto, "text");
+    try {
+      await renderDocumentPdf(spec);
+      const y = (v: string) => Number(spy.mock.calls.find((c) => c[0] === v)![2]);
+      expect(y("Fact 1")).toBe(y("Fact 2"));
+      expect(y("Fact 3")).toBeGreaterThan(y("Fact 2"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("is the same file for the same document and date", async () => {
     const a = await renderDocumentPdf(planInvoiceSpec(DEC), { createdAt: DEC.payment.paidAt });
     const b = await renderDocumentPdf(planInvoiceSpec(DEC), { createdAt: DEC.payment.paidAt });
@@ -250,10 +296,9 @@ describe("the receipt email (EM-plan-receipt)", () => {
     expect(email.html).toContain('href="https://kgosi.shop/dashboard/streetwear/settings/plan"');
   });
 
-  it("uses the owner's first name, and says so when the plan is cancelled or the money is owed back", () => {
+  it("uses the owner's first name, and says so when the money is owed back", () => {
     expect(planReceiptEmail({ ...DEC, ownerName: "Amahle Dlamini" }, "https://kgosi.shop").text).toContain("went through, Amahle.");
     expect(planReceiptEmail({ ...DEC, ownerName: "  " }, "https://kgosi.shop").text).toContain("went through, Kgosi demo: Streetwear.");
-    expect(planReceiptEmail({ ...DEC, next: null }, "https://kgosi.shop").text).toContain("Your plan is cancelled, so there are no more payments.");
     expect(
       planReceiptEmail({ ...DEC, next: null, payment: { ...DEC.payment, refundDue: true } }, "https://kgosi.shop").text,
     ).toContain("Your plan was already cancelled, so the Kgosi team will refund this payment.");
@@ -277,14 +322,51 @@ describe("loading, queuing and the download", () => {
     const n = await lastNumber(s.id);
     const mails = await outbox(s.id);
     expect(mails.map((m) => m.to).sort()).toEqual([a.email, b.email].sort());
+    // Each owner is greeted by their own name.
+    expect(mails.find((m) => m.to === a.email)?.html).toContain("Your December payment went through, Amahle.");
+    expect(mails.find((m) => m.to === b.email)?.html).toContain("Your December payment went through, Owner.");
     for (const m of mails) {
       expect(m.kind).toBe("plan_receipt");
       expect(m.subject).toBe("Your Kgosi receipt for December");
-      expect(m.html).toContain("Your December payment went through, Amahle.");
       expect(m.attachments).toEqual([
         { kind: "plan-invoice", storeId: s.id, number: n },
         { kind: "plan-receipt", storeId: s.id, number: n },
       ]);
+    }
+  });
+
+  it("marks the plan paid even when the receipt can't be queued, and queues it when PayFast tells us again", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const spy = vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValueOnce(new Error("outbox down"));
+    try {
+      const a = await makeUser("f-a");
+      const s = await makeStore("fail", [a.id]);
+      const id = pfId();
+      await expect(chargeSucceeded(s.id, new Date("2026-12-01T04:00:00Z"), charge(id))).resolves.toBeUndefined();
+      const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+      expect(sub.status).toBe("active");
+      expect(sub.paidUntil).toEqual(new Date("2026-12-31T22:00:00Z"));
+      expect(await outbox(s.id)).toHaveLength(0);
+      expect(err).toHaveBeenCalledWith(expect.stringContaining(`couldn't queue the plan receipt for store ${s.id}`));
+      await chargeSucceeded(s.id, new Date("2026-12-01T04:10:00Z"), charge(id));
+      expect((await outbox(s.id)).map((m) => m.to)).toEqual([a.email]);
+    } finally {
+      spy.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it("sends the receipt for money taken after a cancel too, to keep the owner's record", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const a = await makeUser("c-a");
+      const s = await makeStore("cancelled", [a.id], [], "cancelled");
+      await chargeSucceeded(s.id, new Date("2026-12-01T04:00:00Z"), charge(pfId()));
+      const mails = await outbox(s.id);
+      expect(mails).toHaveLength(1);
+      expect(mails[0].body).toContain("Your plan was already cancelled, so the Kgosi team will refund this payment.");
+    } finally {
+      err.mockRestore();
     }
   });
 
@@ -302,10 +384,15 @@ describe("loading, queuing and the download", () => {
     expect(await loadPlanDocument(other.id, dec)).toBeNull();
     expect(await loadPlanDocument(s.id, 0)).toBeNull();
     expect(await loadPlanDocument(s.id, 1.5)).toBeNull();
-    await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { status: "cancelled" } });
-    expect((await loadPlanDocument(s.id, jan))?.next).toBeNull();
-    // An earlier payment still points at the one after it.
-    expect((await loadPlanDocument(s.id, dec))?.next?.amountCents).toBe(103500);
+    // A document reads as it did when the payment was made: cancelling later
+    // changes nothing on it.
+    await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { status: "cancelled", amountCents: 172500 } });
+    expect((await loadPlanDocument(s.id, jan))?.next).toEqual({ amountCents: 103500, at: new Date("2027-01-31T22:00:00Z") });
+    // Money taken after the cancel is owed back and has no next payment.
+    await chargeSucceeded(s.id, new Date("2027-02-01T04:00:00Z"), charge(pfId()));
+    const feb = await loadPlanDocument(s.id, await lastNumber(s.id));
+    expect(feb?.payment.refundDue).toBe(true);
+    expect(feb?.next).toBeNull();
   });
 
   it("emails a receipt to the owner who asked, at their own address only, at most 5 an hour", async () => {
@@ -322,10 +409,14 @@ describe("loading, queuing and the download", () => {
       expect(await emailPlanReceipt(other.id, n, a)).toEqual({ ok: false, reason: "not_found" });
       for (let i = 0; i < EMAIL_ME_LIMIT.limit; i++) expect(await emailPlanReceipt(s.id, n, a)).toEqual({ ok: true });
       expect(await emailPlanReceipt(s.id, n, a)).toEqual({ ok: false, reason: "too_many" });
+      // The limit is each owner's own: the other owner can still ask.
+      expect(await emailPlanReceipt(s.id, n, b)).toEqual({ ok: true });
       const mails = await outbox(s.id);
-      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit);
-      expect(new Set(mails.map((m) => m.to))).toEqual(new Set([a.email]));
+      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit + 1);
+      expect(mails.filter((m) => m.to === a.email)).toHaveLength(EMAIL_ME_LIMIT.limit);
+      expect(mails.find((m) => m.to === b.email)?.html).toContain(`went through, Owner.`);
       expect(mails[0].kind).toBe("plan_receipt_requested");
+      expect(mails[0].dedupeKey).toBeNull();
     } finally {
       delete process.env.RATE_LIMIT;
       resetRateLimits();
@@ -370,7 +461,7 @@ describe("loading, queuing and the download", () => {
     // Another store's payment, through this store's address.
     await notFound(s.slug, `KGB-${theirs}.pdf`);
     // Files that aren't invoices or receipts.
-    for (const bad of ["KGB-42.pdf", "KGX-0042.pdf", `KGB-${n}.pdf.exe`, "../../x.pdf", `kgb-${n}.pdf`, "KGB-9999999999.pdf"]) await notFound(s.slug, bad);
+    for (const bad of [`KGB-0${n}.pdf`, "KGB-42.pdf", "KGX-0042.pdf", `KGB-${n}.pdf.exe`, "../../x.pdf", `kgb-${n}.pdf`, "KGB-9999999999.pdf"]) await notFound(s.slug, bad);
     await notFound("Not A Slug", `KGB-${n}.pdf`);
     await notFound(`pd-missing-${SUFFIX}`, `KGB-${n}.pdf`);
     // Staff, someone else's owner and no one signed in.
@@ -380,7 +471,22 @@ describe("loading, queuing and the download", () => {
     await notFound(s.slug, `KGB-${n}.pdf`);
     session.current = null;
     await notFound(s.slug, `KGB-${n}.pdf`);
-  });
+
+    // An owner who downloads too fast is asked to wait.
+    process.env.RATE_LIMIT = "on";
+    resetRateLimits();
+    try {
+      session.current = { user: owner };
+      for (let i = 0; i < DOWNLOAD_LIMIT.limit; i++) expect((await get(s.slug, `KGR-${n}.pdf`)).status).toBe(200);
+      const slow = await get(s.slug, `KGR-${n}.pdf`);
+      expect(slow.status).toBe(429);
+      expect(slow.headers.get("cache-control")).toBe("no-store");
+    } finally {
+      delete process.env.RATE_LIMIT;
+      resetRateLimits();
+      session.current = null;
+    }
+  }, 120_000);
 });
 
 describe("the PDF on the production server", () => {

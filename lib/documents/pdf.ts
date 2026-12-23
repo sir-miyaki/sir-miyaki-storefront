@@ -118,11 +118,11 @@ export function renderDocumentPdf(spec: DocumentSpec, options: PdfOptions = {}):
 
   const W = doc.page.width;
   const H = doc.page.height;
-  // The page: paper with the design's 1px border.
+  // The page: paper with the design's 1px border and 2px corners.
   doc.rect(0, 0, W, H).fill(DOC_COLOURS.paper);
   doc
     .lineWidth(1 * PT)
-    .rect(0.5 * PT, 0.5 * PT, W - 1 * PT, H - 1 * PT)
+    .roundedRect(0.5 * PT, 0.5 * PT, W - 1 * PT, H - 1 * PT, 2 * PT)
     .stroke(DOC_COLOURS.line);
 
   /** Draws one line box of text with its top at `top` (px); returns its height (px). */
@@ -206,19 +206,29 @@ export function renderDocumentPdf(spec: DocumentSpec, options: PdfOptions = {}):
   rule(factsBottom);
   y = factsBottom + 1 + GAP;
 
-  // 4. The lines, each 12px top and bottom with a line under it, then the total.
+  // 4. The lines, each 12px top and bottom with a line under it, then the
+  // total. A table cell centres its text, so the shorter of the two moves
+  // down by half the difference.
+  const measure = (value: string, font: FontKey, size: number, width = INNER) => {
+    doc.font(font).fontSize(size * PT);
+    return doc.heightOfString(value, { width: width * PT }) / PT;
+  };
+  const row = (label: string, amount: string, pad: number, labelFont: FontKey, labelSize: number, amountFont: FontKey, amountSize: number) => {
+    const labelH = measure(label, labelFont, labelSize, INNER * 0.7);
+    const amountH = measure(amount, amountFont, amountSize);
+    const h = Math.max(labelH, amountH);
+    text(label, PAD, y + pad + (h - labelH) / 2, { font: labelFont, size: labelSize, color: DOC_COLOURS.heading, width: INNER * 0.7 });
+    text(amount, PAD, y + pad + (h - amountH) / 2, { font: amountFont, size: amountSize, color: DOC_COLOURS.heading, align: "right" });
+    return h + pad * 2;
+  };
   for (const l of spec.lines) {
-    const labelH = text(l.label, PAD, y + 12, { font: "sans", size: 14, color: DOC_COLOURS.heading, width: INNER * 0.7 });
-    const amountH = text(l.amount, PAD, y + 12, { font: "mono", size: 13, color: DOC_COLOURS.heading, align: "right" });
-    const h = Math.max(labelH, amountH) + 24;
+    const h = row(l.label, l.amount, 12, "sans", 14, "mono", 13);
     rule(y + h);
     y += h + 1;
   }
-  const totalLabelH = text(spec.total.label, PAD, y + 14, { font: "sansBold", size: 16, color: DOC_COLOURS.heading, width: INNER * 0.7 });
-  const totalAmountH = text(spec.total.amount, PAD, y + 14, { font: "monoBold", size: 16, color: DOC_COLOURS.heading, align: "right" });
-  y += Math.max(totalLabelH, totalAmountH) + 28 + GAP;
+  y += row(spec.total.label, spec.total.amount, 14, "sansBold", 16, "monoBold", 16) + GAP;
 
-  // 5. The stamp: a 2px box, 8px by 12px inside, the icon and the words 8px apart.
+  // 5. The stamp: a 2px box with 2px corners, 8px by 12px inside, the icon and the words 8px apart.
   doc.font("sansBold").fontSize(12 * PT);
   const stampText = spec.stamp.toUpperCase();
   const letter = 0.1 * 12;
@@ -230,7 +240,7 @@ export function renderDocumentPdf(spec: DocumentSpec, options: PdfOptions = {}):
   const stampH = 2 + 8 + innerH + 8 + 2;
   doc
     .lineWidth(2 * PT)
-    .rect((PAD + 1) * PT, (y + 1) * PT, (stampW - 2) * PT, (stampH - 2) * PT)
+    .roundedRect((PAD + 1) * PT, (y + 1) * PT, (stampW - 2) * PT, (stampH - 2) * PT, 2 * PT)
     .stroke(DOC_COLOURS.stamp);
   // The icon, 18px: its em box sits in the middle of the line, outline drawn
   // in font units (y up) scaled to the page (y down).

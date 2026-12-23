@@ -543,6 +543,9 @@ model EmailOutbox {
   /// Documents to attach, by reference ({ kind, storeId, number }), made into
   /// PDFs when the email is sent; never the files themselves.
   attachments Json?
+  /// Set on an email that must go once only (e.g. a plan receipt to one
+  /// owner), so a repeated payment notice can't queue it twice.
+  dedupeKey   String?   @unique
   sendAfter   DateTime  @default(now())
   sentAt      DateTime?
   createdAt   DateTime  @default(now())

@@ -25,10 +25,17 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   most five times an hour. Emails still only wait in the outbox: the outbox
   now keeps the designed email and names the PDFs to attach, which are made
   fresh when the email is sent.
-- Choices the designs didn't show: a receipt for a cancelled plan says
-  "Thank you. Your plan is cancelled, so there are no more payments.", and
-  money taken after a cancel says the Kgosi team will refund it. A month that
-  starts mid-month names both months ("15 Dec 2026 to 14 Jan 2027").
+- A document reads the same whenever it is downloaded: the receipt's "next
+  payment" line is what was true on the day it was paid. The receipt email
+  greets each owner by their own name, and is queued after the plan is marked
+  paid, so a problem with the email can never stop that; a notice PayFast
+  repeats queues it then, still once per owner.
+- Downloads are limited to 60 every 10 minutes for each owner, and only the
+  file names the documents use are served.
+- Choices the designs didn't show: a month that starts mid-month names both
+  months ("15 Dec 2026 to 14 Jan 2027"). Money PayFast takes after a plan was
+  cancelled gets the line "Your plan was already cancelled, so the Kgosi team
+  will refund this payment." This one waits on Tshepo's yes before release.
 
 ### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
 

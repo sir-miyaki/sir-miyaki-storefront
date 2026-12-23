@@ -98,7 +98,8 @@ export interface PlanDocContext {
   store: { name: string; slug: string };
   /** The owner the documents are made out to. */
   ownerName: string;
-  /** The payment after this one, or null when the plan is cancelled. */
+  /** The next payment as it stood when this one was made; null for money
+   *  taken after the plan was cancelled. */
   next: { amountCents: number; at: Date } | null;
 }
 
@@ -135,12 +136,14 @@ export function planInvoiceSpec(ctx: PlanDocContext): DocumentSpec {
   };
 }
 
-/** The receipt's closing line. The design shows the plan carrying on; a
- *  cancelled plan has no next payment, and money taken after a cancel is
- *  refunded by the Kgosi team (PlanPayment.refundDue). */
+/** Money PayFast took after the plan was cancelled (PlanPayment.refundDue):
+ *  no design shows this rare receipt, so this line waits on Tshepo's yes
+ *  (asked 23 Dec 2026) before it ships. */
+export const REFUND_LINE = "Your plan was already cancelled, so the Kgosi team will refund this payment.";
+
+/** The receipt's closing line (DOC-plan-receipt). */
 function receiptNote(ctx: PlanDocContext): string {
-  if (ctx.payment.refundDue) return "Thank you. Your plan was already cancelled, so the Kgosi team will refund this payment.";
-  if (!ctx.next) return "Thank you. Your plan is cancelled, so there are no more payments.";
+  if (!ctx.next) return `Thank you. ${REFUND_LINE}`;
   return `Thank you. The next payment, ${formatRand(ctx.next.amountCents)}, is on ${longDate(ctx.next.at)}.`;
 }
 
@@ -192,11 +195,7 @@ export function planReceiptEmail(ctx: PlanDocContext, siteUrl: string): Rendered
   const month = paymentMonth(ctx.payment.periodStart);
   const amount = formatRand(ctx.payment.amountCents);
   const firstName = ctx.ownerName.trim().split(/\s+/)[0] || ctx.store.name;
-  const nextLine = ctx.payment.refundDue
-    ? "Your plan was already cancelled, so the Kgosi team will refund this payment."
-    : ctx.next
-      ? `The next payment, ${formatRand(ctx.next.amountCents)}, is on ${emailDay(ctx.next.at)}.`
-      : "Your plan is cancelled, so there are no more payments.";
+  const nextLine = ctx.next ? `The next payment, ${formatRand(ctx.next.amountCents)}, is on ${emailDay(ctx.next.at)}.` : REFUND_LINE;
   return renderEmail({
     subject: `Your Kgosi receipt for ${month}`,
     brand: { kind: "kgosi" },
@@ -228,7 +227,7 @@ export async function loadPlanDocument(storeId: string, number: number): Promise
   if (!payment) return null;
   const store = await prisma.store.findUnique({
     where: { id: storeId },
-    select: { name: true, slug: true, subscription: { select: { status: true, amountCents: true } } },
+    select: { name: true, slug: true },
   });
   if (!store) return null;
   const owner = await prisma.storeMember.findFirst({
@@ -236,17 +235,10 @@ export async function loadPlanDocument(storeId: string, number: number): Promise
     orderBy: { createdAt: "asc" },
     select: { user: { select: { name: true } } },
   });
-  const later = await prisma.planPayment.findFirst({
-    where: { storeId, number: { gt: number }, paidAt: { gte: payment.paidAt } },
-    orderBy: [{ paidAt: "asc" }, { number: "asc" }],
-    select: { amountCents: true },
-  });
-  const cancelled = !store.subscription || store.subscription.status === "cancelled";
-  const next = later
-    ? { amountCents: later.amountCents, at: payment.periodEnd }
-    : cancelled
-      ? null
-      : { amountCents: store.subscription!.amountCents, at: payment.periodEnd };
+  // A document says what was true when the payment was made, so it reads the
+  // same whenever it is downloaded: the next payment is due when this month
+  // ends, at this payment's amount. Money taken after a cancel has none.
+  const next = payment.refundDue ? null : { amountCents: payment.amountCents, at: payment.periodEnd };
   return {
     payment,
     store: { name: store.name, slug: store.slug },
@@ -258,33 +250,48 @@ export async function loadPlanDocument(storeId: string, number: number): Promise
 /** The documents an email carries, by reference: rendered when it is sent. */
 export type DocumentRef = { kind: "plan-invoice" | "plan-receipt"; storeId: string; number: number };
 
-async function queueReceipt(storeId: string, ctx: PlanDocContext, to: string[], kind: string): Promise<void> {
-  const email = planReceiptEmail(ctx, publicUrl());
+interface Recipient {
+  email: string;
+  /** Their own name, so each owner is greeted as themselves. */
+  name: string;
+}
+
+async function queueReceipt(storeId: string, ctx: PlanDocContext, to: Recipient[], kind: string, once: boolean): Promise<void> {
   const attachments: DocumentRef[] = [
     { kind: "plan-invoice", storeId, number: ctx.payment.number },
     { kind: "plan-receipt", storeId, number: ctx.payment.number },
   ];
-  if (to.length === 0) return;
-  await prisma.emailOutbox.createMany({
-    data: to.map((address) => ({
-      to: address,
+  const site = publicUrl();
+  const data = to.map((r) => {
+    const email = planReceiptEmail({ ...ctx, ownerName: r.name.trim() || ctx.ownerName }, site);
+    return {
+      to: r.email,
       storeId,
       kind,
       subject: email.subject,
       body: email.text,
       html: email.html,
       attachments,
-    })),
+      dedupeKey: once ? `${kind}:${storeId}:${ctx.payment.number}:${r.email.toLowerCase()}` : null,
+    };
   });
+  if (data.length > 0) await prisma.emailOutbox.createMany({ data, skipDuplicates: true });
 }
 
-/** A new plan payment was kept: its receipt goes to every owner of the store. */
+/** A plan payment was kept: its receipt goes to every owner of the store,
+ *  once each, however often this is called for it. */
 export async function queuePlanReceipt(storeId: string, number: number): Promise<void> {
   const ctx = await loadPlanDocument(storeId, number);
   if (!ctx) return;
-  const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, select: { user: { select: { email: true } } } });
-  await queueReceipt(storeId, ctx, owners.map((o) => o.user.email), "plan_receipt");
+  const owners = await prisma.storeMember.findMany({
+    where: { storeId, role: "owner" },
+    select: { user: { select: { email: true, name: true } } },
+  });
+  await queueReceipt(storeId, ctx, owners.map((o) => o.user), "plan_receipt", true);
 }
+
+/** PDF downloads per owner: plenty for a person, too few to keep the server busy. */
+export const DOWNLOAD_LIMIT: Limit = { limit: 60, windowMs: 10 * 60_000 };
 
 /** "Email it to me" on the Plan tab: at most 5 an hour per owner. */
 export const EMAIL_ME_LIMIT: Limit = { limit: 5, windowMs: 60 * 60_000 };
@@ -293,10 +300,14 @@ export type EmailMeResult = { ok: true } | { ok: false; reason: "not_found" | "t
 
 /** Sends the receipt of one of the store's payments to the owner who asked,
  *  at their own address only. The caller has checked they own the store. */
-export async function emailPlanReceipt(storeId: string, number: number, viewer: { id: string; email: string }): Promise<EmailMeResult> {
+export async function emailPlanReceipt(
+  storeId: string,
+  number: number,
+  viewer: { id: string; email: string; name: string },
+): Promise<EmailMeResult> {
   const ctx = await loadPlanDocument(storeId, number);
   if (!ctx) return { ok: false, reason: "not_found" };
   if (rateLimitEnabled() && !hit(`plan-receipt:${viewer.id}`, EMAIL_ME_LIMIT).ok) return { ok: false, reason: "too_many" };
-  await queueReceipt(storeId, ctx, [viewer.email], "plan_receipt_requested");
+  await queueReceipt(storeId, ctx, [{ email: viewer.email, name: viewer.name }], "plan_receipt_requested", false);
   return { ok: true };
 }
