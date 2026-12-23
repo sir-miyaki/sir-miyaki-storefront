@@ -17,3 +17,5 @@
 40045	IGNORE	Off: Spring4Shell test calls an outside callback service
 40046	IGNORE	Off: server-side request test calls an outside callback service
 40047	IGNORE	Off: text4shell test calls an outside callback service
+10202	IGNORE	Off: forms post to server actions or Better Auth, which refuse other sites; e2e/security.spec.ts checks it
+90003	IGNORE	Off: pages load scripts and styles only from this site; e2e/security.spec.ts checks it
