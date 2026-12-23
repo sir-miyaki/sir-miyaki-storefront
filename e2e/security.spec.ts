@@ -93,3 +93,67 @@ test("a wrong password is refused without saying whether the email exists", asyn
   await expect(page.locator("#signin-error")).toBeVisible();
   await expect(page).toHaveURL(/\/signin/);
 });
+
+// ZAP flags forms without an anti-forgery token. Kgosi's forms either post to
+// a Next.js server action (the store's sign-up box), which refuses a post
+// whose Origin isn't this site, or send their details to Better Auth (sign-in
+// and sign-up), which refuses other sites too. These two tests check those
+// refusals directly (tests/staging/zap-attack-rules.tsv switches ZAP's guess
+// off because of them).
+test("a store form posted from another site is refused", async ({ request, baseURL }) => {
+  const html = await (await request.get(`/${DEMO}`)).text();
+  const form = /<form\b[^>]*method="POST"[^>]*>([\s\S]*?)<\/form>/i.exec(html)?.[1];
+  expect(form, "the store page has a form").toBeTruthy();
+  const fields: Record<string, string> = {};
+  for (const [, attrs] of form!.matchAll(/<input\b([^>]*)>/g)) {
+    const name = /name="([^"]*)"/.exec(attrs)?.[1];
+    if (!name) continue;
+    const value = /value="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    fields[name] = value.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
+  }
+  expect(Object.keys(fields).some((n) => n.startsWith("$ACTION"))).toBe(true);
+  fields.email = `forgery-${Date.now()}@example.com`;
+  // The two posts differ only in their Origin header.
+  const sameSite = await request.post(`/${DEMO}`, { multipart: fields, headers: { origin: new URL(baseURL!).origin } });
+  expect(sameSite.status(), "the same post from this site works").toBe(200);
+  const crossSite = await request.post(`/${DEMO}`, {
+    multipart: { ...fields, email: `forgery-x-${Date.now()}@example.com` },
+    headers: { origin: "https://attacker.example" },
+  });
+  // Next.js aborts the action before it runs ("Invalid Server Actions request").
+  expect(crossSite.status(), "a post from another site is refused").toBe(500);
+});
+
+test("sign-in and sign-up refuse details sent from another site", async ({ request }) => {
+  const attacker = { origin: "https://attacker.example", "sec-fetch-site": "cross-site" };
+  const signIn = await request.post("/api/kauth/sign-in/email", {
+    headers: attacker,
+    data: { email: `nobody-${Date.now()}@example.com`, password: "not the password at all" },
+  });
+  expect(signIn.status()).toBe(403);
+  const signUp = await request.post("/api/kauth/sign-up/email", {
+    headers: attacker,
+    data: { email: `forgery-${Date.now()}@example.com`, password: "a long enough password 1", name: "Forgery" },
+  });
+  expect(signUp.status()).toBe(403);
+});
+
+// ZAP's integrity-attribute rule flags anything a page loads from another
+// site. Pages load scripts and styles only from this site, so there is
+// nothing to sign; this checks that directly (the rule is switched off in
+// tests/staging/zap-attack-rules.tsv because of it).
+test("pages load scripts and styles only from this site", async ({ request, baseURL }) => {
+  const own = new URL(baseURL!).origin;
+  for (const path of ["/", "/pricing", `/${DEMO}`, `/${DEMO}/shop`, "/signin", "/signup"]) {
+    const html = await (await request.get(path)).text();
+    const urls = [
+      ...[...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]),
+      ...[...html.matchAll(/<link\b[^>]*>/g)]
+        .map((m) => m[0])
+        .filter((tag) => /rel="(stylesheet|modulepreload)"|as="(script|style)"/.test(tag))
+        .map((tag) => /href="([^"]+)"/.exec(tag)?.[1] ?? ""),
+    ];
+    expect(urls.length, `${path} loads its own code`).toBeGreaterThan(0);
+    for (const url of urls) expect(new URL(url, own).origin, `${path}: ${url}`).toBe(own);
+  }
+});
