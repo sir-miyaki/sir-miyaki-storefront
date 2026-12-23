@@ -67,3 +67,49 @@ test("a wrong password is refused without saying whether the email exists", asyn
   await expect(page.locator("#signin-error")).toBeVisible();
   await expect(page).toHaveURL(/\/signin/);
 });
+
+// ZAP flags forms without an anti-forgery token, but every form on the store
+// posts to a Next.js server action, which refuses a post whose Origin isn't
+// this site. This checks that refusal directly (tests/staging/zap-attack-rules.tsv
+// switches ZAP's guess off because of it).
+test("a store form posted from another site is refused", async ({ request }) => {
+  const html = await (await request.get(`/${DEMO}`)).text();
+  const form = /<form\b[^>]*method="POST"[^>]*>([\s\S]*?)<\/form>/i.exec(html)?.[1];
+  expect(form, "the store page has a form").toBeTruthy();
+  const fields: Record<string, string> = {};
+  for (const [, attrs] of form!.matchAll(/<input\b([^>]*)>/g)) {
+    const name = /name="([^"]*)"/.exec(attrs)?.[1];
+    if (!name) continue;
+    const value = /value="([^"]*)"/.exec(attrs)?.[1] ?? "";
+    fields[name] = value.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#x27;/g, "'");
+  }
+  expect(Object.keys(fields).some((n) => n.startsWith("$ACTION"))).toBe(true);
+  fields.email = `forgery-${Date.now()}@example.com`;
+  const sameSite = await request.post(`/${DEMO}`, { multipart: fields });
+  expect(sameSite.status(), "the same post from this site works").toBe(200);
+  const crossSite = await request.post(`/${DEMO}`, {
+    multipart: { ...fields, email: `forgery-x-${Date.now()}@example.com` },
+    headers: { origin: "https://attacker.example" },
+  });
+  expect(crossSite.status(), "a post from another site is refused").toBeGreaterThanOrEqual(400);
+});
+
+// ZAP's integrity-attribute rule flags anything a page loads from another
+// site. Pages load scripts and styles only from this site, so there is
+// nothing to sign; this checks that directly (the rule is switched off in
+// tests/staging/zap-attack-rules.tsv because of it).
+test("pages load scripts and styles only from this site", async ({ request, baseURL }) => {
+  const own = new URL(baseURL!).origin;
+  for (const path of ["/", "/pricing", `/${DEMO}`, "/signin", "/dashboard", "/crm"]) {
+    const html = await (await request.get(path)).text();
+    const urls = [
+      ...[...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]),
+      ...[...html.matchAll(/<link\b[^>]*>/g)]
+        .map((m) => m[0])
+        .filter((tag) => /rel="(stylesheet|modulepreload)"|as="(script|style)"/.test(tag))
+        .map((tag) => /href="([^"]+)"/.exec(tag)?.[1] ?? ""),
+    ];
+    expect(urls.length, `${path} loads its own code`).toBeGreaterThan(0);
+    for (const url of urls) expect(new URL(url, own).origin, `${path}: ${url}`).toBe(own);
+  }
+});

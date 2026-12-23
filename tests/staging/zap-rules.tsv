@@ -9,3 +9,5 @@
 10011	FAIL	Cookie without Secure
 10054	WARN	Cookie without SameSite
 10055	WARN	CSP weakness (unsafe-inline is known and tracked)
+10202	IGNORE	Off: forms post to Next.js server actions, which refuse other sites; e2e/security.spec.ts checks it
+90003	IGNORE	Off: pages load scripts and styles only from this site; e2e/security.spec.ts checks it
