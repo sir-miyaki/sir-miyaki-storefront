@@ -2,7 +2,9 @@
 
 What we test, where it stands, and what is left. Kept up to date with every
 security change (see CHANGELOG.md). Scans and attacks run against staging only
-(staging.kgosi.shop), never kgosi.shop.
+(staging.kgosi.shop), never kgosi.shop. Since the server was deleted on
+23 Dec 2026, the staging checks and attack tests are off until a new server
+is set up.
 
 Status words:
 

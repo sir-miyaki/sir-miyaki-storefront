@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### CI keeps working without a server (ci/no-vps)
+
+- The Hostinger VPS was deleted on 23 Dec 2026, so staging and the live store
+  are gone. Every job that needs the server is now off until the new
+  repository variable `SERVER_READY` is `true`: the deploy (production and
+  staging), the attack tests, the staging checks (headers, ZAP baseline, load
+  test) and the staging pictures. The workflow files stay as they were
+  otherwise, so they come back when a new server is set up. `SERVER_READY`
+  replaces `DEPLOY_ENABLED` for the deploy, which is no longer read.
+- Tests, image builds, the security scans, the browser tests and the speed
+  budget still run on every change.
+- The deploy guide and the server reach checks say the server is gone, and a
+  test checks that every server job stays behind `SERVER_READY`.
+
 ### The shared frame for the owner dashboard and the Kgosi CRM (feature/dashboard-crm-frames)
 
 - Build plan step 1. Builds once the frame every owner dashboard and Kgosi
