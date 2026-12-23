@@ -5,26 +5,9 @@
 // Browsers without speculation rules ignore it. Only plain pages that change
 // nothing are listed: never sign-out, checkout, payment, the CRM, the
 // dashboard.
-export const SPECULATION_RULES = {
-  prefetch: [
-    { source: "list", urls: ["/signup", "/pricing"], eagerness: "immediate" },
-    {
-      source: "document",
-      where: {
-        or: [
-          { href_matches: "/" },
-          { href_matches: "/pricing" },
-          { href_matches: "/about" },
-          { href_matches: "/refunds" },
-          { href_matches: "/signin" },
-          { href_matches: "/signup" },
-          { href_matches: "/kgosi-demo-:kind" },
-        ],
-      },
-      eagerness: "moderate",
-    },
-  ],
-} as const;
+import { SPECULATION_RULES } from "@/lib/speculation-rules";
+
+export { SPECULATION_RULES };
 
 export function Speculation() {
   return (

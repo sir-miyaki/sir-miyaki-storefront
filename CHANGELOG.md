@@ -19,6 +19,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   this site, which a new browser test checks on the main pages, so that rule
   is switched off too.
 
+### Scripts run only with each page's own nonce (security/script-nonce)
+
+- The content security policy no longer lets inline scripts run on their own
+  (`'unsafe-inline'` is gone from `script-src`). `middleware.ts` gives every
+  page a fresh random nonce and a policy that carries it; Next.js reads it from
+  the request and puts it on its own scripts, and `'strict-dynamic'` lets those
+  load the rest of the page's code. The marketing pages' speculation rules
+  (JSON that can only prefetch pages, not code) are allowed by their exact
+  hash, which a test keeps in step with `lib/speculation-rules.ts`.
+- Responses middleware doesn't handle (images, CSS, JS files) keep a policy
+  from `next.config.ts` with no nonce, so no inline script runs there.
+- The four policy pages (`/policy/...`) are now rendered for each visit, as a
+  page built ahead can't carry a nonce. Nothing on any page looks different.
+- Tests: the policy with and without a nonce, a fresh nonce per response from
+  middleware, and a browser test that every script on the main pages carries
+  that response's nonce.
 ### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
 
 - Build plan step 2. A new `PlanPayment` table keeps every monthly plan

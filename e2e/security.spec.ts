@@ -28,6 +28,32 @@ test("pages load with no content-security-policy errors", async ({ page }) => {
   expect(violations).toEqual([]);
 });
 
+test("scripts run only with each page's own nonce", async ({ request }) => {
+  const seen = new Set<string>();
+  const paths = ["/", "/pricing", `/${DEMO}`, "/signin", "/dashboard", "/crm"];
+  for (const path of paths) {
+    const res = await request.get(path);
+    // Exactly one policy: a second one would also be enforced and block scripts.
+    const policies = res.headersArray().filter((h) => h.name.toLowerCase() === "content-security-policy");
+    expect(policies, `${path} sends one policy`).toHaveLength(1);
+    const csp = policies[0].value;
+    const scriptSrc = csp.split(";").find((d) => d.trim().startsWith("script-src")) ?? "";
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(scriptSrc)?.[1];
+    expect(nonce, `${path} has a script nonce`).toBeTruthy();
+    seen.add(nonce!);
+    // Every script on the page carries this response's nonce, except the
+    // speculation rules (JSON), which the policy allows by their exact hash.
+    const scripts = ((await res.text()).match(/<script\b[^>]*>/g) ?? []).filter(
+      (t) => !t.includes('type="speculationrules"'),
+    );
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const tag of scripts) expect(tag, `${path}: ${tag}`).toContain(`nonce="${nonce}"`);
+  }
+  // A fresh nonce for every response.
+  expect(seen.size).toBe(paths.length);
+});
+
 test("orders can't be read by guessing references", async ({ page }) => {
   for (const ref of ["KG-2222222222", "KG-ABCDEFGHJK", "SM-0000000000", "../../etc"]) {
     await expectNotFound(page, `/${DEMO}/order/${encodeURIComponent(ref)}`);
