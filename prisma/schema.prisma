@@ -44,7 +44,7 @@ enum OrderStatus {
 
 // Implements §1 `Product`.
 model Product {
-  id         String    @id
+  id         String          @id
   name       String
   collection String
   cat        Category
@@ -55,9 +55,9 @@ model Product {
   tag        String? // "New" | "Sale" | string
   tagTone    String? // "voltage" | "soft" | "default"
   lowStock   Int? // show "Only N left" when small
-  soldOut    Boolean   @default(false)
+  soldOut    Boolean         @default(false)
   type       String? // product type for shop categories: tees | hoodies | sneakers | bags …
-  createdAt  DateTime  @default(now()) // when the piece was added ("Newest" sort)
+  createdAt  DateTime        @default(now()) // when the piece was added ("Newest" sort)
   dropId     String? // FK → Drop (Core pieces have none)
   drop       Drop?           @relation(fields: [dropId], references: [id])
   variants   Variant[]
@@ -84,7 +84,7 @@ model Variant {
 
 // Implements §1 `Drop`.
 model Drop {
-  id          String     @id
+  id          String          @id
   n           String // chapter number "002"
   title       String
   status      DropStatus
@@ -147,7 +147,7 @@ model Order {
 
 // Implements the §1 `CartLine` snapshot (Order N—N Product through OrderLine).
 model OrderLine {
-  id        String  @id @default(cuid())
+  id        String @id @default(cuid())
   name      String
   size      String
   qty       Int
@@ -155,7 +155,7 @@ model OrderLine {
   image     String
   productId String // reference to the purchased product
   orderId   String
-  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order     Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@index([orderId])
   @@index([productId])
@@ -341,6 +341,7 @@ model Store {
   updatedAt          DateTime           @updatedAt
   members            StoreMember[]
   subscription       StoreSubscription?
+  planPayments       PlanPayment[]
   products           StoreProduct[]
   orders             StoreOrder[]
   subscribers        StoreSubscriber[]
@@ -391,29 +392,54 @@ model StoreSubscription {
   @@index([status, trialEndsAt])
 }
 
+/// One monthly payment for a store's Kgosi plan, recorded from PayFast's
+/// verified notice. Its number gives the invoice (KGB-0042) and the receipt
+/// (KGR-0042) the owner sees on the Plan tab (design FP-billing).
+model PlanPayment {
+  id          String   @id @default(cuid())
+  /// Shared by the invoice and the receipt: KGB-0042 and KGR-0042.
+  number      Int      @unique @default(autoincrement())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "starter" | "middle" | "pro", as charged.
+  plan        String
+  amountCents Int
+  /// The month this payment covers, from periodStart up to periodEnd.
+  periodStart DateTime
+  periodEnd   DateTime
+  paidAt      DateTime
+  /// PayFast's own id for the payment, so a notice told twice is kept once.
+  pfPaymentId String   @unique
+  /// Taken after the plan was cancelled: the Kgosi team refunds it.
+  refundDue   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, paidAt])
+}
+
 model StoreProduct {
-  id             String   @id @default(cuid())
+  id             String             @id @default(cuid())
   storeId        String
-  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store          Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
   slug           String
   name           String
-  description    String   @default("")
-  category       String   @default("")
+  description    String             @default("")
+  category       String             @default("")
   priceCents     Int
   compareAtCents Int?
   imageUrl       String?
   /// Second photo shown when a shopper points at the product card.
   hoverImageUrl  String?
   /// More photos for the product page gallery, after imageUrl.
-  galleryUrls    String[] @default([])
+  galleryUrls    String[]           @default([])
   /// Short label on the card and product page, like New or Limited.
-  tag            String   @default("")
+  tag            String             @default("")
   /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
-  stock          Int      @default(0)
-  active         Boolean  @default(true)
-  sortOrder      Int      @default(0)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  stock          Int                @default(0)
+  active         Boolean            @default(true)
+  sortOrder      Int                @default(0)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
   sizes          StoreProductSize[]
 
   @@unique([storeId, slug])

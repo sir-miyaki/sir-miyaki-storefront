@@ -260,18 +260,19 @@ describe("subscription ITN", () => {
       },
     });
     storeIds.push(s.id);
-    const subPairs = (amount: string, status: string): Array<[string, string]> =>
+    const pfPayment = String(8_000_000_000 + Math.floor(Math.random() * 1e9));
+    const subPairs = (amount: string, status: string, sig = PLATFORM.pass): Array<[string, string]> =>
       signed(
         [
           ["m_payment_id", `s_${s.id}`],
-          ["pf_payment_id", "2000001"],
+          ["pf_payment_id", pfPayment],
           ["payment_status", status],
           ["item_name", "Kgosi Starter plan"],
           ["amount_gross", amount],
           ["merchant_id", PLATFORM.id],
           ["token", "test-token-0000-0000-000000000001"],
         ],
-        PLATFORM.pass,
+        sig,
       );
 
     // A R575 notice before the card is on file is the wrong amount.
@@ -286,6 +287,18 @@ describe("subscription ITN", () => {
     const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
     expect(mails).toHaveLength(2);
     expect(mails.map((m) => m.kind).sort()).toEqual(["trial_reminder", "trial_terms"]);
+
+    // Nothing unverified is kept: a wrong amount or a bad signature records no payment.
+    expect(await handleItn(subPairs("1.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: false, reason: "wrong_amount" });
+    expect(await handleItn(subPairs("575.00", "COMPLETE", "not-the-passphrase"), { fetcher: valid })).toMatchObject({ valid: false });
+    expect(await prisma.planPayment.count({ where: { storeId: s.id } })).toBe(0);
+
+    // A monthly charge keeps the payment once, with PayFast's id (FP-billing).
+    expect(await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    expect(await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    const payments = await prisma.planPayment.findMany({ where: { storeId: s.id } });
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ plan: "starter", amountCents: 57500, pfPaymentId: pfPayment, refundDue: false });
 
     const cancelled = await handleItn(subPairs("575.00", "CANCELLED"), { fetcher: valid });
     expect(cancelled).toMatchObject({ valid: true, applied: "subscription_cancelled" });
