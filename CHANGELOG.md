@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
+
+- Build plan step 2. A new `PlanPayment` table keeps every monthly plan
+  payment PayFast confirms: the plan, the amount, the month it covers and
+  PayFast's own payment id. A payment PayFast tells us about twice is kept
+  once.
+- Each payment's number gives its invoice and receipt numbers, KGB-0042 and
+  KGR-0042, as the approved Plan tab design (FP-billing) shows.
+- Money PayFast took for a plan that was already cancelled is still kept, so
+  the owner has its receipt while the Kgosi team refunds it.
+- Nothing shows these yet: the Plan tab that lists them is the next part of
+  step 2.
+
 ### The shared frame for the owner dashboard and the Kgosi CRM (feature/dashboard-crm-frames)
 
 - Build plan step 1. Builds once the frame every owner dashboard and Kgosi

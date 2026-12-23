@@ -287,6 +287,13 @@ describe("subscription ITN", () => {
     expect(mails).toHaveLength(2);
     expect(mails.map((m) => m.kind).sort()).toEqual(["trial_reminder", "trial_terms"]);
 
+    // A monthly charge keeps the payment once, with PayFast's id (FP-billing).
+    expect(await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    expect(await handleItn(subPairs("575.00", "COMPLETE"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    const payments = await prisma.planPayment.findMany({ where: { storeId: s.id } });
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ plan: "starter", amountCents: 57500, pfPaymentId: "2000001" });
+
     const cancelled = await handleItn(subPairs("575.00", "CANCELLED"), { fetcher: valid });
     expect(cancelled).toMatchObject({ valid: true, applied: "subscription_cancelled" });
     const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });

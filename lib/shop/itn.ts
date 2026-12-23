@@ -173,7 +173,7 @@ async function handleSubscription(
       await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher);
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
-    await chargeSucceeded(storeId);
+    await chargeSucceeded(storeId, new Date(), get("pf_payment_id"));
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
   if (status === "CANCELLED") {
