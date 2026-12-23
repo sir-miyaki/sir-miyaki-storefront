@@ -12,6 +12,9 @@
 # kgosi.shop and stay light. They run once after a change to them reaches
 # develop (after staging has finished redeploying), weekly early on Sunday
 # (scans only, once this file is on the default branch), and by hand.
+#
+# Off while there is no server (the VPS was deleted on 23 Dec 2026): every job
+# is skipped until the repository variable SERVER_READY is `true`.
 
 name: Staging checks
 
@@ -46,7 +49,7 @@ env:
 jobs:
   wait-for-deploy:
     name: Wait for staging to finish deploying
-    if: github.repository == 'sir-miyaki/sir-miyaki-storefront'
+    if: vars.SERVER_READY == 'true' && github.repository == 'sir-miyaki/sir-miyaki-storefront'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

@@ -353,6 +353,7 @@ model Store {
   updatedAt          DateTime           @updatedAt
   members            StoreMember[]
   subscription       StoreSubscription?
+  planPayments       PlanPayment[]
   products           StoreProduct[]
   orders             StoreOrder[]
   subscribers        StoreSubscriber[]
@@ -401,6 +402,31 @@ model StoreSubscription {
   updatedAt     DateTime  @updatedAt
 
   @@index([status, trialEndsAt])
+}
+
+/// One monthly payment for a store's Kgosi plan, recorded from PayFast's
+/// verified notice. Its number gives the invoice (KGB-0042) and the receipt
+/// (KGR-0042) the owner sees on the Plan tab (design FP-billing).
+model PlanPayment {
+  id          String   @id @default(cuid())
+  /// Shared by the invoice and the receipt: KGB-0042 and KGR-0042.
+  number      Int      @unique @default(autoincrement())
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "starter" | "middle" | "pro", as charged.
+  plan        String
+  amountCents Int
+  /// The month this payment covers, from periodStart up to periodEnd.
+  periodStart DateTime
+  periodEnd   DateTime
+  paidAt      DateTime
+  /// PayFast's own id for the payment, so a notice told twice is kept once.
+  pfPaymentId String   @unique
+  /// Taken after the plan was cancelled: the Kgosi team refunds it.
+  refundDue   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, paidAt])
 }
 
 model StoreProduct {

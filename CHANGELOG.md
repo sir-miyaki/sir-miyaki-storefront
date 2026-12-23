@@ -5,6 +5,36 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
+
+- Build plan step 2. A new `PlanPayment` table keeps every monthly plan
+  payment PayFast confirms: the plan, the amount, the month it covers and
+  PayFast's own payment id. A payment PayFast tells us about twice is kept
+  once.
+- Each payment's number gives its invoice and receipt numbers, KGB-0042 and
+  KGR-0042, as the approved Plan tab design (FP-billing) shows.
+- A payment PayFast tells us about twice uses no second number, so invoice
+  numbers run without gaps. The plan and amount kept are the ones PayFast's
+  notice was checked against.
+- Money PayFast took for a plan that was already cancelled is still kept,
+  marked as owed back, so the owner has its receipt and the Kgosi team can see
+  what to refund.
+- Nothing shows these yet: the Plan tab that lists them is the next part of
+  step 2.
+
+### CI keeps working without a server (ci/no-vps)
+
+- The Hostinger VPS was deleted on 23 Dec 2026, so staging and the live store
+  are gone. Every job that needs the server is now off until the new
+  repository variable `SERVER_READY` is `true`: the deploy (production and
+  staging), the attack tests, the staging checks (headers, ZAP baseline, load
+  test) and the staging pictures. The workflow files stay as they were
+  otherwise, so they come back when a new server is set up. `SERVER_READY`
+  replaces `DEPLOY_ENABLED` for the deploy, which is no longer read.
+- Tests, image builds, the security scans, the browser tests and the speed
+  budget still run on every change.
+- The deploy guide and the server reach checks say the server is gone, and a
+  test checks that every server job stays behind `SERVER_READY`.
 ### Paystack beside PayFast, behind the scenes (feature/paystack-payments)
 
 - Tshepo, 21 Dec 2026: "Keeping the PayFast infrastructure in place. This

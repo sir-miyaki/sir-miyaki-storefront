@@ -139,6 +139,28 @@ describe("deploy wiring", () => {
     expect(compose).toContain("PAYSTACK_MODE: ${PAYSTACK_MODE:-off}");
   });
 
+  it("keeps every job that needs the server off unless SERVER_READY is true", () => {
+    // The VPS was deleted on 23 Dec 2026; one repository variable brings these back.
+    const gate = "vars.SERVER_READY == 'true'";
+    const job = (file: string, name: string) => {
+      const text = fs.readFileSync(path.join(root, ".github/workflows", file), "utf8");
+      const start = text.indexOf(`\n  ${name}:\n`);
+      expect(start).toBeGreaterThan(-1);
+      const rest = text.slice(start + 1);
+      const next = rest.slice(1).search(/\n  [a-z-]+:\n/);
+      return next === -1 ? rest : rest.slice(0, next + 1);
+    };
+    expect(job("deploy.yml", "deploy")).toContain(gate);
+    expect(job("attack-tests.yml", "wait")).toContain(gate);
+    expect(job("staging-checks.yml", "wait-for-deploy")).toContain(gate);
+    expect(job("staging-look.yml", "look")).toContain(gate);
+    // The rest of each staging workflow waits on that first job.
+    expect(job("attack-tests.yml", "attacks")).toContain("needs: wait");
+    expect(job("staging-checks.yml", "headers")).toContain("needs: wait-for-deploy");
+    expect(job("staging-checks.yml", "zap")).toContain("needs: wait-for-deploy");
+    expect(workflow).not.toContain("vars.DEPLOY_ENABLED");
+  });
+
   it("keeps production closed to visitors unless PROD_OFFLINE is false", () => {
     const offline = fs.readFileSync(path.join(root, "deploy/docker-compose.offline.yml"), "utf8");
     expect(offline).toContain("traefik.enable=false");

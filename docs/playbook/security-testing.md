@@ -10,7 +10,8 @@ The full status of every check is in
    every pull request that changes code, against a local build only. The browser test config
    refuses any host that is not local.
 2. Attack tests (`tests/staging/attack.mjs`), the ZAP scan and load tests run
-   against staging only, never kgosi.shop.
+   against staging only, never kgosi.shop. While there is no server (since
+   23 Dec 2026) they are off behind the repository variable `SERVER_READY`.
 3. Measure the attack checks against how the app really answers. A request
    stopped by the rate limit (429) or answered with a streamed sign-in page is
    blocked, not open; a redirect only counts as open when the browser would
@@ -61,3 +62,11 @@ The full status of every check is in
 2. Keep `main` and `develop` protected, with the required checks on.
 3. The repository is public: never write an unfixed weakness in detail where
    anyone can read it before the fix is merged.
+
+## Money records
+
+- Keep exactly what the payment provider's verified notice said (plan and
+  amount from the checked row), number documents without gaps (look up a
+  repeated notice before inserting), and mark money owed back so it can be
+  refunded. Test a repeated notice, two at once, and a notice that fails
+  verification.

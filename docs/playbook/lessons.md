@@ -4,6 +4,11 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-23: The first record of plan payments would have used up an
+  invoice number on every repeated PayFast notice, kept a plan amount read
+  after the notice was checked, and stored money owed back like any other
+  payment. Rule: a money record keeps its numbers without gaps, keeps exactly
+  what was verified, and marks money that has to be refunded (security-testing.md).
 - 2026-12-20: The first tests of the dashboard and CRM frame matched only
   parts of each style rule, and the test review got 8 of 8 deliberate style
   breakages past them. Rule: a shared frame's tests compare every style

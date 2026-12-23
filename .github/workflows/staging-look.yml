@@ -7,6 +7,9 @@
 #
 # Run it from Actions → "Staging look" → Run workflow, optionally with a list
 # of paths, e.g. "/ /pricing /kgosi-demo-bakery".
+#
+# Off while there is no server (the VPS was deleted on 23 Dec 2026): skipped
+# until the repository variable SERVER_READY is `true`.
 
 name: Staging look
 
@@ -32,7 +35,9 @@ concurrency:
 jobs:
   look:
     name: Photograph staging
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: >-
+      vars.SERVER_READY == 'true' &&
+      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
