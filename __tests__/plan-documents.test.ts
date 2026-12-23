@@ -507,7 +507,33 @@ describe("the PDF on the production server", () => {
   it("keeps the PDF packages outside the bundle and ships the fonts with the download route", async () => {
     const { default: config } = await import("@/next.config");
     expect(config.serverExternalPackages).toEqual(expect.arrayContaining(["pdfkit", "fontkit"]));
-    expect(config.outputFileTracingIncludes?.["/dashboard/[slug]/plan/[file]"]).toEqual(["./lib/documents/fonts/*.ttf"]);
+    expect(config.outputFileTracingIncludes?.["/dashboard/[slug]/plan/[file]"]).toEqual([
+      "./lib/documents/fonts/*.ttf",
+      "./lib/documents/kgosi-seal.png",
+    ]);
+  });
+
+  it("reads nothing from public/ at run time, so the build never copies part of public/ into the bundle", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const file of ["lib/documents/pdf.ts", "lib/plan-documents.ts", "app/dashboard/[slug]/plan/[file]/route.ts"]) {
+      const code = readFileSync(join(process.cwd(), file), "utf8").replace(/\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+      expect(code, file).not.toMatch(/["'`]public["'`/]/);
+    }
+  });
+
+  it("draws the icon font's own verified icon and the emails' own seal", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const fontkit = await import("fontkit");
+    const icons = fontkit.create(readFileSync(join(process.cwd(), "public", "fonts", "material-symbols-outlined.woff2"))) as import("fontkit").Font;
+    const glyph = icons.glyphForCodePoint(0xef76);
+    expect(glyph.id).not.toBe(0);
+    const { VERIFIED_PATH, VERIFIED_EM, VERIFIED_BASELINE } = await import("@/lib/documents/verified-icon");
+    expect(VERIFIED_PATH).toBe(glyph.path.toSVG());
+    expect(VERIFIED_EM).toBe(icons.unitsPerEm);
+    expect(VERIFIED_BASELINE).toBe((icons.unitsPerEm - (icons.ascent - icons.descent)) / 2 + icons.ascent);
+    expect(readFileSync(join(process.cwd(), "lib", "documents", "kgosi-seal.png")).equals(readFileSync(join(process.cwd(), "public", "email", "kgosi-seal.png")))).toBe(true);
   });
 });
 

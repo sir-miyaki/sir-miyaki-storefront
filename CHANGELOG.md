@@ -39,6 +39,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   PDFs. They are drawn with the site's own three fonts (saved in
   `lib/documents/fonts` with their licences, by `scripts/fetch-pdf-fonts.mjs`),
   the "verified" icon from the site's icon font and the Kgosi seal.
+- The icon's outline (`lib/documents/verified-icon.ts`) and a copy of the seal
+  (`lib/documents/kgosi-seal.png`) sit beside the PDF code, so the server
+  never reads `public/` at run time. An earlier version did, and the build
+  then copied just those two files into the server's own `public/` folder; in
+  CI the real `public/` landed one folder down, the icon stylesheet went
+  missing and icons showed as words, widening the store pages. A test checks
+  both still match the site's own files and that nothing reads `public/`.
 - New package: `pdfkit` 0.21.0 (and its `fontkit` 3.1.1), both released more
   than seven days ago. It makes PDFs in plain JavaScript, so it works on any
   host, now that the server is gone and the new one isn't chosen yet.

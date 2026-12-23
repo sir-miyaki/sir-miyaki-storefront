@@ -83,3 +83,11 @@ lesson changes how work is done, also update the matching playbook file.
   hand-run `npm update` picked versions released that day, because npm 10
   ignores `min-release-age`. Rule: check `develop`'s lockfile first, and update
   with `--before` set seven days back (security-testing.md).
+- 2026-12-23: The look check found store pages 8px wider (20px on phones). The
+  PDF code read the icon font and the seal from `public/` at run time, so Next
+  copied only those two files into `.next/standalone/public`, and CI's
+  `cp -r public .next/standalone/public` then put the real folder one level
+  down: the icon stylesheet 404'd and icon names showed as words. Rule: server
+  code never reads `public/`; keep its files beside the code and trace them
+  with `outputFileTracingIncludes`. When a picture diff has no clear cause,
+  log the browser's console and failed requests first.

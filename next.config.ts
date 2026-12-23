@@ -18,10 +18,12 @@ const nextConfig: NextConfig = {
   // The PDF maker reads its own data files from its folder at run time, so it
   // runs from node_modules rather than from Next's bundle.
   serverExternalPackages: ["pdfkit", "fontkit"],
-  // The fonts the PDF invoices and receipts embed (lib/documents/pdf.ts) are
-  // read from disk, so the server bundle must carry them.
+  // The fonts and the seal the PDF invoices and receipts embed
+  // (lib/documents/pdf.ts) are read from disk, so the server bundle must carry
+  // them. They live in lib/documents, never public/: a server file that reads
+  // public/ makes the build copy part of public/ into the bundle.
   outputFileTracingIncludes: {
-    "/dashboard/[slug]/plan/[file]": ["./lib/documents/fonts/*.ttf"],
+    "/dashboard/[slug]/plan/[file]": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isProd) }];

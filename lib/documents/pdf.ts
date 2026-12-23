@@ -8,15 +8,17 @@
 // at 0.75pt per pixel, so the 794px design page is exactly an A4 page.
 //
 // Text is drawn with the site's own fonts, embedded from lib/documents/fonts
-// (scripts/fetch-pdf-fonts.mjs), the "verified" icon with the site's icon font
-// (public/fonts), and the Kgosi seal from the picture emails use
-// (public/email/kgosi-seal.png). Text is only ever drawn as text: nothing in a
-// document is read as markup, and the file holds no links or scripts.
+// (scripts/fetch-pdf-fonts.mjs), the "verified" icon as its outline from the
+// site's icon font (lib/documents/verified-icon.ts), and the Kgosi seal, a copy
+// of the picture emails use (lib/documents/kgosi-seal.png). Nothing here reads
+// public/ at run time: that would make the build copy part of public/ into the
+// server bundle. Text is only ever drawn as text: nothing in a document is read
+// as markup, and the file holds no links or scripts.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import * as fontkit from "fontkit";
 import PDFDocument from "pdfkit";
 import { DOC_COLOURS, type DocumentSpec } from "@/components/documents/spec";
+import { VERIFIED_BASELINE, VERIFIED_EM, VERIFIED_PATH } from "./verified-icon";
 
 /** PDF points per CSS pixel: 794px (the design page) is A4's 595.5pt. */
 export const PT = 0.75;
@@ -36,12 +38,8 @@ export const PDF_FONTS = {
 } as const;
 type FontKey = keyof typeof PDF_FONTS;
 
-/** The site's icon font (Material Symbols Outlined, public/fonts). */
-const ICON_FONT = join(ROOT, "public", "fonts", "material-symbols-outlined.woff2");
-/** The "verified" icon's character in that font (its ligature's target). */
-export const VERIFIED = 0xef76;
-
-const SEAL_FILE = join(ROOT, "public", "email", "kgosi-seal.png");
+/** The seal emails show (public/email/kgosi-seal.png), copied beside this file. */
+const SEAL_FILE = join(ROOT, "lib", "documents", "kgosi-seal.png");
 /** The seal picture is 120 x 134 pixels; the design draws it 36px wide. */
 const SEAL_RATIO = 134 / 120;
 
@@ -52,22 +50,10 @@ function files() {
     const fonts = Object.fromEntries(
       (Object.keys(PDF_FONTS) as FontKey[]).map((k) => [k, readFileSync(PDF_FONTS[k].file)]),
     ) as Record<FontKey, Buffer>;
-    // The icon is drawn as its outline, straight from the font: PDF readers
-    // don't apply an icon font's ligatures, and the font is compressed in a
-    // form (WOFF2) that can't be embedded as it is.
-    const icons = fontkit.create(readFileSync(ICON_FONT)) as fontkit.Font;
-    const glyph = icons.glyphForCodePoint(VERIFIED);
-    if (!glyph || glyph.id === 0) throw new Error("pdf: the icon font has no verified icon");
     cache = {
       fonts,
       seal: readFileSync(SEAL_FILE),
-      // CSS centres the font's ascent and descent in the 1em line, so the
-      // baseline sits half the difference below the ascent.
-      verified: {
-        path: glyph.path.toSVG(),
-        em: icons.unitsPerEm,
-        baseline: (icons.unitsPerEm - (icons.ascent - icons.descent)) / 2 + icons.ascent,
-      },
+      verified: { path: VERIFIED_PATH, em: VERIFIED_EM, baseline: VERIFIED_BASELINE },
     };
   }
   return cache;
