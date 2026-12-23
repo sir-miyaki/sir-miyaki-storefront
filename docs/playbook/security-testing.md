@@ -58,3 +58,11 @@ The full status of every check is in
 2. Keep `main` and `develop` protected, with the required checks on.
 3. The repository is public: never write an unfixed weakness in detail where
    anyone can read it before the fix is merged.
+
+## Money records
+
+- Keep exactly what the payment provider's verified notice said (plan and
+  amount from the checked row), number documents without gaps (look up a
+  repeated notice before inserting), and mark money owed back so it can be
+  refunded. Test a repeated notice, two at once, and a notice that fails
+  verification.

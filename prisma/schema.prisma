@@ -410,6 +410,8 @@ model PlanPayment {
   paidAt      DateTime
   /// PayFast's own id for the payment, so a notice told twice is kept once.
   pfPaymentId String   @unique
+  /// Taken after the plan was cancelled: the Kgosi team refunds it.
+  refundDue   Boolean  @default(false)
   createdAt   DateTime @default(now())
 
   @@index([storeId, paidAt])

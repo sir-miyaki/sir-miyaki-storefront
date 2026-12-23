@@ -10,6 +10,7 @@ CREATE TABLE "PlanPayment" (
     "periodEnd" TIMESTAMP(3) NOT NULL,
     "paidAt" TIMESTAMP(3) NOT NULL,
     "pfPaymentId" TEXT NOT NULL,
+    "refundDue" BOOLEAN NOT NULL DEFAULT false,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "PlanPayment_pkey" PRIMARY KEY ("id")

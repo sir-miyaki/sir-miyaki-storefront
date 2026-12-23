@@ -327,11 +327,20 @@ export function planDocNumbers(number: number): { invoice: string; receipt: stri
 /** A monthly charge went through (verified ITN). Records the end of the
  *  month it paid for, so a later cancel keeps the store open until then, and
  *  keeps the payment (with PayFast's id) for the owner's Plan tab, once. */
-export async function chargeSucceeded(storeId: string, now = new Date(), pfPaymentId?: string | null): Promise<void> {
+export interface VerifiedCharge {
+  /** PayFast's pf_payment_id from the notice. */
+  pfPaymentId: string | null;
+  /** The plan and amount the notice was checked against (verifyItn), so a plan
+   *  change that lands in between can't change what is recorded. */
+  plan: string;
+  amountCents: number;
+}
+
+export async function chargeSucceeded(storeId: string, now = new Date(), charge?: VerifiedCharge): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
   const month = sub ? paidMonth(trialEndsAt(sub), now) : null;
   const paid = month ? month.end : null;
-  if (sub && month) await recordPlanPayment(sub, month, now, pfPaymentId);
+  if (sub && month && charge) await recordPlanPayment(sub, month, now, charge);
   // A cancelled plan stays cancelled even if PayFast still charged it; that
   // charge needs a refund, so it is flagged for the Kgosi team. A charge told
   // to us twice, or late, never moves the paid month backwards.
@@ -352,39 +361,70 @@ export async function chargeSucceeded(storeId: string, now = new Date(), pfPayme
 }
 
 /** Keeps one plan payment per PayFast payment. Money PayFast took is always
- *  recorded, even on a cancelled plan, so the owner has its receipt while the
- *  Kgosi team refunds it. A notice told twice is kept once. */
+ *  recorded, even on a cancelled plan, marked as owed back so the Kgosi team
+ *  refunds it and the owner still has its receipt. A notice told twice is kept
+ *  once, and uses no second number.
+ *
+ *  Numbers come from one sequence for all of Kgosi, as a seller numbers its
+ *  invoices: so an owner can tell roughly how many plan payments Kgosi has
+ *  taken. Decided 23 Dec 2026 as acceptable; a per-store count would break the
+ *  one numbered series Kgosi's own books need. */
 async function recordPlanPayment(
   sub: StoreSubscription,
   month: { start: Date; end: Date },
   now: Date,
-  pfPaymentId: string | null | undefined,
+  charge: VerifiedCharge,
 ): Promise<void> {
-  const id = (pfPaymentId ?? "").trim();
+  const id = (charge.pfPaymentId ?? "").trim();
   if (!PF_PAYMENT_ID_RE.test(id)) {
-    if (pfPaymentId !== undefined) console.error(`billing: plan charge for store ${sub.storeId} came without a usable PayFast payment id`);
+    console.error(`billing: plan charge for store ${sub.storeId} came without a usable PayFast payment id`);
+    return;
+  }
+  const seen = await prisma.planPayment.findUnique({ where: { pfPaymentId: id }, select: { storeId: true } });
+  if (seen) {
+    if (seen.storeId !== sub.storeId) console.error(`billing: PayFast payment ${id} for store ${sub.storeId} is already kept for another store`);
     return;
   }
   try {
     await prisma.planPayment.create({
       data: {
         storeId: sub.storeId,
-        plan: sub.plan,
-        amountCents: sub.amountCents,
+        plan: charge.plan,
+        amountCents: charge.amountCents,
         periodStart: month.start,
         periodEnd: month.end,
         paidAt: now,
         pfPaymentId: id,
+        refundDue: sub.status === "cancelled",
       },
     });
   } catch (e) {
     if ((e as { code?: string }).code !== "P2002") throw e;
+    // Two notices for the same payment arrived together; the other one kept it.
+    const other = await prisma.planPayment.findUnique({ where: { pfPaymentId: id }, select: { storeId: true } });
+    if (other && other.storeId !== sub.storeId) console.error(`billing: PayFast payment ${id} for store ${sub.storeId} is already kept for another store`);
   }
 }
 
-/** A store's plan payments, newest first, with their invoice and receipt numbers. */
+/** What the Plan tab shows of each payment. */
+const PLAN_PAYMENT_FIELDS = {
+  number: true,
+  plan: true,
+  amountCents: true,
+  periodStart: true,
+  periodEnd: true,
+  paidAt: true,
+  refundDue: true,
+} as const;
+
+/** A store's plan payments, newest first, with their invoice and receipt
+ *  numbers. Callers check that the person may see this store first. */
 export async function planPayments(storeId: string) {
-  const rows = await prisma.planPayment.findMany({ where: { storeId }, orderBy: [{ paidAt: "desc" }, { number: "desc" }] });
+  const rows = await prisma.planPayment.findMany({
+    where: { storeId },
+    orderBy: [{ paidAt: "desc" }, { number: "desc" }],
+    select: PLAN_PAYMENT_FIELDS,
+  });
   return rows.map((r) => ({ ...r, ...planDocNumbers(r.number) }));
 }
 

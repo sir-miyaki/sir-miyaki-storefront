@@ -13,8 +13,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   once.
 - Each payment's number gives its invoice and receipt numbers, KGB-0042 and
   KGR-0042, as the approved Plan tab design (FP-billing) shows.
-- Money PayFast took for a plan that was already cancelled is still kept, so
-  the owner has its receipt while the Kgosi team refunds it.
+- A payment PayFast tells us about twice uses no second number, so invoice
+  numbers run without gaps. The plan and amount kept are the ones PayFast's
+  notice was checked against.
+- Money PayFast took for a plan that was already cancelled is still kept,
+  marked as owed back, so the owner has its receipt and the Kgosi team can see
+  what to refund.
 - Nothing shows these yet: the Plan tab that lists them is the next part of
   step 2.
 
