@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### An address that isn't a store answers 404 (fix/not-found-status)
+
+- An unknown store address, or a probe like `/.env` or `/CVS`, showed the
+  "not found" page with a 200 status, because the site-wide loading screen
+  (`app/loading.tsx`) made the store page start streaming before it knew the
+  store didn't exist. Scanners and search engines read that as a real page.
+- The loading line moved to `app/_components/RouteLoading.tsx`, and the pages
+  that showed it (sign-in, sign-up) now have their own `loading.tsx` that
+  re-exports it, so nothing looks different. Pages with their own loading
+  screens are unchanged. With no loading screen around the whole site, an
+  unknown store now answers 404 with the same "not found" page.
+- Tests: a browser test that unknown and probe addresses answer 404 with the
+  "not found" page, and a unit test that `app/loading.tsx` stays gone.
+
 ### Scripts run only with each page's own nonce (security/script-nonce)
 
 - The content security policy no longer lets inline scripts run on their own

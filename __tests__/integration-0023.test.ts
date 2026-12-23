@@ -251,9 +251,19 @@ describe("AC1 — SM_API is LIVE: reads the DB, not the in-memory mock arrays", 
  * AC3 — Loading + error states present on data-driven screens.
  * ════════════════════════════════════════════════════════════════════════ */
 describe("AC3 — global loading + error states exist on the data-driven app", () => {
-  it("app/loading.tsx exports a default component rendering a 'Loading…' affordance", async () => {
-    const mod = await import("@/app/loading");
+  it("the route loading line is a default component, used by the pages that stream", async () => {
+    const mod = await import("@/app/_components/RouteLoading");
     expect(typeof mod.default).toBe("function");
+    for (const page of ["signin", "signup"]) {
+      const src = fs.readFileSync(path.join(process.cwd(), `app/${page}/loading.tsx`), "utf8");
+      expect(src).toContain('export { default } from "@/app/_components/RouteLoading"');
+    }
+  });
+
+  it("has no loading screen around the whole site, so an unknown store gets a real 404", () => {
+    // A loading.tsx in app/ would wrap the store pages too: they would start
+    // streaming before knowing the store doesn't exist, and answer 200.
+    expect(fs.existsSync(path.join(process.cwd(), "app/loading.tsx"))).toBe(false);
   });
 
   it("app/error.tsx exists and is a client error boundary (default export)", () => {

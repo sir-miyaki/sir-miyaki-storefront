@@ -1,7 +1,10 @@
-// Kgosi — global route loading affordance (spec 0023).
-// Shown by the App Router while a server segment streams its DB-backed data
-// (home, drops, journal, search, …). A slim, on-brand placeholder; semantic
-// tokens only, honors prefers-reduced-motion via the pulse keyframes guard.
+// Kgosi — route loading affordance (spec 0023).
+// Shown by the App Router while a server segment streams its DB-backed data.
+// Each page that uses it has a loading.tsx that re-exports it (sign-in,
+// sign-up). There is no app/loading.tsx: one there would wrap the store pages
+// too, and an unknown store would then answer 200 instead of 404.
+// A slim, on-brand placeholder; semantic tokens only, honors
+// prefers-reduced-motion via the pulse keyframes guard.
 export default function RouteLoading() {
   return (
     <div
