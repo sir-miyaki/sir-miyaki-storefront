@@ -120,9 +120,14 @@ them again until they come back clean. Put each final verdict in the pull reques
 1. **"Security first approach. We don't want to get hacked."**
 2. No secret value ever goes in code, chat, memory, pull requests, commits,
    changelogs or logs. Tshepo sets secrets in GitHub secrets himself.
-3. Card details are entered only on PayFast's own hosted page. Kgosi stores only
-   PayFast's token and status. An order counts as paid only after a verified
-   PayFast payment notice (ITN). Sandbox only until Tshepo says otherwise.
+3. Card details are entered only on the payment company's own hosted page,
+   PayFast's or Paystack's (Tshepo, 21 Dec 2026: "Keeping the PayFast
+   infrastructure in place. This will now even allow us for stores to pick
+   between those tools for the first release."). Kgosi stores only the
+   company's token, ids and status. An order counts as paid only after a
+   verified PayFast payment notice (ITN), or after Paystack, asked directly
+   with the store's own key, confirms the payment for the exact amount.
+   Sandbox (Paystack test mode) only until Tshepo says otherwise.
 4. The staging password stays on. kgosi.shop stays closed (PROD_OFFLINE) until
    sign-in is ready and Tshepo says to open it.
 5. Agents never claim the Kgosi admin role and never handle the staging password.

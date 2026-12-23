@@ -42,6 +42,8 @@ export const RESERVED_SLUGS = new Set<string>([
   "dashboard", "crm", "admin", "kgosi", "help", "support", "blog", "login", "logout",
   "register", "store", "stores", "new", "www", "mail", "static", "assets", "images",
   "favicon.ico", "robots.txt", "sitemap.xml", "_next", "demo", "demos", "staff", "claim",
+  // Paystack notices arrive at /pay/paystack/<store>.
+  "pay",
 ]);
 
 /** A store address: lower-case letters, numbers and hyphens, 3 to 40 characters. */

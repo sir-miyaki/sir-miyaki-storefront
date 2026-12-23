@@ -62,6 +62,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   cancelled gets the line "Your plan was already cancelled, so the Kgosi team
   will refund this payment." This one waits on Tshepo's yes before release.
 
+
+### Scripts run only with each page's own nonce (security/script-nonce)
+
+- The content security policy no longer lets inline scripts run on their own
+  (`'unsafe-inline'` is gone from `script-src`). `middleware.ts` gives every
+  page a fresh random nonce and a policy that carries it; Next.js reads it from
+  the request and puts it on its own scripts, and `'strict-dynamic'` lets those
+  load the rest of the page's code. The marketing pages' speculation rules
+  (JSON that can only prefetch pages, not code) are allowed by their exact
+  hash, which a test keeps in step with `lib/speculation-rules.ts`.
+- Responses middleware doesn't handle (images, CSS, JS files) keep a policy
+  from `next.config.ts` with no nonce, so no inline script runs there.
+- The four policy pages (`/policy/...`) are now rendered for each visit, as a
+  page built ahead can't carry a nonce. Nothing on any page looks different.
+- Tests: the policy with and without a nonce, a fresh nonce per response from
+  middleware, and a browser test that every script on the main pages carries
+  that response's nonce.
 ### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
 
 - Build plan step 2. A new `PlanPayment` table keeps every monthly plan
@@ -92,6 +109,67 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   budget still run on every change.
 - The deploy guide and the server reach checks say the server is gone, and a
   test checks that every server job stays behind `SERVER_READY`.
+### Paystack beside PayFast, behind the scenes (feature/paystack-payments)
+
+- Tshepo, 21 Dec 2026: "Keeping the PayFast infrastructure in place. This
+  will now even allow us for stores to pick between those tools for the first
+  release." Each store can now take payments through PayFast or Paystack.
+  Nothing looks different: no store uses Paystack until the owner's screen for
+  picking it is designed, approved and built.
+- How a Paystack payment works: the shopper is sent straight from the pay page
+  to Paystack's own checkout (card details are typed only there). The order is
+  marked paid, and its stock taken, only after Kgosi asks Paystack directly,
+  with the store's own secret key, and Paystack says the payment succeeded for
+  exactly the order's amount, in rand. Paystack's notice and the shopper
+  coming back only prompt that check.
+- Paystack's notices go to each store's own Kgosi webhook link,
+  `/pay/paystack/<store>`, the link the approved Payments screens (PS-start,
+  PS-form) ask owners to paste into Paystack. A notice must be signed with
+  that store's secret key, and can only pay an order paid into the same
+  Paystack account; senders other than
+  Paystack's published addresses are rate-limited; a repeated or late notice
+  changes nothing more, and money arriving for a cancelled order is logged for
+  a refund instead of reopening it. A PayFast notice can't pay a Paystack
+  order, and a Paystack check can't pay a PayFast order.
+- Each order keeps the company it was placed with. Each trip to Paystack's
+  checkout gets its own reference (Paystack refuses one twice). A new trip
+  starts only after every earlier trip is checked, and one request at a time
+  per order (a short lease on the order, so no database connection waits on
+  Paystack), so reloading or a second tab can't start a second payment.
+  Pay-page loads are limited per order and per visitor. A declined card
+  leaves the order waiting so the shopper can try again. Coming back from
+  Paystack checks the trip Paystack names in the return address.
+- Money that arrives but can't be applied (a second payment on a paid order,
+  or a payment for a cancelled order) is kept in the payment log as needing a
+  refund. Paystack's refund and dispute notices are logged there too, for the
+  owner to follow up; they change no order on their own.
+- An order paid through Paystack is confirmed only with the Paystack account
+  its trip was started with. A new key for the same Paystack account takes
+  over the waiting trips; a different account can't be linked while an order
+  is waiting on a trip from the old one that is less than a day old.
+- Coming back to a paid order from another Paystack tab checks that tab's
+  trip, so a second payment is logged for a refund. Each such answer, and
+  each refund or dispute notice, is logged once however often it arrives.
+- On a password-locked site (staging), each store's Paystack webhook link
+  skips the password, as PayFast's notice address already does, so Paystack's
+  notices arrive. Everything else stays locked.
+- The steps behind the approved Payments screens, ready for the screens to
+  use when they are built (`lib/dashboard/paystack.ts`): check an owner's
+  public and secret keys with Paystack (both test or both live, and the
+  secret key accepted) before anything is saved; save them and move checkout
+  to Paystack; show the public key, mode, date linked and whether Paystack
+  has reached Kgosi, never the secret key; and switch between PayFast and
+  Paystack with both kept saved. "pay" can no longer be a store address.
+- Owners' Paystack secret keys are stored encrypted, like PayFast passphrases.
+  A test key works only in sandbox and a live key only in live. Staging can use
+  Kgosi's own Paystack test key from the GitHub secret
+  `STAGING_PAYSTACK_SECRET_KEY` (Tshepo sets it); live stays off.
+- The content security policy lets the checkout's redirect reach
+  `checkout.paystack.com`; no Paystack script or frame is allowed.
+- The mark-paid step PayFast and Paystack share moved to `lib/shop/paid.ts`,
+  unchanged.
+- Tests: `__tests__/paystack.test.ts`, `__tests__/paystack-orders.test.ts`,
+  `__tests__/paystack-pages.test.tsx`, `__tests__/paystack-link.test.ts`.
 
 ### The shared frame for the owner dashboard and the Kgosi CRM (feature/dashboard-crm-frames)
 

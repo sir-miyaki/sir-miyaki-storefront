@@ -337,6 +337,18 @@ model Store {
   payfastPassphrase  String?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
   usePlatformSandbox Boolean            @default(false)
+  /// Which payment company the store's checkout uses: "payfast" | "paystack".
+  paymentProvider    String             @default("payfast")
+  /// The store's own Paystack secret key, encrypted with lib/crypto
+  /// (never stored or shown in plain text).
+  paystackSecretKey  String?
+  /// The store's Paystack public key (pk_test_… or pk_live_…), shown to the owner.
+  paystackPublicKey  String?
+  /// When the owner linked Paystack (keys checked with Paystack and saved).
+  paystackLinkedAt   DateTime?
+  /// When a notice signed with the store's own key last reached its Kgosi
+  /// webhook link, so the owner can see Paystack reached Kgosi.
+  paystackWebhookAt  DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   members            StoreMember[]
@@ -478,27 +490,55 @@ model StoreSubscriber {
 }
 
 model StoreOrder {
-  id               String           @id @default(cuid())
+  id                    String            @id @default(cuid())
   /// Short code shown to shoppers and owners, e.g. KG-7F3K2Q.
-  reference        String           @unique
-  storeId          String
-  store            Store            @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  reference             String            @unique
+  storeId               String
+  store                 Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// "pending_payment" | "paid" | "failed" | "cancelled" | "fulfilled"
-  status           String           @default("pending_payment")
-  email            String
-  name             String
-  phone            String           @default("")
-  address          String           @default("")
-  subtotalCents    Int
-  deliveryCents    Int              @default(0)
-  totalCents       Int
-  payfastPaymentId String?
-  paidAt           DateTime?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  lines            StoreOrderLine[]
+  status                String            @default("pending_payment")
+  email                 String
+  name                  String
+  phone                 String            @default("")
+  address               String            @default("")
+  subtotalCents         Int
+  deliveryCents         Int               @default(0)
+  totalCents            Int
+  /// The payment company the order is paid through, fixed when it is placed:
+  /// "payfast" | "paystack".
+  paymentProvider       String            @default("payfast")
+  payfastPaymentId      String?
+  /// Paystack's own id for the transaction that paid the order (its
+  /// reference when Paystack gives no id).
+  paystackTransactionId String?
+  /// While set and in the future, one request is starting a Paystack trip for
+  /// this order; others wait for it instead of starting a second trip.
+  paystackStartUntil    DateTime?
+  paidAt                DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  lines                 StoreOrderLine[]
+  paystackAttempts      PaystackAttempt[]
 
   @@index([storeId, createdAt])
+}
+
+/// One trip to Paystack's checkout for a store order. Paystack refuses a
+/// reference twice, so every trip gets its own; any of them can pay the order.
+model PaystackAttempt {
+  id               String     @id @default(cuid())
+  /// Sent to Paystack as the transaction reference, e.g. KG-7F3K2QABCD-X4P9.
+  reference        String     @unique
+  orderId          String
+  order            StoreOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// Paystack's hosted checkout page for this trip (checkout.paystack.com).
+  authorizationUrl String
+  /// Which Paystack account the trip was started with: a SHA-256 of that
+  /// account's secret key (never the key), so a later key change is noticed.
+  accountId        String
+  createdAt        DateTime   @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 model StoreOrderLine {

@@ -1,11 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isLegacyApi, isLegacyPage, LEGACY_LEGAL_PAGES, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
 import { publicUrl } from "@/lib/secret";
+import { contentSecurityPolicy, makeNonce } from "@/lib/security-headers";
 
 // 1. Tells the root layout which path it is rendering (x-kgosi-path).
 // 2. Sends the old shop's privacy and terms addresses to Kgosi's own pages,
 //    and the other old single-store pages to the streetwear demo store.
 // 3. Closes the old single-store APIs, which confirmed orders without payment.
+// 4. Gives each page a fresh script nonce and the content security policy
+//    that carries it (lib/security-headers.ts). Next.js reads the nonce from
+//    the request's policy header and puts it on its own scripts.
 export function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
@@ -23,9 +27,13 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL(`/${STREETWEAR_DEMO_SLUG}`, publicUrl()), 308);
   }
 
+  const csp = contentSecurityPolicy(process.env.NODE_ENV === "production", makeNonce());
   const headers = new Headers(request.headers);
   headers.set("x-kgosi-path", path);
-  return NextResponse.next({ request: { headers } });
+  headers.set("content-security-policy", csp);
+  const response = NextResponse.next({ request: { headers } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 export const config = {

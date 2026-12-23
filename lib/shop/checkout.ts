@@ -1,12 +1,12 @@
 // Places a shopper's order. Everything that matters (which store, which
 // products, prices, stock, delivery fee) comes from the database; the browser
-// only says which product ids, which sizes and how many. Stock is taken when PayFast
-// confirms payment (lib/shop/itn.ts), not here.
+// only says which product ids, which sizes and how many. Stock is taken when the
+// payment company confirms payment (lib/shop/paid.ts), not here.
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { storeTakesOrders } from "@/lib/billing";
-import { storeMerchant } from "@/lib/store-pay";
+import { storeCanTakePayments, storeProvider } from "@/lib/store-payments";
 import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
 import { loadStore } from "./store";
@@ -58,7 +58,7 @@ export function parseLinesField(value: unknown): unknown {
 export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutResult> {
   const store = await loadStore(slug);
   if (!store) return { ok: false, error: "We couldn't find this store." };
-  if (!storeTakesOrders(store, store.subscription) || !storeMerchant(store).creds) {
+  if (!storeTakesOrders(store, store.subscription) || !storeCanTakePayments(store)) {
     return { ok: false, error: "This store isn't taking orders yet." };
   }
 
@@ -132,6 +132,7 @@ export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutRe
           reference,
           storeId: store.id,
           status: "pending_payment",
+          paymentProvider: storeProvider(store),
           name: input.name,
           email: input.email,
           phone: input.phone,

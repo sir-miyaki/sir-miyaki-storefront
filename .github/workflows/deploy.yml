@@ -183,7 +183,7 @@ jobs:
           echo "app_latest=${repo}:${ch}" >> "$GITHUB_OUTPUT"
           echo "migrate_latest=${repo}-migrate:${ch}" >> "$GITHUB_OUTPUT"
 
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
         if: github.event_name != 'pull_request'
@@ -270,6 +270,8 @@ jobs:
           STG_PF_ID: ${{ secrets.STAGING_PAYFAST_MERCHANT_ID }}
           STG_PF_KEY: ${{ secrets.STAGING_PAYFAST_MERCHANT_KEY }}
           STG_PF_PASS: ${{ secrets.STAGING_PAYFAST_PASSPHRASE }}
+          # Kgosi's Paystack TEST secret key (sk_test_…), staging only (test payments, no real money).
+          STG_PS_KEY: ${{ secrets.STAGING_PAYSTACK_SECRET_KEY }}
           # Emails allowed to claim the Kgosi admin role on staging (comma-separated).
           STG_ADMIN_EMAILS: ${{ vars.STAGING_ADMIN_EMAILS }}
         run: |
@@ -300,6 +302,8 @@ jobs:
           offline=false
           # PayFast stays off unless a branch below switches on the sandbox.
           pf_mode=off; pf_id=""; pf_key=""; pf_pass=""
+          # Paystack too: off unless staging has a test key.
+          ps_mode=off; ps_key=""
           # Only staging offers the admin claim, so only staging gets the list.
           admin_emails=""
           case "${GITHUB_REF_NAME}" in
@@ -337,6 +341,19 @@ jobs:
                 if [ -n "$pf_pass" ]; then echo "::add-mask::${pf_pass}"; fi
               else
                 echo "::warning::STAGING_PAYFAST_MERCHANT_ID / STAGING_PAYFAST_MERCHANT_KEY are not set, so test payments are off on staging."
+              fi
+              # Only a Paystack TEST key is ever used here: letters, numbers and
+              # underscores only, so it can't add other settings to the .env.
+              if [ -n "$STG_PS_KEY" ]; then
+                if [[ "$STG_PS_KEY" =~ ^sk_test_[A-Za-z0-9]{16,128}$ ]]; then
+                  ps_mode=sandbox; ps_key="$STG_PS_KEY"
+                  echo "::add-mask::${ps_key}"
+                else
+                  echo "::error::STAGING_PAYSTACK_SECRET_KEY must be a Paystack test secret key (it starts with sk_test_)."
+                  exit 1
+                fi
+              else
+                echo "::warning::STAGING_PAYSTACK_SECRET_KEY is not set, so Paystack test payments are off on staging."
               fi ;;
             *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
           esac
@@ -359,6 +376,8 @@ jobs:
             echo "PAYFAST_MERCHANT_ID=${pf_id}"
             echo "PAYFAST_MERCHANT_KEY=${pf_key}"
             echo "PAYFAST_PASSPHRASE=${pf_pass}"
+            echo "PAYSTACK_MODE=${ps_mode}"
+            echo "PAYSTACK_SECRET_KEY=${ps_key}"
             echo "KGOSI_ADMIN_EMAILS=${admin_emails}"
           } >> "$GITHUB_ENV"
           echo "Deploying ${target} to ${domain:-<no domain set>}"
@@ -452,6 +471,8 @@ jobs:
             echo "PAYFAST_MERCHANT_ID=${PAYFAST_MERCHANT_ID}"
             echo "PAYFAST_MERCHANT_KEY=${PAYFAST_MERCHANT_KEY}"
             echo "PAYFAST_PASSPHRASE='${PAYFAST_PASSPHRASE}'"
+            echo "PAYSTACK_MODE=${PAYSTACK_MODE}"
+            echo "PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY}"
             echo "KGOSI_ADMIN_EMAILS='${KGOSI_ADMIN_EMAILS}'"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
