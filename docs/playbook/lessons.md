@@ -4,6 +4,12 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-23: The Plan tab review found the phone drawer footer with the
+  computer's padding, a limit note hidden behind the drawer, and an owner-only
+  action whose staff case no test covered. Rule: compare the phone file's own
+  values for every part, not only the parts that look different; a note must
+  show where nothing covers it; every owner-only page or action gets a staff
+  test as well as a stranger test (design-to-code.md).
 - 2026-12-23: The PDF maker worked in tests but would have crashed on the
   production server: Next's standalone bundle leaves out files a package reads
   from its own folder (pdfkit's built-in Helvetica) and files our code reads

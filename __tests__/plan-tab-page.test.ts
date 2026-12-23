@@ -229,14 +229,18 @@ describe("Email it to me", () => {
     try {
       expect(await outcome(() => emailPlanReceiptAction(s.slug, theirs))).toBe(`REDIRECT ${tab}`);
       expect(await outcome(() => emailPlanReceiptAction(s.slug, -1))).toBe(`REDIRECT ${tab}`);
-      for (let i = 0; i < EMAIL_ME_LIMIT.limit; i++) expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe(`REDIRECT ${tab}?sent=1`);
-      expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe(
-        `REDIRECT ${tab}?doc=KGR-${String(n).padStart(4, "0")}&sent=limit`,
-      );
+      for (let i = 0; i < EMAIL_ME_LIMIT.limit - 2; i++) expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe(`REDIRECT ${tab}?sent=1`);
+      // Over the limit: back to the tab, drawer closed, so the note can be seen.
+      expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe(`REDIRECT ${tab}?sent=limit`);
       const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
-      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit);
+      // The two tries for numbers that aren't this store's counted too.
+      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit - 2);
       expect(new Set(mails.map((m) => m.to))).toEqual(new Set([owner.email]));
-      // A store the person doesn't own is not found, whatever the number.
+      // Staff, and anyone who doesn't own the store, get not found.
+      const staffer = await makeUser("a-staff");
+      await prisma.storeMember.create({ data: { storeId: s.id, userId: staffer.id, role: "staff" } });
+      session.current = { user: staffer };
+      expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe("NOT_FOUND");
       const stranger = await makeUser("a-stranger");
       session.current = { user: stranger };
       expect(await outcome(() => emailPlanReceiptAction(s.slug, n))).toBe("NOT_FOUND");

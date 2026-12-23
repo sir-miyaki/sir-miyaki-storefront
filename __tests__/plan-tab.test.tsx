@@ -17,10 +17,10 @@ import {
   PaymentsList,
   PaymentsLoading,
   PlanCard,
-  Toast,
   docBtn,
   quietBtn,
 } from "@/app/dashboard/[slug]/settings/plan/ui";
+import { Toast } from "@/app/dashboard/[slug]/settings/plan/Toast";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import {
   changePlanHref,
@@ -122,12 +122,12 @@ describe("what the Plan tab shows", () => {
       ownerName: "Amahle",
       next: null,
     };
-    expect(drawerText("streetwear", { kind: "invoice", number: 42 }, ctx)).toEqual({
+    expect(drawerText("streetwear", { kind: "invoice", number: 42 }, ctx.payment, ctx.ownerName)).toEqual({
       title: "KGB-0042 · Middle plan, December",
       subtitle: "From Kgosi to Amahle · 01 Dec 2026",
       pdfHref: "/dashboard/streetwear/plan/KGB-0042.pdf",
     });
-    expect(drawerText("streetwear", { kind: "receipt", number: 42 }, ctx).pdfHref).toBe("/dashboard/streetwear/plan/KGR-0042.pdf");
+    expect(drawerText("streetwear", { kind: "receipt", number: 42 }, ctx.payment, "Amahle").pdfHref).toBe("/dashboard/streetwear/plan/KGR-0042.pdf");
   });
 });
 
@@ -205,7 +205,15 @@ describe("the Plan tab's parts, value by value", () => {
   });
 
   it("lists the payments as a table and, on a phone, as cards, each with Invoice and Receipt", () => {
-    const { container } = render(<PaymentsList rows={ROWS} hrefFor={(d) => `/p?doc=${d}`} Link={FakeLink} />);
+    const docFor = (row: (typeof ROWS)[number], kind: "invoice" | "receipt") => ({
+      href: `/p?doc=${row[kind]}`,
+      kind,
+      title: `${row[kind]} · ${row.what}`,
+      subtitle: "From Kgosi to Amahle",
+      pdfHref: `/pdf/${row[kind]}.pdf`,
+      email: async () => {},
+    });
+    const { container } = render(<PaymentsList rows={ROWS} docFor={docFor} Link={FakeLink} />);
     expect(screen.getByText(/Every plan payment, with its invoice and receipt\. You keep 100% of your sales/)).toBeTruthy();
     const heads = [...container.querySelectorAll("th")].map((th) => th.textContent);
     expect(heads).toEqual(["Date", "What", "Amount", "Status", "Invoice and receipt"]);
@@ -253,9 +261,16 @@ describe("the Plan tab's parts, value by value", () => {
     expect(within(alert).getByRole("link", { name: "Try again" }).getAttribute("href")).toBe("/dashboard/streetwear/settings/plan");
   });
 
-  it("shows the note at the bottom after Email it to me (FP-sent)", () => {
+  it("shows the note at the bottom after Email it to me (FP-sent), and puts its words in again so it is announced", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     render(<Toast>Sent to your email</Toast>);
     const toast = screen.getByRole("status");
+    // Once running, the words leave for a frame and come back.
+    expect(toast.textContent).toBe("check_circle");
+    act(() => {
+      vi.advanceTimersToNextFrame();
+    });
+    vi.useRealTimers();
     expect(toast.textContent).toBe("check_circleSent to your email");
     expect(toast.style.bottom).toBe("88px");
     expect(toast.style.background).toBe("rgb(30, 42, 36)");
@@ -295,6 +310,30 @@ describe("the drawer", () => {
     expect(quietBtn).toMatchObject({ minHeight: 44, padding: "0 16px", borderRadius: 2 });
   });
 
+  it("closes from its button or the dark page without reloading, and gives focus back to the button that opened it", () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const view = render(
+      <PlanDrawer {...props}>
+        <p>document</p>
+      </PlanDrawer>,
+    );
+    const close = screen.getByRole("link", { name: "Close" });
+    expect(document.activeElement).toBe(close);
+    fireEvent.click(close);
+    expect(push).toHaveBeenLastCalledWith(props.closeHref, { scroll: false });
+    const backdrop = view.container.querySelector('a[aria-hidden="true"]')!;
+    fireEvent.click(backdrop);
+    expect(push).toHaveBeenCalledTimes(2);
+    // A click meant for a new tab is left to the browser.
+    fireEvent.click(close, { metaKey: true });
+    expect(push).toHaveBeenCalledTimes(2);
+    view.unmount();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it("closes with Escape and keeps Tab inside", () => {
     render(
       <PlanDrawer {...props}>
@@ -315,17 +354,19 @@ describe("the drawer", () => {
   });
 
   it("shows 'Loading the receipt…' while a document is on its way", () => {
-    render(<PlanDrawer kind="receipt" title="KGR-0042 · Middle plan, December" closeHref={props.closeHref} />);
+    render(<PlanDrawer {...props} kind="receipt" title="KGR-0042 · Middle plan, December" pdfHref="/dashboard/streetwear/plan/KGR-0042.pdf" />);
     expect(screen.getByRole("status").textContent).toBe("Loading the receipt…");
-    expect(screen.queryByRole("link", { name: /Download PDF/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /Email it to me/ })).toBeNull();
+    // The heading and both buttons are there at once, as in the design.
+    expect(screen.getByText("From Kgosi to Amahle · 01 Dec 2026")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Download PDF/ }).getAttribute("href")).toBe("/dashboard/streetwear/plan/KGR-0042.pdf");
+    expect(screen.getByRole("button", { name: /Email it to me/ })).toBeTruthy();
   });
 
   it("opens from an Invoice button at once, and goes to the document's address", () => {
     let resolve: () => void = () => {};
     push.mockImplementation(() => new Promise<void>((r) => (resolve = r)));
     render(
-      <DocLink href="/dashboard/streetwear/settings/plan?doc=KGB-0042" kind="invoice" title="KGB-0042 · Middle plan, December">
+      <DocLink {...props} href="/dashboard/streetwear/settings/plan?doc=KGB-0042">
         Invoice
       </DocLink>,
     );
@@ -340,7 +381,7 @@ describe("the drawer", () => {
 
   it("leaves a click with a modifier key to the browser (a new tab)", () => {
     render(
-      <DocLink href="/x?doc=KGB-0042" kind="invoice" title="t">
+      <DocLink {...props} href="/x?doc=KGB-0042">
         Invoice
       </DocLink>,
     );
@@ -362,6 +403,7 @@ describe("the phone and computer layouts (PlanTab.module.css)", () => {
     expect(rule(phone, ".drawerTitle")).toBe("font: 400 24px/1.1 var(--font-display); color: #1E2A24;");
     expect(rule(phone, ".drawerDoc")).toBe("padding: 12px;");
     expect(rule(phone, ".drawer")).toContain("inset: 0;");
+    expect(rule(phone, ".drawerFoot")).toBe("padding: 12px 16px; border-top: 1px solid #DDD2BE; display: flex; flex-wrap: wrap; gap: 8px; background: #F3EEE4;");
   });
 
   it("uses the computer design from 800px", () => {
@@ -373,6 +415,7 @@ describe("the phone and computer layouts (PlanTab.module.css)", () => {
     expect(rule(computer, ".drawerHead")).toBe("padding: 20px 24px;");
     expect(rule(computer, ".drawerTitle")).toBe("font: 400 28px/1.1 var(--font-display);");
     expect(rule(computer, ".drawerDoc")).toBe("padding: 24px;");
+    expect(rule(computer, ".drawerFoot")).toBe("padding: 16px 24px;");
   });
 
   it("draws the table as the design's .t", () => {
@@ -380,5 +423,38 @@ describe("the phone and computer layouts (PlanTab.module.css)", () => {
       "font: 500 11px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; text-align: left; color: #3A4740; background: #E5DCCB; padding: 12px 16px; border-bottom: 1px solid #CBBC9E;",
     );
     expect(rule(css, ".t td")).toBe("padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle;");
+  });
+});
+
+describe("the document inside the drawer", () => {
+  it("follows the dashboard's 800px switch, not the PDF page's 720px", async () => {
+    const css = readFileSync(path.join(process.cwd(), "components/documents/DocumentPage.module.css"), "utf8");
+    const block = css.slice(css.indexOf("@media (min-width: 720px) and (max-width: 799px)"));
+    expect(block).toContain(".at800.page { padding: 20px; gap: 18px; }");
+    expect(block).toContain(".at800 .title { font-size: 32px; }");
+    expect(block).toContain(".at800 .parties { grid-template-columns: 1fr; }");
+    expect(block).toContain(".at800 .facts { gap: 16px; }");
+    const { DocumentPage } = await import("@/components/documents/DocumentPage");
+    const spec = {
+      brand: { kind: "kgosi" as const },
+      title: "Invoice",
+      number: "KGB-0042",
+      parties: [
+        { label: "From", name: "Kgosi", detail: "kgosi.shop" },
+        { label: "To", name: "Amahle", detail: "x" },
+      ] as [{ label: string; name: string; detail: string }, { label: string; name: string; detail: string }],
+      facts: [{ label: "Invoice", value: "KGB-0042" }],
+      lines: [{ label: "Middle plan, December 2026", amount: "R1,035" }],
+      total: { label: "Total", amount: "R1,035" },
+      stamp: "Paid in full on 01 Dec 2026",
+      note: "n",
+    };
+    const drawer = render(<DocumentPage doc={spec} labels="kick" />);
+    expect(drawer.container.querySelector("article")!.className).toMatch(/at800/);
+    expect((screen.getByText("From") as HTMLElement).style.textTransform).toBe("uppercase");
+    drawer.unmount();
+    render(<DocumentPage doc={spec} />);
+    expect(screen.getByRole("article").className).not.toMatch(/at800/);
+    expect((screen.getByText("From") as HTMLElement).style.textTransform).toBe("");
   });
 });

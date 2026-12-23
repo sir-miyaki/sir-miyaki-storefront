@@ -12,7 +12,7 @@ import { fulfilOrder } from "@/lib/dashboard/orders";
 import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { createStore } from "@/lib/dashboard/stores";
-import { emailPlanReceipt, planDocNumbers } from "@/lib/plan-documents";
+import { emailPlanReceipt } from "@/lib/plan-documents";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -101,6 +101,7 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
   const res = await emailPlanReceipt(store.id, number, viewer);
   const tab = `/dashboard/${slug}/settings/plan`;
   if (res.ok) redirect(`${tab}?sent=1`);
-  if (res.reason === "too_many") redirect(`${tab}?doc=${planDocNumbers(number).receipt}&sent=limit`);
+  // The note shows with the drawer closed, as FP-sent does, so it can be seen.
+  if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
   redirect(tab);
 }

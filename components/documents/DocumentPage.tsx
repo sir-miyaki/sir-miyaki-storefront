@@ -29,11 +29,13 @@ const monoValue: CSSProperties = { fontFamily: mono, color: DOC_COLOURS.heading,
 const cell: CSSProperties = { padding: "12px 0", borderBottom: `1px solid ${DOC_COLOURS.line}` };
 
 export function DocumentPage({ doc, labels = "plain" }: { doc: DocumentSpec; labels?: "plain" | "kick" }) {
-  const label = labels === "kick" ? kickLabel : plainLabel;
+  // The drawer's copy (labels "kick") follows the dashboard's 800px switch.
+  const inDrawer = labels === "kick";
+  const label = inDrawer ? kickLabel : plainLabel;
   return (
     <article
       aria-label={`${doc.title} ${doc.number}`}
-      className={styles.page}
+      className={inDrawer ? `${styles.page} ${styles.at800}` : styles.page}
       style={{
         background: DOC_COLOURS.paper,
         border: `1px solid ${DOC_COLOURS.line}`,

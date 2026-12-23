@@ -9,18 +9,18 @@ import { useEffect, useRef, useTransition, useState, type ReactNode, type MouseE
 import { useRouter } from "next/navigation";
 import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "./PlanTab.module.css";
-import { docBtn, kick, quietBtn } from "./ui";
+import { docBtn, kick, quietBtn, type DocTarget } from "./ui";
 
 export interface DrawerProps {
   kind: "invoice" | "receipt";
   /** "KGB-0042 · Middle plan, December". */
   title: string;
-  /** "From Kgosi to Amahle · 01 Dec 2026"; empty while loading. */
-  subtitle?: string;
+  /** "From Kgosi to Amahle · 01 Dec 2026". */
+  subtitle: string;
   closeHref: string;
-  pdfHref?: string;
+  pdfHref: string;
   /** The server action behind "Email it to me". */
-  email?: () => Promise<void>;
+  email: () => Promise<void>;
   /** The document; none while it loads. */
   children?: ReactNode;
 }
@@ -63,19 +63,27 @@ export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, c
   }, [closeHref, router]);
 
   const label = kindLabel(kind);
+  // Closing stays on the page (no reload), so focus goes back to the button
+  // that opened the drawer; without scripts these are plain links.
+  const onClose = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    router.push(closeHref, { scroll: false });
+  };
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 40 }}>
-      <a href={closeHref} aria-hidden="true" tabIndex={-1} style={{ position: "absolute", inset: 0, background: "rgba(30,42,36,.55)", cursor: "pointer" }} />
+      <a href={closeHref} onClick={onClose} aria-hidden="true" tabIndex={-1} style={{ position: "absolute", inset: 0, background: "rgba(30,42,36,.55)", cursor: "pointer" }} />
       <div ref={dialog} role="dialog" aria-modal="true" aria-label={`${label}: ${title}`} className={styles.drawer}>
         <div className={styles.drawerHead}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ ...kick, color: "var(--frame-primary)" }}>{label}</span>
             <span className={styles.drawerTitle}>{title}</span>
-            {subtitle ? <span style={{ fontSize: 13, color: "#3A4740" }}>{subtitle}</span> : null}
+            <span style={{ fontSize: 13, color: "#3A4740" }}>{subtitle}</span>
           </div>
           <a
             ref={close}
             href={closeHref}
+            onClick={onClose}
             aria-label="Close"
             style={{ flex: "none", minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", color: "#1E2A24", cursor: "pointer" }}
           >
@@ -97,31 +105,17 @@ export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, c
             <div className={styles.drawerDoc}>{children}</div>
           )}
         </div>
-        <div style={{ padding: "16px 24px", borderTop: "1px solid #DDD2BE", display: "flex", flexWrap: "wrap", gap: 8, background: "#F3EEE4" }}>
-          {pdfHref ? (
-            <a style={quietBtn} href={pdfHref} download>
-              <SMIcon name="download" />
-              Download PDF
-            </a>
-          ) : (
-            <span style={quietBtn} aria-disabled="true">
-              <SMIcon name="download" />
-              Download PDF
-            </span>
-          )}
-          {email ? (
-            <form action={email} style={{ display: "contents" }}>
-              <button type="submit" style={quietBtn}>
-                <SMIcon name="forward_to_inbox" />
-                Email it to me
-              </button>
-            </form>
-          ) : (
-            <span style={quietBtn} aria-disabled="true">
+        <div className={styles.drawerFoot}>
+          <a style={quietBtn} href={pdfHref} download>
+            <SMIcon name="download" />
+            Download PDF
+          </a>
+          <form action={email} style={{ display: "contents" }}>
+            <button type="submit" style={quietBtn}>
               <SMIcon name="forward_to_inbox" />
               Email it to me
-            </span>
-          )}
+            </button>
+          </form>
         </div>
       </div>
     </div>
@@ -129,9 +123,9 @@ export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, c
 }
 
 /** An Invoice or Receipt button. It is a plain link (it works without
- *  scripts); with scripts, the drawer opens at once with "Loading the
- *  invoice…" while the page fetches the document. */
-export function DocLink({ href, kind, title, children }: { href: string; kind: "invoice" | "receipt"; title: string; children: ReactNode }) {
+ *  scripts); with scripts, the drawer opens at once, with its heading and
+ *  buttons, and "Loading the invoice…" while the page fetches the document. */
+export function DocLink({ href, children, ...target }: DocTarget & { children: ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [opening, setOpening] = useState(false);
@@ -151,7 +145,7 @@ export function DocLink({ href, kind, title, children }: { href: string; kind: "
       <a href={href} onClick={onClick} style={docBtn}>
         {children}
       </a>
-      {opening && pending ? <PlanDrawer kind={kind} title={title} closeHref={href.split("?")[0]} /> : null}
+      {opening && pending ? <PlanDrawer {...target} closeHref={href.split("?")[0]} /> : null}
     </>
   );
 }

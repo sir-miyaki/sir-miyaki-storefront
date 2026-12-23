@@ -156,17 +156,28 @@ export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
   );
 }
 
-/** The Invoice and Receipt buttons: links that open the drawer. */
-export type DocLink = (props: { href: string; kind: "invoice" | "receipt"; title: string; children: ReactNode }) => ReactNode;
+/** What an Invoice or Receipt button opens: the document's address, the
+ *  drawer's heading and its two buttons. */
+export interface DocTarget {
+  href: string;
+  kind: "invoice" | "receipt";
+  title: string;
+  subtitle: string;
+  pdfHref: string;
+  email: () => Promise<void>;
+}
 
-function DocButtons({ row, hrefFor, Link }: { row: PaymentRow; hrefFor: (doc: string) => string; Link: DocLink }) {
+/** The Invoice and Receipt buttons: links that open the drawer. */
+export type DocLink = (props: DocTarget & { children: ReactNode }) => ReactNode;
+
+function DocButtons({ row, docFor, Link }: { row: PaymentRow; docFor: (row: PaymentRow, kind: "invoice" | "receipt") => DocTarget; Link: DocLink }) {
   return (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <Link href={hrefFor(row.invoice)} kind="invoice" title={`${row.invoice} · ${row.what}`}>
+      <Link {...docFor(row, "invoice")}>
         <SMIcon name="description" size={18} />
         Invoice
       </Link>
-      <Link href={hrefFor(row.receipt)} kind="receipt" title={`${row.receipt} · ${row.what}`}>
+      <Link {...docFor(row, "receipt")}>
         <SMIcon name="receipt_long" size={18} />
         Receipt
       </Link>
@@ -175,7 +186,15 @@ function DocButtons({ row, hrefFor, Link }: { row: PaymentRow; hrefFor: (doc: st
 }
 
 /** FP-billing: the table on a computer, a card per payment on a phone. */
-export function PaymentsList({ rows, hrefFor, Link }: { rows: PaymentRow[]; hrefFor: (doc: string) => string; Link: DocLink }) {
+export function PaymentsList({
+  rows,
+  docFor,
+  Link,
+}: {
+  rows: PaymentRow[];
+  docFor: (row: PaymentRow, kind: "invoice" | "receipt") => DocTarget;
+  Link: DocLink;
+}) {
   return (
     <>
       <PaymentsHeading intro />
@@ -203,7 +222,7 @@ export function PaymentsList({ rows, hrefFor, Link }: { rows: PaymentRow[]; href
                     <span style={tag}>Paid</span>
                   </td>
                   <td>
-                    <DocButtons row={r} hrefFor={hrefFor} Link={Link} />
+                    <DocButtons row={r} docFor={docFor} Link={Link} />
                   </td>
                 </tr>
               ))}
@@ -222,40 +241,10 @@ export function PaymentsList({ rows, hrefFor, Link }: { rows: PaymentRow[]; href
               <span>{r.date}</span>
               <span style={{ fontFamily: mono, color: "#1E2A24" }}>{r.amount}</span>
             </div>
-            <DocButtons row={r} hrefFor={hrefFor} Link={Link} />
+            <DocButtons row={r} docFor={docFor} Link={Link} />
           </li>
         ))}
       </ul>
     </>
-  );
-}
-
-/** FP-sent: the note at the bottom after "Email it to me". */
-export function Toast({ children }: { children: ReactNode }) {
-  return (
-    <div
-      role="status"
-      style={{
-        position: "fixed",
-        left: "50%",
-        bottom: 88,
-        transform: "translateX(-50%)",
-        zIndex: 30,
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "12px 16px",
-        maxWidth: "calc(100% - 32px)",
-        boxSizing: "border-box",
-        background: "#1E2A24",
-        color: "#F3EEE4",
-        borderRadius: 2,
-        fontSize: 14,
-        boxShadow: "0 8px 24px rgba(30,42,36,.25)",
-      }}
-    >
-      <SMIcon name="check_circle" style={{ color: "var(--frame-accent)" }} />
-      {children}
-    </div>
   );
 }

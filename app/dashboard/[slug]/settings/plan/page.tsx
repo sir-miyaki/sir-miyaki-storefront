@@ -20,7 +20,8 @@ import { loadPlanDocument, planInvoiceSpec, planReceiptSpec } from "@/lib/plan-d
 import { emailPlanReceiptAction } from "../../../actions";
 import { PlanDrawer } from "./PlanDrawer";
 import { Payments } from "./payments";
-import { PageHead, PaymentsLoading, PlanCard, Toast } from "./ui";
+import { Toast } from "./Toast";
+import { PageHead, PaymentsLoading, PlanCard } from "./ui";
 
 export const metadata: Metadata = { title: "Plan · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -51,7 +52,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       {doc && ctx ? (
         <PlanDrawer
           kind={doc.kind}
-          {...drawerText(store.slug, doc, ctx)}
+          {...drawerText(store.slug, doc, ctx.payment, ctx.ownerName)}
           closeHref={tab}
           email={emailPlanReceiptAction.bind(null, store.slug, doc.number)}
         >

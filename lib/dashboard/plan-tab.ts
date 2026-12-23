@@ -5,7 +5,7 @@ import type { StoreSubscription } from "@prisma/client";
 import type { SettingsTab } from "@/components/platform/SettingsTabs";
 import { trialEndsAt } from "@/lib/billing";
 import { formatRand, getPlan } from "@/lib/plans";
-import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers, type PlanDocContext } from "@/lib/plan-documents";
+import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers } from "@/lib/plan-documents";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY_MS = 86_400_000;
@@ -118,11 +118,16 @@ export function parseDocParam(value: string | string[] | undefined): { kind: "in
 
 /** The drawer's heading and its PDF: "KGB-0042 · Middle plan, December",
  *  "From Kgosi to Amahle · 01 Dec 2026" (FP-billing). */
-export function drawerText(slug: string, doc: { kind: "invoice" | "receipt"; number: number }, ctx: PlanDocContext) {
+export function drawerText(
+  slug: string,
+  doc: { kind: "invoice" | "receipt"; number: number },
+  payment: { plan: string; periodStart: Date; paidAt: Date },
+  ownerName: string,
+) {
   const number = planDocNumbers(doc.number)[doc.kind];
   return {
-    title: `${number} · ${getPlan(ctx.payment.plan).name} plan, ${paymentMonth(ctx.payment.periodStart)}`,
-    subtitle: `From Kgosi to ${ctx.ownerName} · ${docDate(ctx.payment.paidAt)}`,
+    title: `${number} · ${getPlan(payment.plan).name} plan, ${paymentMonth(payment.periodStart)}`,
+    subtitle: `From Kgosi to ${ownerName} · ${docDate(payment.paidAt)}`,
     pdfHref: `/dashboard/${slug}/plan/${planDocFiles(doc.number)[doc.kind]}`,
   };
 }

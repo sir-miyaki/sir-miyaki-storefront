@@ -307,9 +307,10 @@ export async function emailPlanReceipt(
   number: number,
   viewer: { id: string; email: string; name: string },
 ): Promise<EmailMeResult> {
+  // Every try counts, found or not, so the limit can't be walked around.
+  if (rateLimitEnabled() && !hit(`plan-receipt:${viewer.id}`, EMAIL_ME_LIMIT).ok) return { ok: false, reason: "too_many" };
   const ctx = await loadPlanDocument(storeId, number);
   if (!ctx) return { ok: false, reason: "not_found" };
-  if (rateLimitEnabled() && !hit(`plan-receipt:${viewer.id}`, EMAIL_ME_LIMIT).ok) return { ok: false, reason: "too_many" };
   await queueReceipt(storeId, ctx, [{ email: viewer.email, name: viewer.name }], "plan_receipt_requested", false);
   return { ok: true };
 }

@@ -407,13 +407,14 @@ describe("loading, queuing and the download", () => {
       const n = await lastNumber(s.id);
       await prisma.emailOutbox.deleteMany({ where: { storeId: s.id } });
       expect(await emailPlanReceipt(other.id, n, a)).toEqual({ ok: false, reason: "not_found" });
-      for (let i = 0; i < EMAIL_ME_LIMIT.limit; i++) expect(await emailPlanReceipt(s.id, n, a)).toEqual({ ok: true });
+      // That try counted: one fewer is left.
+      for (let i = 0; i < EMAIL_ME_LIMIT.limit - 1; i++) expect(await emailPlanReceipt(s.id, n, a)).toEqual({ ok: true });
       expect(await emailPlanReceipt(s.id, n, a)).toEqual({ ok: false, reason: "too_many" });
       // The limit is each owner's own: the other owner can still ask.
       expect(await emailPlanReceipt(s.id, n, b)).toEqual({ ok: true });
       const mails = await outbox(s.id);
-      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit + 1);
-      expect(mails.filter((m) => m.to === a.email)).toHaveLength(EMAIL_ME_LIMIT.limit);
+      expect(mails).toHaveLength(EMAIL_ME_LIMIT.limit);
+      expect(mails.filter((m) => m.to === a.email)).toHaveLength(EMAIL_ME_LIMIT.limit - 1);
       expect(mails.find((m) => m.to === b.email)?.html).toContain(`went through, Owner.`);
       expect(mails[0].kind).toBe("plan_receipt_requested");
       expect(mails[0].dedupeKey).toBeNull();

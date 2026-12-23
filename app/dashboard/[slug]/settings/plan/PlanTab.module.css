@@ -28,6 +28,7 @@
 }
 .drawerTitle { font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
 .drawerDoc { padding: 12px; }
+.drawerFoot { padding: 12px 16px; border-top: 1px solid #DDD2BE; display: flex; flex-wrap: wrap; gap: 8px; background: #F3EEE4; }
 
 @media (min-width: 800px) {
   .headRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
@@ -43,6 +44,7 @@
   .drawerHead { padding: 20px 24px; }
   .drawerTitle { font: 400 28px/1.1 var(--font-display); }
   .drawerDoc { padding: 24px; }
+  .drawerFoot { padding: 16px 24px; }
 }
 
 /* The payments table (the design's .t). */
