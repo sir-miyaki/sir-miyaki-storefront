@@ -22,10 +22,13 @@ The full status of every check is in
 ## Rules that never bend
 
 1. Checked against the OWASP Top 10 and ASVS level 2.
-2. Card details go only into PayFast's own hosted page. An order counts as paid
-   only after a PayFast payment notice (ITN) verified on the server: signature,
-   source, amount and a server-to-server check. Sandbox only until Tshepo says
-   otherwise.
+2. Card details go only into the payment company's own hosted page (PayFast's
+   or Paystack's). An order counts as paid only after a PayFast payment notice
+   (ITN) verified on the server (signature, source, amount and a
+   server-to-server check), or after Paystack's verify call, made with the
+   store's own secret key, confirms success for the exact amount in rand. A
+   Paystack notice must carry the store's signature and only prompts that
+   check. Sandbox and Paystack test mode only until Tshepo says otherwise.
 3. Secrets live only in GitHub secrets, set by Tshepo. Code reads them from the
    environment; no value is ever written down anywhere else.
 4. The staging password stays on. Agents never handle it, and never claim the

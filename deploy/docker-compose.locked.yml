@@ -21,3 +21,12 @@ services:
       - traefik.http.routers.${STACK_NAME}-itn.tls.certresolver=letsencrypt
       - traefik.http.routers.${STACK_NAME}-itn.service=${STACK_NAME}
       - traefik.http.routers.${STACK_NAME}-itn.priority=1000
+      # Paystack's payment notices can't type it either: each store's own
+      # Kgosi webhook link (/pay/paystack/<store>, POST only in the app; every
+      # notice must carry that store's signature and only prompts a check with
+      # Paystack) skips the password too.
+      - traefik.http.routers.${STACK_NAME}-paystack.rule=Host(`${DOMAIN}`) && Method(`POST`) && PathRegexp(`^/pay/paystack/[a-z0-9-]{3,40}$`)
+      - traefik.http.routers.${STACK_NAME}-paystack.entrypoints=websecure
+      - traefik.http.routers.${STACK_NAME}-paystack.tls.certresolver=letsencrypt
+      - traefik.http.routers.${STACK_NAME}-paystack.service=${STACK_NAME}
+      - traefik.http.routers.${STACK_NAME}-paystack.priority=1000

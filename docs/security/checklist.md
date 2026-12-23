@@ -55,6 +55,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A08 | Integrity | Lockfile used for installs | Pass | `npm ci`. |
 | A08 | Integrity | Secrets committed to the repository | Fix ready | Secret scan (gitleaks) runs on every pull request. Its one hit (13 Dec) is a made-up value in a test, not a real secret; PR 28 marks it so the scan passes. No rotation needed. |
 | A08 | Integrity | Fake PayFast payment notices (ITN spoofing and replay) | Pass | Signature, amount and PayFast's own check must all pass; a repeated notice changes nothing. |
+| A08 | Integrity | Fake Paystack payment notices (spoofing and replay) | Pass | The store's signature must match, and only Paystack's own answer, asked with the store's key, for the exact amount in rand marks an order paid; a repeated notice changes nothing. |
 | A08 | Integrity | PayFast notices: sender address check, rate limit, de-duplication | Open | Planned with the payments and abuse fixes. |
 | A08 | Integrity | Price, total or coupon changed in the browser | Pass | Totals are worked out on the server. |
 | A09 | Logging | Secrets in logs, error pages or the browser's code | Not checked yet | Part of the attack suite on staging. |

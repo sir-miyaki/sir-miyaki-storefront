@@ -12,12 +12,18 @@
 // sandbox.payfast.co.za), so both hosts are in form-action. Add frame-src only
 // if the onsite (iframe) flow is ever used.
 //
+// Paystack: the shopper is sent (a redirect, no form) to Paystack's hosted
+// checkout at checkout.paystack.com. When the checkout form is sent without
+// JavaScript, that redirect ends the form's chain of redirects, which
+// form-action also governs, so that one host is listed too. Paystack's popup
+// and inline scripts are not used, so script-src and frame-src stay closed.
+//
 // Store owners add product photos and logos by https address, from any host,
 // so img-src allows https: images (images can't run code).
 
 export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexels.com"];
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];
-export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za"];
+export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za", "https://checkout.paystack.com"];
 
 export function contentSecurityPolicy(isProd: boolean): string {
   const directives: Record<string, string[]> = {

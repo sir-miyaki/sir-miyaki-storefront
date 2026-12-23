@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { storeTakesOrders } from "@/lib/billing";
-import { storeMerchant } from "@/lib/store-pay";
+import { storeCanTakePayments } from "@/lib/store-payments";
 import { loadStore } from "@/lib/shop/store";
 import { PageHead } from "@/app/cart/CartPageView";
 import { SMButton } from "@/components/ui";
@@ -17,7 +17,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
   if (!store) notFound();
   // A store on hold shows the layout's break page instead.
   if (store.status !== "open") return null;
-  const open = storeTakesOrders(store, store.subscription) && storeMerchant(store).creds !== null;
+  const open = storeTakesOrders(store, store.subscription) && storeCanTakePayments(store);
   if (!open) {
     return (
       <main>
