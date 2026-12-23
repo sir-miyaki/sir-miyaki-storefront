@@ -12,8 +12,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   page a fresh random nonce and a policy that carries it; Next.js reads it from
   the request and puts it on its own scripts, and `'strict-dynamic'` lets those
   load the rest of the page's code. The marketing pages' speculation rules
-  (JSON that can only prefetch pages, not code) are allowed by
-  `'inline-speculation-rules'`.
+  (JSON that can only prefetch pages, not code) are allowed by their exact
+  hash, which a test keeps in step with `lib/speculation-rules.ts`.
 - Responses middleware doesn't handle (images, CSS, JS files) keep a policy
   from `next.config.ts` with no nonce, so no inline script runs there.
 - The four policy pages (`/policy/...`) are now rendered for each visit, as a

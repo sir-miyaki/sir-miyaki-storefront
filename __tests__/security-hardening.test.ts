@@ -44,7 +44,9 @@ import {
   RegisterSchema,
   NewsletterSchema,
 } from "@/lib/schemas";
-import { securityHeaders, contentSecurityPolicy, makeNonce } from "@/lib/security-headers";
+import { securityHeaders, contentSecurityPolicy, makeNonce, SPECULATION_RULES_HASH } from "@/lib/security-headers";
+import { SPECULATION_RULES } from "@/lib/speculation-rules";
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 
 afterEach(() => {
@@ -326,11 +328,16 @@ describe("security headers", () => {
     const scriptSrc = (csp: string) => csp.split("; ").find((d) => d.startsWith("script-src "));
     expect(scriptSrc(contentSecurityPolicy(true))).toBe("script-src 'self'");
     expect(scriptSrc(contentSecurityPolicy(true, "abc123=="))).toBe(
-      "script-src 'self' 'nonce-abc123==' 'strict-dynamic' 'inline-speculation-rules'",
+      `script-src 'self' 'nonce-abc123==' 'strict-dynamic' ${SPECULATION_RULES_HASH}`,
     );
     expect(contentSecurityPolicy(false, "n")).toContain("'unsafe-eval'");
     for (const csp of [contentSecurityPolicy(true), contentSecurityPolicy(true, "n"), contentSecurityPolicy(false, "n")])
       expect(scriptSrc(csp)).not.toContain("'unsafe-inline'");
+  });
+
+  it("allows exactly the speculation rules the marketing pages write, by hash", () => {
+    const hash = createHash("sha256").update(JSON.stringify(SPECULATION_RULES)).digest("base64");
+    expect(SPECULATION_RULES_HASH).toBe(`'sha256-${hash}'`);
   });
 
   it("makes a fresh, unguessable nonce each time", () => {

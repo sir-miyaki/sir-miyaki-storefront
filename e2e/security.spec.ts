@@ -43,7 +43,7 @@ test("scripts run only with each page's own nonce", async ({ request }) => {
     expect(nonce, `${path} has a script nonce`).toBeTruthy();
     seen.add(nonce!);
     // Every script on the page carries this response's nonce, except the
-    // speculation rules (JSON), which 'inline-speculation-rules' allows.
+    // speculation rules (JSON), which the policy allows by their exact hash.
     const scripts = ((await res.text()).match(/<script\b[^>]*>/g) ?? []).filter(
       (t) => !t.includes('type="speculationrules"'),
     );

@@ -12,8 +12,9 @@
 // page's own code). Next.js reads the nonce from the request's policy and adds
 // it to its own scripts, so no inline script runs without it. The marketing
 // pages' speculation rules (JSON that can only prefetch pages, not code) are
-// allowed by 'inline-speculation-rules'; the component that writes them is
-// also drawn inside loading outlines, where it can't read the request.
+// allowed by their exact hash, so only that JSON runs (a test checks the hash
+// still matches lib/speculation-rules.ts). The component that writes them is
+// also drawn inside loading outlines, where it can't read the nonce.
 // Responses middleware doesn't see (files such as
 // images, CSS and JS) get the same policy without a nonce, so no inline script
 // runs there at all. Styles keep 'unsafe-inline': React writes style
@@ -36,6 +37,9 @@ export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexel
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];
 export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za", "https://checkout.paystack.com"];
 
+/** sha256 of JSON.stringify(SPECULATION_RULES), the only inline speculation rules allowed. */
+export const SPECULATION_RULES_HASH = "'sha256-7NC/vNzYGwSi2fNEgUMnCdHDRPKD8wr0vMmhHmfVko0='";
+
 /** A fresh random nonce for one response (base64 of 16 random bytes). */
 export function makeNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -44,7 +48,7 @@ export function makeNonce(): string {
 
 export function contentSecurityPolicy(isProd: boolean, nonce?: string): string {
   const scripts = nonce
-    ? ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'inline-speculation-rules'"]
+    ? ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", SPECULATION_RULES_HASH]
     : ["'self'"];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
