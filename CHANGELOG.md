@@ -13,9 +13,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   store didn't exist. Scanners and search engines read that as a real page.
 - The loading line moved to `app/_components/RouteLoading.tsx`, and the pages
   that showed it (sign-in, sign-up) now have their own `loading.tsx` that
-  re-exports it, so nothing looks different. Pages with their own loading
-  screens are unchanged. With no loading screen around the whole site, an
-  unknown store now answers 404 with the same "not found" page.
+  re-exports it. Pages with their own loading screens are unchanged. With no
+  loading screen around the whole site, an unknown store now answers 404 with
+  the same "not found" page. One thing does change: following a link into a
+  store from another page (such as a demo store card on the home page) no
+  longer shows the site-wide "Loading…" line first; the current page stays
+  until the store is ready, then the store's own loading line shows.
 - Tests: a browser test that unknown and probe addresses answer 404 with the
   "not found" page, and a unit test that `app/loading.tsx` stays gone.
 
