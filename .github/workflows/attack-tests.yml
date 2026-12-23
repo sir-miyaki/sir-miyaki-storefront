@@ -23,6 +23,9 @@
 # to the run's summary page. Staging and the live store share one small
 # server, so this never targets kgosi.shop, waits for the deploy and for any
 # Staging checks run to finish, and only the newest change is scanned.
+#
+# Off while there is no server (the VPS was deleted on 23 Dec 2026): every job
+# is skipped until the repository variable SERVER_READY is `true`.
 
 name: Attack tests
 
@@ -53,8 +56,9 @@ jobs:
   wait:
     name: Wait for staging to be ready
     # Never on a fork: forks have no secrets and must not attack staging.
+    # Never while there is no server to attack (SERVER_READY unset).
     if: >-
-      github.repository == 'sir-miyaki/sir-miyaki-storefront' &&
+      vars.SERVER_READY == 'true' && github.repository == 'sir-miyaki/sir-miyaki-storefront' &&
       (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 55

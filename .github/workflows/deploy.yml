@@ -14,6 +14,12 @@
 # compose project, Postgres database and volume, secrets and Traefik route.
 # A develop push never touches the production stack or its data.
 #
+# No server since 23 Dec 2026: the Hostinger VPS was deleted, so the deploy job
+# is off. Tests and image builds still run on every change. Once a new server
+# is set up and the secrets below point at it, set the repository variable
+# SERVER_READY=true to switch the deploy back on (it also switches the staging
+# checks, attack tests and staging pictures back on).
+#
 # Deploy needs these repository secrets (Settings → Secrets and variables → Actions):
 #   VPS_HOST            server host name or IP
 #   VPS_USER            SSH user that can run docker (e.g. a dedicated `deploy` user)
@@ -30,7 +36,9 @@
 #   PROD_SITE_PASSWORD  password that opens the live site while it is locked (you
 #                       set it yourself; until it exists, a throwaway one locks it)
 # and these repository variables:
-#   DEPLOY_ENABLED      set to `true` to switch the deploy job on (off by default)
+#   SERVER_READY        set to `true` once a server exists, to switch the deploy
+#                       job on (off by default). It replaced DEPLOY_ENABLED, which
+#                       is no longer read.
 #   APP_DOMAIN          public host name, e.g. kgosi.shop
 #   STORE_BRAND         optional, defaults to kgosi (the only store brand today)
 #   STAGING_DOMAIN      staging host name, e.g. staging.kgosi.shop
@@ -212,10 +220,11 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: build
-    # main deploys production, develop deploys staging. Off until the server is
-    # set up: set the repository variable DEPLOY_ENABLED=true once the secrets exist.
+    # main deploys production, develop deploys staging. Off while there is no
+    # server: set the repository variable SERVER_READY=true once one is set up
+    # and the secrets point at it.
     if: >-
-      github.event_name != 'pull_request' && vars.DEPLOY_ENABLED == 'true' &&
+      github.event_name != 'pull_request' && vars.SERVER_READY == 'true' &&
       (github.ref_name == 'main' || github.ref_name == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 20

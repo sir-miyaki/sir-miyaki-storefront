@@ -1,5 +1,11 @@
 # Deploying Kgosi to the Hostinger VPS
 
+> **No server since 23 Dec 2026.** The Hostinger VPS was deleted, so staging
+> and the live store are gone and the deploy job is switched off. Tests, the
+> image builds, the security scans and the browser tests still run on every
+> change. To deploy again, set up a new server with the steps below, point the secrets at it and
+> set the repository variable `SERVER_READY` to `true`.
+
 The `CI / Deploy` workflow (`.github/workflows/deploy.yml`) tests every pull
 request, and on every push to `main` it builds two images, pushes them to GitHub
 Container Registry (GHCR) and starts them on the VPS behind the Traefik that is
@@ -36,7 +42,7 @@ push to main ─► test (Postgres service) ─► build app + migrate images �
 
    | Variable | Value |
    | --- | --- |
-   | `DEPLOY_ENABLED` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. |
+   | `SERVER_READY` | `true`, once everything above is in place. Until then the deploy job is skipped and pushes to `main` only test and build. It also switches the staging checks, attack tests and staging pictures on. (It replaced `DEPLOY_ENABLED`, which is no longer read.) |
    | `APP_DOMAIN` | e.g. `kgosi.shop`, or any domain once its DNS A record points at the VPS (`www.` is served too) |
    | `STORE_BRAND` | optional, defaults to `kgosi` (Bone and Forest), the only brand today |
    | `POSTGRES_USER` | optional, default `sirmiyaki` |
