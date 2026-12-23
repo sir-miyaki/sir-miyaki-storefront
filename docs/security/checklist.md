@@ -35,7 +35,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A02 | Cryptography | One secret both signs sessions and encrypts PayFast passphrases | Open | Separate encryption key planned (payments and abuse fixes). |
 | A03 | Injection | SQL and Prisma injection | Pass | Prisma queries and tagged raw SQL only. |
 | A03 | Injection | Cross-site scripting, including scripts in reviews and product text | Pass | React escapes output; no raw HTML from owners or shoppers. |
-| A03 | Injection | Content Security Policy allows inline scripts | Open | Low risk while no raw HTML is rendered; nonce-based policy planned. |
+| A03 | Injection | Content Security Policy allows inline scripts | Fixed | Every page gets a fresh script nonce from middleware; inline scripts without it don't run (security/script-nonce). |
 | A04 | Design | Password guessing on one account from many addresses | Fix ready | PR 27: 10 wrong passwords in 15 minutes locks the account, counted before the password check so bursts can't slip through. The cost: anyone can keep an owner locked out by sending 10 wrong passwords every 15 minutes. |
 | A04 | Design | Paid plan never ends after failed payments | Open | Planned: plan period end, past-due state, and each PayFast payment counted once. |
 | A04 | Design | Free-trial abuse and fake orders | Open | Planned: per-store checkout limits, a hidden bot field, expiry of unpaid orders. |

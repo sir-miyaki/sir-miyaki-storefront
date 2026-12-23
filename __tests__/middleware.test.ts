@@ -134,6 +134,23 @@ describe("middleware: old single-store APIs", () => {
   });
 });
 
+describe("middleware: script nonce", () => {
+  it("sends a policy with a fresh nonce and passes it to Next.js on the request", () => {
+    const a = run("/");
+    const b = run("/pricing");
+    const csp = a.headers.get("content-security-policy") ?? "";
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/]{22}==' 'strict-dynamic'/);
+    expect(csp).toContain("frame-ancestors 'none'");
+    // Next.js reads the nonce from the request's policy header.
+    expect(a.headers.get("x-middleware-request-content-security-policy")).toBe(csp);
+    expect(b.headers.get("content-security-policy")).not.toBe(csp);
+  });
+
+  it("leaves redirects and closed APIs without a page policy", () => {
+    expect(run("/api/checkout").headers.get("content-security-policy")).toBeNull();
+  });
+});
+
 describe("middleware: Kgosi pages and APIs pass through", () => {
   const through = [
     "/",
