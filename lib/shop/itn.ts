@@ -6,6 +6,8 @@ import { prisma } from "@/lib/db";
 import { cardAdded, chargeSucceeded } from "@/lib/billing";
 import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { storeMerchant } from "@/lib/store-pay";
+import { orderProvider } from "@/lib/store-payments";
+import { markOrderFailed, markOrderPaid } from "./paid";
 import { isReference } from "./reference";
 
 export type ItnKind = "order" | "subscription" | "unknown";
@@ -38,7 +40,14 @@ function payloadOf(pairs: Array<[string, string]>): Prisma.InputJsonObject {
 const TOKEN_RE = /^[A-Za-z0-9-]{8,64}$/;
 
 /** Reasons that mean the notice never passed the signature check. */
-const UNSIGNED_REASONS = new Set(["bad_signature", "unknown_reference", "unknown_order", "unknown_subscription", "no_merchant"]);
+const UNSIGNED_REASONS = new Set([
+  "bad_signature",
+  "unknown_reference",
+  "unknown_order",
+  "unknown_subscription",
+  "no_merchant",
+  "wrong_provider",
+]);
 let droppedNotices = 0;
 const STORE_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -98,6 +107,8 @@ async function handleOrder(
     include: { store: true, lines: true },
   });
   if (!order) return { ...base, valid: false, reason: "unknown_order", applied: "none" };
+  // An order placed for Paystack is only ever paid through Paystack.
+  if (orderProvider(order) !== "payfast") return { ...base, valid: false, reason: "wrong_provider", applied: "none" };
   // strict: a saved passphrase that can't be opened throws, so the route answers
   // 500 and PayFast sends the notice again once the key is back.
   const creds = storeMerchant(order.store, { strict: true }).creds;
@@ -108,43 +119,12 @@ async function handleOrder(
 
   if (status === "COMPLETE") {
     const pfPaymentId = get("pf_payment_id").trim().slice(0, 64) || null;
-    const paid = await prisma.$transaction(async (tx) => {
-      // The status guard makes a repeated notice a no-op, even when two arrive at once.
-      const marked = await tx.storeOrder.updateMany({
-        where: { id: order.id, storeId: order.storeId, status: "pending_payment" },
-        data: { status: "paid", paidAt: new Date(), payfastPaymentId: pfPaymentId },
-      });
-      if (marked.count !== 1) return false;
-      for (const line of order.lines) {
-        if (!line.productId) continue;
-        if (line.size) {
-          // A product sold in sizes: take the stock of the size bought, never below 0.
-          const sized = { productId: line.productId, label: line.size, product: { storeId: order.storeId } };
-          const takenSize = await tx.storeProductSize.updateMany({
-            where: { ...sized, stock: { gte: line.qty } },
-            data: { stock: { decrement: line.qty } },
-          });
-          if (takenSize.count === 0) await tx.storeProductSize.updateMany({ where: sized, data: { stock: 0 } });
-        }
-        // The product's own stock is the total across its sizes, so it goes down too.
-        const taken = await tx.storeProduct.updateMany({
-          where: { id: line.productId, storeId: order.storeId, stock: { gte: line.qty } },
-          data: { stock: { decrement: line.qty } },
-        });
-        if (taken.count === 0) {
-          await tx.storeProduct.updateMany({ where: { id: line.productId, storeId: order.storeId }, data: { stock: 0 } });
-        }
-      }
-      return true;
-    });
+    const paid = await markOrderPaid(order, { payfastPaymentId: pfPaymentId });
     return { ...base, valid: true, reason: "ok", applied: paid ? "order_paid" : "none" };
   }
   if (status === "FAILED") {
-    const failed = await prisma.storeOrder.updateMany({
-      where: { id: order.id, storeId: order.storeId, status: "pending_payment" },
-      data: { status: "failed" },
-    });
-    return { ...base, valid: true, reason: "ok", applied: failed.count ? "order_failed" : "none" };
+    const failed = await markOrderFailed(order);
+    return { ...base, valid: true, reason: "ok", applied: failed ? "order_failed" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };
 }

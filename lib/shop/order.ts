@@ -14,6 +14,7 @@ export async function loadOrder(storeId: string, rawRef: string) {
       id: true,
       reference: true,
       status: true,
+      paymentProvider: true,
       name: true,
       email: true,
       subtotalCents: true,
