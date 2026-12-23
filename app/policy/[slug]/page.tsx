@@ -13,9 +13,9 @@ import { SM_POLICIES } from "@/lib/sm-api";
 import { PageHead } from "@/app/_components/PageHead";
 import { brandTitle } from "@/lib/brand";
 
-export function generateStaticParams() {
-  return Object.keys(SM_POLICIES).map((slug) => ({ slug }));
-}
+// Rendered for each visit, not built ahead: every page needs that response's
+// script nonce (middleware.ts), which a page built ahead can't carry.
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({
   params,

@@ -30,11 +30,14 @@ updates:
         update-types: [version-update:semver-major]
       - dependency-name: "@types/node"
         update-types: [version-update:semver-major]
-      # TypeScript 7 isn't supported by Next.js 15 yet, and ESLint 10 drops
-      # the .eslintrc config that `next lint` uses. Both are planned moves.
+      # TypeScript 7 isn't supported by Next.js 15 yet, and ESLint 10 and
+      # eslint-config-next 16 drop the .eslintrc config that `next lint` uses.
+      # These are planned moves.
       - dependency-name: typescript
         update-types: [version-update:semver-major]
       - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: eslint-config-next
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions

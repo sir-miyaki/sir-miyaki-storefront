@@ -16,8 +16,39 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Closed, with the reason on each: TypeScript 7 (Next.js 15 doesn't support it
   yet), ESLint 10 (drops the `.eslintrc` config `next lint` needs) and
   Prisma 7 (already a planned move). `.github/dependabot.yml` now skips
-  TypeScript and ESLint major versions too, until each move is planned.
+  TypeScript, ESLint and `eslint-config-next` major versions too, until each
+  move is planned.
 
+### Two ZAP false alarms checked by our own tests instead (security/scan-false-alarms)
+
+- ZAP's "no anti-forgery token" rule flagged forms that don't carry a token.
+  The store's sign-up box posts to a Next.js server action, which refuses a
+  post from another site, and the sign-in and sign-up forms send their
+  details to Better Auth, which refuses other sites too. New browser tests
+  post each from another site and expect a refusal (and the store's box from
+  this site, which works), and the rule is switched off in both ZAP rules
+  files (`tests/staging/zap-attack-rules.tsv`, `tests/staging/zap-rules.tsv`).
+- ZAP's "integrity attribute missing" rule flagged a link that only warms up
+  the connection to the photo host. Pages load scripts and styles only from
+  this site, which a new browser test checks on the main pages, so that rule
+  is switched off too.
+
+### Scripts run only with each page's own nonce (security/script-nonce)
+
+- The content security policy no longer lets inline scripts run on their own
+  (`'unsafe-inline'` is gone from `script-src`). `middleware.ts` gives every
+  page a fresh random nonce and a policy that carries it; Next.js reads it from
+  the request and puts it on its own scripts, and `'strict-dynamic'` lets those
+  load the rest of the page's code. The marketing pages' speculation rules
+  (JSON that can only prefetch pages, not code) are allowed by their exact
+  hash, which a test keeps in step with `lib/speculation-rules.ts`.
+- Responses middleware doesn't handle (images, CSS, JS files) keep a policy
+  from `next.config.ts` with no nonce, so no inline script runs there.
+- The four policy pages (`/policy/...`) are now rendered for each visit, as a
+  page built ahead can't carry a nonce. Nothing on any page looks different.
+- Tests: the policy with and without a nonce, a fresh nonce per response from
+  middleware, and a browser test that every script on the main pages carries
+  that response's nonce.
 ### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
 
 - Build plan step 2. A new `PlanPayment` table keeps every monthly plan
