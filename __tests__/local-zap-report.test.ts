@@ -1,0 +1,89 @@
+// The judge for the local ZAP attack scan (tests/local/zap-report.mjs):
+// medium and high findings fail the run unless the rules file switches the
+// rule off; low findings are reported only.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+
+const script = path.join(process.cwd(), "tests/local/zap-report.mjs");
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zap-judge-"));
+const rules = path.join(dir, "rules.tsv");
+fs.writeFileSync(rules, "# rules\n10038\tFAIL\tCSP\n90028\tIGNORE\tOff: sends PUT\n");
+
+function judge(report: unknown) {
+  const file = path.join(dir, `r${Math.random().toString(36).slice(2)}.json`);
+  fs.writeFileSync(file, typeof report === "string" ? report : JSON.stringify(report));
+  const env = { ...process.env, GITHUB_STEP_SUMMARY: "" };
+  try {
+    return { code: 0, out: execFileSync("node", [script, file, rules], { env, encoding: "utf8" }) };
+  } catch (e) {
+    const err = e as { status: number; stdout: string };
+    return { code: err.status, out: err.stdout };
+  }
+}
+
+const alert = (pluginid: string, riskcode: string, confidence = "2") => ({
+  pluginid,
+  riskcode,
+  confidence,
+  alert: `Alert ${pluginid}`,
+  count: "1",
+});
+
+afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+describe("local ZAP scan judge", () => {
+  it("passes with no findings", () => {
+    const r = judge({ site: [{ alerts: [] }] });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("No medium or high findings.");
+  });
+
+  it("fails on a medium finding that isn't switched off", () => {
+    const r = judge({ site: [{ alerts: [alert("10038", "2")] }] });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain("| Medium risk | Alert 10038 | OPEN |");
+    expect(r.out).toContain("1 medium or high finding(s) to fix.");
+  });
+
+  it("skips a high finding whose rule is switched off, and reports low ones only", () => {
+    const r = judge({ site: [{ alerts: [alert("90028", "3"), alert("10054", "1")] }] });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("rule switched off or accepted in the rules file");
+    expect(r.out).toContain("low risk: reported only");
+  });
+
+  it("ignores findings marked as false positives and informational ones", () => {
+    const r = judge({ site: [{ alerts: [alert("10038", "3", "0"), alert("10038", "0")] }] });
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("no findings");
+  });
+
+  it("fails when the scan made no usable report", () => {
+    expect(judge("not json").code).toBe(1);
+    const missing = (() => {
+      try {
+        execFileSync("node", [script, path.join(dir, "missing.json"), rules], {
+          env: { ...process.env, GITHUB_STEP_SUMMARY: "" },
+          encoding: "utf8",
+        });
+        return 0;
+      } catch (e) {
+        return (e as { status: number }).status;
+      }
+    })();
+    expect(missing).toBe(1);
+  });
+
+  it("needs both a report and a rules file", () => {
+    let code = 0;
+    try {
+      execFileSync("node", [script], { encoding: "utf8", stdio: "pipe" });
+    } catch (e) {
+      code = (e as { status: number }).status;
+    }
+    expect(code).toBe(2);
+  });
+});

@@ -1,0 +1,12 @@
+# Kgosi local ZAP attack scan: addresses ZAP must never request.
+# A properties file turns \\. into \. so the dots stay literal in each regex.
+# The scan targets a throwaway build on the CI runner, so sign-in pages stay in
+# scope here (no real account can be locked). PayFast payment notices stay out,
+# so the scan never makes the app call PayFast.
+globalexcludeurl.url_list.url(0).regex=^http://127\\.0\\.0\\.1:3100/api/payfast/.*
+globalexcludeurl.url_list.url(0).description=PayFast payment notices
+globalexcludeurl.url_list.url(0).enabled=true
+# Every other site.
+globalexcludeurl.url_list.url(1).regex=^(?!http://127\\.0\\.0\\.1:3100/).*
+globalexcludeurl.url_list.url(1).description=Anything that isn't the local build
+globalexcludeurl.url_list.url(1).enabled=true

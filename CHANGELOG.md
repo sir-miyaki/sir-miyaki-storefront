@@ -5,6 +5,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### ZAP attack scan on a local build in CI (ci/local-zap-scan)
+
+- New workflow `local-scan.yml`: with no server to scan, the OWASP ZAP full
+  scan now runs against a production build started on the CI runner itself
+  (127.0.0.1:3100, seeded demo stores, throwaway database), after every push to
+  develop, weekly on Sunday and by hand. It uses the staging scan's rules file,
+  never submits forms, stays off the PayFast notice address and every other
+  site, and scans as a visitor (signed-in pages aren't scanned yet).
+- It fails on any medium or high finding not switched off in the rules file
+  (`tests/local/zap-report.mjs` judges the report, with its own tests) and
+  writes a findings table to the run's summary page. The detailed report is
+  kept only from runs started by hand, as the repository is public.
+
 ### CI keeps working without a server (ci/no-vps)
 
 - The Hostinger VPS was deleted on 23 Dec 2026, so staging and the live store
