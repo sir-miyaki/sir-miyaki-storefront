@@ -5,8 +5,19 @@
 // The allow-lists name every outside host the store loads today: product and
 // editorial photos (Unsplash, Pexels) and the runway video (Pexels). Every font,
 // the icon font included, is served from this site, so styles and fonts allow
-// only 'self'. Add a host here before using a new one, or browsers will block it. Next.js needs inline scripts for hydration, so
-// script-src keeps 'unsafe-inline' until we add per-request nonces.
+// only 'self'. Add a host here before using a new one, or browsers will block it.
+//
+// Scripts: every page gets a fresh random nonce from middleware.ts, and only
+// scripts carrying it run ('strict-dynamic' lets those load the rest of the
+// page's own code). Next.js reads the nonce from the request's policy and adds
+// it to its own scripts, so no inline script runs without it. The marketing
+// pages' speculation rules (JSON that can only prefetch pages, not code) are
+// allowed by 'inline-speculation-rules'; the component that writes them is
+// also drawn inside loading outlines, where it can't read the request.
+// Responses middleware doesn't see (files such as
+// images, CSS and JS) get the same policy without a nonce, so no inline script
+// runs there at all. Styles keep 'unsafe-inline': React writes style
+// attributes, which can't carry a nonce, and a style can't run code.
 //
 // PayFast: its hosted checkout is a form POST to payfast.co.za (sandbox:
 // sandbox.payfast.co.za), so both hosts are in form-action. Add frame-src only
@@ -25,11 +36,20 @@ export const IMAGE_HOSTS = ["https://images.unsplash.com", "https://images.pexel
 export const MEDIA_HOSTS = ["https://videos.pexels.com", "https://www.pexels.com"];
 export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www.payfast.co.za", "https://checkout.paystack.com"];
 
-export function contentSecurityPolicy(isProd: boolean): string {
+/** A fresh random nonce for one response (base64 of 16 random bytes). */
+export function makeNonce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return btoa(String.fromCharCode(...bytes));
+}
+
+export function contentSecurityPolicy(isProd: boolean, nonce?: string): string {
+  const scripts = nonce
+    ? ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", "'inline-speculation-rules'"]
+    : ["'self'"];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // 'unsafe-eval' only in dev, where React Refresh needs it.
-    "script-src": ["'self'", "'unsafe-inline'", ...(isProd ? [] : ["'unsafe-eval'"])],
+    "script-src": [...scripts, ...(isProd ? [] : ["'unsafe-eval'"])],
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...IMAGE_HOSTS, "https:"],
     "media-src": ["'self'", "blob:", ...MEDIA_HOSTS, ...IMAGE_HOSTS],
@@ -48,6 +68,11 @@ export function contentSecurityPolicy(isProd: boolean): string {
   return parts.join("; ");
 }
 
+/**
+ * Headers for every response (next.config.ts). The policy here has no nonce,
+ * so it lets no inline script run; middleware.ts replaces it on pages with one
+ * that carries that response's nonce.
+ */
 export function securityHeaders(isProd: boolean): { key: string; value: string }[] {
   return [
     { key: "Content-Security-Policy", value: contentSecurityPolicy(isProd) },

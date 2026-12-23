@@ -44,7 +44,7 @@ import {
   RegisterSchema,
   NewsletterSchema,
 } from "@/lib/schemas";
-import { securityHeaders, contentSecurityPolicy } from "@/lib/security-headers";
+import { securityHeaders, contentSecurityPolicy, makeNonce } from "@/lib/security-headers";
 import { NextResponse } from "next/server";
 
 afterEach(() => {
@@ -320,6 +320,24 @@ describe("security headers", () => {
     expect(csp).toContain("base-uri 'self'");
     expect(csp).not.toContain("'unsafe-eval'");
     expect(contentSecurityPolicy(false)).toContain("'unsafe-eval'");
+  });
+
+  it("lets no inline script run without the response's nonce", () => {
+    const scriptSrc = (csp: string) => csp.split("; ").find((d) => d.startsWith("script-src "));
+    expect(scriptSrc(contentSecurityPolicy(true))).toBe("script-src 'self'");
+    expect(scriptSrc(contentSecurityPolicy(true, "abc123=="))).toBe(
+      "script-src 'self' 'nonce-abc123==' 'strict-dynamic' 'inline-speculation-rules'",
+    );
+    expect(contentSecurityPolicy(false, "n")).toContain("'unsafe-eval'");
+    for (const csp of [contentSecurityPolicy(true), contentSecurityPolicy(true, "n"), contentSecurityPolicy(false, "n")])
+      expect(scriptSrc(csp)).not.toContain("'unsafe-inline'");
+  });
+
+  it("makes a fresh, unguessable nonce each time", () => {
+    const a = makeNonce();
+    const b = makeNonce();
+    expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
+    expect(a).not.toBe(b);
   });
 
   it("allows the photo and video hosts the store uses", () => {
