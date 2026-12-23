@@ -1,5 +1,8 @@
 # Is the server turning GitHub away?
 
+> **No longer needed:** the Hostinger VPS these checks were written for was
+> deleted on 23 Dec 2026. Kept for a future server that shows the same drops.
+
 Sometimes a GitHub Actions run can't reach staging at all for a few minutes,
 while another run gets through and the server itself is idle. On 18 Dec 2026
 (times in UTC) that happened five times:
