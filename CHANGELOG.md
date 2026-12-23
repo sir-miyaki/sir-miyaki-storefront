@@ -7,10 +7,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Two ZAP false alarms checked by our own tests instead (security/scan-false-alarms)
 
-- ZAP's "no anti-forgery token" rule flagged the store's sign-up forms. Every
-  form posts to a Next.js server action, which refuses a post from another
-  site. A new browser test posts the same form from this site (accepted) and
-  from another site (refused), and the rule is switched off in both ZAP rules
+- ZAP's "no anti-forgery token" rule flagged forms that don't carry a token.
+  The store's sign-up box posts to a Next.js server action, which refuses a
+  post from another site, and the sign-in and sign-up forms send their
+  details to Better Auth, which refuses other sites too. New browser tests
+  post each from another site and expect a refusal (and the store's box from
+  this site, which works), and the rule is switched off in both ZAP rules
   files (`tests/staging/zap-attack-rules.tsv`, `tests/staging/zap-rules.tsv`).
 - ZAP's "integrity attribute missing" rule flagged a link that only warms up
   the connection to the photo host. Pages load scripts and styles only from

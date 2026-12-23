@@ -68,11 +68,13 @@ test("a wrong password is refused without saying whether the email exists", asyn
   await expect(page).toHaveURL(/\/signin/);
 });
 
-// ZAP flags forms without an anti-forgery token, but every form on the store
-// posts to a Next.js server action, which refuses a post whose Origin isn't
-// this site. This checks that refusal directly (tests/staging/zap-attack-rules.tsv
-// switches ZAP's guess off because of it).
-test("a store form posted from another site is refused", async ({ request }) => {
+// ZAP flags forms without an anti-forgery token. Kgosi's forms either post to
+// a Next.js server action (the store's sign-up box), which refuses a post
+// whose Origin isn't this site, or send their details to Better Auth (sign-in
+// and sign-up), which refuses other sites too. These two tests check those
+// refusals directly (tests/staging/zap-attack-rules.tsv switches ZAP's guess
+// off because of them).
+test("a store form posted from another site is refused", async ({ request, baseURL }) => {
   const html = await (await request.get(`/${DEMO}`)).text();
   const form = /<form\b[^>]*method="POST"[^>]*>([\s\S]*?)<\/form>/i.exec(html)?.[1];
   expect(form, "the store page has a form").toBeTruthy();
@@ -81,17 +83,33 @@ test("a store form posted from another site is refused", async ({ request }) => 
     const name = /name="([^"]*)"/.exec(attrs)?.[1];
     if (!name) continue;
     const value = /value="([^"]*)"/.exec(attrs)?.[1] ?? "";
-    fields[name] = value.replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#x27;/g, "'");
+    fields[name] = value.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, "&");
   }
   expect(Object.keys(fields).some((n) => n.startsWith("$ACTION"))).toBe(true);
   fields.email = `forgery-${Date.now()}@example.com`;
-  const sameSite = await request.post(`/${DEMO}`, { multipart: fields });
+  // The two posts differ only in their Origin header.
+  const sameSite = await request.post(`/${DEMO}`, { multipart: fields, headers: { origin: new URL(baseURL!).origin } });
   expect(sameSite.status(), "the same post from this site works").toBe(200);
   const crossSite = await request.post(`/${DEMO}`, {
     multipart: { ...fields, email: `forgery-x-${Date.now()}@example.com` },
     headers: { origin: "https://attacker.example" },
   });
-  expect(crossSite.status(), "a post from another site is refused").toBeGreaterThanOrEqual(400);
+  // Next.js aborts the action before it runs ("Invalid Server Actions request").
+  expect(crossSite.status(), "a post from another site is refused").toBe(500);
+});
+
+test("sign-in and sign-up refuse details sent from another site", async ({ request }) => {
+  const attacker = { origin: "https://attacker.example", "sec-fetch-site": "cross-site" };
+  const signIn = await request.post("/api/kauth/sign-in/email", {
+    headers: attacker,
+    data: { email: `nobody-${Date.now()}@example.com`, password: "not the password at all" },
+  });
+  expect(signIn.status()).toBe(403);
+  const signUp = await request.post("/api/kauth/sign-up/email", {
+    headers: attacker,
+    data: { email: `forgery-${Date.now()}@example.com`, password: "a long enough password 1", name: "Forgery" },
+  });
+  expect(signUp.status()).toBe(403);
 });
 
 // ZAP's integrity-attribute rule flags anything a page loads from another
@@ -100,7 +118,7 @@ test("a store form posted from another site is refused", async ({ request }) => 
 // tests/staging/zap-attack-rules.tsv because of it).
 test("pages load scripts and styles only from this site", async ({ request, baseURL }) => {
   const own = new URL(baseURL!).origin;
-  for (const path of ["/", "/pricing", `/${DEMO}`, "/signin", "/dashboard", "/crm"]) {
+  for (const path of ["/", "/pricing", `/${DEMO}`, `/${DEMO}/shop`, "/signin", "/signup"]) {
     const html = await (await request.get(path)).text();
     const urls = [
       ...[...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]),
