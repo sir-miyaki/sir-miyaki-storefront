@@ -16,6 +16,7 @@ import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
+import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
 import {
   buildForm,
   cancelSubscription as payfastCancel,
@@ -318,11 +319,7 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
 /** PayFast's id for a payment: digits only (its pf_payment_id). */
 const PF_PAYMENT_ID_RE = /^\d{1,20}$/;
 
-/** The invoice and receipt numbers for a plan payment's number. */
-export function planDocNumbers(number: number): { invoice: string; receipt: string } {
-  const n = String(number).padStart(4, "0");
-  return { invoice: `KGB-${n}`, receipt: `KGR-${n}` };
-}
+export { planDocNumbers };
 
 /** A monthly charge went through (verified ITN). Records the end of the
  *  month it paid for, so a later cancel keeps the store open until then, and
@@ -385,8 +382,9 @@ async function recordPlanPayment(
     if (seen.storeId !== sub.storeId) console.error(`billing: PayFast payment ${id} for store ${sub.storeId} is already kept for another store`);
     return;
   }
+  let kept: { number: number };
   try {
-    await prisma.planPayment.create({
+    kept = await prisma.planPayment.create({
       data: {
         storeId: sub.storeId,
         plan: charge.plan,
@@ -397,13 +395,18 @@ async function recordPlanPayment(
         pfPaymentId: id,
         refundDue: sub.status === "cancelled",
       },
+      select: { number: true },
     });
   } catch (e) {
     if ((e as { code?: string }).code !== "P2002") throw e;
     // Two notices for the same payment arrived together; the other one kept it.
     const other = await prisma.planPayment.findUnique({ where: { pfPaymentId: id }, select: { storeId: true } });
     if (other && other.storeId !== sub.storeId) console.error(`billing: PayFast payment ${id} for store ${sub.storeId} is already kept for another store`);
+    return;
   }
+  // Only the notice that kept the payment queues its receipt, so a notice
+  // told twice sends one email.
+  await queuePlanReceipt(sub.storeId, kept.number);
 }
 
 /** What the Plan tab shows of each payment. */

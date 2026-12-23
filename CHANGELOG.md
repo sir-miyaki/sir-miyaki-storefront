@@ -5,6 +5,31 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi plan invoices and receipts as PDFs, and the receipt email (feature/plan-documents)
+
+- Build plan step 2. Each plan payment an owner makes to Kgosi now has its
+  invoice (KGB-0042) and receipt (KGR-0042), worded and laid out exactly as
+  the approved designs DOC-plan-invoice and DOC-plan-receipt, as one-page A4
+  PDFs. They are drawn with the site's own three fonts (saved in
+  `lib/documents/fonts` with their licences, by `scripts/fetch-pdf-fonts.mjs`),
+  the "verified" icon from the site's icon font and the Kgosi seal.
+- New package: `pdfkit` 0.21.0 (and its `fontkit` 3.1.1), both released more
+  than seven days ago. It makes PDFs in plain JavaScript, so it works on any
+  host, now that the server is gone and the new one isn't chosen yet.
+- Owners download them at `/dashboard/<store>/plan/KGB-0042.pdf`. Anyone
+  else, and any number that isn't one of that store's payments, gets the same
+  plain "not found".
+- Each new payment queues the receipt email (design EM-plan-receipt) to the
+  store's owners, once, even when PayFast tells us about the payment twice.
+  The owner's "Email it to me" sends it again to their own address only, at
+  most five times an hour. Emails still only wait in the outbox: the outbox
+  now keeps the designed email and names the PDFs to attach, which are made
+  fresh when the email is sent.
+- Choices the designs didn't show: a receipt for a cancelled plan says
+  "Thank you. Your plan is cancelled, so there are no more payments.", and
+  money taken after a cancel says the Kgosi team will refund it. A month that
+  starts mid-month names both months ("15 Dec 2026 to 14 Jan 2027").
+
 ### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
 
 - Build plan step 2. A new `PlanPayment` table keeps every monthly plan

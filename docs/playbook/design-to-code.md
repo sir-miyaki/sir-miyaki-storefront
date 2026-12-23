@@ -58,3 +58,10 @@ we design must be implemented exactly as is."
 5. A shared part's tests compare every style rule's whole list of
    declarations with the values copied from the design, so no change of
    size, colour or layout slips through.
+
+## Files read at run time
+
+- A package or our own code that reads files from disk at run time (fonts,
+  data files) must work from `.next/standalone`: mark the package in
+  `serverExternalPackages`, list our files in `outputFileTracingIncludes`, build
+  once and run the code from the standalone folder before calling it done.

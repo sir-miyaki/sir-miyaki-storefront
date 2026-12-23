@@ -4,6 +4,12 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-23: The PDF maker worked in tests but would have crashed on the
+  production server: Next's standalone bundle leaves out files a package reads
+  from its own folder (pdfkit's built-in Helvetica) and files our code reads
+  from disk (the PDF fonts). Rule: for any package or code that reads files at
+  run time, build the production bundle and run it from .next/standalone
+  before calling it done, and add a test that guards the setting (design-to-code.md).
 - 2026-12-23: The first record of plan payments would have used up an
   invoice number on every repeated PayFast notice, kept a plan amount read
   after the notice was checked, and stored money owed back like any other
