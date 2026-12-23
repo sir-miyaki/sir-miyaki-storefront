@@ -5,6 +5,32 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The owner's Plan tab with every payment to Kgosi (feature/plan-documents)
+
+- Build plan step 2. New page `/dashboard/<store>/settings/plan`, built from
+  the approved designs FP-empty, FP-billing, FP-loading, FP-sent and FP-error
+  (phone and computer), and the first page in the shared owner frame:
+  - the plan card: the free trial (plan after it, trial end, first payment,
+    "Kept by PayFast") or the plan being paid (amount, next payment);
+  - "Payments to Kgosi": a table on a computer, a card for each payment on a
+    phone, each with Invoice and Receipt buttons; "No payments yet" during the
+    free trial; three loading rows while they come; the red alert with "Try
+    again" if they can't be read;
+  - a drawer with the invoice or receipt as the designs show it, "Download
+    PDF" and "Email it to me", which comes back with "Sent to your email".
+    The drawer closes with its button, a tap outside or Escape, and keeps the
+    keyboard inside while open. The buttons are plain links, so it works
+    without scripts too.
+- Links to sections whose approved screens aren't built yet go to today's
+  older pages, or are left out where there is none; the list is under
+  "Temporary links" in the build plan. A plan waiting for its card,
+  cancelled, or covered by Kgosi uses today's billing page until its Plan
+  screen is designed.
+- Five icons added to the site's icon font: check_circle, description,
+  download, error and forward_to_inbox (53KB, was 49KB).
+- "Email it to me" allows three a minute for each owner, then says the site's
+  own words "Too many tries. Wait a minute, then try again." in the same note.
+
 ### Kgosi plan invoices and receipts as PDFs, and the receipt email (feature/plan-documents)
 
 - Build plan step 2. Each plan payment an owner makes to Kgosi now has its
@@ -21,8 +47,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   plain "not found".
 - Each new payment queues the receipt email (design EM-plan-receipt) to the
   store's owners, once, even when PayFast tells us about the payment twice.
-  The owner's "Email it to me" sends it again to their own address only, at
-  most five times an hour. Emails still only wait in the outbox: the outbox
+  The owner's "Email it to me" sends it again to their own address only. Emails still only wait in the outbox: the outbox
   now keeps the designed email and names the PDFs to attach, which are made
   fresh when the email is sent.
 - A document reads the same whenever it is downloaded: the receipt's "next

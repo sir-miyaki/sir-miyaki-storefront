@@ -21,11 +21,15 @@ const sans = "var(--font-sans)";
 // The labels ("From", "Invoice", "Date") carry a "kick" class in the approved
 // design files that those files never style, so the approved pictures show
 // them as plain body text: 16px Archivo in #3A4740. Built as the pictures show.
-const label: CSSProperties = {};
+const plainLabel: CSSProperties = {};
+// The same document shown inside the owner's Plan tab (the drawer in
+// FP-billing) does style that class: 11px JetBrains Mono capitals.
+const kickLabel: CSSProperties = { fontFamily: mono, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: DOC_COLOURS.body };
 const monoValue: CSSProperties = { fontFamily: mono, color: DOC_COLOURS.heading, fontSize: 13 };
 const cell: CSSProperties = { padding: "12px 0", borderBottom: `1px solid ${DOC_COLOURS.line}` };
 
-export function DocumentPage({ doc }: { doc: DocumentSpec }) {
+export function DocumentPage({ doc, labels = "plain" }: { doc: DocumentSpec; labels?: "plain" | "kick" }) {
+  const label = labels === "kick" ? kickLabel : plainLabel;
   return (
     <article
       aria-label={`${doc.title} ${doc.number}`}

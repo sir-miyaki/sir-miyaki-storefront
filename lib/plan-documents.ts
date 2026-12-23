@@ -293,8 +293,10 @@ export async function queuePlanReceipt(storeId: string, number: number): Promise
 /** PDF downloads per owner: plenty for a person, too few to keep the server busy. */
 export const DOWNLOAD_LIMIT: Limit = { limit: 60, windowMs: 10 * 60_000 };
 
-/** "Email it to me" on the Plan tab: at most 5 an hour per owner. */
-export const EMAIL_ME_LIMIT: Limit = { limit: 5, windowMs: 60 * 60_000 };
+/** "Email it to me" on the Plan tab: 3 a minute per owner, so the page can
+ *  answer with the site's own words, "Too many tries. Wait a minute, then
+ *  try again." (components/auth/errors.ts). */
+export const EMAIL_ME_LIMIT: Limit = { limit: 3, windowMs: 60_000 };
 
 export type EmailMeResult = { ok: true } | { ok: false; reason: "not_found" | "too_many" };
 

@@ -1,0 +1,128 @@
+// What the owner's Plan tab shows (designs FP-empty, FP-billing, FP-loading,
+// FP-sent, FP-error, phone and computer), worked out from the store's plan
+// and its payments. Pure: the page reads the database and passes rows in.
+import type { StoreSubscription } from "@prisma/client";
+import type { SettingsTab } from "@/components/platform/SettingsTabs";
+import { trialEndsAt } from "@/lib/billing";
+import { formatRand, getPlan } from "@/lib/plans";
+import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers, type PlanDocContext } from "@/lib/plan-documents";
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DAY_MS = 86_400_000;
+
+/** "30 December": a South African day with no year (FP-empty). */
+export function dayMonth(d: Date): string {
+  const t = new Date(d.getTime() + 2 * 3_600_000);
+  return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+}
+
+/** The Settings tabs. Until step 4 builds the approved Settings screens, the
+ *  tabs today's settings page covers (store details, look, PayFast, contact
+ *  and delivery) go there, and the ones with no page yet (Discounts, Staff,
+ *  Security) are left out (decided 23 Dec 2026; listed under "Temporary
+ *  links" in the build plan). */
+export function settingsTabs(slug: string): SettingsTab[] {
+  const old = `/dashboard/${slug}/settings`;
+  return [
+    { label: "Store details", href: old },
+    { label: "Look", href: old },
+    { label: "Payments", href: old },
+    { label: "Delivery", href: old },
+    { label: "Plan", href: `/dashboard/${slug}/settings/plan` },
+  ];
+}
+
+/** Where "Change plan" goes until the plan can be changed on an approved
+ *  screen: today's billing page, where the plan is shown and cancelled. */
+export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
+
+export type PlanSub = Pick<StoreSubscription, "plan" | "status" | "amountCents" | "trialEndsAt" | "createdAt" | "paidUntil" | "cardAddedAt" | "complimentary">;
+
+export interface PlanSummary {
+  /** "Free trial" or "Middle plan". */
+  heading: string;
+  rows: { label: string; value: string; mono?: boolean }[];
+  trial: boolean;
+}
+
+/** Whether the Plan tab has an approved screen for this plan: a free trial
+ *  with the card on file (FP-empty) or a plan being paid (FP-billing). Any
+ *  other plan (waiting for a card, cancelled, covered by Kgosi) uses today's
+ *  billing page until its screen is designed and built. */
+export function planTabShows(sub: PlanSub | null): sub is PlanSub {
+  if (!sub || sub.complimentary) return false;
+  if (sub.status === "active") return true;
+  return sub.status === "trialing" && sub.cardAddedAt !== null;
+}
+
+/** The plan card at the top of the tab. */
+export function planSummary(sub: PlanSub): PlanSummary {
+  const plan = getPlan(sub.plan);
+  if (sub.status === "trialing") {
+    const firstPayment = trialEndsAt(sub);
+    return {
+      heading: "Free trial",
+      trial: true,
+      rows: [
+        { label: "Plan after the trial", value: `${plan.name}, ${formatRand(sub.amountCents)} a month` },
+        { label: "Trial ends", value: dayMonth(new Date(firstPayment.getTime() - DAY_MS)) },
+        { label: "First payment", value: dayMonth(firstPayment) },
+        { label: "Card", value: "Kept by PayFast" },
+      ],
+    };
+  }
+  return {
+    heading: `${plan.name} plan`,
+    trial: false,
+    rows: [
+      { label: "Amount", value: `${formatRand(sub.amountCents)} a month`, mono: true },
+      { label: "Next payment", value: sub.paidUntil ? longDate(sub.paidUntil) : longDate(trialEndsAt(sub)) },
+      { label: "Card", value: "Kept by PayFast" },
+    ],
+  };
+}
+
+export interface PaymentRow {
+  number: number;
+  date: string;
+  /** "Middle plan, December". */
+  what: string;
+  amount: string;
+  invoice: string;
+  receipt: string;
+}
+
+export function paymentRows(
+  payments: { number: number; plan: string; amountCents: number; periodStart: Date; paidAt: Date }[],
+): PaymentRow[] {
+  return payments.map((p) => ({
+    number: p.number,
+    date: docDate(p.paidAt),
+    what: `${getPlan(p.plan).name} plan, ${paymentMonth(p.periodStart)}`,
+    amount: formatRand(p.amountCents),
+    ...planDocNumbers(p.number),
+  }));
+}
+
+/** The document the drawer shows: ?doc=KGB-0042 or KGR-0042, as written on
+ *  the documents only. */
+export function parseDocParam(value: string | string[] | undefined): { kind: "invoice" | "receipt"; number: number } | null {
+  if (typeof value !== "string") return null;
+  const m = /^KG([BR])-(\d{4,9})$/.exec(value);
+  if (!m) return null;
+  const number = Number(m[2]);
+  const names = planDocNumbers(number);
+  const kind = m[1] === "B" ? "invoice" : "receipt";
+  return value === names[kind] ? { kind, number } : null;
+}
+
+/** The drawer's heading and its PDF: "KGB-0042 · Middle plan, December",
+ *  "From Kgosi to Amahle · 01 Dec 2026" (FP-billing). */
+export function drawerText(slug: string, doc: { kind: "invoice" | "receipt"; number: number }, ctx: PlanDocContext) {
+  const number = planDocNumbers(doc.number)[doc.kind];
+  return {
+    title: `${number} · ${getPlan(ctx.payment.plan).name} plan, ${paymentMonth(ctx.payment.periodStart)}`,
+    subtitle: `From Kgosi to ${ctx.ownerName} · ${docDate(ctx.payment.paidAt)}`,
+    pdfHref: `/dashboard/${slug}/plan/${planDocFiles(doc.number)[doc.kind]}`,
+  };
+}
