@@ -120,6 +120,11 @@ jobs:
       - name: Style rules
         run: npm run style:check
 
+      # The linter (ESLint with Next.js's rules), so a change that breaks it
+      # can't pass unseen.
+      - name: Lint
+        run: npm run lint
+
       # scaffold.test.ts checks that a git-ignored .env exists locally.
       - name: Create test .env
         run: |

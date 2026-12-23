@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Lint in CI, and the Dependabot updates of 23 Dec (ci/lint-and-deps)
+
+- The Test job now runs the linter (`npm run lint`). Before, CI never ran it,
+  so a change that broke linting, such as ESLint 10, still showed green.
+- Merged Dependabot updates: `@testing-library/jest-dom` 6.9.1 to 8.0.0 (now
+  needs `@testing-library/dom` beside it, which Dependabot added, and Node 22,
+  which the site uses) and `docker/setup-buildx-action` 3.12.0 to 4.4.1 (also
+  ends the build's warning about actions on Node 20).
+- Closed, with the reason on each: TypeScript 7 (Next.js 15 doesn't support it
+  yet), ESLint 10 (drops the `.eslintrc` config `next lint` needs) and
+  Prisma 7 (already a planned move). `.github/dependabot.yml` now skips
+  TypeScript, ESLint and `eslint-config-next` major versions too, until each
+  move is planned.
+
 ### Two ZAP false alarms checked by our own tests instead (security/scan-false-alarms)
 
 - ZAP's "no anti-forgery token" rule flagged forms that don't carry a token.
