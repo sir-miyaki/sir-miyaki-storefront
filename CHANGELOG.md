@@ -29,7 +29,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   seconds later on phones, where it had become the plan page's slowest paint
   (5.2 s against the 3 s budget). A one-line check that the page policy
   allows by hash hides it before the first paint for visitors who have
-  already chosen, so they never see it flash. Same banner, same words.
+  already chosen, so they never see it flash. Same banner, same words. The
+  browser security test checks that this check is on each page exactly once,
+  word for word, and that every other script still carries the page's nonce.
 - Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
   box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
   set by the server only when the form says so; a caller can't set it. The
