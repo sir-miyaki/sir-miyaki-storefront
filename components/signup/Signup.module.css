@@ -1,0 +1,160 @@
+/* Kgosi owner sign-up, steps 1 to 5 (approved designs FA-plan, FA-details,
+   FA-card, FA-store, FA-setup and their -p phone versions). Every size,
+   gap and colour is the design's. Phone first; from 800px, the computer
+   design. */
+
+.page {
+  min-height: 100vh;
+  background: #ECE5D8;
+  font-family: var(--font-sans);
+  color: #3A4740;
+}
+.page a { color: #1F4D3A; }
+.page a:hover { color: #163A2B; }
+
+.header { display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: #1F4D3A; }
+.seal { width: 36px; height: auto; display: block; }
+.page .signin, .page .signin:hover { margin-left: auto; color: #D4B97A; font-size: 14px; min-height: 44px; display: flex; align-items: center; }
+
+.main { max-width: 720px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; }
+
+/* The step bar. On a phone only the current step shows its name. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; }
+.step { display: flex; align-items: center; gap: 8px; }
+.dot {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid #CBBC9E;
+  background: transparent;
+  color: #3A4740;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 500 13px var(--font-mono);
+  box-sizing: border-box;
+}
+.dotOn { border-color: #1F4D3A; background: #1F4D3A; color: #F3EEE4; }
+.stepName { font-size: 13px; color: #3A4740; font-weight: 400; }
+.stepNameNow { color: #1E2A24; font-weight: 600; }
+.stepNameOther { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.line { flex: 1; min-width: 12px; height: 1px; background: #CBBC9E; }
+
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; }
+
+.head { display: flex; flex-direction: column; gap: 6px; }
+.headText { display: flex; flex-direction: column; gap: 6px; }
+.kick { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: #1F4D3A; }
+.title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 14px; line-height: 1.5; }
+.leadEmpty { display: none; }
+
+.card { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24; min-width: 0; }
+.input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  font: 15px var(--font-sans);
+  color: #1E2A24;
+  box-sizing: border-box;
+  width: 100%;
+}
+.address { font-family: var(--font-mono); font-size: 14px; }
+.invalid { border-color: #8C2F23; border-width: 2px; }
+.hint { font-size: 12px; color: #3A4740; font-weight: 400; }
+.fieldError { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8C2F23; font-weight: 500; }
+.formError { margin: 0; }
+
+.selectWrap { position: relative; display: block; }
+.select { appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer; }
+.selectIcon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #1E2A24; }
+
+/* A plan to pick (radio) and the terms box (checkbox): the real input is
+   hidden and the icon shows its state. */
+.hidden { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.option .iconOn, .tick .iconOn { display: none; }
+.option input:checked ~ .iconOff, .tick input:checked ~ .iconOff { display: none; }
+.option input:checked ~ .iconOn, .tick input:checked ~ .iconOn { display: inline-block; }
+.option input:focus-visible ~ .iconOff, .option input:focus-visible ~ .iconOn,
+.tick input:focus-visible ~ .iconOff, .tick input:focus-visible ~ .iconOn { outline: 2px solid #1F4D3A; outline-offset: 2px; border-radius: 2px; }
+
+.option {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  cursor: pointer;
+}
+.option:has(input:checked) { border: 2px solid #1F4D3A; }
+.optionOff { cursor: not-allowed; opacity: 0.6; }
+.optionBody { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.optionName { display: flex; gap: 12px; font-size: 15px; font-weight: 500; color: #1E2A24; }
+.optionPrice { margin-left: auto; font: 500 14px var(--font-mono); color: #1E2A24; white-space: nowrap; }
+.optionBlurb { font-size: 13px; color: #3A4740; line-height: 1.45; }
+
+.tick { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px; font-weight: 400; }
+.tickNote { display: block; font-size: 13px; color: #3A4740; font-weight: 400; margin-top: 2px; }
+
+.note { margin: 0; font-size: 14px; }
+.small { margin: 0; font-size: 13px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions form { display: contents; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  justify-content: center;
+  width: 100%;
+}
+.page .primary, .page .primary:hover { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; }
+.page .quiet, .page .quiet:hover { background: transparent; color: #1E2A24; border: 1px solid #CBBC9E; }
+.btn:disabled { cursor: not-allowed; }
+
+/* Card step: where the card goes, and what is charged when. */
+.secure { display: flex; gap: 12px; align-items: flex-start; }
+.secureText { display: flex; flex-direction: column; gap: 6px; }
+.secureTitle { font-weight: 600; color: #1E2A24; }
+.secureLine { font-size: 14px; line-height: 1.5; }
+.charges { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+.charges dd { margin: 0; font-family: var(--font-mono); color: #1E2A24; }
+
+/* Store step: the card went on. */
+.banner { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #1F4D3A; color: #F3EEE4; border-radius: 2px; }
+.bannerText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.bannerTitle { font-weight: 600; font-size: 15px; }
+.bannerLine { font-size: 14px; line-height: 1.5; }
+
+/* Setting up. */
+.bar { height: 8px; background: #E5DCCB; border-radius: 2px; }
+.barFill { height: 100%; background: #1F4D3A; border-radius: 2px; }
+.tasks { list-style: none; margin: 0; padding: 0; }
+.task { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #DDD2BE; font-size: 15px; color: #1E2A24; }
+
+@media (min-width: 800px) {
+  .header { padding: 16px 40px; }
+  .main { padding: 48px 24px; }
+  .stepNameOther { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+  .head { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .headText { gap: 8px; flex: 1 1 360px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .lead { font-size: 15px; color: #3A4740; }
+  .leadEmpty { display: block; }
+  .btn { justify-content: flex-start; width: auto; }
+}

@@ -219,18 +219,21 @@ model Newsletter {
 
 // Better Auth: one row per Kgosi account (team member, store owner or staff).
 model User {
-  id            String        @id
-  name          String
-  email         String        @unique
-  emailVerified Boolean       @default(false)
-  image         String?
+  id              String        @id
+  name            String
+  email           String        @unique
+  emailVerified   Boolean       @default(false)
+  image           String?
   /// "member" or "kgosi_admin" (Kgosi team: full Kgosi CRM access).
-  role          String        @default("member")
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  sessions      Session[]
-  accounts      Account[]
-  memberships   StoreMember[]
+  role            String        @default("member")
+  /// When this person ticked "I agree to the Kgosi terms and privacy policy"
+  /// on sign-up (design FA-details). A store can't be started without it.
+  termsAcceptedAt DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  sessions        Session[]
+  accounts        Account[]
+  memberships     StoreMember[]
 
   @@map("kgosi_user")
 }
@@ -314,7 +317,8 @@ model Store {
   tagline            String             @default("")
   about              String             @default("")
   isDemo             Boolean            @default(false)
-  /// "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
+  /// "setup" (still in sign-up: card step done or under way, not named yet)
+  /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
   status             String             @default("open")
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
   pendingOwnerEmail  String?

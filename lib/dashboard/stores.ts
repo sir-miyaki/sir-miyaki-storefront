@@ -29,7 +29,9 @@ export function defaultPlanId(asked: string | null | undefined): string {
 
 export async function listViewerStores(viewer: Pick<Viewer, "id">) {
   const memberships = await prisma.storeMember.findMany({
-    where: { userId: viewer.id },
+    // A store still in sign-up (status "setup") isn't listed: it has no name
+    // or dashboard until its owner finishes the sign-up steps.
+    where: { userId: viewer.id, store: { status: { not: "setup" } } },
     include: { store: { include: { subscription: true } } },
     orderBy: { createdAt: "asc" },
   });

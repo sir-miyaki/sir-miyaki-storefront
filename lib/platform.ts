@@ -137,6 +137,9 @@ export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["
   if (!member) notFound();
   const role: StoreRole = member.role === "owner" ? "owner" : "staff";
   if (!allowed.includes(role)) notFound();
+  // A store still in sign-up has no dashboard yet: its owner goes back to
+  // the step that names it.
+  if (store.status === "setup") redirect("/signup/store");
   return { viewer, role, store };
 }
 

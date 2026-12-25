@@ -28,7 +28,8 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    minPasswordLength: 10,
+    // The approved sign-up page (FA-details) asks for at least 12.
+    minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true,
   },
@@ -36,6 +37,23 @@ export const auth = betterAuth({
     additionalFields: {
       // Never settable from a sign-up form: only the server changes a role.
       role: { type: "string", required: false, defaultValue: "member", input: false },
+      // Set below, only from the sign-up form's own tick box: never from a
+      // field a caller can name.
+      termsAcceptedAt: { type: "date", required: false, input: false },
+    },
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // The sign-up form (FA-details) sends acceptTerms: true only when its
+        // "I agree to the Kgosi terms and privacy policy" box is ticked. The
+        // time is the server's own, so it can't be back-dated.
+        before: async (user, ctx) => {
+          const body: unknown = ctx?.body;
+          const ticked = !!body && typeof body === "object" && (body as { acceptTerms?: unknown }).acceptTerms === true;
+          return { data: { ...user, termsAcceptedAt: ticked ? new Date() : null } };
+        },
+      },
     },
   },
   session: {
