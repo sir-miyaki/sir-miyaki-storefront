@@ -42,9 +42,12 @@ export const RESERVED_SLUGS = new Set<string>([
   "dashboard", "crm", "admin", "kgosi", "help", "support", "blog", "login", "logout",
   "register", "store", "stores", "new", "www", "mail", "static", "assets", "images",
   "favicon.ico", "robots.txt", "sitemap.xml", "_next", "demo", "demos", "staff", "claim",
+  // Paystack notices arrive at /pay/paystack/<store>.
+  "pay",
 ]);
 
-const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
+/** A store address: lower-case letters, numbers and hyphens, 3 to 40 characters. */
+export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 /** Lower-case letters, numbers and single hyphens, 3 to 40 characters. */
 export function slugProblem(slug: string): string | null {

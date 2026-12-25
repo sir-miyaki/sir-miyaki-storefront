@@ -37,6 +37,14 @@ test("unknown pages return 404", async ({ page }) => {
   expect(res?.status()).toBe(404);
 });
 
+test("an address that isn't a store returns 404 with the not-found page", async ({ request }) => {
+  for (const path of ["/no-such-store-here", "/.env", "/.git/config", "/CVS"]) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(404);
+    expect(await res.text(), path).toContain("This page sold out, or never existed");
+  }
+});
+
 test("pricing explains the trial, billing and refunds with motion and full text", async ({ page }) => {
   await page.goto("/pricing");
   for (const name of ["How the free trial works", "How billing works", "How refunds work"]) {

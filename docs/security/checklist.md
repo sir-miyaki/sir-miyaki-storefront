@@ -35,7 +35,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A02 | Cryptography | One secret both signs sessions and encrypts PayFast passphrases | Open | Separate encryption key planned (payments and abuse fixes). |
 | A03 | Injection | SQL and Prisma injection | Pass | Prisma queries and tagged raw SQL only. |
 | A03 | Injection | Cross-site scripting, including scripts in reviews and product text | Pass | React escapes output; no raw HTML from owners or shoppers. |
-| A03 | Injection | Content Security Policy allows inline scripts | Open | Low risk while no raw HTML is rendered; nonce-based policy planned. |
+| A03 | Injection | Content Security Policy allows inline scripts | Fixed | Every page gets a fresh script nonce from middleware; inline scripts without it don't run (security/script-nonce). |
 | A04 | Design | Password guessing on one account from many addresses | Fix ready | PR 27: 10 wrong passwords in 15 minutes locks the account, counted before the password check so bursts can't slip through. The cost: anyone can keep an owner locked out by sending 10 wrong passwords every 15 minutes. |
 | A04 | Design | Paid plan never ends after failed payments | Open | Planned: plan period end, past-due state, and each PayFast payment counted once. |
 | A04 | Design | Free-trial abuse and fake orders | Open | Planned: per-store checkout limits, a hidden bot field, expiry of unpaid orders. |
@@ -57,6 +57,7 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 | A08 | Integrity | Lockfile used for installs | Pass | `npm ci`. |
 | A08 | Integrity | Secrets committed to the repository | Fix ready | Secret scan (gitleaks) runs on every pull request. Its one hit (13 Dec) is a made-up value in a test, not a real secret; PR 28 marks it so the scan passes. No rotation needed. |
 | A08 | Integrity | Fake PayFast payment notices (ITN spoofing and replay) | Pass | Signature, amount and PayFast's own check must all pass; a repeated notice changes nothing. |
+| A08 | Integrity | Fake Paystack payment notices (spoofing and replay) | Pass | The store's signature must match, and only Paystack's own answer, asked with the store's key, for the exact amount in rand marks an order paid; a repeated notice changes nothing. |
 | A08 | Integrity | PayFast notices: sender address check, rate limit, de-duplication | Open | Planned with the payments and abuse fixes. |
 | A08 | Integrity | Price, total or coupon changed in the browser | Pass | Totals are worked out on the server. |
 | A09 | Logging | Secrets in logs, error pages or the browser's code | Not checked yet | Part of the attack suite on staging. |

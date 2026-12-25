@@ -1,0 +1,42 @@
+// The payments part of the Plan tab: read from the database while the rest of
+// the page is already showing (FP-loading), then the list (FP-billing), the
+// free trial's empty state (FP-empty) or the error (FP-error).
+import { planPayments } from "@/lib/billing";
+import { prisma } from "@/lib/db";
+import { drawerText, paymentRows, type PaymentRow } from "@/lib/dashboard/plan-tab";
+import { emailPlanReceiptAction } from "../../../actions";
+import { DocLink } from "./PlanDrawer";
+import { PaymentsEmpty, PaymentsError, PaymentsList, type DocTarget } from "./ui";
+
+export async function Payments({ storeId, slug, trial, firstPayment }: { storeId: string; slug: string; trial: boolean; firstPayment: string }) {
+  const tab = `/dashboard/${slug}/settings/plan`;
+  let rows: PaymentRow[];
+  let ownerName: string;
+  let byNumber: Map<number, { plan: string; periodStart: Date; paidAt: Date }>;
+  try {
+    const [payments, owner, store] = await Promise.all([
+      planPayments(storeId),
+      prisma.storeMember.findFirst({ where: { storeId, role: "owner" }, orderBy: { createdAt: "asc" }, select: { user: { select: { name: true } } } }),
+      prisma.store.findUnique({ where: { id: storeId }, select: { name: true } }),
+    ]);
+    rows = paymentRows(payments);
+    byNumber = new Map(payments.map((p) => [p.number, p]));
+    // The documents are made out to the store's first owner (lib/plan-documents.ts).
+    ownerName = owner?.user.name.trim() || store?.name || "";
+  } catch {
+    console.error(`plan tab: payments didn't load for store ${storeId}`);
+    return <PaymentsError retryHref={tab} />;
+  }
+  if (rows.length === 0 && trial) return <PaymentsEmpty firstPayment={firstPayment} />;
+  // Everything the drawer shows straight away, while its document loads.
+  const docFor = (row: PaymentRow, kind: "invoice" | "receipt"): DocTarget => {
+    const text = drawerText(slug, { kind, number: row.number }, byNumber.get(row.number)!, ownerName);
+    return {
+      href: `${tab}?doc=${row[kind]}`,
+      kind,
+      ...text,
+      email: emailPlanReceiptAction.bind(null, slug, row.number),
+    };
+  };
+  return <PaymentsList rows={rows} docFor={docFor} Link={DocLink} />;
+}

@@ -16,6 +16,7 @@ import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
+import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
 import {
   buildForm,
   cancelSubscription as payfastCancel,
@@ -77,6 +78,12 @@ function sastDay(d: Date): Date {
  *  any time on the charge date pays for the month that starts that day, even
  *  if it comes in earlier in the day than the trial ended. */
 export function paidMonthEnd(trialEnd: Date, chargedAt: Date): Date {
+  return paidMonth(trialEnd, chargedAt).end;
+}
+
+/** The month a charge pays for: from the charge date's monthly anniversary of
+ *  the trial's end, to the next one (both at midnight, South African time). */
+export function paidMonth(trialEnd: Date, chargedAt: Date): { start: Date; end: Date } {
   const anchor = sastDay(trialEnd);
   const day = sastDay(chargedAt);
   let months = 0;
@@ -84,7 +91,10 @@ export function paidMonthEnd(trialEnd: Date, chargedAt: Date): Date {
     months = (day.getUTCFullYear() - anchor.getUTCFullYear()) * 12 + (day.getUTCMonth() - anchor.getUTCMonth());
     if (addMonths(anchor, months).getTime() > day.getTime()) months -= 1;
   }
-  return new Date(addMonths(anchor, months + 1).getTime() - SAST_OFFSET);
+  return {
+    start: new Date(addMonths(anchor, months).getTime() - SAST_OFFSET),
+    end: new Date(addMonths(anchor, months + 1).getTime() - SAST_OFFSET),
+  };
 }
 
 /** `d` moved by whole calendar months, keeping the time of day. A day that the
@@ -306,11 +316,28 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
   }
 }
 
+/** PayFast's id for a payment: digits only (its pf_payment_id). */
+const PF_PAYMENT_ID_RE = /^\d{1,20}$/;
+
+export { planDocNumbers };
+
 /** A monthly charge went through (verified ITN). Records the end of the
- *  month it paid for, so a later cancel keeps the store open until then. */
-export async function chargeSucceeded(storeId: string, now = new Date()): Promise<void> {
+ *  month it paid for, so a later cancel keeps the store open until then, and
+ *  keeps the payment (with PayFast's id) for the owner's Plan tab, once. */
+export interface VerifiedCharge {
+  /** PayFast's pf_payment_id from the notice. */
+  pfPaymentId: string | null;
+  /** The plan and amount the notice was checked against (verifyItn), so a plan
+   *  change that lands in between can't change what is recorded. */
+  plan: string;
+  amountCents: number;
+}
+
+export async function chargeSucceeded(storeId: string, now = new Date(), charge?: VerifiedCharge): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
-  const paid = sub ? paidMonthEnd(trialEndsAt(sub), now) : null;
+  const month = sub ? paidMonth(trialEndsAt(sub), now) : null;
+  const paid = month ? month.end : null;
+  const kept = sub && month && charge ? await recordPlanPayment(sub, month, now, charge) : null;
   // A cancelled plan stays cancelled even if PayFast still charged it; that
   // charge needs a refund, so it is flagged for the Kgosi team. A charge told
   // to us twice, or late, never moves the paid month backwards.
@@ -320,14 +347,99 @@ export async function chargeSucceeded(storeId: string, now = new Date()): Promis
   });
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
-    return;
-  }
-  if (paid) {
+  } else if (paid) {
     await prisma.storeSubscription.updateMany({
       where: { storeId, OR: [{ paidUntil: null }, { paidUntil: { lt: paid } }] },
       data: { paidUntil: paid },
     });
   }
+  // The receipt comes last, so nothing about the email can stop the plan
+  // being marked paid. It is queued once per owner however often PayFast
+  // tells us (EmailOutbox.dedupeKey), and a notice told again after a failure
+  // queues it then.
+  if (kept !== null) {
+    try {
+      await queuePlanReceipt(storeId, kept);
+    } catch {
+      console.error(`billing: couldn't queue the plan receipt for store ${storeId}, payment ${kept}`);
+    }
+  }
+}
+
+/** Keeps one plan payment per PayFast payment. Money PayFast took is always
+ *  recorded, even on a cancelled plan, marked as owed back so the Kgosi team
+ *  refunds it and the owner still has its receipt. A notice told twice is kept
+ *  once, and uses no second number.
+ *
+ *  Numbers come from one sequence for all of Kgosi, as a seller numbers its
+ *  invoices: so an owner can tell roughly how many plan payments Kgosi has
+ *  taken. Decided 23 Dec 2026 as acceptable; a per-store count would break the
+ *  one numbered series Kgosi's own books need. */
+async function recordPlanPayment(
+  sub: StoreSubscription,
+  month: { start: Date; end: Date },
+  now: Date,
+  charge: VerifiedCharge,
+): Promise<number | null> {
+  const id = (charge.pfPaymentId ?? "").trim();
+  if (!PF_PAYMENT_ID_RE.test(id)) {
+    console.error(`billing: plan charge for store ${sub.storeId} came without a usable PayFast payment id`);
+    return null;
+  }
+  const already = async (): Promise<number | null> => {
+    const seen = await prisma.planPayment.findUnique({ where: { pfPaymentId: id }, select: { storeId: true, number: true } });
+    if (!seen) return null;
+    if (seen.storeId !== sub.storeId) {
+      console.error(`billing: PayFast payment ${id} for store ${sub.storeId} is already kept for another store`);
+      return null;
+    }
+    return seen.number;
+  };
+  const seen = await prisma.planPayment.findUnique({ where: { pfPaymentId: id }, select: { id: true } });
+  if (seen) return already();
+  let kept: { number: number };
+  try {
+    kept = await prisma.planPayment.create({
+      data: {
+        storeId: sub.storeId,
+        plan: charge.plan,
+        amountCents: charge.amountCents,
+        periodStart: month.start,
+        periodEnd: month.end,
+        paidAt: now,
+        pfPaymentId: id,
+        refundDue: sub.status === "cancelled",
+      },
+      select: { number: true },
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code !== "P2002") throw e;
+    // Two notices for the same payment arrived together; the other one kept it.
+    return already();
+  }
+  return kept.number;
+}
+
+/** What the Plan tab shows of each payment. */
+const PLAN_PAYMENT_FIELDS = {
+  number: true,
+  plan: true,
+  amountCents: true,
+  periodStart: true,
+  periodEnd: true,
+  paidAt: true,
+  refundDue: true,
+} as const;
+
+/** A store's plan payments, newest first, with their invoice and receipt
+ *  numbers. Callers check that the person may see this store first. */
+export async function planPayments(storeId: string) {
+  const rows = await prisma.planPayment.findMany({
+    where: { storeId },
+    orderBy: [{ paidAt: "desc" }, { number: "desc" }],
+    select: PLAN_PAYMENT_FIELDS,
+  });
+  return rows.map((r) => ({ ...r, ...planDocNumbers(r.number) }));
 }
 
 export type CancelResult = { ok: true; payfastCancelled: boolean | null } | { ok: false; reason: string };

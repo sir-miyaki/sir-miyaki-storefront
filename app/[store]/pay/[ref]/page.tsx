@@ -1,11 +1,17 @@
-// Sends the shopper to PayFast's hosted page to pay for an order, in the
-// original order confirmation design. The card is only ever typed on PayFast's
-// page; the order counts as paid only when PayFast confirms it (lib/shop/itn.ts).
+// Sends the shopper to the payment company's hosted page to pay for an order,
+// in the original order confirmation design. PayFast orders get the PayFast
+// form; Paystack orders go straight to Paystack's checkout (lib/shop/paystack.ts).
+// The card is only ever typed on that company's page; the order counts as paid
+// only when the company confirms it (lib/shop/itn.ts, lib/shop/paystack.ts).
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { storeTakesOrders } from "@/lib/billing";
+import { clientIp, hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
 import { storeMerchant } from "@/lib/store-pay";
 import { loadOrder, orderPayForm } from "@/lib/shop/order";
+import { startPaystackPayment } from "@/lib/shop/paystack";
+import { orderProvider } from "@/lib/store-payments";
 import { loadStore } from "@/lib/shop/store";
 import { SMButton } from "@/components/ui";
 import { AutoSubmit } from "@/components/storefront/AutoSubmit";
@@ -24,9 +30,20 @@ export default async function PayPage({ params }: { params: Promise<{ store: str
   if (!order) notFound();
   if (order.status !== "pending_payment") redirect(`/${store.slug}/order/${order.reference}`);
 
-  const creds = storeMerchant(store).creds;
-  const open = creds !== null && storeTakesOrders(store, store.subscription);
-  const form = open ? orderPayForm(creds, store, order) : null;
+  const takesOrders = storeTakesOrders(store, store.subscription);
+  // Each load may ask Paystack about earlier trips, so loads are limited per
+  // order and per visitor.
+  if (orderProvider(order) === "paystack" && takesOrders) {
+    const ip = clientIp(await headers());
+    const allowed =
+      !rateLimitEnabled() || (hit(`paystack-start:${order.id}`, LIMITS.paystackStart).ok && hit(`paystack-start-ip:${ip}`, LIMITS.checkout).ok);
+    const started = allowed ? await startPaystackPayment(store, order) : ({ ok: false, reason: "busy" } as const);
+    if (started.ok) redirect(started.checkoutUrl);
+    if (started.reason === "paid" || started.reason === "not_waiting") redirect(`/${store.slug}/order/${order.reference}`);
+  }
+
+  const creds = orderProvider(order) === "payfast" ? storeMerchant(store).creds : null;
+  const form = creds !== null && takesOrders ? orderPayForm(creds, store, order) : null;
   const summary = <OrderSummary order={order} />;
 
   if (!form) {

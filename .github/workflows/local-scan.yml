@@ -13,7 +13,8 @@
 # closed and the scan sees what a visitor to the live store would. It scans as
 # a visitor: no account is signed in.
 #
-# Fails on any medium or high finding not switched off in the rules file, and
+# Fails on any medium or high finding not switched off in the rules file or
+# accepted, with its reason, in tests/local/zap-accepted.tsv, and
 # writes a plain table of the findings to the run's summary page. The detailed
 # report is kept as a download only on runs started by hand.
 #
@@ -142,7 +143,7 @@ jobs:
           [ "$status" -le 2 ] || { echo "::error::ZAP failed (exit $status)."; exit 1; }
 
       - name: Judge the findings (fails on medium or high)
-        run: node tests/local/zap-report.mjs zap/zap-local-report.json tests/staging/zap-attack-rules.tsv
+        run: node tests/local/zap-report.mjs zap/zap-local-report.json tests/staging/zap-attack-rules.tsv tests/local/zap-accepted.tsv
 
       - name: Server log
         if: failure()

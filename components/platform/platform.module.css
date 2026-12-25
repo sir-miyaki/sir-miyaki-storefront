@@ -471,7 +471,7 @@
   to { transform: none; }
 }
 
-/* Loading: the original route loading line (app/loading.tsx) and its pulse,
+/* Loading: the original route loading line (app/_components/RouteLoading.tsx) and its pulse,
    over blocks in the raised surface where the page's parts will be. */
 .skel {
   display: block;

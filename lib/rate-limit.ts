@@ -28,6 +28,12 @@ export const LIMITS = {
   cart: { limit: 300, windowMs: 10 * 60_000 },
   /** Payment notices from senders that aren't PayFast (PayFast itself is never limited). */
   itn: { limit: 30, windowMs: 10 * 60_000 },
+  /** Paystack notices from senders that aren't Paystack's published addresses. */
+  paystackWebhook: { limit: 30, windowMs: 10 * 60_000 },
+  /** Checks with Paystack when a shopper comes back to an order page, per order. */
+  paystackReturn: { limit: 20, windowMs: 10 * 60_000 },
+  /** Pay-page loads that may start a trip to Paystack, per order. */
+  paystackStart: { limit: 20, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

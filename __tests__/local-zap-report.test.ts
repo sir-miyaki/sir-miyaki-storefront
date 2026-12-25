@@ -12,12 +12,15 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), "zap-judge-"));
 const rules = path.join(dir, "rules.tsv");
 fs.writeFileSync(rules, "# rules\n10038\tFAIL\tCSP\n90028\tIGNORE\tOff: sends PUT\n");
 
-function judge(report: unknown) {
+const accepted = path.join(dir, "accepted.tsv");
+fs.writeFileSync(accepted, "# accepted\n10055-6\tReact style attributes\n");
+
+function judge(report: unknown, extra: string[] = []) {
   const file = path.join(dir, `r${Math.random().toString(36).slice(2)}.json`);
   fs.writeFileSync(file, typeof report === "string" ? report : JSON.stringify(report));
   const env = { ...process.env, GITHUB_STEP_SUMMARY: "" };
   try {
-    return { code: 0, out: execFileSync("node", [script, file, rules], { env, encoding: "utf8" }) };
+    return { code: 0, out: execFileSync("node", [script, file, rules, ...extra], { env, encoding: "utf8" }) };
   } catch (e) {
     const err = e as { status: number; stdout: string };
     return { code: err.status, out: err.stdout };
@@ -44,7 +47,7 @@ describe("local ZAP scan judge", () => {
   it("fails on a medium finding that isn't switched off", () => {
     const r = judge({ site: [{ alerts: [alert("10038", "2")] }] });
     expect(r.code).toBe(1);
-    expect(r.out).toContain("| Medium risk | Alert 10038 | OPEN |");
+    expect(r.out).toContain("| Medium risk | Alert 10038 (10038) | OPEN |");
     expect(r.out).toContain("1 medium or high finding(s) to fix.");
   });
 
@@ -53,6 +56,19 @@ describe("local ZAP scan judge", () => {
     expect(r.code).toBe(0);
     expect(r.out).toContain("rule switched off or accepted in the rules file");
     expect(r.out).toContain("low risk: reported only");
+  });
+
+  it("accepts a single finding by its alert reference, with its reason, and no others", () => {
+    const csp = (ref: string) => ({ ...alert("10055", "2"), alertRef: ref, alert: `CSP ${ref}` });
+    const ok = judge({ site: [{ alerts: [csp("10055-6")] }] }, [accepted]);
+    expect(ok.code).toBe(0);
+    expect(ok.out).toContain("| Medium risk | CSP 10055-6 (10055-6) | accepted | 1 place(s), accepted: React style attributes |");
+    // Another finding of the same rule still fails.
+    const open = judge({ site: [{ alerts: [csp("10055-6"), csp("10055-5")] }] }, [accepted]);
+    expect(open.code).toBe(1);
+    expect(open.out).toContain("| Medium risk | CSP 10055-5 (10055-5) | OPEN |");
+    // Without the accepted file, nothing is accepted.
+    expect(judge({ site: [{ alerts: [csp("10055-6")] }] }).code).toBe(1);
   });
 
   it("ignores findings marked as false positives and informational ones", () => {

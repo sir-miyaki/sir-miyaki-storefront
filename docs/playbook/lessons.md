@@ -4,6 +4,23 @@ One dated line per miss, newest first: what went wrong, why, and the rule that
 now stops it. Add the line in the same pull request that fixes the miss. If a
 lesson changes how work is done, also update the matching playbook file.
 
+- 2026-12-23: The Plan tab review found the phone drawer footer with the
+  computer's padding, a limit note hidden behind the drawer, and an owner-only
+  action whose staff case no test covered. Rule: compare the phone file's own
+  values for every part, not only the parts that look different; a note must
+  show where nothing covers it; every owner-only page or action gets a staff
+  test as well as a stranger test (design-to-code.md).
+- 2026-12-23: The PDF maker worked in tests but would have crashed on the
+  production server: Next's standalone bundle leaves out files a package reads
+  from its own folder (pdfkit's built-in Helvetica) and files our code reads
+  from disk (the PDF fonts). Rule: for any package or code that reads files at
+  run time, build the production bundle and run it from .next/standalone
+  before calling it done, and add a test that guards the setting (design-to-code.md).
+- 2026-12-23: The first record of plan payments would have used up an
+  invoice number on every repeated PayFast notice, kept a plan amount read
+  after the notice was checked, and stored money owed back like any other
+  payment. Rule: a money record keeps its numbers without gaps, keeps exactly
+  what was verified, and marks money that has to be refunded (security-testing.md).
 - 2026-12-20: The first tests of the dashboard and CRM frame matched only
   parts of each style rule, and the test review got 8 of 8 deliberate style
   breakages past them. Rule: a shared frame's tests compare every style
@@ -66,3 +83,11 @@ lesson changes how work is done, also update the matching playbook file.
   hand-run `npm update` picked versions released that day, because npm 10
   ignores `min-release-age`. Rule: check `develop`'s lockfile first, and update
   with `--before` set seven days back (security-testing.md).
+- 2026-12-23: The look check found store pages 8px wider (20px on phones). The
+  PDF code read the icon font and the seal from `public/` at run time, so Next
+  copied only those two files into `.next/standalone/public`, and CI's
+  `cp -r public .next/standalone/public` then put the real folder one level
+  down: the icon stylesheet 404'd and icon names showed as words. Rule: server
+  code never reads `public/`; keep its files beside the code and trace them
+  with `outputFileTracingIncludes`. When a picture diff has no clear cause,
+  log the browser's console and failed requests first.

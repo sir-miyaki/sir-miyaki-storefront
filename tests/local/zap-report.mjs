@@ -1,11 +1,13 @@
 // Judges a ZAP JSON report from the local attack scan (local-scan.yml).
 //
-//   node tests/local/zap-report.mjs <report.json> <rules.tsv>
+//   node tests/local/zap-report.mjs <report.json> <rules.tsv> [accepted.tsv]
 //
 // Writes a plain table of the findings to the run's summary page and exits 1
 // on any medium or high finding whose rule isn't switched off (IGNORE) in the
-// rules file. Low and informational findings are reported only. Reads files
-// only: it never makes a request.
+// rules file, or accepted by its alert reference (such as 10055-4) in the
+// optional accepted file, one "reference<TAB>reason" a line. Low and
+// informational findings are reported only. Reads files only: it never makes
+// a request.
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 const TITLE = "ZAP attack scan on a local build";
@@ -34,7 +36,7 @@ function summary(rows, footer) {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines}\n`);
 }
 
-const [file, rulesFile] = process.argv.slice(2);
+const [file, rulesFile, acceptedFile] = process.argv.slice(2);
 if (!file || !rulesFile) {
   console.error("Usage: node tests/local/zap-report.mjs <report.json> <rules.tsv>");
   process.exit(2);
@@ -46,6 +48,15 @@ const ignored = new Set(
     .map((l) => l.split("\t"))
     .filter((p) => p[1] === "IGNORE")
     .map((p) => p[0].trim()),
+);
+
+// Single findings of a rule accepted on purpose, by alert reference.
+const accepted = new Map(
+  (acceptedFile && existsSync(acceptedFile) ? readFileSync(acceptedFile, "utf8") : "")
+    .split("\n")
+    .filter((l) => l.trim() && !l.startsWith("#"))
+    .map((l) => l.split("\t"))
+    .map((p) => [p[0].trim(), (p[1] ?? "").trim()]),
 );
 
 const data = existsSync(file) ? readJson(file) : null;
@@ -61,17 +72,19 @@ for (const site of data.site || []) {
     const level = Number(a.riskcode);
     // Confidence 0 means a tester marked it a false positive.
     if (!(level >= 1) || String(a.confidence) === "0") continue;
+    const ref = String(a.alertRef ?? a.pluginid);
     const skip = ignored.has(String(a.pluginid));
-    const fails = level >= 2 && !skip;
+    const why = accepted.get(ref);
+    const fails = level >= 2 && !skip && why === undefined;
     if (fails) failing++;
     const count = Number(a.count || (a.instances || []).length);
     rows.push({
       area: `${RISK[Math.min(level, 3)]} risk`,
-      tried: a.alert,
-      outcome: fails ? "OPEN" : "skipped",
+      tried: `${a.alert} (${ref})`,
+      outcome: fails ? "OPEN" : why !== undefined ? "accepted" : "skipped",
       note: [
         count ? `${count} place(s)` : "",
-        skip ? "rule switched off or accepted in the rules file" : level < 2 ? "low risk: reported only" : "",
+        skip ? "rule switched off or accepted in the rules file" : why !== undefined ? `accepted: ${why}` : level < 2 ? "low risk: reported only" : "",
       ].filter(Boolean).join(", "),
     });
   }

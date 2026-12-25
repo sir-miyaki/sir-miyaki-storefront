@@ -119,6 +119,26 @@ describe("deploy wiring", () => {
     expect(workflow).not.toMatch(/\$apr1\$/);
   });
 
+  it("lets only the payment notice addresses past the staging password", () => {
+    const locked = fs.readFileSync(path.join(root, "deploy/docker-compose.locked.yml"), "utf8");
+    expect(locked).toContain("-itn.rule=Host(`${DOMAIN}`) && Path(`/api/payfast/itn`)");
+    // Each store's own Paystack webhook link, and nothing else under /pay.
+    expect(locked).toContain("-paystack.rule=Host(`${DOMAIN}`) && Method(`POST`) && PathRegexp(`^/pay/paystack/[a-z0-9-]{3,40}$`)");
+    expect(locked).toContain("-paystack.priority=1000");
+    expect(locked).toContain("-paystack.service=${STACK_NAME}");
+    expect(locked).not.toMatch(/PathPrefix\(`\/pay\/`\)/);
+  });
+
+  it("gives staging only a Paystack test key, and production none", () => {
+    expect(workflow).toContain("STG_PS_KEY: ${{ secrets.STAGING_PAYSTACK_SECRET_KEY }}");
+    expect(workflow).toContain('if [[ "$STG_PS_KEY" =~ ^sk_test_[A-Za-z0-9]{16,128}$ ]]; then');
+    expect(workflow).toContain('echo "PAYSTACK_MODE=${PAYSTACK_MODE}"');
+    // Production keeps Paystack off: only the develop branch sets a key.
+    const main = workflow.slice(workflow.indexOf("            main)"), workflow.indexOf("            develop)"));
+    expect(main).not.toContain("ps_mode=sandbox");
+    expect(compose).toContain("PAYSTACK_MODE: ${PAYSTACK_MODE:-off}");
+  });
+
   it("keeps every job that needs the server off unless SERVER_READY is true", () => {
     // The VPS was deleted on 23 Dec 2026; one repository variable brings these back.
     const gate = "vars.SERVER_READY == 'true'";

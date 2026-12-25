@@ -1,5 +1,5 @@
 // The Kgosi app's loading screen while a page reads its data: the app frame at
-// once, with the original route loading line ("Loading…", app/loading.tsx) and
+// once, with the original route loading line ("Loading…", app/_components/RouteLoading.tsx) and
 // pulsing blocks where the heading, text and cards will be. No spinner, and
 // nothing that blocks: the page streams in over it.
 import { Kicker } from "@/components/ui/Kicker";

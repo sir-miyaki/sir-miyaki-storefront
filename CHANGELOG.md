@@ -15,8 +15,155 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   site, and scans as a visitor (signed-in pages aren't scanned yet).
 - It fails on any medium or high finding not switched off in the rules file
   (`tests/local/zap-report.mjs` judges the report, with its own tests) and
-  writes a findings table to the run's summary page. The detailed report is
+  writes a findings table, with each finding's ZAP reference, to the run's
+  summary page.
+- Two single findings are accepted on purpose, each with its reason, in
+  `tests/local/zap-accepted.tsv`: the image rule allows photos from any https
+  address (store owners link their own photos), and styles may be inline
+  (React writes style attributes). Every other content-policy finding still
+  fails the scan. The detailed report is
   kept only from runs started by hand, as the repository is public.
+### An address that isn't a store answers 404 (fix/not-found-status)
+
+- An unknown store address, or a probe like `/.env` or `/CVS`, showed the
+  "not found" page with a 200 status, because the site-wide loading screen
+  (`app/loading.tsx`) made the store page start streaming before it knew the
+  store didn't exist. Scanners and search engines read that as a real page.
+- The loading line moved to `app/_components/RouteLoading.tsx`, and the pages
+  that showed it (sign-in, sign-up) now have their own `loading.tsx` that
+  re-exports it. Pages with their own loading screens are unchanged. With no
+  loading screen around the whole site, an unknown store now answers 404 with
+  the same "not found" page. One thing does change: following a link into a
+  store from another page (such as a demo store card on the home page) no
+  longer shows the site-wide "Loading…" line first; the current page stays
+  until the store is ready, then the store's own loading line shows.
+- Tests: a browser test that unknown and probe addresses answer 404 with the
+  "not found" page, and a unit test that `app/loading.tsx` stays gone.
+### The owner's Plan tab with every payment to Kgosi (feature/plan-documents)
+
+- Build plan step 2. New page `/dashboard/<store>/settings/plan`, built from
+  the approved designs FP-empty, FP-billing, FP-loading, FP-sent and FP-error
+  (phone and computer), and the first page in the shared owner frame:
+  - the plan card: the free trial (plan after it, trial end, first payment,
+    "Kept by PayFast") or the plan being paid (amount, next payment);
+  - "Payments to Kgosi": a table on a computer, a card for each payment on a
+    phone, each with Invoice and Receipt buttons; "No payments yet" during the
+    free trial; three loading rows while they come; the red alert with "Try
+    again" if they can't be read;
+  - a drawer with the invoice or receipt as the designs show it, "Download
+    PDF" and "Email it to me", which comes back with "Sent to your email".
+    The drawer closes with its button, a tap outside or Escape, and keeps the
+    keyboard inside while open. The buttons are plain links, so it works
+    without scripts too.
+- Links to sections whose approved screens aren't built yet go to today's
+  older pages, or are left out where there is none; the list is under
+  "Temporary links" in the build plan. A plan waiting for its card,
+  cancelled, or covered by Kgosi uses today's billing page until its Plan
+  screen is designed.
+- Five icons added to the site's icon font: check_circle, description,
+  download, error and forward_to_inbox (53KB, was 49KB).
+- "Email it to me" allows three a minute for each owner, then says the site's
+  own words "Too many tries. Wait a minute, then try again." in the same note.
+
+### Kgosi plan invoices and receipts as PDFs, and the receipt email (feature/plan-documents)
+
+- Build plan step 2. Each plan payment an owner makes to Kgosi now has its
+  invoice (KGB-0042) and receipt (KGR-0042), worded and laid out exactly as
+  the approved designs DOC-plan-invoice and DOC-plan-receipt, as one-page A4
+  PDFs. They are drawn with the site's own three fonts (saved in
+  `lib/documents/fonts` with their licences, by `scripts/fetch-pdf-fonts.mjs`),
+  the "verified" icon from the site's icon font and the Kgosi seal.
+- The icon's outline (`lib/documents/verified-icon.ts`) and a copy of the seal
+  (`lib/documents/kgosi-seal.png`) sit beside the PDF code, so the server
+  never reads `public/` at run time. An earlier version did, and the build
+  then copied just those two files into the server's own `public/` folder; in
+  CI the real `public/` landed one folder down, the icon stylesheet went
+  missing and icons showed as words, widening the store pages. A test checks
+  both still match the site's own files and that nothing reads `public/`.
+- New package: `pdfkit` 0.21.0 (and its `fontkit` 3.1.1), both released more
+  than seven days ago. It makes PDFs in plain JavaScript, so it works on any
+  host, now that the server is gone and the new one isn't chosen yet.
+- Owners download them at `/dashboard/<store>/plan/KGB-0042.pdf`. Anyone
+  else, and any number that isn't one of that store's payments, gets the same
+  plain "not found".
+- Each new payment queues the receipt email (design EM-plan-receipt) to the
+  store's owners, once, even when PayFast tells us about the payment twice.
+  The owner's "Email it to me" sends it again to their own address only. Emails still only wait in the outbox: the outbox
+  now keeps the designed email and names the PDFs to attach, which are made
+  fresh when the email is sent.
+- A document reads the same whenever it is downloaded: the receipt's "next
+  payment" line is what was true on the day it was paid. The receipt email
+  greets each owner by their own name, and is queued after the plan is marked
+  paid, so a problem with the email can never stop that; a notice PayFast
+  repeats queues it then, still once per owner.
+- Downloads are limited to 60 every 10 minutes for each owner, and only the
+  file names the documents use are served.
+- Choices the designs didn't show: a month that starts mid-month names both
+  months ("15 Dec 2026 to 14 Jan 2027"). Money PayFast takes after a plan was
+  cancelled gets the line "Your plan was already cancelled, so the Kgosi team
+  will refund this payment." This one waits on Tshepo's yes before release.
+
+
+### Lint in CI, and the Dependabot updates of 23 Dec (ci/lint-and-deps)
+
+- The Test job now runs the linter (`npm run lint`). Before, CI never ran it,
+  so a change that broke linting, such as ESLint 10, still showed green.
+- Merged Dependabot updates: `@testing-library/jest-dom` 6.9.1 to 8.0.0 (now
+  needs `@testing-library/dom` beside it, which Dependabot added, and Node 22,
+  which the site uses) and `docker/setup-buildx-action` 3.12.0 to 4.4.1 (also
+  ends the build's warning about actions on Node 20).
+- Closed, with the reason on each: TypeScript 7 (Next.js 15 doesn't support it
+  yet), ESLint 10 (drops the `.eslintrc` config `next lint` needs) and
+  Prisma 7 (already a planned move). `.github/dependabot.yml` now skips
+  TypeScript, ESLint and `eslint-config-next` major versions too, until each
+  move is planned.
+
+### Two ZAP false alarms checked by our own tests instead (security/scan-false-alarms)
+
+- ZAP's "no anti-forgery token" rule flagged forms that don't carry a token.
+  The store's sign-up box posts to a Next.js server action, which refuses a
+  post from another site, and the sign-in and sign-up forms send their
+  details to Better Auth, which refuses other sites too. New browser tests
+  post each from another site and expect a refusal (and the store's box from
+  this site, which works), and the rule is switched off in both ZAP rules
+  files (`tests/staging/zap-attack-rules.tsv`, `tests/staging/zap-rules.tsv`).
+- ZAP's "integrity attribute missing" rule flagged a link that only warms up
+  the connection to the photo host. Pages load scripts and styles only from
+  this site, which a new browser test checks on the main pages, so that rule
+  is switched off too.
+
+### Scripts run only with each page's own nonce (security/script-nonce)
+
+- The content security policy no longer lets inline scripts run on their own
+  (`'unsafe-inline'` is gone from `script-src`). `middleware.ts` gives every
+  page a fresh random nonce and a policy that carries it; Next.js reads it from
+  the request and puts it on its own scripts, and `'strict-dynamic'` lets those
+  load the rest of the page's code. The marketing pages' speculation rules
+  (JSON that can only prefetch pages, not code) are allowed by their exact
+  hash, which a test keeps in step with `lib/speculation-rules.ts`.
+- Responses middleware doesn't handle (images, CSS, JS files) keep a policy
+  from `next.config.ts` with no nonce, so no inline script runs there.
+- The four policy pages (`/policy/...`) are now rendered for each visit, as a
+  page built ahead can't carry a nonce. Nothing on any page looks different.
+- Tests: the policy with and without a nonce, a fresh nonce per response from
+  middleware, and a browser test that every script on the main pages carries
+  that response's nonce.
+### Each Kgosi plan payment kept with its invoice and receipt numbers (feature/plan-payments-record)
+
+- Build plan step 2. A new `PlanPayment` table keeps every monthly plan
+  payment PayFast confirms: the plan, the amount, the month it covers and
+  PayFast's own payment id. A payment PayFast tells us about twice is kept
+  once.
+- Each payment's number gives its invoice and receipt numbers, KGB-0042 and
+  KGR-0042, as the approved Plan tab design (FP-billing) shows.
+- A payment PayFast tells us about twice uses no second number, so invoice
+  numbers run without gaps. The plan and amount kept are the ones PayFast's
+  notice was checked against.
+- Money PayFast took for a plan that was already cancelled is still kept,
+  marked as owed back, so the owner has its receipt and the Kgosi team can see
+  what to refund.
+- Nothing shows these yet: the Plan tab that lists them is the next part of
+  step 2.
 
 ### CI keeps working without a server (ci/no-vps)
 
@@ -31,6 +178,67 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   budget still run on every change.
 - The deploy guide and the server reach checks say the server is gone, and a
   test checks that every server job stays behind `SERVER_READY`.
+### Paystack beside PayFast, behind the scenes (feature/paystack-payments)
+
+- Tshepo, 21 Dec 2026: "Keeping the PayFast infrastructure in place. This
+  will now even allow us for stores to pick between those tools for the first
+  release." Each store can now take payments through PayFast or Paystack.
+  Nothing looks different: no store uses Paystack until the owner's screen for
+  picking it is designed, approved and built.
+- How a Paystack payment works: the shopper is sent straight from the pay page
+  to Paystack's own checkout (card details are typed only there). The order is
+  marked paid, and its stock taken, only after Kgosi asks Paystack directly,
+  with the store's own secret key, and Paystack says the payment succeeded for
+  exactly the order's amount, in rand. Paystack's notice and the shopper
+  coming back only prompt that check.
+- Paystack's notices go to each store's own Kgosi webhook link,
+  `/pay/paystack/<store>`, the link the approved Payments screens (PS-start,
+  PS-form) ask owners to paste into Paystack. A notice must be signed with
+  that store's secret key, and can only pay an order paid into the same
+  Paystack account; senders other than
+  Paystack's published addresses are rate-limited; a repeated or late notice
+  changes nothing more, and money arriving for a cancelled order is logged for
+  a refund instead of reopening it. A PayFast notice can't pay a Paystack
+  order, and a Paystack check can't pay a PayFast order.
+- Each order keeps the company it was placed with. Each trip to Paystack's
+  checkout gets its own reference (Paystack refuses one twice). A new trip
+  starts only after every earlier trip is checked, and one request at a time
+  per order (a short lease on the order, so no database connection waits on
+  Paystack), so reloading or a second tab can't start a second payment.
+  Pay-page loads are limited per order and per visitor. A declined card
+  leaves the order waiting so the shopper can try again. Coming back from
+  Paystack checks the trip Paystack names in the return address.
+- Money that arrives but can't be applied (a second payment on a paid order,
+  or a payment for a cancelled order) is kept in the payment log as needing a
+  refund. Paystack's refund and dispute notices are logged there too, for the
+  owner to follow up; they change no order on their own.
+- An order paid through Paystack is confirmed only with the Paystack account
+  its trip was started with. A new key for the same Paystack account takes
+  over the waiting trips; a different account can't be linked while an order
+  is waiting on a trip from the old one that is less than a day old.
+- Coming back to a paid order from another Paystack tab checks that tab's
+  trip, so a second payment is logged for a refund. Each such answer, and
+  each refund or dispute notice, is logged once however often it arrives.
+- On a password-locked site (staging), each store's Paystack webhook link
+  skips the password, as PayFast's notice address already does, so Paystack's
+  notices arrive. Everything else stays locked.
+- The steps behind the approved Payments screens, ready for the screens to
+  use when they are built (`lib/dashboard/paystack.ts`): check an owner's
+  public and secret keys with Paystack (both test or both live, and the
+  secret key accepted) before anything is saved; save them and move checkout
+  to Paystack; show the public key, mode, date linked and whether Paystack
+  has reached Kgosi, never the secret key; and switch between PayFast and
+  Paystack with both kept saved. "pay" can no longer be a store address.
+- Owners' Paystack secret keys are stored encrypted, like PayFast passphrases.
+  A test key works only in sandbox and a live key only in live. Staging can use
+  Kgosi's own Paystack test key from the GitHub secret
+  `STAGING_PAYSTACK_SECRET_KEY` (Tshepo sets it); live stays off.
+- The content security policy lets the checkout's redirect reach
+  `checkout.paystack.com`; no Paystack script or frame is allowed.
+- The mark-paid step PayFast and Paystack share moved to `lib/shop/paid.ts`,
+  unchanged.
+- Tests: `__tests__/paystack.test.ts`, `__tests__/paystack-orders.test.ts`,
+  `__tests__/paystack-pages.test.tsx`, `__tests__/paystack-link.test.ts`.
 
 ### The shared frame for the owner dashboard and the Kgosi CRM (feature/dashboard-crm-frames)
 

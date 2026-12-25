@@ -12,3 +12,12 @@
   .parties { grid-template-columns: 1fr; }
   .facts { gap: 16px; }
 }
+
+/* Inside the owner's Plan tab drawer the phone design runs up to 800px, where
+   the dashboard frame switches (FP-billing-p). */
+@media (min-width: 720px) and (max-width: 799px) {
+  .at800.page { padding: 20px; gap: 18px; }
+  .at800 .title { font-size: 32px; }
+  .at800 .parties { grid-template-columns: 1fr; }
+  .at800 .facts { gap: 16px; }
+}
