@@ -33,7 +33,7 @@ import { checkoutAction } from "@/app/[store]/checkout/actions";
 import OrderPage from "@/app/[store]/order/[ref]/page";
 import PayPage from "@/app/[store]/pay/[ref]/page";
 import RouteError from "@/app/error";
-import RouteLoading from "@/app/loading";
+import RouteLoading from "@/app/_components/RouteLoading";
 
 const SUFFIX = randomBytes(4).toString("hex");
 const ENV_KEYS = [

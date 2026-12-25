@@ -55,6 +55,46 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   goes to the store's dashboard overview until the welcome screen (OB-welcome,
   build step 3) is built.
 
+
+### ZAP attack scan on a local build in CI (ci/local-zap-scan)
+
+- New workflow `local-scan.yml`: with no server to scan, the OWASP ZAP full
+  scan now runs against a production build started on the CI runner itself
+  (127.0.0.1:3100, seeded demo stores, throwaway database), after every push to
+  develop, weekly on Sunday and by hand. It uses the staging scan's rules file,
+  never submits forms, stays off the PayFast notice address and every other
+  site, and scans as a visitor (signed-in pages aren't scanned yet).
+- It fails on any medium or high finding not switched off in the rules file
+  (`tests/local/zap-report.mjs` judges the report, with its own tests) and
+  writes a findings table, with each finding's ZAP reference, to the run's
+  summary page.
+- Two single findings are accepted on purpose, each with its reason, in
+  `tests/local/zap-accepted.tsv`: the image rule allows photos from any https
+  address (store owners link their own photos), and styles may be inline
+  (React writes style attributes). Every other content-policy finding still
+  fails the scan. Only a medium finding can be accepted, by its full
+  reference and with a reason; a high finding always fails.
+- A report that shows no scan of the local build fails the run, so a scan
+  that reached nothing can't pass.
+- The detailed report is kept only from runs started by hand, as the
+  repository is public.
+
+### An address that isn't a store answers 404 (fix/not-found-status)
+
+- An unknown store address, or a probe like `/.env` or `/CVS`, showed the
+  "not found" page with a 200 status, because the site-wide loading screen
+  (`app/loading.tsx`) made the store page start streaming before it knew the
+  store didn't exist. Scanners and search engines read that as a real page.
+- The loading line moved to `app/_components/RouteLoading.tsx`, and the pages
+  that showed it (sign-in, sign-up) now have their own `loading.tsx` that
+  re-exports it. Pages with their own loading screens are unchanged. With no
+  loading screen around the whole site, an unknown store now answers 404 with
+  the same "not found" page. One thing does change: following a link into a
+  store from another page (such as a demo store card on the home page) no
+  longer shows the site-wide "Loading…" line first; the current page stays
+  until the store is ready, then the store's own loading line shows.
+- Tests: a browser test that unknown and probe addresses answer 404 with the
+  "not found" page, and a unit test that `app/loading.tsx` stays gone.
 ### The owner's Plan tab with every payment to Kgosi (feature/plan-documents)
 
 - Build plan step 2. New page `/dashboard/<store>/settings/plan`, built from
