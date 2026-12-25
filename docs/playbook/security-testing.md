@@ -11,7 +11,9 @@ The full status of every check is in
    refuses any host that is not local.
 2. Attack tests (`tests/staging/attack.mjs`), the ZAP scan and load tests run
    against staging only, never kgosi.shop. While there is no server (since
-   23 Dec 2026) they are off behind the repository variable `SERVER_READY`.
+   23 Dec 2026) they are off behind the repository variable `SERVER_READY`,
+   and the ZAP attack scan runs against a local build on the CI runner instead
+   (`.github/workflows/local-scan.yml`).
 3. Measure the attack checks against how the app really answers. A request
    stopped by the rate limit (429) or answered with a streamed sign-in page is
    blocked, not open; a redirect only counts as open when the browser would

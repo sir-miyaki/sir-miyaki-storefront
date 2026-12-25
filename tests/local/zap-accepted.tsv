@@ -1,0 +1,5 @@
+# Single ZAP findings accepted on purpose, by alert reference: reference, reason.
+# Read by tests/local/zap-report.mjs. Every line needs a reason a person can
+# check in the code. Alert references: https://www.zaproxy.org/docs/alerts/10055/
+10055-4	img-src allows any https image: store owners add product photos and logos by address, from any host (lib/security-headers.ts); images can't run code
+10055-6	style-src keeps 'unsafe-inline': React writes style attributes, which can't carry a nonce; scripts run only with the page's nonce

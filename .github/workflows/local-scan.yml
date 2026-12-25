@@ -1,0 +1,165 @@
+# Kgosi — ZAP attack scan against a LOCAL build, never a real site.
+#
+# Builds the production server like the E2E workflow, starts it on the runner
+# (127.0.0.1:3100) against a throwaway Postgres with the seeded demo stores,
+# and runs the OWASP ZAP full scan on it: a 3-minute crawl, then ZAP's attacks
+# on every page it found, 20 minutes at most. It never submits forms, has the
+# rules that send PUT, DELETE or POST requests or call outside services
+# switched off (tests/staging/zap-attack-rules.tsv, shared with the staging
+# scan), and stays off the PayFast notice address and every other site
+# (tests/local/zap-scan.prop). Nothing leaves the runner.
+#
+# The server runs as production (no APP_ENV), so the one-time admin claim is
+# closed and the scan sees what a visitor to the live store would. It scans as
+# a visitor: no account is signed in.
+#
+# Fails on any medium or high finding not switched off in the rules file or
+# accepted, with its reason, in tests/local/zap-accepted.tsv, and
+# writes a plain table of the findings to the run's summary page. The detailed
+# report is kept as a download only on runs started by hand.
+#
+# Runs after pushes to develop, weekly early on Sunday, by hand, and on pull
+# requests into develop that change the scan itself. It stands in for the
+# staging ZAP scan while there is no server (the VPS was deleted on 23 Dec 2026).
+
+name: Local attack scan
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - ".github/workflows/local-scan.yml"
+      - "tests/local/**"
+      - "tests/staging/zap-attack-rules.tsv"
+  schedule:
+    - cron: "0 2 * * 0" # Sunday 04:00 SAST
+  workflow_dispatch:
+
+concurrency:
+  group: local-scan-${{ github.event_name }}-${{ github.ref }}
+  # A newer push makes an older scan of the same branch moot, so it stops.
+  # The weekly and hand-started scans have their own groups, so a push never
+  # stops them.
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ZAP_IMAGE: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+
+jobs:
+  zap:
+    name: ZAP attack scan (local build)
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: kgosi_scan
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Throwaway CI database; not a real credential.
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5433/kgosi_scan?schema=public
+      NEXT_TELEMETRY_DISABLED: "1"
+      BASE_URL: http://127.0.0.1:3100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Migrate and seed the database
+        run: |
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed
+
+      - name: Build the production server
+        run: |
+          node scripts/patch-next-font-ext.cjs
+          npm run build
+          cp -r .next/static .next/standalone/.next/static
+          if [ -d public ]; then cp -r public .next/standalone/public; fi
+
+      - name: Start the server
+        run: |
+          # A fresh random signing secret for this run only, hidden from logs.
+          AUTH_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$AUTH_SECRET"
+          # PayFast runs in sandbox mode with made-up merchant values, so the
+          # checkout builds its form; the scan never reaches PayFast.
+          NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 AUTH_SECRET="$AUTH_SECRET" \
+            BETTER_AUTH_URL="$BASE_URL" \
+            PAYFAST_MODE=sandbox PAYFAST_MERCHANT_ID=scan-merchant PAYFAST_MERCHANT_KEY=scan-key \
+            nohup node .next/standalone/server.js > server.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null "$BASE_URL/" && exit 0
+            sleep 1
+          done
+          echo "Server did not start"; cat server.log; exit 1
+
+      - name: Scan the local build (crawl, then attacks, 20 minutes at most)
+        id: scan
+        run: |
+          mkdir -p zap && chmod 777 zap
+          cp tests/staging/zap-attack-rules.tsv zap/
+          cp tests/local/zap-scan.prop zap/scan.prop
+          opts="-config spider.postform=false -config spider.processform=false"
+          # The runner is ours alone, so the scan needn't hold back for a
+          # shared server; the caps keep the run inside its time limit.
+          opts="$opts -config scanner.threadPerHost=2"
+          opts="$opts -config scanner.maxScanDurationInMins=20 -config scanner.maxRuleDurationInMins=2"
+          opts="$opts -configfile /zap/wrk/scan.prop"
+          # No update checks or other calls to outside services.
+          opts="$opts -silent"
+          set +e
+          # Host networking, so ZAP reaches the server on 127.0.0.1.
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            "$ZAP_IMAGE" zap-full-scan.py -t "$BASE_URL" -m 3 -I \
+            -c zap-attack-rules.tsv -r zap-local-report.html -J zap-local-report.json -z "$opts"
+          status=$?
+          set -e
+          rm -f zap/scan.prop
+          # 0, 1 and 2 mean ZAP finished (the findings are judged below);
+          # 3 or anything else means ZAP itself failed.
+          [ "$status" -le 2 ] || { echo "::error::ZAP failed (exit $status)."; exit 1; }
+
+      - name: Judge the findings (fails on medium or high)
+        run: node tests/local/zap-report.mjs zap/zap-local-report.json tests/staging/zap-attack-rules.tsv tests/local/zap-accepted.tsv
+
+      - name: Server log
+        if: failure()
+        run: tail -n 200 server.log
+
+      # The repository is public, so the detailed report (addresses and
+      # requests) is kept only from a run started by hand; every run still
+      # writes the findings table to its summary page.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: zap-local-report
+          path: |
+            zap/zap-local-report.html
+            zap/zap-local-report.json
+          retention-days: 30
+          if-no-files-found: ignore
