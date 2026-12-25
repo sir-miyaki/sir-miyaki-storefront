@@ -9,13 +9,16 @@ import { cardForm } from "@/lib/billing";
 import { getViewer } from "@/lib/platform";
 import { formatRand } from "@/lib/plans";
 import { MAX_OWNED_STORES } from "@/lib/dashboard/stores";
-import { firstChargeDay, longDay, planKicker, shortDay, signupPlan, startDraft, stepHref, termsAccepted } from "@/lib/signup";
+import { findDraft, firstChargeDay, longDay, ownedStoreCount, planKicker, shortDay, signupPlan, startDraft, stepHref, termsAccepted } from "@/lib/signup";
 
 export const metadata: Metadata = { title: "Add your card · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ plan?: string | string[] }>;
 
+// "← Your details" goes back to the plan step: the account is already made
+// (the details step sends a signed-in owner straight back here), and the plan
+// is what an owner can still change.
 export default async function CardStep({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
   const asked = signupPlan(firstParam(params.plan));
@@ -23,11 +26,17 @@ export default async function CardStep({ searchParams }: { searchParams: SearchP
   // The account and the terms come first.
   if (!viewer || !(await termsAccepted(viewer.id))) redirect(stepHref(2, asked));
 
+  // Loading this page never changes a plan (the plan step's own form does).
+  // It opens a draft only for a first store: someone who already owns one
+  // picks the plan again first, so going back after naming a store doesn't
+  // quietly open another draft.
+  const owned = (await findDraft(viewer.id)) ? 0 : await ownedStoreCount(viewer.id);
+  if (owned > 0 && owned < MAX_OWNED_STORES) redirect(stepHref(1, asked));
   const draft = await startDraft(viewer.id, asked);
   if (!draft.ok) {
     return (
       <SignupFrame step={3}>
-        <BackLink href={stepHref(2, asked)} label="Your details" />
+        <BackLink href={stepHref(1, asked)} label="Your details" />
         <StepHead kick={planKicker(asked)} title="Add your card" lead={null} />
         <p className={su.note} role="alert">
           You can own up to {MAX_OWNED_STORES} stores. Ask the Kgosi team if you need more.
@@ -46,7 +55,7 @@ export default async function CardStep({ searchParams }: { searchParams: SearchP
 
   return (
     <SignupFrame step={3}>
-      <BackLink href={stepHref(2, plan)} label="Your details" />
+      <BackLink href={stepHref(1, plan)} label="Your details" />
       <StepHead kick={planKicker(plan)} title="Add your card" lead={null} />
       <section className={su.card}>
         <div className={su.secure}>

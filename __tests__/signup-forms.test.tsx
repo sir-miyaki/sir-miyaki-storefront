@@ -180,6 +180,14 @@ describe("step 4, name your store (FA-store)", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Another store already uses this address. Try kgosi.shop/streetwear-amahle.");
   });
 
+  it("keeps the kind the owner picked after an answer comes back", async () => {
+    const action = vi.fn(async () => ({ ok: false, errors: { address: "Another store already uses this address. Try another." }, values: { name: "N", address: "n", kind: "Food" } }) as FormState);
+    render(<StoreForm action={action} host="kgosi.shop" kinds={kinds} />);
+    fireEvent.change(screen.getByLabelText("What do you sell?"), { target: { value: "Food" } });
+    await act(async () => fireEvent.submit(screen.getByRole("button", { name: "Create my store" }).closest("form")!));
+    expect((screen.getByLabelText("What do you sell?") as HTMLSelectElement).value).toBe("Food");
+  });
+
   it("shows a whole-form answer and a name problem too", async () => {
     const action = vi.fn(async () => ({ ok: false, message: "Your sign-up has moved on. Start again from the plan." }) as FormState);
     render(<StoreForm action={action} host="kgosi.shop" kinds={kinds} />);
@@ -202,14 +210,18 @@ describe("the sign-up styles (Signup.module.css)", () => {
 
   it("uses the phone designs (-p) below 800px", () => {
     expect(rule(phone, ".header")).toBe("display: flex; align-items: center; gap: 12px; padding: 16px 20px; background: #1F4D3A;");
-    expect(rule(phone, ".main")).toBe("max-width: 720px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box;");
+    // The designs size these by their content: 720px of content, 28px dots inside a 1px border.
+    expect(rule(phone, ".main")).toBe("max-width: 720px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; box-sizing: content-box;");
     expect(rule(phone, ".head")).toBe("display: flex; flex-direction: column; gap: 6px;");
     expect(rule(phone, ".title")).toBe("margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24;");
     expect(rule(phone, ".lead")).toBe("margin: 0; font-size: 14px; line-height: 1.5;");
     expect(rule(phone, ".leadEmpty")).toBe("display: none;");
     // Only the current step names itself on a phone.
-    expect(rule(phone, ".stepNameOther")).toContain("position: absolute; width: 1px; height: 1px;");
-    expect(rule(phone, ".btn")).toContain("justify-content: center; width: 100%;");
+    expect(rule(phone, ".stepNameOther")).toBe("position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;");
+    expect(rule(phone, ".headText")).toBe("display: flex; flex-direction: column; gap: 6px;");
+    expect(rule(phone, ".btn")).toBe(
+      "display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 2px; font: 500 14px var(--font-sans); text-decoration: none; cursor: pointer; box-sizing: border-box; justify-content: center; width: 100%;",
+    );
   });
 
   it("uses the computer designs from 800px", () => {
@@ -220,7 +232,7 @@ describe("the sign-up styles (Signup.module.css)", () => {
     expect(rule(computer, ".title")).toBe("font: 400 48px/1 var(--font-display);");
     expect(rule(computer, ".lead")).toBe("font-size: 15px; color: #3A4740;");
     expect(rule(computer, ".leadEmpty")).toBe("display: block;");
-    expect(rule(computer, ".stepNameOther")).toContain("position: static;");
+    expect(rule(computer, ".stepNameOther")).toBe("position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal;");
     expect(rule(computer, ".btn")).toBe("justify-content: flex-start; width: auto;");
   });
 
@@ -230,8 +242,13 @@ describe("the sign-up styles (Signup.module.css)", () => {
       "margin-left: auto; color: #D4B97A; font-size: 14px; min-height: 44px; display: flex; align-items: center;",
     );
     expect(rule(css, ".seal")).toBe("width: 36px; height: auto; display: block;");
-    expect(rule(css, ".dot")).toContain("width: 28px; height: 28px; border-radius: 50%; border: 1px solid #CBBC9E;");
-    expect(rule(css, ".dot")).toContain("font: 500 13px var(--font-mono);");
+    expect(rule(css, ".dot")).toBe(
+      "width: 28px; height: 28px; border-radius: 50%; border: 1px solid #CBBC9E; background: transparent; color: #3A4740; display: flex; align-items: center; justify-content: center; font: 500 13px var(--font-mono); box-sizing: content-box;",
+    );
+    expect(rule(css, ".steps")).toBe("list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px;");
+    expect(rule(css, ".step")).toBe("display: flex; align-items: center; gap: 8px;");
+    expect(rule(css, ".stepName")).toBe("font-size: 13px; color: #3A4740; font-weight: 400;");
+    expect(rule(css, ".back")).toBe("display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start;");
     expect(rule(css, ".dotOn")).toBe("border-color: #1F4D3A; background: #1F4D3A; color: #F3EEE4;");
     expect(rule(css, ".stepNameNow")).toBe("color: #1E2A24; font-weight: 600;");
     expect(rule(css, ".line")).toBe("flex: 1; min-width: 12px; height: 1px; background: #CBBC9E;");
@@ -248,15 +265,22 @@ describe("the sign-up styles (Signup.module.css)", () => {
   });
 
   it("draws the plans, the terms box and the buttons as the designs do", () => {
-    expect(rule(css, ".option")).toContain("gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer;");
+    expect(rule(css, ".option")).toBe(
+      "position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer;",
+    );
+    expect(rule(css, ".optionBody")).toBe("display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0;");
     expect(rule(css, ".option:has(input:checked)")).toBe("border: 2px solid #1F4D3A;");
     expect(rule(css, ".optionOff")).toBe("cursor: not-allowed; opacity: 0.6;");
     expect(rule(css, ".optionName")).toBe("display: flex; gap: 12px; font-size: 15px; font-weight: 500; color: #1E2A24;");
     expect(rule(css, ".optionPrice")).toBe("margin-left: auto; font: 500 14px var(--font-mono); color: #1E2A24; white-space: nowrap;");
     expect(rule(css, ".optionBlurb")).toBe("font-size: 13px; color: #3A4740; line-height: 1.45;");
-    expect(rule(css, ".tick")).toContain("display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px;");
+    expect(rule(css, ".tick")).toBe(
+      "position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px; font-weight: 400;",
+    );
     expect(rule(css, ".tickNote")).toBe("display: block; font-size: 13px; color: #3A4740; font-weight: 400; margin-top: 2px;");
-    expect(rule(css, ".btn")).toContain("display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 2px; font: 500 14px var(--font-sans);");
+    expect(rule(css, ".selectWrap")).toBe("position: relative; display: block;");
+    expect(rule(css, ".select")).toBe("appearance: none; -webkit-appearance: none; padding-right: 44px; cursor: pointer;");
+    expect(rule(css, ".selectIcon")).toBe("position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; color: #1E2A24;");
     expect(rule(css, ".page .primary, .page .primary:hover")).toBe("background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A;");
     expect(rule(css, ".page .quiet, .page .quiet:hover")).toBe("background: transparent; color: #1E2A24; border: 1px solid #CBBC9E;");
     expect(rule(css, ".note")).toBe("margin: 0; font-size: 14px;");
@@ -272,6 +296,9 @@ describe("the sign-up styles (Signup.module.css)", () => {
     expect(rule(css, ".banner")).toBe("display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #1F4D3A; color: #F3EEE4; border-radius: 2px;");
     expect(rule(css, ".bannerText")).toBe("display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px;");
     expect(rule(css, ".bannerTitle")).toBe("font-weight: 600; font-size: 15px;");
+    expect(rule(css, ".bannerLine")).toBe("font-size: 14px; line-height: 1.5;");
+    expect(rule(css, ".secureText")).toBe("display: flex; flex-direction: column; gap: 6px;");
+    expect(rule(css, ".tasks")).toBe("list-style: none; margin: 0; padding: 0;");
     expect(rule(css, ".bar")).toBe("height: 8px; background: #E5DCCB; border-radius: 2px;");
     expect(rule(css, ".barFill")).toBe("height: 100%; background: #1F4D3A; border-radius: 2px;");
     expect(rule(css, ".task")).toBe("display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #DDD2BE; font-size: 15px; color: #1E2A24;");

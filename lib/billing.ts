@@ -14,7 +14,7 @@
 //   the Kgosi team.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
+import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
 import {
@@ -206,6 +206,10 @@ export function cardForm(store: Pick<Store, "id" | "slug" | "name"> & Partial<Pi
     amount: "0.00",
     item_name: (signingUp || !store.name ? `Kgosi ${plan.name} plan` : `Kgosi ${plan.name} plan for ${store.name}`).slice(0, 100),
     item_description: `Free trial, then ${formatRand(sub.amountCents)} a month`.slice(0, 255),
+    // The plan this form is for. PayFast signs it back in its notice, so the
+    // card goes on for the plan the owner actually sent to PayFast, even if
+    // another tab changed the plan meanwhile (cardAdded).
+    custom_str1: plan.id,
   };
   if (trialCardMode() === "tokenization") {
     return buildForm(creds, { ...common, subscription_type: "2" });
@@ -258,16 +262,20 @@ async function ownerEmails(storeId: string): Promise<string[]> {
  *  and queues the trial terms email and the reminder. The trial end date is
  *  left as it is: restartTrialIfStale set it when the owner opened the card
  *  form, and PayFast already has it as the first billing date. */
-export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher): Promise<void> {
+export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher, formPlan?: string | null): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
   if (!sub || sub.cardAddedAt) return;
   const now = new Date();
+  // The plan of the form the owner sent to PayFast (its signed custom_str1):
+  // PayFast bills that one, so the plan is set to it.
+  const sent = isPlanId(formPlan) ? getPlan(formPlan) : null;
+  const planData = sent && sent.id !== sub.plan ? { plan: sent.id, amountCents: sent.priceCents } : {};
   // Only a plan that is still waiting for its card and isn't cancelled starts
   // the trial. The condition is in the update itself, so an owner who cancels
   // at the same moment can't be revived.
   const started = await prisma.storeSubscription.updateMany({
     where: { storeId, cardAddedAt: null, status: { not: "cancelled" } },
-    data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null },
+    data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null, ...planData },
   });
   if (started.count === 0) {
     // The owner cancelled before PayFast told us the card went on file. Keep

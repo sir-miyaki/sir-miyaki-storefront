@@ -14,7 +14,8 @@ import { decryptSecret } from "@/lib/crypto";
 import { newClaimToken, type Viewer } from "@/lib/platform";
 import { TRIAL_DAYS } from "@/lib/plans";
 import { centsToInput, parseRandToCents } from "@/lib/dashboard/forms";
-import { createStore, defaultPlanId, listViewerStores, MAX_OWNED_STORES } from "@/lib/dashboard/stores";
+import { listViewerStores } from "@/lib/dashboard/stores";
+import { newSubscriptionData } from "@/lib/billing";
 import {
   createProduct,
   deleteProduct,
@@ -57,10 +58,19 @@ function slug(tag: string) {
   return `dash-${tag}-${SUFFIX}`;
 }
 
+// A store as the sign-up steps leave it once named (lib/signup.ts): open,
+// with its owner and a plan waiting for the card.
 async function newStore(owner: Viewer, tag: string, plan = "starter") {
-  const res = await createStore(owner, { name: `Dash ${tag}`, slug: slug(tag), kind: "Crafts", plan });
-  if (!res.ok) throw new Error(`createStore failed: ${JSON.stringify(res)}`);
-  const store = await prisma.store.findUniqueOrThrow({ where: { slug: res.slug }, include: { subscription: true } });
+  const store = await prisma.store.create({
+    data: {
+      slug: slug(tag),
+      name: `Dash ${tag}`,
+      kind: "Crafts",
+      members: { create: { userId: owner.id, role: "owner" } },
+      subscription: { create: newSubscriptionData(plan) },
+    },
+    include: { subscription: true },
+  });
   storeIds.push(store.id);
   return store;
 }
@@ -114,23 +124,15 @@ describe("price parsing", () => {
   });
 });
 
-describe("create store", () => {
-  it("validates name, slug, kind and plan", async () => {
-    const res = await createStore(owner, { name: "", slug: "Bad Slug!", kind: "Cars", plan: "pro" });
-    expect(res.ok).toBe(false);
-    if (res.ok) return;
-    expect(Object.keys(res.errors ?? {}).sort()).toEqual(["kind", "name", "plan", "slug"]);
+describe("a new store", () => {
+  // Later tests use these two as well.
+  it("an owner can own more than one store", async () => {
+    await newStore(owner, "second");
+    await newStore(owner, "third");
+    expect((await listViewerStores(owner)).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("refuses reserved slugs, including dashboard pages", async () => {
-    for (const s of ["dashboard", "crm", "api", "claim", "new"]) {
-      const res = await createStore(owner, { name: "X", slug: s, kind: "Other", plan: "starter" });
-      expect(res.ok, s).toBe(false);
-      if (!res.ok) expect(res.errors?.slug, s).toBeTruthy();
-    }
-  });
-
-  it("creates store, owner membership and a pending_card plan with a 14-day trial", async () => {
+  it("a new store has its owner, a plan waiting for the card and a 14-day trial, and is listed", async () => {
     const before = Date.now();
     const store = await newStore(owner, "first", "middle");
     expect(store.kind).toBe("Crafts");
@@ -144,27 +146,6 @@ describe("create store", () => {
     expect(days).toBeLessThan(TRIAL_DAYS + 0.01);
     const listed = await listViewerStores(owner);
     expect(listed.some((s) => s.store.id === store.id && s.role === "owner")).toBe(true);
-  });
-
-  it("refuses a duplicate slug", async () => {
-    const res = await createStore(other, { name: "Copy", slug: slug("first"), kind: "Other", plan: "starter" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.errors?.slug).toMatch(/taken/);
-  });
-
-  it(`caps owners at ${MAX_OWNED_STORES} stores`, async () => {
-    await newStore(owner, "second");
-    await newStore(owner, "third");
-    const res = await createStore(owner, { name: "Fourth", slug: slug("fourth"), kind: "Other", plan: "starter" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.message).toMatch(/up to 3 stores/);
-    expect(await prisma.store.findUnique({ where: { slug: slug("fourth") } })).toBeNull();
-  });
-
-  it("only pre-selects open plans", () => {
-    expect(defaultPlanId("middle")).toBe("middle");
-    expect(defaultPlanId("pro")).toBe("starter");
-    expect(defaultPlanId("nope")).toBe("starter");
   });
 });
 

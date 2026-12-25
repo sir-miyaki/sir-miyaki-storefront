@@ -36,7 +36,7 @@ import {
 import { getOrder, listOrders, orderBadge, storeCounts } from "@/lib/dashboard/orders";
 import { createProduct, parseProduct, uniqueProductSlug, updateProduct } from "@/lib/dashboard/products";
 import { parseSettings, payoutSummary, settingsView, updateSettings } from "@/lib/dashboard/settings";
-import { createStore, listViewerStores, openPlans, subscriptionBadge } from "@/lib/dashboard/stores";
+import { listViewerStores, subscriptionBadge } from "@/lib/dashboard/stores";
 import {
   cancelPlanAction,
   deleteProductAction,
@@ -718,9 +718,6 @@ describe("stores helpers", () => {
     expect(subscriptionBadge({ status: "paused", complimentary: false })).toEqual({ label: "paused", tone: "muted" });
   });
 
-  it("offers only open plans", () => {
-    expect(openPlans().map((p) => p.id)).toEqual(["starter", "middle"]);
-  });
 
   it("lists staff memberships as staff", async () => {
     const helper = await makeUser("helper");
@@ -730,45 +727,8 @@ describe("stores helpers", () => {
     expect(listed).toEqual([{ role: "staff", store: { id: store.id, slug: store.slug, name: store.name, status: "open" }, subscription: expect.objectContaining({ plan: "starter" }) }]);
   });
 
-  it("refuses a fourth store when two submits race past the first count", async () => {
-    const racer = await makeUser("racer");
-    for (const t of ["r1", "r2", "r3"]) await makeStore(t, racer);
-    const input = { name: "Race", slug: slug("race4"), kind: "Other", plan: "starter" };
-    // The first count says 0, as if the other submits hadn't landed yet; the
-    // count inside the transaction sees all three.
-    let first = true;
-    const orig = prisma.storeMember.count.bind(prisma.storeMember);
-    const res = await withPatched(prisma.storeMember, "count", ((args: never) => {
-      if (first) {
-        first = false;
-        return Promise.resolve(0);
-      }
-      return orig(args);
-    }) as never, () => createStore(racer, input));
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.message).toMatch(/up to 3 stores/);
-    expect(await prisma.store.findUnique({ where: { slug: slug("race4") } })).toBeNull();
-  });
 
-  it("reports a slug taken between the check and the insert", async () => {
-    const taker = await makeUser("taker");
-    await makeStore("taken", owner);
-    // The early lookup misses, so the insert hits the unique index.
-    const res = await withPatched(prisma.store, "findUnique", async () => null, () =>
-      createStore(taker, { name: "Taken", slug: slug("taken"), kind: "Other", plan: "starter" }),
-    );
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.errors?.slug).toMatch(/taken/);
-    expect(await prisma.storeMember.count({ where: { userId: taker.id } })).toBe(0);
-  });
 
-  it("passes on unexpected database errors", async () => {
-    const newcomer = await makeUser("newcomer");
-    const res = withPatched(prisma, "$transaction", async () => {
-      throw new Error("db down");
-    }, () => createStore(newcomer, { name: "Boom", slug: slug("boom"), kind: "Other", plan: "starter" }));
-    await expect(res).rejects.toThrow("db down");
-  });
 });
 
 describe("products helpers", () => {

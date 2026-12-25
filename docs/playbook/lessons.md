@@ -106,3 +106,10 @@ lesson changes how work is done, also update the matching playbook file.
   Postgres' default isolation. A test that runs the step twice at once caught
   it. Rule: anything that must happen once per person takes a per-person
   advisory lock first (pg_advisory_xact_lock), and gets a same-moment test.
+- 2026-12-25: Review caught three gaps in the sign-up: an owner whose card was
+  on but who hadn't named the store had no way to cancel; loading the card
+  step changed the plan (a GET with a side effect, reachable from another
+  site's link); and two tabs could leave Kgosi and PayFast on different plans.
+  Rules: every state that can be charged needs a way to cancel; no page load
+  changes money or plans (only a form action does); and what PayFast will
+  bill is read back from its signed notice (custom_str1), not assumed.

@@ -73,7 +73,8 @@ export async function saveSettingsAction(slugArg: string, _prev: FormState, form
 
 export async function cancelPlanAction(slugArg: string, form: FormData): Promise<void> {
   const slug = cleanSlug(slugArg);
-  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  // A store still in sign-up can be cancelled too (its card may be on).
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
   if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
   const res = await cancelPlan(store.id, viewer.id);
   revalidatePath(`/dashboard/${slug}`, "layout");

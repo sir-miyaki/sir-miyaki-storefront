@@ -10,7 +10,7 @@ import { notFound } from "next/navigation";
 import { firstParam } from "@/components/auth/plan-choice";
 import { Ms, SignupFrame, StepHead, signupStyles as su } from "@/components/signup/SignupFrame";
 import { prisma } from "@/lib/db";
-import { requireStoreAccess } from "@/lib/platform";
+import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { SLUG_RE } from "@/lib/routes";
 import { setupItems, setupProgress } from "@/lib/signup";
 
@@ -22,7 +22,9 @@ type SearchParams = Promise<{ store?: string | string[] }>;
 export default async function SetupStep({ searchParams }: { searchParams: SearchParams }) {
   const slug = firstParam((await searchParams).store) ?? "";
   if (!SLUG_RE.test(slug)) notFound();
-  const { store } = await requireStoreAccess(slug, ["owner"], `/signup/setup?store=${slug}`);
+  // Signed out: sign in and come back to this page.
+  await requireViewer(`/signup/setup?store=${slug}`);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
   const owners = await prisma.storeMember.count({ where: { storeId: store.id, role: "owner" } });
   const items = setupItems(store, owners > 0, !!store.subscription);
   const progress = setupProgress(items);

@@ -21,7 +21,15 @@ export function TermsBox({ invalid }: { invalid?: boolean }) {
       <Ms name="check_box_outline_blank" color="#1F4D3A" className={su.iconOff} />
       <Ms name="check_box" color="#1F4D3A" fill className={su.iconOn} />
       <span>
-        I agree to the <Link href="/terms">Kgosi terms</Link> and <Link href="/privacy">privacy policy</Link>
+        {/* Open in a new tab, so reading them keeps what was typed here. */}
+        I agree to the{" "}
+        <Link href="/terms" target="_blank" rel="noopener">
+          Kgosi terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" target="_blank" rel="noopener">
+          privacy policy
+        </Link>
         <span className={su.tickNote}>Read them before you tick this box.</span>
       </span>
     </label>

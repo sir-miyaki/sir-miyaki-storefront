@@ -14,8 +14,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { awaitingCard, newSubscriptionData, restartTrialIfStale, shownTrialEnd } from "@/lib/billing";
 import { getPlan, isPlanId, PLANS, TRIAL_DAYS, type Plan } from "@/lib/plans";
-import { slugify, slugProblem } from "@/lib/routes";
-import { MAX_OWNED_STORES, STORE_KINDS, type StoreKind } from "@/lib/dashboard/stores";
+import { slugify } from "@/lib/routes";
+import { addressProblem, MAX_OWNED_STORES, STORE_KINDS, type StoreKind } from "@/lib/dashboard/stores";
 import { echo, str, type FormState, type Raw } from "@/lib/dashboard/forms";
 import { publicUrl } from "@/lib/secret";
 
@@ -103,9 +103,12 @@ export type StartDraftResult =
   | { ok: false; reason: "too_many" };
 
 /** The draft store the card step's PayFast form is for: the person's own
- *  draft, else a new one. A draft still waiting for its card follows the plan
- *  picked last; once the card is on, its plan stays as PayFast has it. */
-export async function startDraft(userId: string, plan: Plan, now = new Date()): Promise<StartDraftResult> {
+ *  draft, else a new one. Only the plan step's own form (`changePlan`) moves
+ *  a draft that is still waiting for its card to another plan; loading a page
+ *  never does. Once the card is on, the plan stays as PayFast has it. A draft
+ *  whose plan was cancelled before any card went on starts afresh. */
+export async function startDraft(userId: string, plan: Plan, opts: { changePlan?: boolean; now?: Date } = {}): Promise<StartDraftResult> {
+  const now = opts.now ?? new Date();
   let draft = await findDraft(userId);
   if (!draft) {
     try {
@@ -135,7 +138,15 @@ export async function startDraft(userId: string, plan: Plan, now = new Date()): 
     }
   }
   let sub = draft.subscription ?? (await prisma.storeSubscription.create({ data: { storeId: draft.id, ...newSubscriptionData(plan.id, now) } }));
-  if (awaitingCard(sub) && sub.plan !== plan.id) {
+  if (sub.status === "cancelled" && !sub.cardAddedAt) {
+    // Cancelled (by the Kgosi team, or PayFast) before any card went on: a
+    // fresh plan, so the owner isn't sent round to PayFast for nothing.
+    await prisma.storeSubscription.updateMany({
+      where: { storeId: draft.id, status: "cancelled", cardAddedAt: null },
+      data: { ...newSubscriptionData(plan.id, now), cancelledAt: null, cancelledBy: null, payfastToken: null },
+    });
+    sub = (await prisma.storeSubscription.findUnique({ where: { storeId: draft.id } })) ?? sub;
+  } else if (opts.changePlan && awaitingCard(sub) && sub.plan !== plan.id) {
     // The condition is in the update itself, so a card that has just gone on
     // file keeps the plan PayFast was given.
     await prisma.storeSubscription.updateMany({
@@ -146,6 +157,25 @@ export async function startDraft(userId: string, plan: Plan, now = new Date()): 
   }
   sub = await restartTrialIfStale(sub, now);
   return { ok: true, store: draft, subscription: sub };
+}
+
+/** PayFast usually sends the owner back a moment before its own notice
+ *  arrives. Waits a little for that notice, so the store step can show the
+ *  card as added; returns the plan as it then stands. */
+export async function waitForCard(storeId: string, opts: { tries?: number; everyMs?: number } = {}): Promise<StoreSubscription | null> {
+  const tries = opts.tries ?? 8;
+  const everyMs = opts.everyMs ?? 1000;
+  let sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
+  for (let i = 0; i < tries && sub && !sub.cardAddedAt && sub.status !== "cancelled"; i++) {
+    await new Promise((r) => setTimeout(r, everyMs));
+    sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
+  }
+  return sub;
+}
+
+/** How many stores (other than a draft) the person owns. */
+export async function ownedStoreCount(userId: string): Promise<number> {
+  return prisma.storeMember.count({ where: { userId, role: "owner", store: { status: { not: DRAFT_STATUS } } } });
 }
 
 class TooMany extends Error {}
@@ -181,7 +211,7 @@ export async function suggestAddress(slug: string, ownerName: string): Promise<s
   const tries: string[] = [];
   if (first && !slug.endsWith(`-${first}`)) tries.push(`${slug}-${first}`.slice(0, 40).replace(/-+$/, ""));
   for (let n = 2; n <= 9; n++) tries.push(`${slug}-${n}`.slice(0, 40).replace(/-+$/, ""));
-  const ok = tries.filter((t) => slugProblem(t) === null && !t.startsWith(DRAFT_PREFIX));
+  const ok = tries.filter((t) => addressProblem(t) === null && !t.startsWith(DRAFT_PREFIX));
   if (ok.length === 0) return null;
   const taken = new Set((await prisma.store.findMany({ where: { slug: { in: ok } }, select: { slug: true } })).map((s) => s.slug));
   return ok.find((t) => !taken.has(t)) ?? null;
@@ -219,7 +249,7 @@ export async function nameStore(
     }
   }
   const slug = addressSlug(str(raw, "address"), host);
-  const problem = slug.startsWith(DRAFT_PREFIX) ? "Pick an address of your own." : slugProblem(slug);
+  const problem = slug.startsWith(DRAFT_PREFIX) ? "Pick an address of your own." : addressProblem(slug);
   if (problem) errors.address = problem;
   if (Object.keys(errors).length > 0 || !parsed.success) return { ok: false, values, errors, message: "Please fix the marked fields." };
 

@@ -55,6 +55,32 @@ export default async function DashboardPage() {
           <ul className={`${ui.grid} ${ui.grid2}`}>
             {stores.map(({ store, role, subscription }) => {
               const badge = subscriptionBadge(subscription);
+              if (store.status === "setup") {
+                // Card on, not named yet: finish the sign-up, or cancel.
+                return (
+                  <li key={store.id} className={ui.card}>
+                    <div className={ui.stack}>
+                      <div className={ui.between}>
+                        <h2 className={ui.h3}>
+                          <Link href="/signup/store">Not named yet</Link>
+                        </h2>
+                        <span className={badgeClass(badge.tone)}>{badge.label}</span>
+                      </div>
+                      {subscription ? (
+                        <p className={ui.small}>
+                          {getPlan(subscription.plan).name} plan · Free trial ends {formatDay(shownTrialEnd(subscription))}
+                        </p>
+                      ) : null}
+                      <Link href="/signup/store" className={`${ui.btn} ${ui.btnSmall}`}>
+                        Finish sign-up
+                      </Link>
+                      <a href={`/dashboard/${store.slug}/billing`} className={ui.small}>
+                        Plan and card
+                      </a>
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li key={store.id} className={ui.card}>
                   <div className={ui.stack}>

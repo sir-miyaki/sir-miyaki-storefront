@@ -127,7 +127,12 @@ export function storePagePath(slug: string, path?: string): string {
 /** The signed-in person must be an owner (or staff, where allowed) of this
  *  store. Anyone else, the Kgosi team included, gets a 404. `path` is the page
  *  being opened, so signing in comes back to it rather than the overview. */
-export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["owner", "staff"], path?: string): Promise<StoreAccess> {
+export async function requireStoreAccess(
+  slug: string,
+  allowed: StoreRole[] = ["owner", "staff"],
+  path?: string,
+  opts: { allowDraft?: boolean } = {},
+): Promise<StoreAccess> {
   const viewer = await requireViewer(storePagePath(slug, path));
   const store = await loadStore(slug);
   if (!store) notFound();
@@ -138,8 +143,9 @@ export async function requireStoreAccess(slug: string, allowed: StoreRole[] = ["
   const role: StoreRole = member.role === "owner" ? "owner" : "staff";
   if (!allowed.includes(role)) notFound();
   // A store still in sign-up has no dashboard yet: its owner goes back to
-  // the step that names it.
-  if (store.status === "setup") redirect("/signup/store");
+  // the step that names it. Its plan page stays open (allowDraft), so an
+  // owner whose card is on can always cancel before the first charge.
+  if (store.status === "setup" && !opts.allowDraft) redirect("/signup/store");
   return { viewer, role, store };
 }
 

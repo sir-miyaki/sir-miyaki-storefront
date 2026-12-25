@@ -16,7 +16,9 @@
 .seal { width: 36px; height: auto; display: block; }
 .page .signin, .page .signin:hover { margin-left: auto; color: #D4B97A; font-size: 14px; min-height: 44px; display: flex; align-items: center; }
 
-.main { max-width: 720px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; box-sizing: border-box; }
+/* The designs size these by their content (no box-sizing), so 720px is the
+   content width and the dots are 28px inside a 1px border. */
+.main { max-width: 720px; margin: 0 auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; box-sizing: content-box; }
 
 /* The step bar. On a phone only the current step shows its name. */
 .steps { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; gap: 8px; }
@@ -32,7 +34,7 @@
   align-items: center;
   justify-content: center;
   font: 500 13px var(--font-mono);
-  box-sizing: border-box;
+  box-sizing: content-box;
 }
 .dotOn { border-color: #1F4D3A; background: #1F4D3A; color: #F3EEE4; }
 .stepName { font-size: 13px; color: #3A4740; font-weight: 400; }

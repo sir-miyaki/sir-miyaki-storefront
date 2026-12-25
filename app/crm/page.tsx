@@ -105,7 +105,7 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
                 return (
                   <tr key={s.id}>
                     <td>
-                      <a href={`/crm/stores/${s.id}`}>{s.name}</a>
+                      <a href={`/crm/stores/${s.id}`}>{s.name || "Not named yet"}</a>
                       {s.isDemo ? (
                         <>
                           {" "}

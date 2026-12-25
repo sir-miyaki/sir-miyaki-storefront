@@ -150,7 +150,7 @@ async function handleSubscription(
   if (status === "COMPLETE") {
     if (!sub.cardAddedAt) {
       const token = get("token").trim();
-      await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher);
+      await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
     await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: sub.plan, amountCents: expectedCents });

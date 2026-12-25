@@ -34,7 +34,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Six new icons in the site's icon font (`check_box`, `check_box_outline_blank`,
   `expand_more`, `progress_activity`, `radio_button_checked`,
   `radio_button_unchecked`); the 45 icons already in use are unchanged.
-- Removed the old create-store form (`CreateStoreForm`, `createStoreAction`).
+- PayFast's card form now carries its plan (`custom_str1`), and the card goes
+  on for the plan in PayFast's signed notice, so two tabs can't leave Kgosi
+  and PayFast on different plans. A plan only changes from the plan step's
+  own form (a server action), never from loading a page; going back to the
+  card step after naming a store doesn't open another draft; a draft whose
+  plan was cancelled before any card went on starts afresh.
+- An owner whose card is on but who hasn't named the store yet sees it in
+  their store list as "Not named yet", with Finish sign-up and Plan and card,
+  and can cancel there before the first charge (its plan page and the cancel
+  action open for a store still in sign-up). The store step waits up to 8
+  seconds for PayFast's notice, so the "Card added" banner usually shows.
+- The address rule for a new store (`addressProblem`) also keeps `new` and
+  `claim` free for the dashboard's own pages.
+- Removed the old create-store form (`CreateStoreForm`, `createStoreAction`)
+  and the helpers only it used (`createStore`, `openPlans`, `defaultPlanId`).
+- The refund line on a receipt for money taken after a cancel is now marked
+  approved in the code (Tshepo, 25 Dec: "Yes to all four").
 - Temporary link (build plan): "Continue when ready" on the setting-up screen
   goes to the store's dashboard overview until the welcome screen (OB-welcome,
   build step 3) is built.

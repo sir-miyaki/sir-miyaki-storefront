@@ -17,6 +17,7 @@ import { getViewer, safeNext } from "@/lib/platform";
 import { formatRand, PLANS } from "@/lib/plans";
 import { Ms, SignupFrame, StepHead, signupStyles as su } from "@/components/signup/SignupFrame";
 import { signupPlan, SIGNUP_PATHS } from "@/lib/signup";
+import { choosePlanAction } from "./actions";
 
 export const metadata: Metadata = { title: "Start your free trial · Kgosi" };
 
@@ -101,7 +102,9 @@ async function planStep(asked: string | undefined) {
         title="Pick a plan"
         lead="Free for 14 days. Your card is charged on day 15 unless you cancel before then."
       />
-      <form method="get" action={signedIn ? SIGNUP_PATHS[3] : SIGNUP_PATHS[2]} style={{ display: "contents" }}>
+      {/* Signed out: on to the account (a plain link with the plan). Signed
+          in: the plan step's own action keeps the plan on the draft store. */}
+      <form {...(signedIn ? { action: choosePlanAction } : { method: "get", action: SIGNUP_PATHS[2] })} style={{ display: "contents" }}>
         <div role="radiogroup" aria-label="Pick a plan" style={{ display: "contents" }}>
           {PLANS.map((p) => {
             const off = !p.open;

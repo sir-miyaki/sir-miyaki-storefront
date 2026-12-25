@@ -7,7 +7,7 @@ import { SignupFrame, StepHead, Ms, signupStyles as su } from "@/components/sign
 import { StoreForm } from "@/components/signup/StoreForm";
 import { STORE_KINDS } from "@/lib/dashboard/stores";
 import { requireViewer } from "@/lib/platform";
-import { findDraft, firstChargeDay, KIND_LABELS, longDay, siteHost, stepHref } from "@/lib/signup";
+import { findDraft, firstChargeDay, KIND_LABELS, longDay, siteHost, stepHref, waitForCard } from "@/lib/signup";
 import { nameStoreAction } from "../actions";
 
 export const metadata: Metadata = { title: "Name your store · Kgosi", robots: { index: false, follow: false } };
@@ -18,7 +18,9 @@ export default async function StoreStep() {
   const draft = await findDraft(viewer.id);
   // Nothing to name: start again from the plan.
   if (!draft || !draft.subscription) redirect(stepHref(1));
-  const card = draft.subscription.cardAddedAt;
+  // Coming back from PayFast, its notice may still be on its way.
+  const sub = (await waitForCard(draft.id)) ?? draft.subscription;
+  const card = sub.cardAddedAt;
 
   return (
     <SignupFrame step={4} done={card ? [1, 2, 3] : [1, 2]}>
@@ -27,7 +29,7 @@ export default async function StoreStep() {
           <Ms name="check_circle" />
           <div className={su.bannerText}>
             <span className={su.bannerTitle}>Card added on PayFast</span>
-            <span className={su.bannerLine}>Your trial has started. Nothing is charged until {longDay(firstChargeDay(draft.subscription))}.</span>
+            <span className={su.bannerLine}>Your trial has started. Nothing is charged until {longDay(firstChargeDay(sub))}.</span>
           </div>
         </div>
       ) : null}

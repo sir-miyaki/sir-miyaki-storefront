@@ -82,10 +82,10 @@ export default async function CrmStorePage({
         <Link href="/crm">Stores</Link> / {store.slug}
       </p>
       <div className={`${ui.row} ${ui.between}`}>
-        <h1 className={ui.h1}>{store.name}</h1>
+        <h1 className={ui.h1}>{store.name || "Not named yet"}</h1>
         <div className={ui.row}>
           {store.isDemo ? <span className={`${ui.badge} ${ui.badgeMuted}`}>Demo</span> : null}
-          <span className={`${ui.badge} ${store.status === "open" ? ui.badgeOk : ui.badgeDanger}`}>
+          <span className={`${ui.badge} ${store.status === "open" ? ui.badgeOk : store.status === "setup" ? ui.badgeMuted : ui.badgeDanger}`}>
             {store.status === "open" ? "Open" : store.status === "setup" ? "Setting up" : "On hold"}
           </span>
           <span className={`${ui.badge} ${ui[badge.tone]}`}>{badge.text}</span>

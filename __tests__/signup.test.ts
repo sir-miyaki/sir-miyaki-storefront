@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
     throw new Error("NOT_FOUND");
   },
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/dashboard",
 }));
 
 import { prisma } from "@/lib/db";
@@ -51,6 +52,7 @@ import {
   suggestAddress,
   takenMessage,
   termsAccepted,
+  waitForCard,
 } from "@/lib/signup";
 import { getPlan } from "@/lib/plans";
 import SignUpPage from "@/app/signup/page";
@@ -59,7 +61,11 @@ import CardStep from "@/app/signup/card/page";
 import StoreStep from "@/app/signup/store/page";
 import SetupStep from "@/app/signup/setup/page";
 import NewStorePage from "@/app/dashboard/new/page";
-import { acceptTermsAction, nameStoreAction } from "@/app/signup/actions";
+import { acceptTermsAction, choosePlanAction, nameStoreAction } from "@/app/signup/actions";
+import BillingPage from "@/app/dashboard/[slug]/billing/page";
+import DashboardPage from "@/app/dashboard/page";
+import { cancelPlanAction } from "@/app/dashboard/actions";
+import { handleItn } from "@/lib/shop/itn";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
@@ -252,14 +258,20 @@ describe("the draft store", () => {
     expect(first.store.slug.startsWith(DRAFT_PREFIX)).toBe(true);
     expect(first.subscription).toMatchObject({ plan: "starter", amountCents: 57500, status: "pending_card" });
 
-    const again = await startDraft(u.id, getPlan("middle"));
+    // Loading a page with another plan changes nothing.
+    const loaded = await startDraft(u.id, getPlan("middle"));
+    if (!loaded.ok) throw new Error("no draft");
+    expect(loaded.store.id).toBe(first.store.id);
+    expect(loaded.subscription).toMatchObject({ plan: "starter", amountCents: 57500 });
+    // The plan step's own form does.
+    const again = await startDraft(u.id, getPlan("middle"), { changePlan: true });
     if (!again.ok) throw new Error("no draft");
     expect(again.store.id).toBe(first.store.id);
     expect(again.subscription).toMatchObject({ plan: "middle", amountCents: 103500 });
     expect(await prisma.storeMember.count({ where: { userId: u.id } })).toBe(1);
 
     await prisma.storeSubscription.update({ where: { storeId: first.store.id }, data: { cardAddedAt: new Date(), status: "trialing" } });
-    const kept = await startDraft(u.id, getPlan("starter"));
+    const kept = await startDraft(u.id, getPlan("starter"), { changePlan: true });
     if (!kept.ok) throw new Error("no draft");
     expect(kept.subscription.plan).toBe("middle");
   });
@@ -372,6 +384,10 @@ describe("naming the store", () => {
     expect(draftAddress.ok ? "" : draftAddress.errors?.address).toBe("Pick an address of your own.");
 
     const slug = `nm-${SUFFIX}`;
+    for (const page of ["new", "claim", "dashboard", "crm"]) {
+      const res = await nameStore(u, { name: "Mine", address: `kgosi.shop/${page}`, kind: "Food" }, "kgosi.shop");
+      expect(res.ok ? "" : res.errors?.address, page).toBe("That address is taken by a Kgosi page. Try another.");
+    }
     expect(await nameStore(u, { name: "Streetwear by Amahle", address: `kgosi.shop/${slug}`, kind: "Clothing" }, "kgosi.shop")).toEqual({ ok: true, slug });
     const store = await prisma.store.findUniqueOrThrow({ where: { id: d.store.id } });
     expect(store).toMatchObject({ name: "Streetwear by Amahle", slug, kind: "Clothing", status: "open" });
@@ -425,7 +441,10 @@ describe("the step pages", () => {
     expect(markup).toContain('aria-label="Step 1 of 5"');
     const u = await makeUser("p1");
     signIn(u);
-    expect(await html(SignUpPage({ searchParams: sp({ plan: "starter" }) }))).toContain('action="/signup/card"');
+    // Signed in, the plan step's own action keeps the plan on the draft store.
+    const signedIn = await html(SignUpPage({ searchParams: sp({ plan: "starter" }) }));
+    expect(signedIn).not.toContain('action="/signup/details"');
+    expect(signedIn).toContain('action="javascript:throw');
   });
 
   it("2, details: the account form for a visitor; signed in, the terms box or straight to the card", async () => {
@@ -480,7 +499,8 @@ describe("the step pages", () => {
     expect(text(await html(CardStep({ searchParams: sp() })))).toContain("You can own up to 3 stores. Ask the Kgosi team if you need more.");
   });
 
-  it("4, store: the banner only once PayFast has confirmed the card", async () => {
+  it("4, store: the banner only once PayFast has confirmed the card; signed out, sign in first", async () => {
+    expect(await outcome(() => StoreStep())).toBe(`REDIRECT /signin?next=${encodeURIComponent("/signup/store")}`);
     const u = await makeUser("p4");
     signIn(u);
     expect(await outcome(() => StoreStep())).toBe("REDIRECT /signup");
@@ -494,7 +514,7 @@ describe("the step pages", () => {
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } });
     expect(text(after)).toContain(`Card added on PayFast Your trial has started. Nothing is charged until ${longDay(sub.trialEndsAt!)}.`);
     expect(after).toContain('role="status"');
-  });
+  }, 30_000);
 
   it("5, setting up: each line done, then on to the dashboard", async () => {
     const u = await makeUser("p5");
@@ -515,9 +535,155 @@ describe("the step pages", () => {
     const stranger = await makeUser("p5x");
     signIn(stranger);
     expect(await outcome(() => SetupStep({ searchParams: sp({ store: slug }) }))).toBe("NOT_FOUND");
+    // Staff of the store aren't shown its owner's setting-up screen.
+    const staff = await makeUser("p5s");
+    const store = await prisma.store.findUniqueOrThrow({ where: { slug } });
+    await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
+    signIn(staff);
+    expect(await outcome(() => SetupStep({ searchParams: sp({ store: slug }) }))).toBe("NOT_FOUND");
+    // Signed out: sign in, then back to this same page.
+    signIn(null);
+    expect(await outcome(() => SetupStep({ searchParams: sp({ store: slug }) }))).toBe(
+      `REDIRECT /signin?next=${encodeURIComponent(`/signup/setup?store=${slug}`)}`,
+    );
+    expect(await outcome(() => SetupStep({ searchParams: sp() }))).toBe("NOT_FOUND");
   });
 
   it("the old new-store page opens the plan step", async () => {
     expect(await outcome(() => NewStorePage({ searchParams: sp({ plan: "starter" }) }))).toBe("REDIRECT /signup?plan=starter");
+  });
+});
+
+describe("the review's fixes", () => {
+  it("PayFast's form names its plan, and the card goes on for that plan even if another tab changed it", async () => {
+    const u = await makeUser("tabs");
+    const d = await startDraft(u.id, getPlan("middle"));
+    if (!d.ok) throw new Error("no draft");
+    const sent = Object.fromEntries(cardForm(d.store, d.subscription, u.email)!.fields);
+    expect(sent.custom_str1).toBe("middle");
+    // Another tab picks Starter on the plan step, after the Middle form went to PayFast.
+    await startDraft(u.id, getPlan("starter"), { changePlan: true });
+    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).plan).toBe("starter");
+    await cardAdded(d.store.id, "tok-tabs", undefined, sent.custom_str1);
+    expect(await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).toMatchObject({
+      plan: "middle",
+      amountCents: 103500,
+      status: "trialing",
+    });
+    // A plan name that isn't one of Kgosi's is ignored.
+    const v = await makeUser("tabs2");
+    const e = await startDraft(v.id, getPlan("starter"));
+    if (!e.ok) throw new Error("no draft");
+    await cardAdded(e.store.id, "tok-tabs2", undefined, "<pro>");
+    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: e.store.id } })).plan).toBe("starter");
+  });
+
+  it("passes PayFast's signed plan from its notice to the card", async () => {
+    const src = (await import("node:fs")).readFileSync(`${process.cwd()}/lib/shop/itn.ts`, "utf8");
+    expect(src).toContain('await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());');
+    expect(typeof handleItn).toBe("function");
+  });
+
+  it("starts afresh after a plan cancelled before any card went on", async () => {
+    const u = await makeUser("fresh");
+    const d = await startDraft(u.id, getPlan("starter"));
+    if (!d.ok) throw new Error("no draft");
+    await prisma.storeSubscription.update({ where: { storeId: d.store.id }, data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: "payfast" } });
+    const again = await startDraft(u.id, getPlan("middle"));
+    if (!again.ok) throw new Error("no draft");
+    expect(again.store.id).toBe(d.store.id);
+    expect(again.subscription).toMatchObject({ status: "pending_card", plan: "middle", cancelledAt: null, cancelledBy: null });
+  });
+
+  it("the plan step's own form keeps the plan, after the terms", async () => {
+    const u = await makeUser("choose", { terms: false });
+    signIn(u);
+    expect(await outcome(() => choosePlanAction(form({ plan: "starter" })))).toBe("REDIRECT /signup/details?plan=starter");
+    await acceptTerms(u.id);
+    expect(await outcome(() => choosePlanAction(form({ plan: "starter" })))).toBe("REDIRECT /signup/card?plan=starter");
+    expect((await findDraft(u.id))!.subscription!.plan).toBe("starter");
+    expect(await outcome(() => choosePlanAction(form({ plan: "middle" })))).toBe("REDIRECT /signup/card?plan=middle");
+    expect((await findDraft(u.id))!.subscription!.plan).toBe("middle");
+    // Loading the card step with another plan doesn't change it.
+    await html(CardStep({ searchParams: sp({ plan: "starter" }) }));
+    expect((await findDraft(u.id))!.subscription!.plan).toBe("middle");
+    signIn(null);
+    expect(await outcome(() => choosePlanAction(form({ plan: "middle" })))).toMatch(/^REDIRECT \/signin\?next=/);
+  });
+
+  it("going back to the card step after naming a store doesn't open another draft", async () => {
+    const u = await makeUser("backtrack");
+    await startDraft(u.id, getPlan("starter"));
+    await nameStore(u, { name: "Back", address: `bk-${SUFFIX}`, kind: "Food" }, "kgosi.shop");
+    signIn(u);
+    expect(await outcome(() => CardStep({ searchParams: sp({ plan: "starter" }) }))).toBe("REDIRECT /signup?plan=starter");
+    expect(await findDraft(u.id)).toBeNull();
+    expect(await prisma.storeMember.count({ where: { userId: u.id } })).toBe(1);
+  });
+
+  it("the card step's back link goes to the plan", async () => {
+    const u = await makeUser("backlink");
+    signIn(u);
+    expect(await html(CardStep({ searchParams: sp({ plan: "middle" }) }))).toContain('href="/signup?plan=middle"');
+  });
+
+  it("an owner whose card is on can find the unnamed store and cancel before the first charge", async () => {
+    const u = await makeUser("cancel");
+    const d = await startDraft(u.id, getPlan("middle"));
+    if (!d.ok) throw new Error("no draft");
+    signIn(u);
+    // No card yet: not listed.
+    expect(text(await html(DashboardPage()))).not.toContain("Not named yet");
+    await cardAdded(d.store.id, "tok-cancel");
+    const list = text(await html(DashboardPage()));
+    expect(list).toContain("Not named yet");
+    expect(list).toContain("Finish sign-up");
+    expect(list).toContain("Plan and card");
+    expect((await listViewerStores(u)).map((s) => s.store.id)).toContain(d.store.id);
+    // Its plan page opens, and cancelling works.
+    expect(text(await html(BillingPage({ params: Promise.resolve({ slug: d.store.slug }), searchParams: sp() })))).toContain("Cancel");
+    const f = form({ confirm: "on" });
+    expect(await outcome(() => cancelPlanAction(d.store.slug, f))).toMatch(new RegExp(`^REDIRECT /dashboard/${d.store.slug}/billing\\?cancelled=1`));
+    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).status).toBe("cancelled");
+  });
+
+  it("waits a moment for PayFast's notice, and stops as soon as it lands", async () => {
+    const u = await makeUser("wait");
+    const d = await startDraft(u.id, getPlan("starter"));
+    if (!d.ok) throw new Error("no draft");
+    const started = Date.now();
+    expect((await waitForCard(d.store.id, { tries: 2, everyMs: 10 }))!.cardAddedAt).toBeNull();
+    setTimeout(() => void cardAdded(d.store.id, "tok-wait"), 50);
+    const sub = await waitForCard(d.store.id, { tries: 50, everyMs: 20 });
+    expect(sub!.cardAddedAt).not.toBeNull();
+    expect(Date.now() - started).toBeLessThan(900);
+    expect(await waitForCard("no-such-store", { tries: 3, everyMs: 1 })).toBeNull();
+  });
+
+  it("refuses a second tab naming the store, and an address taken at the same moment", async () => {
+    const u = await makeUser("twotabs");
+    const d = await startDraft(u.id, getPlan("starter"));
+    if (!d.ok) throw new Error("no draft");
+    // The other tab named it between the lookup and the update.
+    const orig = prisma.store.updateMany.bind(prisma.store);
+    (prisma.store as unknown as { updateMany: unknown }).updateMany = async () => ({ count: 0 });
+    try {
+      expect(await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop")).toMatchObject({
+        ok: false,
+        message: "Your sign-up has moved on. Start again from the plan.",
+      });
+      (prisma.store as unknown as { updateMany: unknown }).updateMany = async () => {
+        const { Prisma } = await import("@prisma/client");
+        throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
+      };
+      const raced = await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop");
+      expect(raced.ok ? "" : raced.errors?.address).toMatch(/^Another store already uses this address\. Try kgosi\.shop\/tt-/);
+      (prisma.store as unknown as { updateMany: unknown }).updateMany = async () => {
+        throw new Error("db down");
+      };
+      await expect(nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop")).rejects.toThrow("db down");
+    } finally {
+      (prisma.store as unknown as { updateMany: unknown }).updateMany = orig;
+    }
   });
 });

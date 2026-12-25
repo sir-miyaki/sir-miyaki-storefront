@@ -5,6 +5,7 @@
 // changes it themselves.
 import { useState } from "react";
 import { useServerForm, FormPending } from "@/components/platform/serverForm";
+import { useRemountKey } from "@/components/platform/useRemountKey";
 import type { FormState } from "@/lib/dashboard/forms";
 import { slugify } from "@/lib/routes";
 import { Ms, signupStyles as su } from "./Ms";
@@ -24,16 +25,22 @@ export function StoreForm({
   kinds: KindOption[];
 }) {
   const { state, pending, formProps } = useServerForm<FormState>(action, {});
+  // New key per answer, so the fields show what was sent after the form's
+  // reset (see useRemountKey).
+  const formKey = useRemountKey(state);
   const values = state.values ?? {};
   const errors = state.errors ?? {};
   const [name, setName] = useState(values.name ?? "");
   const [address, setAddress] = useState(values.address ?? "");
   const [ownAddress, setOwnAddress] = useState(!!values.address);
+  // Kept by the form itself: an answer resets the form to its defaults, and a
+  // picked kind mustn't snap back after, say, a taken address.
+  const [kind, setKind] = useState(values.kind ?? kinds[0]?.value ?? "");
   const shown = ownAddress ? address : name ? `${host}/${slugify(name)}` : "";
 
   return (
     <FormPending pending={pending}>
-      <form {...formProps} noValidate style={{ display: "contents" }}>
+      <form key={formKey} {...formProps} noValidate style={{ display: "contents" }}>
         <section className={su.card}>
           {state.message && Object.keys(errors).length === 0 ? (
             <p className={`${su.fieldError} ${su.formError}`} role="alert">
@@ -86,7 +93,8 @@ export function StoreForm({
                 id="store-kind"
                 name="kind"
                 required
-                defaultValue={values.kind ?? kinds[0]?.value}
+                value={kind}
+                onChange={(e) => setKind(e.target.value)}
                 aria-describedby="store-kind-hint"
                 className={`${su.input} ${su.select}`}
               >

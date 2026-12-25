@@ -175,7 +175,11 @@ export async function signUp(page: Page, opts: { name: string; email: string; pa
   await page.getByLabel("Your name", { exact: true }).fill(opts.name);
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   await page.getByLabel("Password", { exact: true }).fill(opts.password);
-  if (!opts.next) await page.getByRole("checkbox", { name: /I agree to the Kgosi terms and privacy policy/ }).check({ force: true });
+  if (!opts.next) {
+    // Tick the box as a person does: on its words, not the hidden box itself.
+    await page.getByText("Read them before you tick this box.").click();
+    await expect(page.getByRole("checkbox", { name: /I agree to the Kgosi terms and privacy policy/ })).toBeChecked();
+  }
   const create = page.getByRole("button", { name: opts.next ? "Create account" : "Continue to card" });
   await expect(create).toBeEnabled();
   await create.click();
