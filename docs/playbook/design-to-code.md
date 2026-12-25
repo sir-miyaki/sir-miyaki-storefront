@@ -58,3 +58,19 @@ we design must be implemented exactly as is."
 5. A shared part's tests compare every style rule's whole list of
    declarations with the values copied from the design, so no change of
    size, colour or layout slips through.
+
+## Files read at run time
+
+- A package or our own code that reads files from disk at run time (fonts,
+  data files) must work from `.next/standalone`: mark the package in
+  `serverExternalPackages`, list our files in `outputFileTracingIncludes`, build
+  once and run the code from the standalone folder before calling it done.
+
+## Phone and computer values, and who may act
+
+- Read the phone design's own value for every part (paddings especially), even
+  parts that look the same as on a computer.
+- A note or message must not sit under a drawer or dialog; show it with the
+  drawer closed or above it.
+- Every owner-only page, route or action is tested with an owner, a staff
+  member, a stranger and no one signed in.

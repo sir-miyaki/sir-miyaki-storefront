@@ -572,15 +572,23 @@ model PaymentEvent {
 // Emails Kgosi would send (trial terms, trial reminders). On staging nothing
 // leaves the server: the Kgosi CRM lists them instead.
 model EmailOutbox {
-  id        String    @id @default(cuid())
-  to        String
-  subject   String
-  body      String
-  kind      String
-  storeId   String?
-  sendAfter DateTime  @default(now())
-  sentAt    DateTime?
-  createdAt DateTime  @default(now())
+  id          String    @id @default(cuid())
+  to          String
+  subject     String
+  body        String
+  kind        String
+  storeId     String?
+  /// The designed email (lib/email/frame.ts); body is its plain-text copy.
+  html        String?
+  /// Documents to attach, by reference ({ kind, storeId, number }), made into
+  /// PDFs when the email is sent; never the files themselves.
+  attachments Json?
+  /// Set on an email that must go once only (e.g. a plan receipt to one
+  /// owner), so a repeated payment notice can't queue it twice.
+  dedupeKey   String?   @unique
+  sendAfter   DateTime  @default(now())
+  sentAt      DateTime?
+  createdAt   DateTime  @default(now())
 
   @@index([storeId])
 }

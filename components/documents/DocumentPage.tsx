@@ -9,51 +9,10 @@ import type { CSSProperties } from "react";
 import { KgosiSeal } from "@/components/brand/KgosiSeal";
 import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "./DocumentPage.module.css";
+import { DOC_COLOURS, type DocumentSpec } from "./spec";
 
-export const DOC_COLOURS = {
-  paper: "#FFFDF8",
-  line: "#DDD2BE",
-  heading: "#1E2A24",
-  body: "#3A4740",
-  muted: "#6E746C",
-  stamp: "#1F4D3A",
-} as const;
-
-export type DocumentBrand = { kind: "kgosi" } | { kind: "store"; name: string };
-
-export interface DocumentParty {
-  /** "From", "To", "Received from". */
-  label: string;
-  name: string;
-  /** The line under the name, e.g. "kgosi.shop/streetwear" or an address. */
-  detail: string;
-}
-
-export interface DocumentFact {
-  label: string;
-  value: string;
-}
-
-export interface DocumentLine {
-  label: string;
-  amount: string;
-}
-
-export interface DocumentSpec {
-  brand: DocumentBrand;
-  /** "Invoice" or "Receipt". */
-  title: string;
-  /** e.g. "KGB-0042". */
-  number: string;
-  parties: [DocumentParty, DocumentParty];
-  facts: DocumentFact[];
-  lines: DocumentLine[];
-  /** The last, bold row, e.g. { label: "Total", amount: "R1,035" }. */
-  total: DocumentLine;
-  /** The stamp under the lines, e.g. "Paid in full on 01 Dec 2026". */
-  stamp: string;
-  note: string;
-}
+export { DOC_COLOURS } from "./spec";
+export type { DocumentBrand, DocumentFact, DocumentLine, DocumentParty, DocumentSpec } from "./spec";
 
 const serif = "var(--font-display)";
 const mono = "var(--font-mono)";
@@ -62,15 +21,21 @@ const sans = "var(--font-sans)";
 // The labels ("From", "Invoice", "Date") carry a "kick" class in the approved
 // design files that those files never style, so the approved pictures show
 // them as plain body text: 16px Archivo in #3A4740. Built as the pictures show.
-const label: CSSProperties = {};
+const plainLabel: CSSProperties = {};
+// The same document shown inside the owner's Plan tab (the drawer in
+// FP-billing) does style that class: 11px JetBrains Mono capitals.
+const kickLabel: CSSProperties = { fontFamily: mono, fontSize: 11, letterSpacing: "0.14em", textTransform: "uppercase", color: DOC_COLOURS.body };
 const monoValue: CSSProperties = { fontFamily: mono, color: DOC_COLOURS.heading, fontSize: 13 };
 const cell: CSSProperties = { padding: "12px 0", borderBottom: `1px solid ${DOC_COLOURS.line}` };
 
-export function DocumentPage({ doc }: { doc: DocumentSpec }) {
+export function DocumentPage({ doc, labels = "plain" }: { doc: DocumentSpec; labels?: "plain" | "kick" }) {
+  // The drawer's copy (labels "kick") follows the dashboard's 800px switch.
+  const inDrawer = labels === "kick";
+  const label = inDrawer ? kickLabel : plainLabel;
   return (
     <article
       aria-label={`${doc.title} ${doc.number}`}
-      className={styles.page}
+      className={inDrawer ? `${styles.page} ${styles.at800}` : styles.page}
       style={{
         background: DOC_COLOURS.paper,
         border: `1px solid ${DOC_COLOURS.line}`,

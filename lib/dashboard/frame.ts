@@ -1,0 +1,50 @@
+// The owner dashboard's frame (components/platform/AppFrame.tsx) for one
+// store: its colours, menu, shortcuts, phone tabs and the person.
+//
+// Until each section's approved screen is built, its link goes to today's
+// older page where there is one, and is left out where there isn't (decided
+// 23 Dec 2026; every such link is listed under "Temporary links" in the build
+// plan, and switches to the approved screen when that step lands):
+//   - Customers (step 14): no page yet, left out.
+//   - Share store (OS-share, step 3): no page yet, left out.
+//   - Search and alerts (step 3): no page yet, left out.
+//   - The phone's More tab (OS-more, step 3): no page yet, left out.
+import type { Store } from "@prisma/client";
+import type { AppFrameProps, FrameLink } from "@/components/platform/AppFrame";
+import { frameColours, type FrameColourSource } from "@/lib/platform/frame-colours";
+import { getPlan } from "@/lib/plans";
+
+type FrameStore = Pick<Store, "slug" | "name" | "isDemo"> & FrameColourSource;
+
+export function storeFrame(
+  store: FrameStore,
+  person: { name: string; role: string },
+  current: string,
+  title: string,
+): Omit<AppFrameProps, "children"> {
+  const base = `/dashboard/${store.slug}`;
+  const nav: FrameLink[] = [
+    { href: base, label: "Overview", icon: "dashboard" },
+    { href: `${base}/products`, label: "Products", icon: "inventory_2" },
+    { href: `${base}/orders`, label: "Orders", icon: "receipt_long" },
+    { href: `${base}/settings`, label: "Settings", icon: "settings" },
+  ];
+  return {
+    colours: frameColours(store),
+    kicker: "Your store",
+    name: store.name,
+    navLabel: "Store",
+    nav,
+    shortcuts: [{ href: `/${store.slug}`, label: "View store", icon: "open_in_new" }],
+    phoneNav: nav.slice(0, 3),
+    current,
+    person,
+    title,
+    sampleData: store.isDemo,
+  };
+}
+
+/** "Store owner · Middle plan", as the menu shows the person. */
+export function ownerRole(plan: string | null | undefined): string {
+  return plan ? `Store owner · ${getPlan(plan).name} plan` : "Store owner";
+}

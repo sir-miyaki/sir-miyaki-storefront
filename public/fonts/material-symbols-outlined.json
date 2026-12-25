@@ -1,5 +1,5 @@
 {
-  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,close,credit_card,dashboard,favorite,forum,grid_view,group,history,inventory_2,location_on,lock,mail,menu,notifications,open_in_new,payments,person,receipt_long,refresh,remove,schedule,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,verified,view_list&display=block",
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,check_circle,close,credit_card,dashboard,description,download,error,favorite,forum,forward_to_inbox,grid_view,group,history,inventory_2,location_on,lock,mail,menu,notifications,open_in_new,payments,person,receipt_long,refresh,remove,schedule,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,verified,view_list&display=block",
   "iconNames": [
     "add",
     "add_business",
@@ -10,11 +10,16 @@
     "call",
     "chat",
     "check",
+    "check_circle",
     "close",
     "credit_card",
     "dashboard",
+    "description",
+    "download",
+    "error",
     "favorite",
     "forum",
+    "forward_to_inbox",
     "grid_view",
     "group",
     "history",
@@ -42,5 +47,5 @@
     "verified",
     "view_list"
   ],
-  "sha256": "15f5048cd3b16bd22f27263df551771b9e27bc159c4251807922cc82905c5bfe"
+  "sha256": "e880f9aec838711a4963023f4261ce78740d638101a7518cfb3510c938c52c3d"
 }

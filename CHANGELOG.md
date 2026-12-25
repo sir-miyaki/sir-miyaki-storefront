@@ -5,6 +5,71 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The owner's Plan tab with every payment to Kgosi (feature/plan-documents)
+
+- Build plan step 2. New page `/dashboard/<store>/settings/plan`, built from
+  the approved designs FP-empty, FP-billing, FP-loading, FP-sent and FP-error
+  (phone and computer), and the first page in the shared owner frame:
+  - the plan card: the free trial (plan after it, trial end, first payment,
+    "Kept by PayFast") or the plan being paid (amount, next payment);
+  - "Payments to Kgosi": a table on a computer, a card for each payment on a
+    phone, each with Invoice and Receipt buttons; "No payments yet" during the
+    free trial; three loading rows while they come; the red alert with "Try
+    again" if they can't be read;
+  - a drawer with the invoice or receipt as the designs show it, "Download
+    PDF" and "Email it to me", which comes back with "Sent to your email".
+    The drawer closes with its button, a tap outside or Escape, and keeps the
+    keyboard inside while open. The buttons are plain links, so it works
+    without scripts too.
+- Links to sections whose approved screens aren't built yet go to today's
+  older pages, or are left out where there is none; the list is under
+  "Temporary links" in the build plan. A plan waiting for its card,
+  cancelled, or covered by Kgosi uses today's billing page until its Plan
+  screen is designed.
+- Five icons added to the site's icon font: check_circle, description,
+  download, error and forward_to_inbox (53KB, was 49KB).
+- "Email it to me" allows three a minute for each owner, then says the site's
+  own words "Too many tries. Wait a minute, then try again." in the same note.
+
+### Kgosi plan invoices and receipts as PDFs, and the receipt email (feature/plan-documents)
+
+- Build plan step 2. Each plan payment an owner makes to Kgosi now has its
+  invoice (KGB-0042) and receipt (KGR-0042), worded and laid out exactly as
+  the approved designs DOC-plan-invoice and DOC-plan-receipt, as one-page A4
+  PDFs. They are drawn with the site's own three fonts (saved in
+  `lib/documents/fonts` with their licences, by `scripts/fetch-pdf-fonts.mjs`),
+  the "verified" icon from the site's icon font and the Kgosi seal.
+- The icon's outline (`lib/documents/verified-icon.ts`) and a copy of the seal
+  (`lib/documents/kgosi-seal.png`) sit beside the PDF code, so the server
+  never reads `public/` at run time. An earlier version did, and the build
+  then copied just those two files into the server's own `public/` folder; in
+  CI the real `public/` landed one folder down, the icon stylesheet went
+  missing and icons showed as words, widening the store pages. A test checks
+  both still match the site's own files and that nothing reads `public/`.
+- New package: `pdfkit` 0.21.0 (and its `fontkit` 3.1.1), both released more
+  than seven days ago. It makes PDFs in plain JavaScript, so it works on any
+  host, now that the server is gone and the new one isn't chosen yet.
+- Owners download them at `/dashboard/<store>/plan/KGB-0042.pdf`. Anyone
+  else, and any number that isn't one of that store's payments, gets the same
+  plain "not found".
+- Each new payment queues the receipt email (design EM-plan-receipt) to the
+  store's owners, once, even when PayFast tells us about the payment twice.
+  The owner's "Email it to me" sends it again to their own address only. Emails still only wait in the outbox: the outbox
+  now keeps the designed email and names the PDFs to attach, which are made
+  fresh when the email is sent.
+- A document reads the same whenever it is downloaded: the receipt's "next
+  payment" line is what was true on the day it was paid. The receipt email
+  greets each owner by their own name, and is queued after the plan is marked
+  paid, so a problem with the email can never stop that; a notice PayFast
+  repeats queues it then, still once per owner.
+- Downloads are limited to 60 every 10 minutes for each owner, and only the
+  file names the documents use are served.
+- Choices the designs didn't show: a month that starts mid-month names both
+  months ("15 Dec 2026 to 14 Jan 2027"). Money PayFast takes after a plan was
+  cancelled gets the line "Your plan was already cancelled, so the Kgosi team
+  will refund this payment." This one waits on Tshepo's yes before release.
+
+
 ### Lint in CI, and the Dependabot updates of 23 Dec (ci/lint-and-deps)
 
 - The Test job now runs the linter (`npm run lint`). Before, CI never ran it,
