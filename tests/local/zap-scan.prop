@@ -7,6 +7,6 @@ globalexcludeurl.url_list.url(0).regex=^http://127\\.0\\.0\\.1:3100/api/payfast/
 globalexcludeurl.url_list.url(0).description=PayFast payment notices
 globalexcludeurl.url_list.url(0).enabled=true
 # Every other site.
-globalexcludeurl.url_list.url(1).regex=^(?!http://127\\.0\\.0\\.1:3100/).*
+globalexcludeurl.url_list.url(1).regex=^(?!http://127\\.0\\.0\\.1:3100(/|$)).*
 globalexcludeurl.url_list.url(1).description=Anything that isn't the local build
 globalexcludeurl.url_list.url(1).enabled=true

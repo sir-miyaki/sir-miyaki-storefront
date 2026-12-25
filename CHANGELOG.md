@@ -21,8 +21,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   `tests/local/zap-accepted.tsv`: the image rule allows photos from any https
   address (store owners link their own photos), and styles may be inline
   (React writes style attributes). Every other content-policy finding still
-  fails the scan. The detailed report is
-  kept only from runs started by hand, as the repository is public.
+  fails the scan. Only a medium finding can be accepted, by its full
+  reference and with a reason; a high finding always fails.
+- A report that shows no scan of the local build fails the run, so a scan
+  that reached nothing can't pass.
+- The detailed report is kept only from runs started by hand, as the
+  repository is public.
+
 ### An address that isn't a store answers 404 (fix/not-found-status)
 
 - An unknown store address, or a probe like `/.env` or `/CVS`, showed the

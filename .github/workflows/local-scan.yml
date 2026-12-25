@@ -39,8 +39,10 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: local-scan-${{ github.ref }}
+  group: local-scan-${{ github.event_name }}-${{ github.ref }}
   # A newer push makes an older scan of the same branch moot, so it stops.
+  # The weekly and hand-started scans have their own groups, so a push never
+  # stops them.
   cancel-in-progress: true
 
 permissions:
