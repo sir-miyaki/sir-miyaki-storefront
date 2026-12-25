@@ -83,13 +83,14 @@ export function DetailsForm({ next }: { next: string }) {
     <form method="post" onSubmit={onSubmit} noValidate aria-describedby={error ? "details-error" : undefined} style={{ display: "contents" }}>
       <section className={su.card}>
         {error ? <FormError id="details-error" text={error} /> : null}
-        <label className={su.field}>
-          Your name
-          <input name="name" type="text" autoComplete="name" maxLength={MAX_NAME} required className={su.input} />
-        </label>
-        <label className={su.field}>
-          Email
+        <div className={su.field}>
+          <label htmlFor="details-name">Your name</label>
+          <input id="details-name" name="name" type="text" autoComplete="name" maxLength={MAX_NAME} required className={su.input} />
+        </div>
+        <div className={su.field}>
+          <label htmlFor="details-email">Email</label>
           <input
+            id="details-email"
             name="email"
             type="email"
             inputMode="email"
@@ -100,10 +101,11 @@ export function DetailsForm({ next }: { next: string }) {
             required
             className={su.input}
           />
-        </label>
-        <label className={su.field}>
-          Password
+        </div>
+        <div className={su.field}>
+          <label htmlFor="details-password">Password</label>
           <input
+            id="details-password"
             name="password"
             type="password"
             autoComplete="new-password"
@@ -116,7 +118,7 @@ export function DetailsForm({ next }: { next: string }) {
           <span id="details-password-rule" className={su.hint}>
             At least {MIN_PASSWORD} characters.
           </span>
-        </label>
+        </div>
         <TermsBox invalid={error === TERMS_NEEDED} />
       </section>
       <div className={su.actions}>

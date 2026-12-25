@@ -5,6 +5,40 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Owner sign-up in five steps: plan, your details, card, store name, setting up (feature/signup-steps)
+
+- Build plan step 2. The sign-up is now the approved designs FA-plan,
+  FA-details, FA-card, FA-store and FA-setup (phone and computer), at
+  `/signup`, `/signup/details`, `/signup/card`, `/signup/store` and
+  `/signup/setup`. `/dashboard/new` opens the first step; an owner who is
+  already signed in goes from the plan straight to the card. Sign-ups headed
+  elsewhere (the Kgosi CRM, a store claim link) keep the account form alone.
+- The card now comes before the store has a name, as the designs show. The
+  card step opens a draft store (status `setup`, a placeholder `new-…`
+  address, no name) that PayFast's card form and notice are tied to.
+  Shoppers never see it, the owner's store list leaves it out, its dashboard
+  sends the owner back to the sign-up, and the CRM shows it as "Setting up"
+  and can't open or hold it. PayFast sends the owner back to the store step,
+  and the trial emails sent before the store has a name say "your store" and
+  link the owner's list of stores.
+- The store step's "Card added on PayFast" banner shows only once PayFast's
+  own notice has confirmed the card. A taken address offers one with the
+  owner's first name, then a number. The setting-up screen checks each line
+  against the store itself.
+- Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
+  box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
+  set by the server only when the form says so; a caller can't set it. The
+  card step needs it. "Kgosi terms" and "privacy policy" link to `/terms` and
+  `/privacy`.
+- Passwords need at least 12 characters, as FA-details says (was 10).
+- Six new icons in the site's icon font (`check_box`, `check_box_outline_blank`,
+  `expand_more`, `progress_activity`, `radio_button_checked`,
+  `radio_button_unchecked`); the 45 icons already in use are unchanged.
+- Removed the old create-store form (`CreateStoreForm`, `createStoreAction`).
+- Temporary link (build plan): "Continue when ready" on the setting-up screen
+  goes to the store's dashboard overview until the welcome screen (OB-welcome,
+  build step 3) is built.
+
 ### The owner's Plan tab with every payment to Kgosi (feature/plan-documents)
 
 - Build plan step 2. New page `/dashboard/<store>/settings/plan`, built from

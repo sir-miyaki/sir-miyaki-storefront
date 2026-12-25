@@ -91,3 +91,18 @@ lesson changes how work is done, also update the matching playbook file.
   code never reads `public/`; keep its files beside the code and trace them
   with `outputFileTracingIncludes`. When a picture diff has no clear cause,
   log the browser's console and failed requests first.
+- 2026-12-25: The sign-up designs draw each field as a <label> wrapping the
+  input and its hint, so the hint and any error became part of the field's
+  name ("Password At least 12 characters."). Tests by label caught it. Rule:
+  copy a design's look, not its markup: give each field its own <label
+  htmlFor> beside the input, hint and error, in the same box, and test
+  fields by their exact label.
+- 2026-12-25: A list kept in a shared file (the build plan's temporary links)
+  was lost when another session rewrote the file. Rule: re-read a shared file
+  just before relying on it, and keep a list someone else may rewrite under
+  its own heading that a check looks for.
+- 2026-12-25: Two quick loads of the sign-up's card step each opened a draft
+  store: a check-then-create inside a Prisma transaction still races under
+  Postgres' default isolation. A test that runs the step twice at once caught
+  it. Rule: anything that must happen once per person takes a per-person
+  advisory lock first (pg_advisory_xact_lock), and gets a same-moment test.

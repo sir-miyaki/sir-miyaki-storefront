@@ -41,9 +41,10 @@ export function StoreForm({
               {state.message}
             </p>
           ) : null}
-          <label className={su.field}>
-            Store name
+          <div className={su.field}>
+            <label htmlFor="store-name">Store name</label>
             <input
+              id="store-name"
               name="name"
               type="text"
               maxLength={80}
@@ -55,10 +56,11 @@ export function StoreForm({
               className={`${su.input} ${errors.name ? su.invalid : ""}`}
             />
             {errors.name ? <FieldError id="store-name-error" text={errors.name} /> : null}
-          </label>
-          <label className={su.field}>
-            Web address
+          </div>
+          <div className={su.field}>
+            <label htmlFor="store-address">Web address</label>
             <input
+              id="store-address"
               name="address"
               type="text"
               inputMode="url"
@@ -76,11 +78,12 @@ export function StoreForm({
               className={`${su.input} ${su.address} ${errors.address ? su.invalid : ""}`}
             />
             {errors.address ? <FieldError id="store-address-error" text={errors.address} /> : null}
-          </label>
-          <label className={su.field}>
-            What do you sell?
+          </div>
+          <div className={su.field}>
+            <label htmlFor="store-kind">What do you sell?</label>
             <span className={su.selectWrap}>
               <select
+                id="store-kind"
                 name="kind"
                 required
                 defaultValue={values.kind ?? kinds[0]?.value}
@@ -98,7 +101,7 @@ export function StoreForm({
             <span id="store-kind-hint" className={su.hint}>
               We use this to suggest your first pages.
             </span>
-          </label>
+          </div>
         </section>
         <div className={su.actions}>
           <button type="submit" className={`${su.btn} ${su.primary}`} disabled={pending}>

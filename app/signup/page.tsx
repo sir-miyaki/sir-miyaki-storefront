@@ -31,7 +31,7 @@ function startsStore(next: string | undefined): boolean {
 
 export default async function SignUpPage({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  if (startsStore(firstParam(params.next))) return <PlanStep asked={firstParam(params.plan)} />;
+  if (startsStore(firstParam(params.next))) return planStep(firstParam(params.plan));
   const { plan, notOpen } = choosePlan(firstParam(params.plan));
   const next = safeNext(firstParam(params.next), `/dashboard/new?plan=${plan.id}`);
 
@@ -91,7 +91,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Searc
 }
 
 /** Step 1 (FA-plan): a form that goes on to the next step with the plan. */
-async function PlanStep({ asked }: { asked: string | undefined }) {
+async function planStep(asked: string | undefined) {
   const chosen = signupPlan(asked);
   const signedIn = !!(await getViewer());
   return (

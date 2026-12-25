@@ -163,17 +163,24 @@ export function uniqueSlug(tag: string) {
   return `e2e-${tag}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** Create a Kgosi account on /signup and wait until it has moved on to `next`. */
-export async function signUp(page: Page, opts: { name: string; email: string; password: string; next?: string }) {
-  const next = opts.next ?? "/dashboard/new";
-  await page.goto(`/signup?next=${encodeURIComponent(next)}`);
+/**
+ * Create a Kgosi account and wait until it has moved on. With no `next` this
+ * is the owner sign-up's step 2 (/signup/details, design FA-details), ticking
+ * the terms box, and it ends on the card step (/signup/card). With a `next`
+ * (such as /crm) it is the account form alone, ending on `next`.
+ */
+export async function signUp(page: Page, opts: { name: string; email: string; password: string; next?: string; plan?: string }) {
+  if (opts.next) await page.goto(`/signup?next=${encodeURIComponent(opts.next)}`);
+  else await page.goto(`/signup/details?plan=${opts.plan ?? "starter"}`);
   await page.getByLabel("Your name", { exact: true }).fill(opts.name);
   await page.getByLabel("Email", { exact: true }).fill(opts.email);
   await page.getByLabel("Password", { exact: true }).fill(opts.password);
-  const create = page.getByRole("button", { name: "Create account" });
+  if (!opts.next) await page.getByRole("checkbox", { name: /I agree to the Kgosi terms and privacy policy/ }).check({ force: true });
+  const create = page.getByRole("button", { name: opts.next ? "Create account" : "Continue to card" });
   await expect(create).toBeEnabled();
   await create.click();
-  await page.waitForURL((url) => url.pathname === next.split("?")[0]);
+  const target = opts.next ? opts.next.split("?")[0] : "/signup/card";
+  await page.waitForURL((url) => url.pathname === target);
   await waitForHydration(page);
 }
 

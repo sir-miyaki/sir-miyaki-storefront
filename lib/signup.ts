@@ -110,8 +110,10 @@ export async function startDraft(userId: string, plan: Plan, now = new Date()): 
   if (!draft) {
     try {
       draft = await prisma.$transaction(async (tx) => {
-        // Counted inside the transaction, so two quick loads can't pass the cap
-        // or open two drafts.
+        // One person's sign-ups wait for each other here (a lock held until the
+        // transaction ends), so two quick loads of the card step can't open
+        // two drafts or pass the cap.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`signup-draft:${userId}`}))`;
         const owned = await tx.storeMember.findMany({ where: { userId, role: "owner" }, include: { store: true } });
         const existing = owned.find((m) => m.store.status === DRAFT_STATUS);
         if (existing) return tx.store.findUniqueOrThrow({ where: { id: existing.storeId }, include: { subscription: true } });

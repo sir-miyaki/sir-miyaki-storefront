@@ -136,9 +136,8 @@ export function planInvoiceSpec(ctx: PlanDocContext): DocumentSpec {
   };
 }
 
-/** Money PayFast took after the plan was cancelled (PlanPayment.refundDue):
- *  no design shows this rare receipt, so this line waits on Tshepo's yes
- *  (asked 23 Dec 2026) before it ships. */
+/** Money PayFast took after the plan was cancelled (PlanPayment.refundDue).
+ *  No design shows this rare receipt; Tshepo approved this line on 25 Dec 2026. */
 export const REFUND_LINE = "Your plan was already cancelled, so the Kgosi team will refund this payment.";
 
 /** The receipt's closing line (DOC-plan-receipt). */
