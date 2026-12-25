@@ -113,3 +113,9 @@ lesson changes how work is done, also update the matching playbook file.
   Rules: every state that can be charged needs a way to cancel; no page load
   changes money or plans (only a form action does); and what PayFast will
   bill is read back from its signed notice (custom_str1), not assumed.
+
+- 25 Dec, PR 99 speed check: a small new page made the client-only cookie
+  banner (opened after the page's scripts run) the largest paint, at 3.6 s,
+  so /signup failed the phone LCP budget. Rule: anything that shows on first
+  visit goes in the server's HTML; a stored choice hides it before paint with
+  a constant script allowed by hash, never by opening it late.

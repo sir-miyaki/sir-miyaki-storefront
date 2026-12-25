@@ -44,7 +44,7 @@ import {
   RegisterSchema,
   NewsletterSchema,
 } from "@/lib/schemas";
-import { securityHeaders, contentSecurityPolicy, makeNonce, SPECULATION_RULES_HASH } from "@/lib/security-headers";
+import { securityHeaders, contentSecurityPolicy, makeNonce, SPECULATION_RULES_HASH, CONSENT_PRECHECK_HASH } from "@/lib/security-headers";
 import { SPECULATION_RULES } from "@/lib/speculation-rules";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
@@ -324,11 +324,11 @@ describe("security headers", () => {
     expect(contentSecurityPolicy(false)).toContain("'unsafe-eval'");
   });
 
-  it("lets no inline script run without the response's nonce", () => {
+  it("lets no inline script run without the response's nonce, but the two constant ones allowed by hash", () => {
     const scriptSrc = (csp: string) => csp.split("; ").find((d) => d.startsWith("script-src "));
     expect(scriptSrc(contentSecurityPolicy(true))).toBe("script-src 'self'");
     expect(scriptSrc(contentSecurityPolicy(true, "abc123=="))).toBe(
-      `script-src 'self' 'nonce-abc123==' 'strict-dynamic' ${SPECULATION_RULES_HASH}`,
+      `script-src 'self' 'nonce-abc123==' 'strict-dynamic' ${SPECULATION_RULES_HASH} ${CONSENT_PRECHECK_HASH}`,
     );
     expect(contentSecurityPolicy(false, "n")).toContain("'unsafe-eval'");
     for (const csp of [contentSecurityPolicy(true), contentSecurityPolicy(true, "n"), contentSecurityPolicy(false, "n")])

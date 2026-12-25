@@ -25,6 +25,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   own notice has confirmed the card. A taken address offers one with the
   owner's first name, then a number. The setting-up screen checks each line
   against the store itself.
+- The cookie banner now comes with the page instead of appearing a few
+  seconds later on phones, where it had become the plan page's slowest paint
+  (5.2 s against the 3 s budget). A one-line check that the page policy
+  allows by hash hides it before the first paint for visitors who have
+  already chosen, so they never see it flash. Same banner, same words.
 - Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
   box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
   set by the server only when the form says so; a caller can't set it. The

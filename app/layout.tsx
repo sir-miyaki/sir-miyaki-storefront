@@ -9,6 +9,7 @@ import { searchRobots } from "@/lib/env";
 import { StagingBanner } from "@/components/shell/StagingBanner";
 import { HydrationMark } from "@/components/shell/HydrationMark";
 import { CookieBanner } from "@/app/_components/CookieBanner";
+import { CONSENT_PRECHECK } from "@/lib/cookie-consent";
 
 export function generateMetadata(): Metadata {
   const meta: Metadata = {
@@ -30,8 +31,12 @@ export const dynamic = "force-dynamic";
 // original shop, so every page asks once for cookie consent.
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" data-theme="base" data-brand="kgosi" className={fontVariables}>
+    // The consent check below may add data-cookie-choice to <html> before React
+    // takes over, so <html> alone is let off the hydration comparison.
+    <html lang="en" data-theme="base" data-brand="kgosi" className={fontVariables} suppressHydrationWarning>
       <head>
+        {/* Hides the cookie banner before the first paint once a choice is stored (lib/cookie-consent.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: CONSENT_PRECHECK }} />
         {/* The hero and product photos come from here; connecting early saves a round trip on phones. */}
         <link rel="preconnect" href="https://images.unsplash.com" />
         {/* The icon font, served from this site (see app/fonts.ts). */}

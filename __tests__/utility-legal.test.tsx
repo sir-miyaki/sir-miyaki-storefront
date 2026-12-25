@@ -425,6 +425,34 @@ describe("AC3 — CookieBanner POPIA opt-in (default-off + persistence)", () => 
     expect(container.querySelector('[role="dialog"]')).toBeNull();
   });
 
+  it("is in the server's page from the first paint, marked so a stored choice hides it before paint", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = renderToStaticMarkup(<CookieBanner />);
+    expect(html).toContain('role="dialog"');
+    expect(html).toContain('data-cookie-banner=""');
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync(`${process.cwd()}/app/globals.css`, "utf8");
+    expect(css).toContain("html[data-cookie-choice] [data-cookie-banner] { display: none; }");
+  });
+
+  it("the check before the first paint marks <html> only when a choice is stored, and the page policy allows exactly it", async () => {
+    const { CONSENT_PRECHECK } = await import("@/lib/cookie-consent");
+    const { CONSENT_PRECHECK_HASH, contentSecurityPolicy } = await import("@/lib/security-headers");
+    const { createHash } = await import("node:crypto");
+    expect(CONSENT_PRECHECK_HASH).toBe(`'sha256-${createHash("sha256").update(CONSENT_PRECHECK).digest("base64")}'`);
+    expect(contentSecurityPolicy(true, "abc")).toContain(CONSENT_PRECHECK_HASH);
+    document.documentElement.removeAttribute("data-cookie-choice");
+    new Function(CONSENT_PRECHECK)();
+    expect(document.documentElement.hasAttribute("data-cookie-choice")).toBe(false);
+    window.localStorage.setItem("sm-cookie-consent", "{}");
+    new Function(CONSENT_PRECHECK)();
+    expect(document.documentElement.hasAttribute("data-cookie-choice")).toBe(true);
+    document.documentElement.removeAttribute("data-cookie-choice");
+    const { readFileSync } = await import("node:fs");
+    const layout = readFileSync(`${process.cwd()}/app/layout.tsx`, "utf8");
+    expect(layout).toMatch(/<head>\s*\{\/\*[^*]*\*\/\}\s*<script dangerouslySetInnerHTML=\{\{ __html: CONSENT_PRECHECK \}\} \/>/);
+  });
+
   it("toggling Analytics in Manage flips it on (user opt-in path)", () => {
     render(<CookieBanner />);
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
