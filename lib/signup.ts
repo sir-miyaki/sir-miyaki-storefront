@@ -17,6 +17,7 @@ import { getPlan, isPlanId, PLANS, TRIAL_DAYS, type Plan } from "@/lib/plans";
 import { slugify, slugProblem } from "@/lib/routes";
 import { MAX_OWNED_STORES, STORE_KINDS, type StoreKind } from "@/lib/dashboard/stores";
 import { echo, str, type FormState, type Raw } from "@/lib/dashboard/forms";
+import { publicUrl } from "@/lib/secret";
 
 export { SIGNUP_STEPS, SIGNUP_PATHS, type SignupStep } from "./signup-steps";
 import { SIGNUP_PATHS, type SignupStep } from "./signup-steps";
@@ -153,6 +154,15 @@ export function firstChargeDay(sub: StoreSubscription, now = new Date()): Date {
 }
 
 // ------------------------------------------------------------- naming it --
+
+/** The site's own host, as store addresses show it ("kgosi.shop"). */
+export function siteHost(): string {
+  try {
+    return new URL(publicUrl()).host;
+  } catch {
+    return "kgosi.shop";
+  }
+}
 
 /** "kgosi.shop/streetwear" or "streetwear" → "streetwear". */
 export function addressSlug(raw: string, host: string): string {

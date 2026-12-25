@@ -173,7 +173,9 @@ export type StoreStatus = "open" | "on_hold";
 
 export async function setStoreStatus(storeId: string, status: StoreStatus): Promise<ActionResult> {
   if (status !== "open" && status !== "on_hold") return { ok: false, error: "Unknown status." };
-  const res = await prisma.store.updateMany({ where: { id: storeId }, data: { status } });
+  // A store still in its owner's sign-up (status "setup", lib/signup.ts) has
+  // no name or address yet: only the owner's own sign-up opens it.
+  const res = await prisma.store.updateMany({ where: { id: storeId, status: { not: "setup" } }, data: { status } });
   return res.count === 1 ? { ok: true } : { ok: false, error: "Unknown store." };
 }
 

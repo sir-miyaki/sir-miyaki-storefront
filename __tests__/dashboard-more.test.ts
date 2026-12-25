@@ -39,7 +39,6 @@ import { parseSettings, payoutSummary, settingsView, updateSettings } from "@/li
 import { createStore, listViewerStores, openPlans, subscriptionBadge } from "@/lib/dashboard/stores";
 import {
   cancelPlanAction,
-  createStoreAction,
   deleteProductAction,
   fulfilOrderAction,
   saveProductAction,
@@ -174,30 +173,6 @@ afterAll(async () => {
 
 // ------------------------------------------------------------- actions --
 
-describe("createStoreAction", () => {
-  it("sends a signed-out visitor to sign in", async () => {
-    expect(await nextError(createStoreAction({}, formOf({})))).toMatch(/\/signin\?next=%2Fdashboard%2Fnew/);
-  });
-
-  it("hands back what is wrong, keeping what was typed", async () => {
-    const maker = await makeUser("maker");
-    signIn(maker);
-    const res = await createStoreAction({}, formOf({ name: "", slug: "Bad Slug", kind: "Crafts", plan: "starter" }));
-    expect(res.ok).toBe(false);
-    expect(Object.keys(res.errors ?? {}).sort()).toEqual(["name", "slug"]);
-    expect(res.values?.slug).toBe("Bad Slug");
-  });
-
-  it("opens the store and goes to the card step", async () => {
-    const maker = await makeUser("maker2");
-    signIn(maker);
-    const form = formOf({ name: "Made here", slug: slug("made"), kind: "Food", plan: "middle" });
-    expect(await nextError(createStoreAction({}, form))).toMatch(new RegExp(`REDIRECT.*/dashboard/${slug("made")}/billing;`));
-    const store = await prisma.store.findUniqueOrThrow({ where: { slug: slug("made") }, include: { subscription: true, members: true } });
-    expect(store.subscription?.plan).toBe("middle");
-    expect(store.members.map((m) => [m.userId, m.role])).toEqual([[maker.id, "owner"]]);
-  });
-});
 
 describe("product actions", () => {
   let storeSlug: string;

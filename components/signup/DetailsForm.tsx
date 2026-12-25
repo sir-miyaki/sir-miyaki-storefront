@@ -4,6 +4,7 @@
 // the terms box. Posts to Better Auth (/api/kauth/sign-up/email) with
 // acceptTerms, which signs the new owner in and keeps the time the box was
 // ticked (lib/kgosi-auth.ts); then on to the card step.
+import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { ERRORS, MAX_EMAIL, MAX_NAME, MAX_PASSWORD, MIN_PASSWORD, friendlyError, looksLikeEmail } from "@/components/auth/errors";
 import { goTo } from "@/components/auth/navigate";
@@ -20,7 +21,7 @@ export function TermsBox({ invalid }: { invalid?: boolean }) {
       <Ms name="check_box_outline_blank" color="#1F4D3A" className={su.iconOff} />
       <Ms name="check_box" color="#1F4D3A" fill className={su.iconOn} />
       <span>
-        I agree to the <a href="/terms">Kgosi terms</a> and <a href="/privacy">privacy policy</a>
+        I agree to the <Link href="/terms">Kgosi terms</Link> and <Link href="/privacy">privacy policy</Link>
         <span className={su.tickNote}>Read them before you tick this box.</span>
       </span>
     </label>

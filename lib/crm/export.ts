@@ -48,7 +48,7 @@ export function storeCsvRow(s: StoreListRow, now = new Date()): Array<string | n
     `kgosi.shop/${s.slug}`,
     s.kind,
     s.isDemo ? "Yes" : "No",
-    s.status === "on_hold" ? "On hold" : "Open",
+    s.status === "on_hold" ? "On hold" : s.status === "setup" ? "Setting up" : "Open",
     owners.join("; "),
     owners.length === 0 ? (s.pendingOwnerEmail ?? "") : "",
     sub ? getPlan(sub.plan).name : "",

@@ -112,6 +112,7 @@ export interface HealthInput {
 
 function storeReason(store: HealthInput["store"]): HealthReason {
   if (store.status === "open") return { check: "Store", severity: "ok", finding: "Open." };
+  if (store.status === "setup") return { check: "Store", severity: "ok", finding: "Setting up: the owner is still signing up." };
   return { check: "Store", severity: "risk", finding: "On hold. Shoppers can't place orders." };
 }
 

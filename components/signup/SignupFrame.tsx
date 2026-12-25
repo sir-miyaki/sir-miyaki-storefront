@@ -1,6 +1,7 @@
 // Kgosi owner sign-up: the frame every step shares (designs FA-*): the forest
 // header with the seal and "Already have a store? Sign in", then the step bar
 // and the step itself.
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { KgosiSeal } from "@/components/brand/KgosiSeal";
 import { SIGNUP_STEPS, type SignupStep } from "@/lib/signup-steps";
@@ -15,9 +16,9 @@ export function SignupFrame({ step, done, children }: { step: SignupStep; done?:
     <div className={styles.page}>
       <header className={styles.header}>
         <KgosiSeal className={styles.seal} />
-        <a href="/signin" className={styles.signin}>
+        <Link href="/signin" className={styles.signin}>
           Already have a store? Sign in
-        </a>
+        </Link>
       </header>
       <main className={styles.main}>
         <ol className={styles.steps} aria-label={`Step ${step} of ${SIGNUP_STEPS.length}`}>
@@ -62,10 +63,10 @@ export function StepHead({ kick, title, lead }: { kick: string; title: string; l
 /** "← Plan": back to the step before. */
 export function BackLink({ href, label }: { href: string; label: string }) {
   return (
-    <a href={href} className={styles.back}>
+    <Link href={href} className={styles.back}>
       <Ms name="arrow_back" />
       {label}
-    </a>
+    </Link>
   );
 }
 
