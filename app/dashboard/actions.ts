@@ -12,6 +12,7 @@ import { fulfilOrder } from "@/lib/dashboard/orders";
 import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { createStore } from "@/lib/dashboard/stores";
+import { emailPlanReceipt } from "@/lib/plan-documents";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -88,4 +89,19 @@ export async function cancelPlanAction(slugArg: string, form: FormData): Promise
   if (!res.ok) redirect(`/dashboard/${slug}/billing?cancel=failed`);
   const pf = res.payfastCancelled === false ? "0" : "1";
   redirect(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
+}
+
+/** "Email it to me" in the Plan tab's drawer (FP-sent): the receipt of one of
+ *  the store's payments, to the signed-in owner's own address. The number
+ *  comes from the bound value, never from the form. */
+export async function emailPlanReceiptAction(slugArg: string, numberArg: number): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const number = Number.isSafeInteger(numberArg) && numberArg > 0 ? numberArg : 0;
+  const res = await emailPlanReceipt(store.id, number, viewer);
+  const tab = `/dashboard/${slug}/settings/plan`;
+  if (res.ok) redirect(`${tab}?sent=1`);
+  // The note shows with the drawer closed, as FP-sent does, so it can be seen.
+  if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
+  redirect(tab);
 }

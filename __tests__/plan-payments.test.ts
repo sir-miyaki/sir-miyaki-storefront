@@ -42,6 +42,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await prisma.emailOutbox.deleteMany({ where: { storeId: { in: storeIds } } });
   await prisma.planPayment.deleteMany({ where: { storeId: { in: storeIds } } });
   await prisma.storeSubscription.deleteMany({ where: { storeId: { in: storeIds } } });
   await prisma.storeMember.deleteMany({ where: { storeId: { in: storeIds } } });
