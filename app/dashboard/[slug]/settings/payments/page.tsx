@@ -1,0 +1,234 @@
+// /dashboard/<slug>/settings/payments (owner only): how shoppers pay the
+// store (build plan step 4; designs PS-choose, PS-start, PS-form,
+// PS-checking, PS-error, PS-linked-test, PS-linked, PS-switch, phone and
+// computer). See lib/dashboard/payments-tab.ts for which screen shows.
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
+import { AppFrame } from "@/components/platform/AppFrame";
+import { SettingsTabs } from "@/components/platform/SettingsTabs";
+import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
+import { SMIcon } from "@/components/ui/SMIcon";
+import { requireStoreAccess } from "@/lib/platform";
+import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
+import { paystackWebhookUrl } from "@/lib/dashboard/paystack";
+import { linkedOn, parseStep, paymentsLinks, paymentsScreen } from "@/lib/dashboard/payments-tab";
+import { settingsTabs } from "@/lib/dashboard/plan-tab";
+import { linkPaystackAction, switchToPayfastAction } from "../../../actions";
+import { PageHead } from "../plan/ui";
+import { CopyLink } from "./CopyLink";
+import { PaystackForm } from "./PaystackForm";
+import styles from "./Payments.module.css";
+
+export const metadata: Metadata = { title: "Payments · Kgosi", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+type Search = { step?: string | string[] };
+
+const main = `${ownerStyles.btn} ${ownerStyles.btnMain}`;
+const quiet = `${ownerStyles.btn} ${ownerStyles.btnQuiet}`;
+
+function Notice({ tone, icon, title, children }: { tone: "warn" | "bad" | "good"; icon: string; title: string; children: ReactNode }) {
+  const cls = tone === "warn" ? styles.noticeWarn : tone === "bad" ? styles.noticeBad : styles.noticeGood;
+  return (
+    <div role="status" className={`${styles.notice} ${cls}`}>
+      <SMIcon name={icon} />
+      <div className={styles.noticeText}>
+        <span className={styles.noticeTitle}>{title}</span>
+        <span className={styles.noticeLine}>{children}</span>
+      </div>
+    </div>
+  );
+}
+
+export default async function PaymentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/payments`);
+  const links = paymentsLinks(store.slug);
+  const screen = paymentsScreen(store, parseStep(sp.step));
+  if (screen.kind === "payfast-older") redirect(links.payfast);
+  const webhookUrl = paystackWebhookUrl(store.slug);
+
+  let body: ReactNode;
+  switch (screen.kind) {
+    case "choose":
+      body = (
+        <>
+          <Notice tone="warn" icon="warning" title="No payment provider is linked yet">
+            Shoppers can browse your store but can’t pay yet.
+          </Notice>
+          <Panel title="Choose how shoppers pay you" lead="Pick the one you already use, or the one you’d like to open an account with." labelledBy="pay-choose">
+            <div className={styles.choices}>
+              <div className={styles.choice}>
+                <div className={styles.choiceHead}>
+                  <SMIcon name="payments" />
+                  <h3 className={styles.h3}>PayFast</h3>
+                </div>
+                <ul className={styles.choiceList}>
+                  <li>Shoppers pay on PayFast’s page.</li>
+                  <li>You need your merchant ID, merchant key and passphrase.</li>
+                </ul>
+                <a href={links.payfast} className={`${main} ${styles.self}`}>
+                  Link PayFast
+                </a>
+              </div>
+              <div className={styles.choice}>
+                <div className={styles.choiceHead}>
+                  <SMIcon name="payments" />
+                  <h3 className={styles.h3}>Paystack</h3>
+                </div>
+                <ul className={styles.choiceList}>
+                  <li>Shoppers pay on Paystack’s page.</li>
+                  <li>You need your public key and secret key, and you paste one Kgosi link into Paystack.</li>
+                </ul>
+                <a href={links.paystackStart} className={`${main} ${styles.self}`}>
+                  Link Paystack
+                </a>
+              </div>
+            </div>
+            <p className={styles.small}>
+              Either way the money goes straight to you, and Kgosi takes nothing from your sales. Each one charges its own fees. Shoppers use one at a
+              time, and you can switch later.
+            </p>
+          </Panel>
+        </>
+      );
+      break;
+    case "paystack-start":
+      body = (
+        <>
+          <Notice tone="warn" icon="warning" title="Paystack is not linked">
+            Shoppers can browse your store but can’t pay yet.
+          </Notice>
+          <Panel
+            title="Link your Paystack account"
+            lead="Shoppers pay on Paystack’s page and the money goes straight to you. Kgosi takes nothing from your sales."
+            labelledBy="pay-start"
+          >
+            <ol className={styles.steps}>
+              <li>Sign in to Paystack and open Settings, then API Keys &amp; Webhooks.</li>
+              <li>Paste your Kgosi webhook link (below) in Webhook URL and save.</li>
+              <li>Copy your public key and secret key.</li>
+              <li>Paste them here and check them.</li>
+            </ol>
+            <CopyLink url={webhookUrl} />
+            <div className={styles.actions}>
+              <a href={links.paystackDetails} className={main}>
+                Start linking
+              </a>
+              <a href="https://paystack.com/signup" target="_blank" rel="noopener noreferrer" className={quiet}>
+                I don’t have Paystack yet
+              </a>
+              <a href={links.choose} className={quiet}>
+                Use PayFast instead
+              </a>
+            </div>
+          </Panel>
+        </>
+      );
+      break;
+    case "paystack-form":
+      body = (
+        <PaystackForm
+          action={linkPaystackAction.bind(null, store.slug)}
+          webhookUrl={webhookUrl}
+          cancelHref={links.paystackStart}
+          publicKey={store.paystackPublicKey ?? ""}
+        />
+      );
+      break;
+    case "paystack-linked": {
+      const { view } = screen;
+      const test = view.mode === "test";
+      body = (
+        <>
+          {test ? (
+            <Notice tone="warn" icon="science" title="Paystack is linked in test mode">
+              Shoppers can try your checkout, but no real money moves. Add your live keys when you’re ready to take payments.
+            </Notice>
+          ) : (
+            <Notice tone="good" icon="check_circle" title="Paystack is linked">
+              Shoppers can now pay you on Paystack’s page. You keep all of it.
+            </Notice>
+          )}
+          <Panel title="Paystack" labelledBy="pay-linked">
+            <dl className={styles.facts}>
+              <dt>Public key</dt>
+              <dd className={`${styles.fact} ${styles.factMono}`}>{view.publicKey}</dd>
+              <dt>Mode</dt>
+              <dd className={styles.fact}>{test ? "Test" : "Live"}</dd>
+              <dt>Linked on</dt>
+              <dd className={styles.fact}>{view.linkedAt ? linkedOn(view.linkedAt) : ""}</dd>
+              {test && view.webhookReached ? (
+                <>
+                  <dt>Webhook</dt>
+                  <dd className={styles.fact}>Paystack reached Kgosi</dd>
+                </>
+              ) : null}
+            </dl>
+            <div className={styles.actions}>
+              {test ? (
+                <>
+                  <a href={links.paystackDetails} className={main}>
+                    Add live keys
+                  </a>
+                  <a href={links.overview} className={quiet}>
+                    Back to overview
+                  </a>
+                </>
+              ) : (
+                <>
+                  <a href={links.overview} className={main}>
+                    Back to overview
+                  </a>
+                  <a href={links.paystackDetails} className={quiet}>
+                    Change details
+                  </a>
+                  <a href={links.switch} className={quiet}>
+                    Switch to PayFast
+                  </a>
+                </>
+              )}
+            </div>
+          </Panel>
+        </>
+      );
+      break;
+    }
+    case "paystack-switch":
+      body = (
+        <Panel
+          title="Switch shoppers to PayFast?"
+          lead={screen.payfastLinked ? undefined : "PayFast needs to be linked first. Switching takes you to its linking steps."}
+          labelledBy="pay-switch"
+        >
+          <ul className={styles.steps}>
+            <li>From now on, shoppers pay on PayFast’s page.</li>
+            <li>Orders already paid with Paystack stay as they are, and their refunds still go through Paystack.</li>
+            <li>Your Paystack details stay saved, so you can switch back.</li>
+          </ul>
+          <form action={switchToPayfastAction.bind(null, store.slug)} className={styles.actions}>
+            <button type="submit" className={main}>
+              Switch to PayFast
+            </button>
+            <a href={links.tab} className={quiet}>
+              Keep Paystack
+            </a>
+          </form>
+        </Panel>
+      );
+      break;
+  }
+
+  return (
+    <AppFrame
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      phoneCurrent={`/dashboard/${store.slug}/more`}
+    >
+      <PageHead title="Payments" />
+      <SettingsTabs tabs={settingsTabs(store.slug)} current="Payments" />
+      {body}
+    </AppFrame>
+  );
+}

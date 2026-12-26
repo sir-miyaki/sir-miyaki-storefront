@@ -166,7 +166,7 @@ describe("the store's frame until each section's screen is built", () => {
     expect(tabs).toEqual([
       { label: "Store details", href: "/dashboard/streetwear/settings" },
       { label: "Look", href: "/dashboard/streetwear/settings/look" },
-      { label: "Payments", href: "/dashboard/streetwear/settings" },
+      { label: "Payments", href: "/dashboard/streetwear/settings/payments" },
       { label: "Delivery", href: "/dashboard/streetwear/settings" },
       { label: "Plan", href: "/dashboard/streetwear/settings/plan" },
     ]);
