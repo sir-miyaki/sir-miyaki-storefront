@@ -138,7 +138,7 @@ describe("the first-visit Overview (OO-first)", () => {
     );
     expect(markup).toContain('role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="5" aria-label="1 of 5 steps done"');
     expect(markup).toContain('style="width:20%"');
-    expect(markup).toContain(`href="/dashboard/${store.slug}?tour=1"`);
+    expect(markup).toContain(`href="/dashboard/${store.slug}?tour=1#tour"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/products/new">Start</a>`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/orders" aria-label="Open Orders"`);
     expect(markup).not.toContain('role="dialog"');
@@ -173,6 +173,28 @@ describe("the first-visit Overview (OO-first)", () => {
     expect(markup).toContain('style="width:60%"');
   });
 
+  it("ticks Paystack, a logo and a first share on the page itself", async () => {
+    const u = await makeUser("ticks");
+    const store = await makeStore(u.id, { paystackSecretKey: "enc", paystackLinkedAt: new Date(), logoUrl: "https://images.unsplash.com/l", sharedAt: new Date() });
+    signIn(u);
+    expect(text(await page(store.slug))).toContain(
+      "4 of 5 done check_circle Make your store radio_button_checked Add your first product Start check_circle Link PayFast so shoppers can pay you check_circle Choose your colours and logo check_circle Share your store",
+    );
+  });
+
+  it("ignores a tour stop or a welcome it doesn't know", async () => {
+    const u = await makeUser("odd");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const odd: Record<string, string>[] = [{ tour: "9" }, { tour: "0" }, { welcome: "0" }, { welcome: "yes" }];
+    for (const search of odd) {
+      const markup = await page(store.slug, search);
+      expect(markup).not.toContain('role="dialog"');
+      expect(markup).not.toContain("Your store is ready.");
+      expect(text(markup)).toContain("Take the quick tour");
+    }
+  });
+
   it("welcomes the owner after sign-up (OB-welcome), with no tour button", async () => {
     const u = await makeUser("welcome");
     const store = await makeStore(u.id);
@@ -181,7 +203,7 @@ describe("the first-visit Overview (OO-first)", () => {
     const t = text(markup);
     expect(t).toContain(`Your store is ready. Shoppers can see it at kgosi.shop/${store.slug} . Show me around Not now`);
     expect(markup).toContain('aria-label="Your store is ready"');
-    expect(markup).toContain(`href="/dashboard/${store.slug}?tour=1">Show me around</a>`);
+    expect(markup).toContain(`href="/dashboard/${store.slug}?tour=1#tour">Show me around</a>`);
     expect(markup).toContain(`href="/dashboard/${store.slug}">Not now</a>`);
     expect(t).not.toContain("Take the quick tour");
     // The note comes before the page's title.
@@ -199,7 +221,8 @@ describe("the first-visit Overview (OO-first)", () => {
       "Quick tour · 1 of 3 Skip tour Your to-do list Work down this list and your store is ready to sell. Each step opens the page you need. radio_button_checked Your to-do list radio_button_unchecked Your store so far radio_button_unchecked Where everything lives Next",
     );
     expect(one).toContain('role="dialog" aria-label="Quick tour, stop 1 of 3"');
-    expect(one).toContain(`href="${base}?tour=2">Next</a>`);
+    expect(one).toContain(`href="${base}?tour=2#tour">Next</a>`);
+    expect(one).toContain('id="tour" tabindex="-1" role="dialog"');
     expect(one).not.toContain(">Back<");
     expect(one).not.toContain("Your store is ready.");
     expect(one).toMatch(/<section class="[^"]*_ring_[^"]*" aria-labelledby="todo-h"/);
@@ -209,7 +232,7 @@ describe("the first-visit Overview (OO-first)", () => {
     expect(text(two)).toContain(
       "Quick tour · 2 of 3 Skip tour Your store so far Orders, customers and visits show here. Tap a row to see the list. check_circle Your to-do list radio_button_checked Your store so far radio_button_unchecked Where everything lives Back Next",
     );
-    expect(two).toContain(`href="${base}?tour=1">Back</a>`);
+    expect(two).toContain(`href="${base}?tour=1#tour">Back</a>`);
     expect(two).toMatch(/<section class="[^"]*_ring_[^"]*" aria-labelledby="sofar-h"/);
 
     const three = await page(store.slug, { tour: "3" });
@@ -237,6 +260,19 @@ describe("the first-visit Overview (OO-first)", () => {
     await prisma.storeMember.create({ data: { storeId: shared.id, userId: staff.id, role: "staff" } });
     signIn(staff);
     expect(text(await page(shared.slug))).not.toContain("Get your store ready");
+
+    // A plan covered by Kgosi with paid orders keeps the older page, which says so.
+    const coveredPaid = await makeStore(owner.id, {}, { status: "active", complimentary: true });
+    await prisma.storeOrder.create({
+      data: { reference: `OV${SUFFIX}2`, storeId: coveredPaid.id, email: "a@example.test", name: "A", address: "1 Road", subtotalCents: 100, deliveryCents: 0, totalCents: 100, status: "fulfilled" },
+    });
+    signIn(owner);
+    expect(text(await page(coveredPaid.slug))).toContain("Middle plan, covered by Kgosi.");
+
+    const cancelled = await makeStore(owner.id, {}, { status: "cancelled" });
+    const cancelledCovered = await makeStore(owner.id, {}, { status: "cancelled", complimentary: true });
+    const lapsed = await makeStore(owner.id, {}, { trialEndsAt: new Date(Date.now() - 30 * 86_400_000) });
+    for (const s of [cancelled, cancelledCovered, lapsed]) expect(text(await page(s.slug))).not.toContain("Get your store ready");
 
     const waiting = await makeStore(owner.id, {}, { status: "pending_card", cardAddedAt: null });
     const held = await makeStore(owner.id, { status: "on_hold" });

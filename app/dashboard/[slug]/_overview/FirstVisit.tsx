@@ -113,7 +113,8 @@ export function TourCard({ stop, hrefFor, closeHref }: { stop: number; hrefFor: 
   const here = TOUR[stop - 1];
   const last = stop === TOUR.length;
   return (
-    <div role="dialog" aria-label={`Quick tour, stop ${stop} of ${TOUR.length}`} className={styles.tour}>
+    // Each stop's link ends in #tour, so the card takes focus when the stop opens.
+    <div id="tour" tabIndex={-1} role="dialog" aria-label={`Quick tour, stop ${stop} of ${TOUR.length}`} className={styles.tour}>
       <div className={styles.tourHead}>
         <span className={o.kick}>
           Quick tour · {stop} of {TOUR.length}

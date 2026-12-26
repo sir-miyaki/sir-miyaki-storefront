@@ -36,7 +36,9 @@ describe("the first-visit Overview's styles", () => {
     expect(rule(css, ".row")).toBe("display: flex; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid #DDD2BE;");
     expect(rule(css, ".rowLabel")).toBe("flex: 1; color: #1E2A24;");
     expect(rule(css, ".rowValue")).toBe("font-size: 14px;");
-    expect(rule(css, ".rowLink")).toBe("min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center;");
+    expect(rule(css, ".rowLink")).toBe("min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; color: var(--frame-primary);");
+    expect(rule(css, ".rowLink:hover")).toBe("color: #163A2B; text-decoration: none;");
+    expect(rule(css, ".mono")).toBe("font-family: var(--font-mono);");
   });
 
   it("places the tour card as the phone and computer tours do, and rings with the seal's metal", () => {
@@ -46,6 +48,11 @@ describe("the first-visit Overview's styles", () => {
     );
     expect(rule(computer, ".tour")).toBe("left: auto; right: 32px; bottom: 32px; width: 360px;");
     expect(rule(css, ".tourSkip")).toBe("font-size: 14px; min-height: 44px; display: flex; align-items: center; color: var(--frame-primary);");
+    expect(rule(css, ".tourSkip:hover")).toBe("color: #163A2B; text-decoration: none;");
+    expect(rule(css, ".tour:focus")).toBe("outline: none;");
+    expect(rule(css, ".tourHead")).toBe("display: flex; justify-content: space-between; align-items: center;");
+    expect(rule(css, ".tourBody")).toBe("font-size: 14px; line-height: 1.5;");
+    expect(rule(read("components/owner/OwnerPage.module.css"), ".btn:hover")).toBe("text-decoration: none;");
     expect(rule(css, ".tourTitle")).toBe("font: 400 24px/1.1 var(--font-display); color: #1E2A24;");
     expect(rule(css, ".tourStops")).toBe("list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid #DDD2BE; display: flex; flex-direction: column; gap: 4px;");
     expect(rule(css, ".tourStop")).toBe("display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3A4740; font-weight: 400;");

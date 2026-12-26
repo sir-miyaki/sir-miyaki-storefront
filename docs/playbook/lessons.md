@@ -133,3 +133,9 @@ lesson changes how work is done, also update the matching playbook file.
   leaves unlit. Rules: keep live regions out of the flow (position: fixed);
   pass `current` only for an item the design marks; follow the drawing's
   click result (the share sheet wasn't drawn, the "Link copied" note was).
+
+- 26 Dec, Overview review: a link with a class missed the frame's link colour
+  (only `a:not([class])` gets it), and the global `a:hover` underline beat the
+  buttons' `text-decoration: none`. Rule: give every classed link its colour
+  and hover from the design, and test the hover rule. Also: "plan runs" must
+  exclude cancelled plans even when Kgosi covers them.

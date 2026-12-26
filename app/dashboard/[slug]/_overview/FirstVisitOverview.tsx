@@ -8,15 +8,19 @@ import { frameColours } from "@/lib/platform/frame-colours";
 import { shownAddress, storeUrl } from "@/lib/dashboard/share";
 import { todayKick, todoSteps, tourStop, welcomeTitle } from "@/lib/dashboard/overview";
 import type { StoreRole } from "@/lib/platform";
+import { storeTakesOrders } from "@/lib/billing";
 import { StoreSoFar, TodoList, TourButton, TourCard, WelcomeNote, type SoFarRow } from "./FirstVisit";
 
 type OverviewStore = Store & { subscription: StoreSubscription | null };
 
-/** The owner of an open store whose plan runs and that has no paid order yet. */
-export function showsFirstVisit(role: StoreRole, store: OverviewStore, paidOrders: number): boolean {
+/** The owner of an open store whose plan runs (not cancelled, and still
+ *  taking orders) and that has no paid order yet. */
+export function showsFirstVisit(role: StoreRole, store: OverviewStore, paidOrders: number, now = new Date()): boolean {
   const sub = store.subscription;
-  const planRuns = Boolean(sub && (sub.complimentary || sub.status === "trialing" || sub.status === "active"));
-  return role === "owner" && store.status === "open" && planRuns && paidOrders === 0;
+  const planRuns = Boolean(
+    sub && sub.status !== "cancelled" && (sub.complimentary || sub.status === "trialing" || sub.status === "active") && storeTakesOrders(store, sub, now),
+  );
+  return role === "owner" && planRuns && paidOrders === 0;
 }
 
 export function FirstVisitOverview({
@@ -43,17 +47,17 @@ export function FirstVisitOverview({
   return (
     <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview")} ringNav={stop === 3}>
       {welcome ? (
-        <WelcomeNote address={shownAddress(storeUrl(store.slug))} tourHref={`${base}?tour=1`} closeHref={base} metal={colours.metal} centre={colours.primary} />
+        <WelcomeNote address={shownAddress(storeUrl(store.slug))} tourHref={`${base}?tour=1#tour`} closeHref={base} metal={colours.metal} centre={colours.primary} />
       ) : null}
       <PageHead
         kick={todayKick()}
         title={welcomeTitle(viewer.name)}
         lead="Your store is made. A few steps and shoppers can buy from you."
-        actions={welcome ? null : <TourButton href={`${base}?tour=1`} />}
+        actions={welcome ? null : <TourButton href={`${base}?tour=1#tour`} />}
       />
       <TodoList steps={todoSteps(store, products)} ring={stop === 1} />
       <StoreSoFar rows={soFar} ring={stop === 2} />
-      {stop ? <TourCard stop={stop} hrefFor={(n) => `${base}?tour=${n}`} closeHref={base} /> : null}
+      {stop ? <TourCard stop={stop} hrefFor={(n) => `${base}?tour=${n}#tour`} closeHref={base} /> : null}
     </AppFrame>
   );
 }

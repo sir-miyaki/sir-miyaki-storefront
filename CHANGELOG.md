@@ -31,6 +31,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   drawer is removed, so there is one tour.
 - The owner frame can ring its menu for the tour's last stop, and passes the
   seal's metal to pages (`--frame-metal`). One icon added (visibility).
+- Review fixes: the rows' arrows in the link colour, no underline on the
+  page's buttons when pointed at (the designs change colour only), each tour
+  stop moves focus to its card (#tour), and a cancelled plan, even one covered
+  by Kgosi, or a trial past its grace days keeps today's older overview.
+- Open item: all five steps done before the first order shows the list fully
+  ticked; that state has no drawing yet and the design thread has been asked.
 
 ### Share your store and the phone's More tab (feature/share-and-more)
 
