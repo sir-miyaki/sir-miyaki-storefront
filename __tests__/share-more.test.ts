@@ -228,7 +228,7 @@ describe("More (OS-more)", () => {
         "Settings",
         [
           ["Store details", "/dashboard/streetwear/settings", "storefront"],
-          ["Look", "/dashboard/streetwear/settings", "palette"],
+          ["Look", "/dashboard/streetwear/settings/look", "palette"],
           ["Payments", "/dashboard/streetwear/settings", "credit_card"],
           ["Delivery", "/dashboard/streetwear/settings", "local_shipping"],
           ["Plan", "/dashboard/streetwear/settings/plan", "workspace_premium"],

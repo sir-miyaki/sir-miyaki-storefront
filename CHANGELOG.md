@@ -5,6 +5,35 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
+
+- Build plan step 3. The owner's new Look tab in Settings, phone and computer,
+  as TH-look and TH-look-fallback draw it: "Your dashboard" with the three
+  colours and how readable the dashboard's text is on them, the main-colour
+  swatches (the store's own colour, then Forest, Ink, Clay and Indigo), the
+  Fonts list, Logo, Save look and Reset, and a preview of the store.
+- When the main colour is too light for the dashboard's text, the panel says
+  so and shows the darker shade the dashboard uses instead; the store keeps
+  its exact colour. Every ratio comes from the colour engine, so it is what
+  the frame really shows.
+- The form works before the page's scripts run. With scripts, the panel and
+  the preview follow each pick at once; Reset puts back what is saved. Only
+  a drawn swatch and a font on the list can be saved.
+- The Settings tabs, the phone's More list and the Overview's "Choose your
+  colours and logo" now open Look. Choose logo goes to today's settings page
+  until a chosen logo is drawn.
+- The drawings give Forest as #1F4D3B; the swatch uses Kgosi's own Forest
+  #1F4D3A, so a new store sees Forest picked instead of two matching greens.
+- The owner frame now draws text at the browser's normal line height and its
+  headings without letter spacing, as every owner and CRM design does; the
+  site-wide rules had made lines about 5px taller and headings tighter on
+  every frame page.
+- Review fixes: the form starts again from the saved look after Save look,
+  and the preview shows the store's first two products in the store's order.
+- Not built until drawn (asked of the design thread): the "Your dashboard"
+  switch turned off with "Use Kgosi colours instead", a saved message, a
+  colour of the owner's own, a chosen logo, and a message when a save fails.
+
 ### The owner's first-visit Overview, the welcome and the quick tour (feature/owner-overview)
 
 - Build plan step 3. An owner whose store has no paid order yet now gets the

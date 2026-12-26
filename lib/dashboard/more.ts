@@ -15,7 +15,7 @@ export interface MoreSection {
 
 export function moreSections(slug: string): MoreSection[] {
   const base = `/dashboard/${slug}`;
-  // Today's settings page holds store details, look, payments and delivery.
+  // Today's settings page holds store details, payments and delivery.
   const settings = `${base}/settings`;
   return [
     {
@@ -29,7 +29,7 @@ export function moreSections(slug: string): MoreSection[] {
       title: "Settings",
       rows: [
         { label: "Store details", href: settings, icon: "storefront" },
-        { label: "Look", href: settings, icon: "palette" },
+        { label: "Look", href: `${settings}/look`, icon: "palette" },
         { label: "Payments", href: settings, icon: "credit_card" },
         { label: "Delivery", href: settings, icon: "local_shipping" },
         { label: "Plan", href: `${base}/settings/plan`, icon: "workspace_premium" },

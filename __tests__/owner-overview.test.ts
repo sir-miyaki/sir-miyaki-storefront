@@ -97,7 +97,7 @@ describe("the to-do list's steps", () => {
       ["Make your store", true, null],
       ["Add your first product", false, "/dashboard/s/products/new"],
       ["Link PayFast so shoppers can pay you", false, "/dashboard/s/settings"],
-      ["Choose your colours and logo", false, "/dashboard/s/settings"],
+      ["Choose your colours and logo", false, "/dashboard/s/settings/look"],
       ["Share your store", false, "/dashboard/s/share"],
     ]);
     expect(currentStep(steps)).toBe(1);

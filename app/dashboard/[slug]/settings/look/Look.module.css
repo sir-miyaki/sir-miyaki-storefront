@@ -1,0 +1,119 @@
+/* Settings, Look (designs TH-look, TH-look-fallback, TH-look-p,
+   TH-look-fallback-p). Every value is copied from those designs; phone and
+   computer draw this page the same, the two panels side by side when there
+   is room. Colours that follow the store come in from the frame
+   (--frame-text, the store's own background, fills the panels) or from the
+   page itself (the picked colour, the store's accent). */
+
+.lead { margin: 0; font-size: 14px; line-height: 1.5; }
+
+.panel {
+  background: var(--frame-text);
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.dashboard { gap: 14px; }
+.panelHead { display: flex; flex-direction: column; gap: 6px; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.panelLead { margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740; }
+
+.dashboardHead { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+.switch {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: 14px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  box-sizing: border-box;
+  justify-content: flex-end;
+}
+.knob { width: 22px; height: 22px; border-radius: 11px; background: #FFFDF8; }
+
+.dots { display: flex; flex-wrap: wrap; gap: 20px; }
+.dot { display: flex; gap: 12px; align-items: center; }
+.dotColour { width: 40px; height: 40px; border-radius: 50%; border: 1px solid #CBBC9E; flex: none; }
+.dotText { display: flex; flex-direction: column; gap: 2px; }
+.dotLabel { font-size: 14px; color: #1E2A24; }
+.dotNote { font-family: var(--font-mono); font-size: 12px; color: #3A4740; }
+
+.line {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 0;
+  border-top: 1px solid #DDD2BE;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #1E2A24;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 16px;
+}
+
+.swatches { display: flex; gap: 12px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; min-width: 0; }
+.swatch { position: relative; display: block; width: 44px; height: 44px; cursor: pointer; }
+.swatchInput { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.swatchDot {
+  display: block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid #CBBC9E;
+  box-sizing: border-box;
+}
+.swatchInput:checked + .swatchDot { border: 3px solid #1E2A24; }
+.swatchInput:focus-visible + .swatchDot { outline: 2px solid #1E2A24; outline-offset: 2px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24; }
+.selectWrap { position: relative; display: flex; }
+.select {
+  appearance: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: var(--frame-text);
+  font: 15px var(--font-sans);
+  color: #1E2A24;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+}
+.selectIcon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; pointer-events: none; color: #1E2A24; }
+
+.drop {
+  border: 1px dashed;
+  border-radius: 2px;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  background: #ECE5D8;
+}
+.dropNote { font-size: 13px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* Save look in the picked colour, as the drawings show it. */
+.save { background: var(--look-shade); color: var(--look-text); border: 1px solid var(--look-shade); }
+.save:hover { color: var(--look-text); }
+
+.preview { border: 1px solid #DDD2BE; border-radius: 2px; overflow: hidden; }
+.previewBar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.previewMark { width: 28px; height: 28px; border-radius: 50%; }
+.previewName { font-size: 20px; font-weight: 400; }
+.previewGrid { padding: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.previewItem { display: flex; flex-direction: column; gap: 6px; }
+.previewPhoto { aspect-ratio: 1; border-radius: 2px; background: linear-gradient(135deg, #CBBC9E, #E5DCCB); }
+.previewItemName { font-size: 13px; color: #1E2A24; }
+.previewPrice { font: 12px var(--font-mono); }

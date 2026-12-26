@@ -81,6 +81,7 @@ export const ICON_NAMES = [
   "group",
   "history",
   "hourglass_top",
+  "image",
   "inventory_2",
   "local_shipping",
   "location_on",

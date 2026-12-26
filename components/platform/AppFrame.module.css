@@ -13,8 +13,12 @@
   transform: translateZ(0);
   background: var(--frame-page);
   font-family: var(--font-sans);
+  line-height: normal;
   color: var(--frame-body);
 }
+/* The designs draw text at the browser's normal line height and headings with
+   no letter spacing; the site-wide body, h1 and h2 rules set both otherwise. */
+.frame h1, .frame h2 { letter-spacing: normal; }
 .frame a:not([class]) { color: var(--frame-primary); }
 .frame a:not([class]):hover { color: #163A2B; }
 

@@ -9,7 +9,7 @@
 // Each to-do step opens the page it needs. Until that page's approved screen
 // is built, the link goes to today's older page (build plan, "Temporary
 // links"): Add your first product opens today's new-product page; Link
-// PayFast and Choose your colours open today's settings page.
+// PayFast opens today's settings page; Choose your colours opens Look.
 import type { Store } from "@prisma/client";
 import { onKgosiColours, type FrameColourSource } from "@/lib/platform/frame-colours";
 
@@ -35,7 +35,7 @@ export function todoSteps(store: TodoStore, products: number): TodoStep[] {
     { label: "Make your store", done: true, href: null },
     { label: "Add your first product", done: products > 0, href: `${base}/products/new` },
     { label: "Link PayFast so shoppers can pay you", done: paymentsLinked(store), href: `${base}/settings` },
-    { label: "Choose your colours and logo", done: !onKgosiColours(store) || Boolean(store.logoUrl), href: `${base}/settings` },
+    { label: "Choose your colours and logo", done: !onKgosiColours(store) || Boolean(store.logoUrl), href: `${base}/settings/look` },
     { label: "Share your store", done: Boolean(store.sharedAt), href: `${base}/share` },
   ];
 }

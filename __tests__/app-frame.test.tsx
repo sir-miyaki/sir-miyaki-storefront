@@ -95,8 +95,10 @@ const PHONE_RULES: Record<string, string[]> = {
     "transform: translateZ(0)",
     "background: var(--frame-page)",
     "font-family: var(--font-sans)",
+    "line-height: normal",
     "color: var(--frame-body)",
   ],
+  ".frame h1, .frame h2": ["letter-spacing: normal"],
   ".frame a:not([class])": [
     "color: var(--frame-primary)",
   ],

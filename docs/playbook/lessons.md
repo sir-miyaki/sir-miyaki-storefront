@@ -139,3 +139,13 @@ lesson changes how work is done, also update the matching playbook file.
   buttons' `text-decoration: none`. Rule: give every classed link its colour
   and hover from the design, and test the hover rule. Also: "plan runs" must
   exclude cancelled plans even when Kgosi covers them.
+
+- 26 Dec, Look review: the site-wide body line height (1.45) and the h1/h2
+  letter spacing leaked into every owner frame page, while the designs use
+  the browser's normal values. CSS tests that compare a stylesheet with
+  itself can't catch inherited values. Rules: set the frame's line height
+  and heading spacing to the designs' (done in AppFrame), and check computed
+  values, not only the module's own rules. Also: a client form that keeps
+  state from its first props needs a key from the saved values, or it shows
+  the old values after a save; and a preview "first two" must use the
+  store's own sort, ties included.
