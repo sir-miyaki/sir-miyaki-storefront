@@ -47,6 +47,7 @@ import { toSMProduct, type ViewProduct } from "@/lib/shop/view";
 import { KGOSI_LEGAL, POPIA_ANCHOR, POPIA_HREF, PRIVACY_HREF, TERMS_HREF } from "@/lib/legal";
 import StoreWishlistPage from "@/app/[store]/wishlist/page";
 import StoreShippingPage from "@/app/[store]/shipping/page";
+import ShippingGuard from "@/app/[store]/shipping/layout";
 import WishlistLoading from "@/app/[store]/wishlist/loading";
 import ShippingLoading from "@/app/[store]/shipping/loading";
 import PrivacyPage from "@/app/privacy/page";
@@ -342,12 +343,14 @@ describe("A store's Wishlist and Shipping & returns pages", () => {
   it("404s for a store that doesn't exist", async () => {
     await expect(StoreWishlistPage(params("nope"))).rejects.toThrow("NOT_FOUND");
     await expect(StoreShippingPage(params("nope"))).rejects.toThrow("NOT_FOUND");
+    await expect(ShippingGuard({ children: null, ...params("nope") })).rejects.toThrow("NOT_FOUND");
   });
 
   it("leaves a store on hold to the layout's break page", async () => {
     db.store = store({ status: "on_hold" });
     expect(await StoreWishlistPage(params())).toBeNull();
     expect(await StoreShippingPage(params())).toBeNull();
+    expect(await ShippingGuard({ children: "page", ...params() })).toBe("page");
   });
 
   it("shows the wishlist from the products the server lists now", async () => {
@@ -371,8 +374,14 @@ describe("A store's Wishlist and Shipping & returns pages", () => {
   it("has no page for a store without a contact email, so it never points nowhere", async () => {
     db.store = store({ contactEmail: null });
     await expect(StoreShippingPage(params())).rejects.toThrow("NOT_FOUND");
+    // The check ahead of the loading outline answers 404 too, so the status
+    // is a real 404 and not a 200 with a "not found" page.
+    await expect(ShippingGuard({ children: null, ...params() })).rejects.toThrow("NOT_FOUND");
     db.store = store({ contactEmail: "not an email" });
     await expect(StoreShippingPage(params())).rejects.toThrow("NOT_FOUND");
+    await expect(ShippingGuard({ children: null, ...params() })).rejects.toThrow("NOT_FOUND");
+    db.store = store();
+    expect(await ShippingGuard({ children: "page", ...params() })).toBe("page");
   });
 
   it("shows the original shop's skeletons while loading", async () => {

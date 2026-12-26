@@ -266,6 +266,17 @@ describe("AC3 — global loading + error states exist on the data-driven app", (
     expect(fs.existsSync(path.join(process.cwd(), "app/loading.tsx"))).toBe(false);
   });
 
+  it("keeps the store home's loading outline to the home, and checks each missing page first", () => {
+    // app/[store]/loading.tsx would wrap every store page, so a missing
+    // product or order would answer 200; the home's outline lives in a group.
+    expect(fs.existsSync(path.join(process.cwd(), "app/[store]/loading.tsx"))).toBe(false);
+    expect(fs.existsSync(path.join(process.cwd(), "app/[store]/(home)/loading.tsx"))).toBe(true);
+    for (const dir of ["p/[product]", "order/[ref]", "pay/[ref]", "shipping"]) {
+      const src = fs.readFileSync(path.join(process.cwd(), `app/[store]/${dir}/layout.tsx`), "utf8");
+      expect(src, dir).toContain("notFound()");
+    }
+  });
+
   it("app/error.tsx exists and is a client error boundary (default export)", () => {
     const src = fs.readFileSync(path.join(process.cwd(), "app/error.tsx"), "utf8");
     expect(src).toMatch(/^"use client"/m);

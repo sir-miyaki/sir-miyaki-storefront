@@ -5,6 +5,13 @@ import { publicUrl } from "@/lib/secret";
 import { isReference } from "./reference";
 import { decodeParam } from "./store";
 
+/** Whether a store has an order with this reference, without reading it. */
+export async function orderExists(storeId: string, rawRef: string): Promise<boolean> {
+  const reference = decodeParam(rawRef);
+  if (!reference || !isReference(reference)) return false;
+  return (await prisma.storeOrder.count({ where: { reference, storeId } })) > 0;
+}
+
 export async function loadOrder(storeId: string, rawRef: string) {
   const reference = decodeParam(rawRef);
   if (!reference || !isReference(reference)) return null;
