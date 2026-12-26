@@ -1,0 +1,68 @@
+/* Share your store (OS-share, OS-share-done and their phone versions): the
+   parts only this page has. Every value is copied from those designs; the
+   store's colours come from the frame (--frame-primary, --frame-text). */
+
+.linkRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.link {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: var(--frame-text);
+  font: 15px var(--font-mono);
+  color: #1E2A24;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  flex: 1 1 240px;
+}
+
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
+.tile, a.tile {
+  background: var(--frame-text);
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-decoration: none;
+  color: #3A4740;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tile:hover { color: #3A4740; }
+.tileName { font-weight: 600; color: #1E2A24; font-size: 16px; }
+.tileText { font-size: 13px; line-height: 1.45; }
+
+.products { list-style: none; margin: 0; padding: 0; }
+.product { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #DDD2BE; }
+.thumb { width: 44px; height: 44px; border-radius: 2px; background: linear-gradient(135deg, #CBBC9E, #E5DCCB); flex-shrink: 0; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.productName { flex: 1; color: #1E2A24; font-weight: 500; }
+.productShare {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font: 500 14px var(--font-sans);
+  color: var(--frame-primary);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.qr {
+  width: 140px;
+  height: 140px;
+  background: var(--frame-text);
+  border: 8px solid var(--frame-text);
+  outline: 1px solid #DDD2BE;
+  box-sizing: content-box;
+}
+.qr svg { display: block; width: 100%; height: 100%; }
+.qrRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

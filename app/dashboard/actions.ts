@@ -12,6 +12,7 @@ import { fulfilOrder } from "@/lib/dashboard/orders";
 import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
+import { markShared } from "@/lib/dashboard/share";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -96,4 +97,12 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
   // The note shows with the drawer closed, as FP-sent does, so it can be seen.
   if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
   redirect(tab);
+}
+
+/** Share your store (OS-share): the owner used a share tool, which ticks
+ *  "Share your store" on the to-do list the first time. */
+export async function markSharedAction(slugArg: string): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  await markShared(store.id);
 }

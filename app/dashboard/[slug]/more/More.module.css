@@ -1,0 +1,17 @@
+/* The More tab's lists (OS-more-p, OS-more): every value copied from those
+   designs; the store's colours come from the frame. */
+.section { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; }
+.title { margin: 0; font: 400 22px/1.1 var(--font-display); color: #1E2A24; padding: 16px; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { border-top: 1px solid #DDD2BE; }
+.link, a.link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  color: #1E2A24;
+  text-decoration: none;
+  font-size: 15px;
+}
+.link:hover { color: #1E2A24; }

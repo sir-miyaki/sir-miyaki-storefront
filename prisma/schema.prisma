@@ -353,6 +353,9 @@ model Store {
   /// When a notice signed with the store's own key last reached its Kgosi
   /// webhook link, so the owner can see Paystack reached Kgosi.
   paystackWebhookAt  DateTime?
+  /// When the owner first used a share tool (Share your store, OS-share):
+  /// ticks "Share your store" on the dashboard's to-do list.
+  sharedAt           DateTime?
   createdAt          DateTime           @default(now())
   updatedAt          DateTime           @updatedAt
   members            StoreMember[]

@@ -6,9 +6,8 @@
 // 23 Dec 2026; every such link is listed under "Temporary links" in the build
 // plan, and switches to the approved screen when that step lands):
 //   - Customers (step 14): no page yet, left out.
-//   - Share store (OS-share, step 3): no page yet, left out.
-//   - Search and alerts (step 3): no page yet, left out.
-//   - The phone's More tab (OS-more, step 3): no page yet, left out.
+//   - Search and alerts: no owner design yet, left out.
+// Share store (OS-share) and the phone's More tab (OS-more) are built.
 import type { Store } from "@prisma/client";
 import type { AppFrameProps, FrameLink } from "@/components/platform/AppFrame";
 import { frameColours, type FrameColourSource } from "@/lib/platform/frame-colours";
@@ -35,8 +34,11 @@ export function storeFrame(
     name: store.name,
     navLabel: "Store",
     nav,
-    shortcuts: [{ href: `/${store.slug}`, label: "View store", icon: "open_in_new" }],
-    phoneNav: nav.slice(0, 3),
+    shortcuts: [
+      { href: `/${store.slug}`, label: "View store", icon: "open_in_new" },
+      { href: `${base}/share`, label: "Share store", icon: "share" },
+    ],
+    phoneNav: [...nav.slice(0, 3), { href: `${base}/more`, label: "More", icon: "menu" }],
     current,
     person,
     title,
