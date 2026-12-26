@@ -25,7 +25,7 @@ export function settingsTabs(slug: string): SettingsTab[] {
   const old = `/dashboard/${slug}/settings`;
   return [
     { label: "Store details", href: old },
-    { label: "Look", href: old },
+    { label: "Look", href: `/dashboard/${slug}/settings/look` },
     { label: "Payments", href: old },
     { label: "Delivery", href: old },
     { label: "Plan", href: `/dashboard/${slug}/settings/plan` },

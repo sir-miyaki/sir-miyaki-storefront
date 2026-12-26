@@ -95,6 +95,20 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByText("Rooibos Candle").first()).toBeVisible();
   await expect(page.getByText("R250").first()).toBeVisible();
 
+  // Settings, Look (TH-look): picking Clay shows at once in the Your dashboard
+  // panel; Save look keeps it, so Clay is still picked after a reload.
+  await page.goto(`/dashboard/${slug}/settings/look`);
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "Your dashboard" })).toBeVisible();
+  await page.getByRole("radio", { name: "Clay" }).check();
+  await expect(page.getByText("#8C5A3C", { exact: true })).toBeVisible();
+  const lookSaved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/dashboard/${slug}/settings/look`);
+  await page.getByRole("button", { name: "Save look" }).click();
+  await lookSaved;
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);
+
   // Cancel before any card went on: needs the box ticked, nothing is charged
   // and the store doesn't start taking orders.
   await page.goto(`/dashboard/${slug}/billing`);

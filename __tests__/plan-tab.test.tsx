@@ -165,7 +165,7 @@ describe("the store's frame until each section's screen is built", () => {
     const tabs = settingsTabs("streetwear");
     expect(tabs).toEqual([
       { label: "Store details", href: "/dashboard/streetwear/settings" },
-      { label: "Look", href: "/dashboard/streetwear/settings" },
+      { label: "Look", href: "/dashboard/streetwear/settings/look" },
       { label: "Payments", href: "/dashboard/streetwear/settings" },
       { label: "Delivery", href: "/dashboard/streetwear/settings" },
       { label: "Plan", href: "/dashboard/streetwear/settings/plan" },
@@ -188,7 +188,7 @@ describe("the store's frame until each section's screen is built", () => {
 
 describe("the Plan tab's parts, value by value", () => {
   it("heads the page: the kicker in the frame's colour and the 'Plan' title", () => {
-    const { container } = render(<PageHead />);
+    const { container } = render(<PageHead title="Plan" />);
     const kicker = screen.getByText("Settings");
     expect(kicker.style.color).toBe("var(--frame-primary)");
     expect(kicker.style.fontSize).toBe("11px");

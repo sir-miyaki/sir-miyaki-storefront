@@ -39,12 +39,13 @@ const tag: CSSProperties = {
   color: "var(--frame-text)",
 };
 
-export function PageHead() {
+/** A Settings tab's head: "Settings" over the tab's name (FP-*, TH-look). */
+export function PageHead({ title }: { title: string }) {
   return (
     <div className={styles.headRow}>
       <div className={styles.headText}>
         <span style={{ ...kick, color: "var(--frame-primary)" }}>Settings</span>
-        <h1 className={styles.title}>Plan</h1>
+        <h1 className={styles.title}>{title}</h1>
         <p className={styles.headLine} />
       </div>
       <div className={styles.headActions} />

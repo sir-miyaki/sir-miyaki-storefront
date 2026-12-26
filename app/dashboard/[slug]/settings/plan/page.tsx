@@ -46,7 +46,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(sub.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
-      <PageHead />
+      <PageHead title="Plan" />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Plan" />
       <PlanCard summary={summary} changeHref={changePlanHref(store.slug)} />
       <Suspense fallback={<PaymentsLoading />}>
