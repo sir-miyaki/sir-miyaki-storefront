@@ -5,6 +5,36 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
+
+- Build plan step 4. The owner's new Payments tab in Settings, phone and
+  computer, as PS-choose, PS-start, PS-form, PS-checking, PS-error,
+  PS-linked-test, PS-linked and PS-switch draw it: the choice between PayFast
+  and Paystack, Paystack's linking steps with the store's own webhook link
+  and a Copy button, the keys form with "Checking with Paystack" while it
+  checks, the error when Paystack doesn't accept the keys, Paystack linked
+  in test or live mode, and switching shoppers to PayFast.
+- The keys are checked with Paystack before anything is saved; the secret
+  key is stored encrypted and never sent back to the browser. A store's
+  shoppers use one company at a time, and the other's details stay saved.
+- The Settings tabs, the phone's More list and the Overview's "Link PayFast
+  so shoppers can pay you" now open Payments. "Link PayFast", and a store
+  whose shoppers pay with PayFast, go to today's settings page until
+  PayFast's own screens (FC-*) are built.
+- Waiting for the owner's yes before this goes into develop (asked of the
+  design thread): the words for the other ways a check can fail, the
+  Webhook row before Paystack has reached Kgosi (hidden until then), the
+  "Test payment" row on PS-linked (left out), the switch screen when PayFast
+  is already linked (its first line left out), and where "I don't have
+  Paystack yet" goes (Paystack's sign-up page, in a new tab).
+- Review fixes: the last error no longer shows while a new check runs; one
+  person can check keys at most 10 times in 15 minutes; switching to PayFast
+  needs PayFast able to take payments (its saved passphrase readable); the
+  secret key's box asks browsers not to fill or keep it as a password; keys
+  that don't match how Kgosi runs (test or live) get their own line.
+- Raised for the owner: test keys on the real site (PS-linked-test), and a
+  way back from PayFast to Paystack, which no drawing has yet.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

@@ -96,7 +96,7 @@ describe("the to-do list's steps", () => {
     expect(steps.map((s) => [s.label, s.done, s.href])).toEqual([
       ["Make your store", true, null],
       ["Add your first product", false, "/dashboard/s/products/new"],
-      ["Link PayFast so shoppers can pay you", false, "/dashboard/s/settings"],
+      ["Link PayFast so shoppers can pay you", false, "/dashboard/s/settings/payments"],
       ["Choose your colours and logo", false, "/dashboard/s/settings/look"],
       ["Share your store", false, "/dashboard/s/share"],
     ]);

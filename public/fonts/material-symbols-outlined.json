@@ -1,5 +1,5 @@
 {
-  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,check_box,check_box_outline_blank,check_circle,chevron_right,close,content_copy,credit_card,dashboard,description,download,error,expand_more,favorite,forum,forward_to_inbox,grid_view,group,history,hourglass_top,image,inventory_2,local_shipping,location_on,lock,mail,menu,notifications,open_in_new,palette,payments,person,photo_camera,progress_activity,radio_button_checked,radio_button_unchecked,receipt_long,refresh,remove,schedule,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,thumb_up,tour,verified,view_list,visibility,workspace_premium&display=block",
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,check_box,check_box_outline_blank,check_circle,chevron_right,close,content_copy,credit_card,dashboard,description,download,error,expand_more,favorite,forum,forward_to_inbox,grid_view,group,history,hourglass_top,image,inventory_2,local_shipping,location_on,lock,mail,menu,notifications,open_in_new,palette,payments,person,photo_camera,progress_activity,radio_button_checked,radio_button_unchecked,receipt_long,refresh,remove,schedule,science,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,thumb_up,tour,verified,view_list,visibility,warning,workspace_premium&display=block",
   "iconNames": [
     "add",
     "add_business",
@@ -49,6 +49,7 @@
     "refresh",
     "remove",
     "schedule",
+    "science",
     "search",
     "sell",
     "settings",
@@ -62,7 +63,8 @@
     "verified",
     "view_list",
     "visibility",
+    "warning",
     "workspace_premium"
   ],
-  "sha256": "654b5d06c1e412707ccc9d1223bbd4e7a1277284ffbb95932062be4b42cb0970"
+  "sha256": "b2c9614c350589aa1e74d10c0ec52bb41a24ccf98831446974116e546cdcfb88"
 }
