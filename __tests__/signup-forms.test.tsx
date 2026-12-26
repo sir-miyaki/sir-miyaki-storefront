@@ -5,6 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { SetupStoreCard } from "@/components/signup/SetupStoreCard";
 import path from "node:path";
 
 const goTo = vi.fn();
@@ -304,3 +305,27 @@ describe("the sign-up styles (Signup.module.css)", () => {
     expect(rule(css, ".task")).toBe("display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid #DDD2BE; font-size: 15px; color: #1E2A24;");
   });
 });
+
+describe("the unnamed store's card on the store list (SetupStoreCard.module.css, design SU-stores-p)", () => {
+  const css = readFileSync(path.join(process.cwd(), "components/signup/SetupStoreCard.module.css"), "utf8");
+  const rule = (sel: string) =>
+    (css.match(new RegExp(`(?:^|\\n)\\s*${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")}\\s*\\{([^}]*)\\}`))?.[1] ?? "").replace(/\s+/g, " ").trim();
+  it("copies every value from the design", () => {
+    expect(rule(".card")).toBe("background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-sans); color: #3A4740;");
+    expect(rule(".head")).toBe("display: flex; align-items: flex-start; gap: 12px;");
+    expect(rule(".name")).toBe("margin: 0; font-size: 17px; font-weight: 600; color: #1E2A24;");
+    expect(rule(".tag")).toBe("display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; font: 500 12px var(--font-sans); white-space: nowrap; margin-left: auto; background: transparent; color: #1F4D3A; border: 1px solid #1F4D3A;");
+    expect(rule(".line")).toBe("margin: 0; font-size: 13px;");
+    expect(rule(".btn")).toBe("display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 2px; font: 500 14px var(--font-sans); text-decoration: none; cursor: pointer; box-sizing: border-box; background: transparent; color: #1E2A24; border: 1px solid #CBBC9E; align-self: flex-start; justify-content: center; width: 100%;");
+    expect(rule(".link")).toBe("font-size: 13px; align-self: flex-start; min-height: 44px; display: flex; align-items: center; color: #1F4D3A;");
+  });
+  it("draws the hourglass at 14px, as the design's tag does", () => {
+    render(<SetupStoreCard badge="Free trial" planLine="Middle plan · Free trial ends 31 December" billingHref="/dashboard/new-abc/billing" />);
+    const icon = screen.getByText("hourglass_top");
+    expect(icon).toHaveAttribute("aria-hidden", "true");
+    expect(icon.style.fontSize).toBe("14px");
+    expect(screen.getByRole("heading", { level: 2, name: "Not named yet" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Plan and card" })).toHaveAttribute("href", "/dashboard/new-abc/billing");
+  });
+});
+

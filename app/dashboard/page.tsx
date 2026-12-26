@@ -7,6 +7,8 @@ import { getPlan } from "@/lib/plans";
 import { requireViewer } from "@/lib/platform";
 import { listViewerStores, subscriptionBadge } from "@/lib/dashboard/stores";
 import { badgeClass } from "./_components/ui";
+import { SetupStoreCard } from "@/components/signup/SetupStoreCard";
+import { longDay } from "@/lib/signup";
 
 function cancelledLine(until: Date | null): string {
   return until ? `Open until ${formatDay(until)}` : "Not taking orders";
@@ -56,29 +58,14 @@ export default async function DashboardPage() {
             {stores.map(({ store, role, subscription }) => {
               const badge = subscriptionBadge(subscription);
               if (store.status === "setup") {
-                // Card on, not named yet: finish the sign-up, or cancel.
+                // Card on, not named yet (design SU-stores-p): finish the sign-up, or cancel.
                 return (
-                  <li key={store.id} className={ui.card}>
-                    <div className={ui.stack}>
-                      <div className={ui.between}>
-                        <h2 className={ui.h3}>
-                          <Link href="/signup/store">Not named yet</Link>
-                        </h2>
-                        <span className={badgeClass(badge.tone)}>{badge.label}</span>
-                      </div>
-                      {subscription ? (
-                        <p className={ui.small}>
-                          {getPlan(subscription.plan).name} plan · Free trial ends {formatDay(shownTrialEnd(subscription))}
-                        </p>
-                      ) : null}
-                      <Link href="/signup/store" className={`${ui.btn} ${ui.btnSmall}`}>
-                        Finish sign-up
-                      </Link>
-                      <a href={`/dashboard/${store.slug}/billing`} className={ui.small}>
-                        Plan and card
-                      </a>
-                    </div>
-                  </li>
+                  <SetupStoreCard
+                    key={store.id}
+                    badge={badge.label}
+                    planLine={subscription ? `${getPlan(subscription.plan).name} plan · Free trial ends ${longDay(shownTrialEnd(subscription))}` : null}
+                    billingHref={`/dashboard/${store.slug}/billing`}
+                  />
                 );
               }
               return (

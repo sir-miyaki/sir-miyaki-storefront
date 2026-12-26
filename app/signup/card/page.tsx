@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ plan?: string | string[] }>;
 
-// "← Your details" goes back to the plan step: the account is already made
+// "← Your plan" goes back to the plan step: the account is already made
 // (the details step sends a signed-in owner straight back here), and the plan
 // is what an owner can still change.
 export default async function CardStep({ searchParams }: { searchParams: SearchParams }) {
@@ -36,7 +36,7 @@ export default async function CardStep({ searchParams }: { searchParams: SearchP
   if (!draft.ok) {
     return (
       <SignupFrame step={3}>
-        <BackLink href={stepHref(1, asked)} label="Your details" />
+        <BackLink href={stepHref(1, asked)} label="Your plan" />
         <StepHead kick={planKicker(asked)} title="Add your card" lead={null} />
         <p className={su.note} role="alert">
           You can own up to {MAX_OWNED_STORES} stores. Ask the Kgosi team if you need more.
@@ -55,7 +55,7 @@ export default async function CardStep({ searchParams }: { searchParams: SearchP
 
   return (
     <SignupFrame step={3}>
-      <BackLink href={stepHref(1, plan)} label="Your details" />
+      <BackLink href={stepHref(1, plan)} label="Your plan" />
       <StepHead kick={planKicker(plan)} title="Add your card" lead={null} />
       <section className={su.card}>
         <div className={su.secure}>
@@ -97,7 +97,7 @@ export default async function CardStep({ searchParams }: { searchParams: SearchP
         <p className={su.small}>PayFast sends you back here once your card is added.</p>
       ) : (
         <p id="card-off" className={su.small}>
-          Adding a card isn&apos;t switched on on this test site yet.
+          Adding a card isn’t switched on yet.
         </p>
       )}
     </SignupFrame>

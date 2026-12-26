@@ -473,7 +473,8 @@ describe("the step pages", () => {
     const draft = await findDraft(u.id);
     const day = draft!.subscription!.trialEndsAt!;
     const t = text(markup);
-    expect(t).toContain("Your details Middle plan · 14 days free Add your card");
+    expect(t).toContain("Your plan Middle plan · 14 days free Add your card");
+    expect(markup).toContain('href="/signup?plan=middle"');
     expect(t).toContain(
       `You add your card on PayFast's own page Kgosi never sees or keeps your card number. PayFast keeps it safe and charges R1,035 on ${longDay(day)}, unless you cancel before then.`,
     );
@@ -485,7 +486,8 @@ describe("the step pages", () => {
 
     process.env.PAYFAST_MODE = "off";
     const off = text(await html(CardStep({ searchParams: sp({ plan: "middle" }) })));
-    expect(off).toContain("Adding a card isn't switched on on this test site yet.");
+    expect(off).toContain("Adding a card isn’t switched on yet.");
+    expect(off).not.toContain("test site");
 
     await prisma.storeSubscription.update({ where: { storeId: draft!.id }, data: { cardAddedAt: new Date(), status: "trialing" } });
     expect(await outcome(() => CardStep({ searchParams: sp({ plan: "middle" }) }))).toBe("REDIRECT /signup/store");
@@ -690,9 +692,13 @@ describe("the review's fixes", () => {
     expect(text(await html(DashboardPage()))).not.toContain("Not named yet");
     await cardAdded(d.store.id, "tok-cancel");
     const list = text(await html(DashboardPage()));
-    expect(list).toContain("Not named yet");
-    expect(list).toContain("Finish sign-up");
-    expect(list).toContain("Plan and card");
+    // As drawn in SU-stores-p, word for word.
+    const end = (await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).trialEndsAt!;
+    expect(list).toContain(`Not named yet hourglass_top Free trial Middle plan · Free trial ends ${longDay(end)} Finish sign-up Plan and card`);
+    const markup = await html(DashboardPage());
+    expect(markup).toContain('<a href="/signup/store">Not named yet</a>');
+    expect(markup).toMatch(/<a class="[^"]*btn[^"]*" href="\/signup\/store">Finish sign-up<\/a>/);
+    expect(markup).toMatch(new RegExp(`<a href="/dashboard/${d.store.slug}/billing" class="[^"]*">Plan and card</a>`));
     expect((await listViewerStores(u)).map((s) => s.store.id)).toContain(d.store.id);
     // Its plan page opens, and cancelling works.
     expect(text(await html(BillingPage({ params: Promise.resolve({ slug: d.store.slug }), searchParams: sp() })))).toContain("Cancel");

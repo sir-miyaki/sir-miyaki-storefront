@@ -78,6 +78,7 @@ export const ICON_NAMES = [
   "grid_view",
   "group",
   "history",
+  "hourglass_top",
   "inventory_2",
   "location_on",
   "lock",

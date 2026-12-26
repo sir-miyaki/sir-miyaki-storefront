@@ -37,6 +37,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   change nothing, the R0 notice puts the card on for the plan its form named,
   the store stays hidden until named, and the day-15 charge is kept once
   while a charge for the wrong plan's price is refused.
+- The seven small sign-up states are now drawn and approved (SU-card-limit,
+  SU-card-off, SU-details-error, SU-details-sending, SU-details-terms,
+  SU-setup-done, SU-store-error, SU-store-waiting, SU-stores), with two
+  wording fixes Tshepo approved on 26 Dec: the card step's back link reads
+  "Your plan", and the switched-off line reads "Adding a card isn’t switched
+  on yet." The unnamed store's card on Your stores now copies SU-stores
+  value for value (an hourglass on the trial tag, a full-width Finish sign-up
+  button, the trial end as "31 December"); one icon added to the icon font.
 - Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
   box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
   set by the server only when the form says so; a caller can't set it. The
