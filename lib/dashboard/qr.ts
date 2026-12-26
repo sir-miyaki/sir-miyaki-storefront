@@ -6,7 +6,9 @@ import qrcode from "qrcode-generator";
 /** The code's squares, row by row: true where the square is dark. */
 export function qrModules(text: string): boolean[][] {
   const qr = qrcode(0, "M");
-  qr.addData(text, "Byte");
+  // The package keeps one byte per character, so the text goes in as its
+  // UTF-8 bytes: a link with any letters encodes as it reads.
+  qr.addData(String.fromCharCode(...new TextEncoder().encode(text)), "Byte");
   qr.make();
   const n = qr.getModuleCount();
   return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)));

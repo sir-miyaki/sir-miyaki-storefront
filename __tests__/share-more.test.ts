@@ -28,7 +28,7 @@ import SharePage from "@/app/dashboard/[slug]/share/page";
 import MorePage from "@/app/dashboard/[slug]/more/page";
 import { GET as qrFile } from "@/app/dashboard/[slug]/share/qr/route";
 import { markSharedAction } from "@/app/dashboard/actions";
-import { facebookShare, markShared, shareProducts, SHARE_PRODUCTS, shownAddress } from "@/lib/dashboard/share";
+import { facebookShare, markShared, shareProducts, shownAddress } from "@/lib/dashboard/share";
 import { qrModules, qrPath, qrSvg } from "@/lib/dashboard/qr";
 import { moreSections } from "@/lib/dashboard/more";
 
@@ -114,8 +114,9 @@ describe("Share your store (OS-share)", () => {
     expect(markup).toContain(`href="/dashboard/${store.slug}/share/qr"`);
     expect(markup).toContain('role="img" aria-label="QR code for your store"');
     expect(markup).toContain('<img src="https://images.unsplash.com/photo-1" alt="" loading="lazy" referrerPolicy="no-referrer"/>');
-    // The frame: Share store current in the side menu, More on the phone.
-    expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/share" aria-current="page"`));
+    // The frame: no side menu item current (OS-share), More on the phone (OS-share-p).
+    expect(markup).not.toMatch(/<aside[^]*aria-current="page"[^]*<\/aside>/);
+    expect(markup).toContain(`href="/dashboard/${store.slug}/share">`);
     expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/more" class="[^"]*" aria-current="page"`));
     expect(t).not.toContain("SAMPLE DATA");
   });
@@ -169,13 +170,24 @@ describe("Share your store (OS-share)", () => {
     expect(await outcome(() => markSharedAction("../etc"))).toBe("NOT_FOUND");
   });
 
-  it("lists at most the newest 20 shown products, in the store's order", async () => {
+  it("lists every shown product, in the store's order", async () => {
     const u = await makeUser("many");
-    const store = await makeStore(u.id, { products: SHARE_PRODUCTS + 2 });
+    const store = await makeStore(u.id, { products: 25 });
     await prisma.storeProduct.update({ where: { storeId_slug: { storeId: store.id, slug: "p-1" } }, data: { active: false } });
     const list = await shareProducts(store.id);
-    expect(list).toHaveLength(SHARE_PRODUCTS);
+    expect(list).toHaveLength(24);
     expect(list.map((p) => p.slug).slice(0, 3)).toEqual(["p-0", "p-2", "p-3"]);
+  });
+
+  it("opening the page changes nothing, and a store still in sign-up goes back to its step", async () => {
+    const u = await makeUser("look");
+    const store = await makeStore(u.id);
+    signIn(u);
+    await html(SharePage(params(store.slug)));
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
+    await prisma.store.update({ where: { id: store.id }, data: { status: "setup" } });
+    expect(await outcome(() => SharePage(params(store.slug)))).toBe("REDIRECT /signup/store");
+    expect(await outcome(() => MorePage(params(store.slug)))).toBe("REDIRECT /signup/store");
   });
 });
 
@@ -191,6 +203,8 @@ describe("the QR code", () => {
       expect(m[r0 + 1][c0 + 1]).toBe(false);
     }
     expect(qrPath([[true, false], [false, true]], 1)).toBe("M1 1h1v1h-1zM2 2h1v1h-1z");
+    // A link with other letters is kept as its UTF-8 bytes, so it differs from its plain-letter look-alike.
+    expect(qrModules("https://kgosi.shop/café")).not.toEqual(qrModules("https://kgosi.shop/cafe"));
     const svg = qrSvg("https://kgosi.shop/x");
     expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1"/);
     expect(svg).toContain('<rect width="');

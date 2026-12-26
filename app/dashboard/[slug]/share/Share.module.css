@@ -34,7 +34,6 @@
   cursor: pointer;
 }
 .tile:hover { color: #3A4740; }
-.tileIcon { color: var(--frame-primary); font-size: 28px; }
 .tileName { font-weight: 600; color: #1E2A24; font-size: 16px; }
 .tileText { font-size: 13px; line-height: 1.45; }
 

@@ -46,6 +46,9 @@ describe("Share your store's buttons", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
     });
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(r));
+    });
     expect(write).toHaveBeenCalledWith("https://kgosi.shop/s");
     expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
     expect(status).toHaveTextContent("Link copied. Paste it anywhere.");
@@ -82,25 +85,51 @@ describe("Share your store's buttons", () => {
       fireEvent.click(screen.getByRole("button", { name: /Instagram/ }));
     });
     expect(write).toHaveBeenCalledWith("https://kgosi.shop/s");
-    // The store link's own button stays as it was.
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    // It copies the store link, so the store link's button reads Copied too.
+    expect(screen.getByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
-  it("shares one product with the phone's share sheet, or copies its link", async () => {
-    const share = vi.fn(async () => {});
-    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+  it("copies one product's link and shows the note (OS-share-done)", async () => {
+    const write = clipboard(true);
     setup();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
     });
-    expect(share).toHaveBeenCalledWith({ title: "Shadow Hoodie", url: "https://kgosi.shop/s/p/shadow-hoodie" });
-    Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
-    const write = clipboard(true);
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      await new Promise((r) => requestAnimationFrame(r));
     });
     expect(write).toHaveBeenCalledWith("https://kgosi.shop/s/p/shadow-hoodie");
     expect(screen.getByRole("status")).toHaveTextContent("Link copied. Paste it anywhere.");
+    // The store link's own button stays as it was.
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  });
+
+  it("takes the note away after 4 seconds, and starts again on the next copy", async () => {
+    vi.useFakeTimers();
+    try {
+      clipboard(true);
+      setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Link copied.");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+        fireEvent.click(screen.getByRole("button", { name: "Copied" }));
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(screen.getByRole("status")).toHaveTextContent("Link copied.");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1100);
+      });
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("asks again next time if telling Kgosi failed", async () => {
@@ -157,6 +186,7 @@ describe("the styles, copied from OS-share, OS-share-done and OS-more", () => {
     expect(rule(owner, ".btn")).toBe("display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 2px; font: 500 14px var(--font-sans); text-decoration: none; cursor: pointer; box-sizing: border-box;");
     expect(rule(owner, ".btnMain, a.btnMain")).toBe("background: var(--frame-primary); color: var(--frame-text); border: 1px solid var(--frame-primary);");
     expect(rule(owner, ".btnQuiet, a.btnQuiet")).toBe("background: transparent; color: #1E2A24; border: 1px solid #CBBC9E;");
+    expect(rule(owner, ".live")).toBe("position: fixed;");
     expect(rule(owner, ".toast")).toBe(
       "position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 10px; padding: 12px 16px; max-width: calc(100% - 32px); box-sizing: border-box; background: #1E2A24; color: #F3EEE4; border-radius: 2px; font-size: 14px; box-shadow: 0 8px 24px rgba(30,42,36,.25);",
     );

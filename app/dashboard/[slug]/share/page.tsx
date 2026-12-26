@@ -41,7 +41,8 @@ export default async function SharePage({ params }: { params: Promise<{ slug: st
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, page, "Share store")}
+      // OS-share marks no side menu item as current; on a phone, More (OS-share-p).
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, "", "Share store")}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead

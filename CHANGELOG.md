@@ -16,9 +16,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Share your store: the store link with Copy link (it turns to "Copied" and
   shows "Link copied. Paste it anywhere."), WhatsApp and Facebook, which
   open the owner's own app with the link ready, Instagram, which copies the
-  link, one product at a time (the phone's own share sheet, or its link
-  copied), and the store's QR code with Download QR code, a black-on-white SVG
-  to print. Kgosi never posts for the owner. The QR code is made on the
+  link, every shown product with its own Share (its link copied, with the
+  same note), and the store's QR code with Download QR code, a black-on-white
+  SVG to print. Kgosi never posts for the owner. The QR code is made on the
   server with qrcode-generator 2.0.4 (MIT, no dependencies).
 - The first time the owner uses a share tool, the store keeps the time
   (`sharedAt`, migration `20261226120000_store_shared_at`), so the
@@ -28,8 +28,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   and the settings rows, which open today's settings page until their own
   screens are built. Customers, Stock levels, Discount codes, Staff and
   Security have no page yet and are left out (build plan, temporary links).
-- Not built yet, waiting for a drawing: the Instagram story picture the
-  Instagram tile mentions. Until it is approved the tile copies the link only.
+- Known gap, waiting for a drawing: the Instagram tile says it "saves a story
+  picture", but that picture isn't drawn yet, so for now the tile copies the
+  link only. The design thread has been asked to draw it for Tshepo's yes.
+- `sharedAt` is read by the dashboard's to-do list, which comes with the
+  Overview in the next step 3 change.
 - Eight icons added to the icon font (thumb_up, photo_camera, content_copy,
   chevron_right, palette, local_shipping, workspace_premium, tour).
 

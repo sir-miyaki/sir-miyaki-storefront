@@ -27,14 +27,11 @@ export function facebookShare(url: string): string {
   return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
 }
 
-/** The most products "Share one product" lists: the newest shown ones. */
-export const SHARE_PRODUCTS = 20;
-
+/** "Share one product": every product the store shows, in the store's own order. */
 export async function shareProducts(storeId: string) {
   return prisma.storeProduct.findMany({
     where: { storeId, active: true },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-    take: SHARE_PRODUCTS,
     select: { id: true, slug: true, name: true, imageUrl: true },
   });
 }

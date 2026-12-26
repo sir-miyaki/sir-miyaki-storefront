@@ -17,7 +17,7 @@ export function moreSections(slug: string): MoreSection[] {
   const base = `/dashboard/${slug}`;
   // Today's settings page holds store details, look, payments and delivery.
   const settings = `${base}/settings`;
-  const sections: MoreSection[] = [
+  return [
     {
       title: "Your store",
       rows: [
@@ -36,5 +36,4 @@ export function moreSections(slug: string): MoreSection[] {
       ],
     },
   ];
-  return sections.filter((s) => s.rows.length > 0);
 }

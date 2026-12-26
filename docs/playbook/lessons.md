@@ -126,3 +126,10 @@ lesson changes how work is done, also update the matching playbook file.
   every other state keeps its existing look until its own drawing is approved,
   and gets a test. Also: a before-paint hide must be undone when the stored
   value turns out unreadable, or consent is never asked again.
+
+- 26 Dec, share page review: an always-present live region inside the
+  page's flex column added one more gap under the last panel, and a frame
+  page passed its own path as `current`, lighting a menu item the design
+  leaves unlit. Rules: keep live regions out of the flow (position: fixed);
+  pass `current` only for an item the design marks; follow the drawing's
+  click result (the share sheet wasn't drawn, the "Link copied" note was).
