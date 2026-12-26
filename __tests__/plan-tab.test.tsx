@@ -142,8 +142,16 @@ describe("the store's frame until each section's screen is built", () => {
       ["Orders", "/dashboard/streetwear/orders"],
       ["Settings", "/dashboard/streetwear/settings"],
     ]);
-    expect(f.shortcuts.map((l) => [l.label, l.href])).toEqual([["View store", "/streetwear"]]);
-    expect(f.phoneNav.map((l) => l.label)).toEqual(["Overview", "Products", "Orders"]);
+    expect(f.shortcuts.map((l) => [l.label, l.href])).toEqual([
+      ["View store", "/streetwear"],
+      ["Share store", "/dashboard/streetwear/share"],
+    ]);
+    expect(f.phoneNav.map((l) => [l.label, l.href, l.icon])).toEqual([
+      ["Overview", "/dashboard/streetwear", "dashboard"],
+      ["Products", "/dashboard/streetwear/products", "inventory_2"],
+      ["Orders", "/dashboard/streetwear/orders", "receipt_long"],
+      ["More", "/dashboard/streetwear/more", "menu"],
+    ]);
     expect(f.search).toBeUndefined();
     expect(f.alerts).toBeUndefined();
     expect(f.colours).toEqual(KGOSI_FRAME_COLOURS);

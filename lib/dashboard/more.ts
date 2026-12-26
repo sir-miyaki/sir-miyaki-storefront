@@ -1,0 +1,40 @@
+// The phone's More tab (OS-more-p): its sections and rows, in the design's
+// order. A row whose section has no page yet is left out (build plan,
+// "Temporary links"); the rest go to the approved screen or today's older page.
+import type { ICON_NAMES } from "@/app/fonts";
+
+export interface MoreRow {
+  label: string;
+  href: string;
+  icon: (typeof ICON_NAMES)[number];
+}
+export interface MoreSection {
+  title: string;
+  rows: MoreRow[];
+}
+
+export function moreSections(slug: string): MoreSection[] {
+  const base = `/dashboard/${slug}`;
+  // Today's settings page holds store details, look, payments and delivery.
+  const settings = `${base}/settings`;
+  const sections: MoreSection[] = [
+    {
+      title: "Your store",
+      rows: [
+        { label: "View store", href: `/${slug}`, icon: "open_in_new" },
+        { label: "Share store", href: `${base}/share`, icon: "share" },
+      ],
+    },
+    {
+      title: "Settings",
+      rows: [
+        { label: "Store details", href: settings, icon: "storefront" },
+        { label: "Look", href: settings, icon: "palette" },
+        { label: "Payments", href: settings, icon: "credit_card" },
+        { label: "Delivery", href: settings, icon: "local_shipping" },
+        { label: "Plan", href: `${base}/settings/plan`, icon: "workspace_premium" },
+      ],
+    },
+  ];
+  return sections.filter((s) => s.rows.length > 0);
+}

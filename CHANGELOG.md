@@ -5,6 +5,34 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Share your store and the phone's More tab (feature/share-and-more)
+
+- Build plan step 3. Two new owner pages in the shared owner frame, as the
+  approved designs draw them, phone and computer: Share your store
+  (`/dashboard/<store>/share`, OS-share and OS-share-done) and More
+  (`/dashboard/<store>/more`, OS-more). The frame's side menu now has Share
+  store, and the phone has its fourth tab, More; the Plan tab marks More as
+  the current tab on a phone, as FP-billing-p shows.
+- Share your store: the store link with Copy link (it turns to "Copied" and
+  shows "Link copied. Paste it anywhere."), WhatsApp and Facebook, which
+  open the owner's own app with the link ready, Instagram, which copies the
+  link, one product at a time (the phone's own share sheet, or its link
+  copied), and the store's QR code with Download QR code, a black-on-white SVG
+  to print. Kgosi never posts for the owner. The QR code is made on the
+  server with qrcode-generator 2.0.4 (MIT, no dependencies).
+- The first time the owner uses a share tool, the store keeps the time
+  (`sharedAt`, migration `20261226120000_store_shared_at`), so the
+  dashboard's to-do list can tick "Share your store". Downloading the QR file
+  on its own changes nothing, so another site can't tick it.
+- More lists the sections that have a page today: View store, Share store,
+  and the settings rows, which open today's settings page until their own
+  screens are built. Customers, Stock levels, Discount codes, Staff and
+  Security have no page yet and are left out (build plan, temporary links).
+- Not built yet, waiting for a drawing: the Instagram story picture the
+  Instagram tile mentions. Until it is approved the tile copies the link only.
+- Eight icons added to the icon font (thumb_up, photo_camera, content_copy,
+  chevron_right, palette, local_shipping, workspace_premium, tour).
+
 ### Owner sign-up in five steps: plan, your details, card, store name, setting up (feature/signup-steps)
 
 - Build plan step 2. The sign-up is now the approved designs FA-plan,

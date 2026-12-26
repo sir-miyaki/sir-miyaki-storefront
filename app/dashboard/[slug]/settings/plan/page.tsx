@@ -42,7 +42,10 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const sent = sp.sent === "1" ? "Sent to your email" : sp.sent === "limit" ? "Too many tries. Wait a minute, then try again." : null;
 
   return (
-    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(sub.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}>
+    <AppFrame
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(sub.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      phoneCurrent={`/dashboard/${store.slug}/more`}
+    >
       <PageHead />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Plan" />
       <PlanCard summary={summary} changeHref={changePlanHref(store.slug)} />
