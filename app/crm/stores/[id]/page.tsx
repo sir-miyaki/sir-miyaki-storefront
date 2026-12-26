@@ -82,11 +82,11 @@ export default async function CrmStorePage({
         <Link href="/crm">Stores</Link> / {store.slug}
       </p>
       <div className={`${ui.row} ${ui.between}`}>
-        <h1 className={ui.h1}>{store.name}</h1>
+        <h1 className={ui.h1}>{store.name || "Not named yet"}</h1>
         <div className={ui.row}>
           {store.isDemo ? <span className={`${ui.badge} ${ui.badgeMuted}`}>Demo</span> : null}
-          <span className={`${ui.badge} ${store.status === "open" ? ui.badgeOk : ui.badgeDanger}`}>
-            {store.status === "open" ? "Open" : "On hold"}
+          <span className={`${ui.badge} ${store.status === "open" ? ui.badgeOk : store.status === "setup" ? ui.badgeMuted : ui.badgeDanger}`}>
+            {store.status === "open" ? "Open" : store.status === "setup" ? "Setting up" : "On hold"}
           </span>
           <span className={`${ui.badge} ${ui[badge.tone]}`}>{badge.text}</span>
         </div>
@@ -361,23 +361,26 @@ export default async function CrmStorePage({
             </>
           ) : null}
 
-          <ActionForm action={setStoreStatusAction} className={`${ui.card} ${ui.form}`}>
-            {hidden}
-            <input type="hidden" name="status" value={store.status === "open" ? "on_hold" : "open"} />
-            <p className={ui.label} style={{ margin: 0 }}>
-              {store.status === "open" ? "Put on hold" : "Reopen"}
-            </p>
-            <p className={ui.hint} style={{ margin: 0 }}>
-              {store.status === "open"
-                ? "Shoppers can still see the store but can't place orders."
-                : "The store takes orders again, as long as its plan is live."}
-            </p>
-            <div>
-              <button type="submit" className={`${ui.btn} ${store.status === "open" ? ui.btnDanger : ""}`}>
-                {store.status === "open" ? "Put on hold" : "Reopen store"}
-              </button>
-            </div>
-          </ActionForm>
+          {/* A store still in its owner's sign-up opens only from the sign-up. */}
+          {store.status === "setup" ? null : (
+            <ActionForm action={setStoreStatusAction} className={`${ui.card} ${ui.form}`}>
+              {hidden}
+              <input type="hidden" name="status" value={store.status === "open" ? "on_hold" : "open"} />
+              <p className={ui.label} style={{ margin: 0 }}>
+                {store.status === "open" ? "Put on hold" : "Reopen"}
+              </p>
+              <p className={ui.hint} style={{ margin: 0 }}>
+                {store.status === "open"
+                  ? "Shoppers can still see the store but can't place orders."
+                  : "The store takes orders again, as long as its plan is live."}
+              </p>
+              <div>
+                <button type="submit" className={`${ui.btn} ${store.status === "open" ? ui.btnDanger : ""}`}>
+                  {store.status === "open" ? "Put on hold" : "Reopen store"}
+                </button>
+              </div>
+            </ActionForm>
+          )}
 
           <div className={`${ui.card} ${ui.stack}`}>
             <p className={ui.label} style={{ margin: 0 }}>

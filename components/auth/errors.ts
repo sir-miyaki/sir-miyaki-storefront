@@ -1,7 +1,7 @@
 // Turns a Better Auth error response into a plain, friendly sentence. Never
 // includes anything the person typed (least of all the password).
 
-export const MIN_PASSWORD = 10;
+export const MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 128;
 export const MAX_NAME = 80;
 export const MAX_EMAIL = 254;

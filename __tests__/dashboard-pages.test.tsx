@@ -219,32 +219,11 @@ describe("/dashboard (your stores)", () => {
 });
 
 describe("/dashboard/new", () => {
-  it("sends a signed-out visitor to sign in, keeping the plan they picked", async () => {
-    expect(await nextError(NewStorePage({ searchParams: p({ plan: "middle" }) }))).toMatch(
-      /\/signin\?next=%2Fdashboard%2Fnew%3Fplan%3Dmiddle/,
-    );
-    expect(await nextError(NewStorePage({ searchParams: p({}) }))).toMatch(/\/signin\?next=%2Fdashboard%2Fnew;/);
-  });
-
-  it("pre-selects an open plan and shows the trial terms for it", async () => {
-    process.env.BETTER_AUTH_URL = "https://shop.example.test";
-    signIn(fresh);
-    await show(NewStorePage({ searchParams: p({ plan: "middle" }) }));
-    expect(screen.getByRole("heading", { name: "Create your store" })).toBeInTheDocument();
-    expect((screen.getByLabelText("Plan") as HTMLSelectElement).value).toBe("middle");
-    expect(screen.getByText(/From day 15 your card is charged R1,035 a month for the Middle plan/)).toBeInTheDocument();
-    expect(screen.getByText(/refund within 30 days/)).toBeInTheDocument();
-    expect(screen.getByText("shop.example.test/your-store")).toBeInTheDocument();
-    // Pro isn't open yet, so it isn't offered.
-    expect(screen.queryByRole("option", { name: /Pro/ })).toBeNull();
-  });
-
-  it("falls back to Starter and the default host when the plan or the site address is unusable", async () => {
-    process.env.BETTER_AUTH_URL = "not a url";
-    signIn(fresh);
-    await show(NewStorePage({ searchParams: p({ plan: ["pro", "middle"] }) }));
-    expect((screen.getByLabelText("Plan") as HTMLSelectElement).value).toBe("starter");
-    expect(screen.getByText("kgosi.shop/your-store")).toBeInTheDocument();
+  it("starts a new store with the sign-up steps, keeping an open plan", async () => {
+    expect(await nextError(NewStorePage({ searchParams: p({}) }))).toMatch(/REDIRECT;replace;\/signup;/);
+    expect(await nextError(NewStorePage({ searchParams: p({ plan: "middle" }) }))).toMatch(/REDIRECT;replace;\/signup\?plan=middle;/);
+    expect(await nextError(NewStorePage({ searchParams: p({ plan: "<script>" }) }))).toMatch(/REDIRECT;replace;\/signup;/);
+    expect(await nextError(NewStorePage({ searchParams: p({ plan: ["pro", "middle"] }) }))).toMatch(/REDIRECT;replace;\/signup;/);
   });
 });
 

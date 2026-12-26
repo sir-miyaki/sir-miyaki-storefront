@@ -91,3 +91,38 @@ lesson changes how work is done, also update the matching playbook file.
   code never reads `public/`; keep its files beside the code and trace them
   with `outputFileTracingIncludes`. When a picture diff has no clear cause,
   log the browser's console and failed requests first.
+- 2026-12-25: The sign-up designs draw each field as a <label> wrapping the
+  input and its hint, so the hint and any error became part of the field's
+  name ("Password At least 12 characters."). Tests by label caught it. Rule:
+  copy a design's look, not its markup: give each field its own <label
+  htmlFor> beside the input, hint and error, in the same box, and test
+  fields by their exact label.
+- 2026-12-25: A list kept in a shared file (the build plan's temporary links)
+  was lost when another session rewrote the file. Rule: re-read a shared file
+  just before relying on it, and keep a list someone else may rewrite under
+  its own heading that a check looks for.
+- 2026-12-25: Two quick loads of the sign-up's card step each opened a draft
+  store: a check-then-create inside a Prisma transaction still races under
+  Postgres' default isolation. A test that runs the step twice at once caught
+  it. Rule: anything that must happen once per person takes a per-person
+  advisory lock first (pg_advisory_xact_lock), and gets a same-moment test.
+- 2026-12-25: Review caught three gaps in the sign-up: an owner whose card was
+  on but who hadn't named the store had no way to cancel; loading the card
+  step changed the plan (a GET with a side effect, reachable from another
+  site's link); and two tabs could leave Kgosi and PayFast on different plans.
+  Rules: every state that can be charged needs a way to cancel; no page load
+  changes money or plans (only a form action does); and what PayFast will
+  bill is read back from its signed notice (custom_str1), not assumed.
+
+- 25 Dec, PR 99 speed check: a small new page made the client-only cookie
+  banner (opened after the page's scripts run) the largest paint, at 3.6 s,
+  so /signup failed the phone LCP budget. Rule: anything that shows on first
+  visit goes in the server's HTML; a stored choice hides it before paint with
+  a constant script allowed by hash, never by opening it late.
+
+- 26 Dec, PR 99 review: a drawn card (SU-stores-p) for one state (free trial)
+  was used for every state of that store, so a cancelled one showed a green
+  "Cancelled" with an hourglass. Rule: a drawing covers the state it draws;
+  every other state keeps its existing look until its own drawing is approved,
+  and gets a test. Also: a before-paint hide must be undone when the stored
+  value turns out unreadable, or consent is never asked again.

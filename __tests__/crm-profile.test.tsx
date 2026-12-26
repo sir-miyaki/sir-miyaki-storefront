@@ -94,6 +94,14 @@ describe("storeHealth", () => {
     expect(h.verdict).toBe("Healthy");
   });
 
+  it("a store still in its owner's sign-up is setting up, not a risk", () => {
+    expect(reason({ store: { status: "setup", createdAt: ago(1) } }, "Store")).toEqual({
+      check: "Store",
+      severity: "ok",
+      finding: "Setting up: the owner is still signing up.",
+    });
+  });
+
   it("a store on hold is At risk, and At risk reasons are listed first", () => {
     const h = storeHealth(input({ store: { status: "on_hold", createdAt: ago(100) }, productCount: 0 }), NOW);
     expect(h.verdict).toBe("At risk");

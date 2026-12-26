@@ -1,6 +1,7 @@
 // What a browser receives: security headers, no framework banner, closed APIs,
 // private pages behind sign-in.
 import { test, expect, expectNotFound, DEMO } from "./helpers";
+import { CONSENT_PRECHECK } from "../lib/cookie-consent";
 
 test("pages send the security headers", async ({ request }) => {
   for (const path of ["/", `/${DEMO}`]) {
@@ -42,9 +43,14 @@ test("scripts run only with each page's own nonce", async ({ request }) => {
     const nonce = /'nonce-([A-Za-z0-9+/=]+)'/.exec(scriptSrc)?.[1];
     expect(nonce, `${path} has a script nonce`).toBeTruthy();
     seen.add(nonce!);
-    // Every script on the page carries this response's nonce, except the
-    // speculation rules (JSON), which the policy allows by their exact hash.
-    const scripts = ((await res.text()).match(/<script\b[^>]*>/g) ?? []).filter(
+    // Every script on the page carries this response's nonce, except the two
+    // constant ones the policy allows by their exact hash: the speculation
+    // rules (JSON) and the cookie banner's check before the first paint,
+    // which must be on the page exactly once and word for word.
+    const html = await res.text();
+    const precheck = `<script>${CONSENT_PRECHECK}</script>`;
+    expect(html.split(precheck), `${path} has the cookie check once`).toHaveLength(2);
+    const scripts = (html.replace(precheck, "").match(/<script\b[^>]*>/g) ?? []).filter(
       (t) => !t.includes('type="speculationrules"'),
     );
     expect(scripts.length).toBeGreaterThan(0);

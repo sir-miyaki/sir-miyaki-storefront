@@ -6,7 +6,6 @@
 import { describe, it, expect } from "vitest";
 import { checkoutSchema } from "@/lib/shop/checkout";
 import { createStoreForOwner } from "@/lib/crm/stores";
-import { createStore } from "@/lib/dashboard/stores";
 
 function cartMessage(lines: unknown, omit = false): string | undefined {
   const input: Record<string, unknown> = { name: "Mia", email: "mia@example.com", phone: "", address: "1 Main Rd" };
@@ -48,9 +47,4 @@ describe("store kind messages", () => {
     if (!res.ok) expect(res.errors.kind).toBe("Pick what the store sells.");
   });
 
-  it("owner store form asks what your store sells", async () => {
-    const res = await createStore({ id: "nobody" }, { name: "Test", slug: "zod-kind-check", kind: "Cars", plan: "starter" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.errors?.kind).toBe("Pick what your store sells.");
-  });
 });

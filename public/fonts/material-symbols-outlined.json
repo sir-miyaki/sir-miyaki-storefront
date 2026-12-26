@@ -1,5 +1,5 @@
 {
-  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,check_circle,close,credit_card,dashboard,description,download,error,favorite,forum,forward_to_inbox,grid_view,group,history,inventory_2,location_on,lock,mail,menu,notifications,open_in_new,payments,person,receipt_long,refresh,remove,schedule,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,verified,view_list&display=block",
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,add_business,arrow_back,arrow_forward,auto_awesome,bolt,call,chat,check,check_box,check_box_outline_blank,check_circle,close,credit_card,dashboard,description,download,error,expand_more,favorite,forum,forward_to_inbox,grid_view,group,history,hourglass_top,inventory_2,location_on,lock,mail,menu,notifications,open_in_new,payments,person,progress_activity,radio_button_checked,radio_button_unchecked,receipt_long,refresh,remove,schedule,search,sell,settings,share,shopping_bag,smartphone,storefront,support_agent,verified,view_list&display=block",
   "iconNames": [
     "add",
     "add_business",
@@ -10,6 +10,8 @@
     "call",
     "chat",
     "check",
+    "check_box",
+    "check_box_outline_blank",
     "check_circle",
     "close",
     "credit_card",
@@ -17,12 +19,14 @@
     "description",
     "download",
     "error",
+    "expand_more",
     "favorite",
     "forum",
     "forward_to_inbox",
     "grid_view",
     "group",
     "history",
+    "hourglass_top",
     "inventory_2",
     "location_on",
     "lock",
@@ -32,6 +36,9 @@
     "open_in_new",
     "payments",
     "person",
+    "progress_activity",
+    "radio_button_checked",
+    "radio_button_unchecked",
     "receipt_long",
     "refresh",
     "remove",
@@ -47,5 +54,5 @@
     "verified",
     "view_list"
   ],
-  "sha256": "e880f9aec838711a4963023f4261ce78740d638101a7518cfb3510c938c52c3d"
+  "sha256": "f1a8b451ec3c9f8b5b579316329e1c1d8fc4c9d889be1149320baa6995559194"
 }

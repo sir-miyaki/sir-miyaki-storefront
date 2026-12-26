@@ -403,3 +403,7 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* Visually-hidden scrollbar for the mobile nav strip */
 .sm-noscrollbar { scrollbar-width: none; -ms-overflow-style: none; }
 .sm-noscrollbar::-webkit-scrollbar { display: none; }
+
+/* The cookie banner stays hidden once a choice is stored: the root layout's
+   check marks <html> before the first paint (lib/cookie-consent.ts). */
+html[data-cookie-choice] [data-cookie-banner] { display: none; }

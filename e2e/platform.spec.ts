@@ -15,6 +15,16 @@ import {
 const PASSWORD = "e2e owner password 1";
 
 test("an owner starts a free trial, adds a product, sees it in the store and cancels", async ({ page }) => {
+  // Step 1: the plan (design FA-plan).
+  await page.goto("/signup?plan=starter");
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "Pick a plan" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Starter/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /Pro/ })).toBeDisabled();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.waitForURL((url) => url.pathname === "/signup/details" && url.searchParams.get("plan") === "starter");
+
+  // Step 2: the account, with the terms box (FA-details); then the card step.
   await signUp(page, { name: "E2E Owner", email: uniqueEmail("owner"), password: PASSWORD });
 
   // Session cookie can't be read by page scripts.
@@ -23,22 +33,37 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   expect(session?.httpOnly).toBe(true);
   expect(await page.evaluate(() => document.cookie)).not.toContain("session_token");
 
-  const slug = uniqueSlug("shop");
-  await expect(page.getByRole("heading", { name: "Create your store" })).toBeVisible();
-  const create = page.getByRole("button", { name: "Create store" });
-  await expect(create).toBeEnabled();
-  await page.getByLabel("Store name", { exact: true }).fill("E2E Candle Shop");
-  const address = page.getByLabel("Store address", { exact: true });
-  await address.fill(slug);
-  // The address follows the name until it's typed in, so check ours stuck.
-  await expect(address).toHaveValue(slug);
-  await expect(page.getByText(/14 days free/)).toBeVisible();
-  const billing = wholePageLoad(page, (url) => url.pathname === `/dashboard/${slug}/billing`);
-  await create.click();
+  // Step 3: the card goes on PayFast's own page (FA-card). The browser never
+  // goes to PayFast here: the form is checked, then the owner names the store.
+  await expect(page.getByRole("heading", { name: "Add your card" })).toBeVisible();
+  await expect(page.getByText(/charges R575 on/)).toBeVisible();
+  const go = page.getByRole("button", { name: "Go to PayFast" });
+  await expect(go).toBeVisible();
+  await expect(page.locator("form", { has: go })).toHaveAttribute("action", "https://sandbox.payfast.co.za/eng/process");
 
-  // Step 2: the card for after the trial, with the terms spelled out first.
-  await billing;
-  await page.waitForURL(`**/dashboard/${slug}/billing`, { timeout: 30_000 });
+  // Step 4: name the store (FA-store).
+  await page.goto("/signup/store");
+  await waitForHydration(page);
+  await expect(page.getByRole("heading", { name: "Name your store" })).toBeVisible();
+  const slug = uniqueSlug("shop");
+  await page.getByLabel("Store name", { exact: true }).fill("E2E Candle Shop");
+  const address = page.getByLabel("Web address", { exact: true });
+  await address.fill(slug);
+  await expect(address).toHaveValue(slug);
+  await page.getByLabel("What do you sell?", { exact: true }).selectOption("Home");
+  const setup = wholePageLoad(page, (url) => url.pathname === "/signup/setup" && url.searchParams.get("store") === slug);
+  await page.getByRole("button", { name: "Create my store" }).click();
+
+  // Step 5: setting up (FA-setup), then the dashboard.
+  await setup;
+  await page.waitForURL(`**/signup/setup?store=${slug}`, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Setting up your store" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Setting up your store" })).toHaveAttribute("aria-valuenow", "100");
+  await page.getByRole("link", { name: "Continue when ready" }).click();
+  await page.waitForURL(`**/dashboard/${slug}`);
+
+  // The plan page still asks for the card, since PayFast never confirmed one.
+  await page.goto(`/dashboard/${slug}/billing`);
   await expect(page.getByRole("heading", { name: "Add your card" })).toBeVisible();
   await expect(page.getByText("R575").first()).toBeVisible();
   await expect(page.getByText(/Free trial ends/).first()).toBeVisible();

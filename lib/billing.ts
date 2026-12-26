@@ -14,7 +14,7 @@
 //   the Kgosi team.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
+import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
 import {
@@ -189,20 +189,27 @@ export function trialTerms(sub: Pick<StoreSubscription, "plan" | "amountCents" |
 
 /** The PayFast form that puts the owner's card on file. The first charge is
  *  on the day the trial ends; nothing is charged today. */
-export function cardForm(store: Pick<Store, "id" | "slug" | "name">, sub: StoreSubscription, email: string): PayfastForm | null {
+export function cardForm(store: Pick<Store, "id" | "slug" | "name"> & Partial<Pick<Store, "status">>, sub: StoreSubscription, email: string): PayfastForm | null {
   const creds = platformMerchant();
   if (!creds) return null;
   const plan = getPlan(sub.plan);
   const base = publicUrl();
+  // A store still in sign-up (lib/signup.ts) has no name yet, and PayFast
+  // sends the owner back to the sign-up steps rather than its dashboard.
+  const signingUp = store.status === "setup";
   const common = {
-    return_url: `${base}/dashboard/${store.slug}/billing?card=done`,
-    cancel_url: `${base}/dashboard/${store.slug}/billing?card=cancelled`,
+    return_url: signingUp ? `${base}/signup/store` : `${base}/dashboard/${store.slug}/billing?card=done`,
+    cancel_url: signingUp ? `${base}/signup/card?plan=${plan.id}` : `${base}/dashboard/${store.slug}/billing?card=cancelled`,
     notify_url: `${base}/api/payfast/itn`,
     email_address: email,
     m_payment_id: `s_${store.id}`,
     amount: "0.00",
-    item_name: `Kgosi ${plan.name} plan for ${store.name}`.slice(0, 100),
+    item_name: (signingUp || !store.name ? `Kgosi ${plan.name} plan` : `Kgosi ${plan.name} plan for ${store.name}`).slice(0, 100),
     item_description: `Free trial, then ${formatRand(sub.amountCents)} a month`.slice(0, 255),
+    // The plan this form is for. PayFast signs it back in its notice, so the
+    // card goes on for the plan the owner actually sent to PayFast, even if
+    // another tab changed the plan meanwhile (cardAdded).
+    custom_str1: plan.id,
   };
   if (trialCardMode() === "tokenization") {
     return buildForm(creds, { ...common, subscription_type: "2" });
@@ -255,16 +262,20 @@ async function ownerEmails(storeId: string): Promise<string[]> {
  *  and queues the trial terms email and the reminder. The trial end date is
  *  left as it is: restartTrialIfStale set it when the owner opened the card
  *  form, and PayFast already has it as the first billing date. */
-export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher): Promise<void> {
+export async function cardAdded(storeId: string, token: string | null, fetcher?: Fetcher, formPlan?: string | null): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
   if (!sub || sub.cardAddedAt) return;
   const now = new Date();
+  // The plan of the form the owner sent to PayFast (its signed custom_str1):
+  // PayFast bills that one, so the plan is set to it.
+  const sent = isPlanId(formPlan) ? getPlan(formPlan) : null;
+  const planData = sent && sent.id !== sub.plan ? { plan: sent.id, amountCents: sent.priceCents } : {};
   // Only a plan that is still waiting for its card and isn't cancelled starts
   // the trial. The condition is in the update itself, so an owner who cancels
   // at the same moment can't be revived.
   const started = await prisma.storeSubscription.updateMany({
     where: { storeId, cardAddedAt: null, status: { not: "cancelled" } },
-    data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null },
+    data: { status: "trialing", cardAddedAt: now, payfastToken: token, cancelledAt: null, cancelledBy: null, ...planData },
   });
   if (started.count === 0) {
     // The owner cancelled before PayFast told us the card went on file. Keep
@@ -287,7 +298,12 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
   const updated = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
   const end = trialEndsAt(updated);
   const terms = trialTerms(updated);
-  const cancelLink = `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
+  // A store still in sign-up has no name or address of its own yet (it gets
+  // them on the next step), so these emails name it "your store" and link
+  // the owner's list of stores, which always works.
+  const signingUp = sub.store.status === "setup";
+  const storeName = signingUp || !sub.store.name ? "your store" : sub.store.name;
+  const cancelLink = signingUp ? `${publicUrl()}/dashboard` : `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
   for (const to of await ownerEmails(storeId)) {
     await prisma.emailOutbox.createMany({
       data: [
@@ -295,7 +311,7 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
           to,
           storeId,
           kind: "trial_terms",
-          subject: `Your Kgosi free trial for ${sub.store.name}`,
+          subject: `Your Kgosi free trial for ${storeName}`,
           body: [...terms, `Cancel here: ${cancelLink}`].join("\n\n"),
           sendAfter: now,
         },
@@ -305,7 +321,7 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
           kind: "trial_reminder",
           subject: `Your Kgosi trial ends on ${formatDay(end)}`,
           body: [
-            `Your free trial for ${sub.store.name} ends on ${formatDay(end)}.`,
+            `Your free trial for ${storeName} ends on ${formatDay(end)}.`,
             `On that day your card is charged ${formatRand(updated.amountCents)}, then monthly.`,
             `To cancel before then: ${cancelLink}`,
           ].join("\n\n"),

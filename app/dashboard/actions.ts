@@ -11,7 +11,6 @@ import { formToRaw, type FormState } from "@/lib/dashboard/forms";
 import { fulfilOrder } from "@/lib/dashboard/orders";
 import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
 import { updateSettings } from "@/lib/dashboard/settings";
-import { createStore } from "@/lib/dashboard/stores";
 import { emailPlanReceipt } from "@/lib/plan-documents";
 
 function cleanSlug(slug: unknown): string {
@@ -20,14 +19,6 @@ function cleanSlug(slug: unknown): string {
 
 function cleanId(id: unknown): string {
   return typeof id === "string" && /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : "-";
-}
-
-export async function createStoreAction(_prev: FormState, form: FormData): Promise<FormState> {
-  const viewer = await requireViewer("/dashboard/new");
-  const res = await createStore(viewer, formToRaw(form));
-  if (!res.ok) return res;
-  revalidatePath("/dashboard");
-  redirect(`/dashboard/${res.slug}/billing`);
 }
 
 export async function saveProductAction(slugArg: string, idArg: string | null, _prev: FormState, form: FormData): Promise<FormState> {
@@ -82,7 +73,8 @@ export async function saveSettingsAction(slugArg: string, _prev: FormState, form
 
 export async function cancelPlanAction(slugArg: string, form: FormData): Promise<void> {
   const slug = cleanSlug(slugArg);
-  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  // A store still in sign-up can be cancelled too (its card may be on).
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
   if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
   const res = await cancelPlan(store.id, viewer.id);
   revalidatePath(`/dashboard/${slug}`, "layout");

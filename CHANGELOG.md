@@ -5,6 +5,79 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Owner sign-up in five steps: plan, your details, card, store name, setting up (feature/signup-steps)
+
+- Build plan step 2. The sign-up is now the approved designs FA-plan,
+  FA-details, FA-card, FA-store and FA-setup (phone and computer), at
+  `/signup`, `/signup/details`, `/signup/card`, `/signup/store` and
+  `/signup/setup`. `/dashboard/new` opens the first step; an owner who is
+  already signed in goes from the plan straight to the card. Sign-ups headed
+  elsewhere (the Kgosi CRM, a store claim link) keep the account form alone.
+- The card now comes before the store has a name, as the designs show. The
+  card step opens a draft store (status `setup`, a placeholder `new-…`
+  address, no name) that PayFast's card form and notice are tied to.
+  Shoppers never see it, the owner's store list leaves it out, its dashboard
+  sends the owner back to the sign-up, and the CRM shows it as "Setting up"
+  and can't open or hold it. PayFast sends the owner back to the store step,
+  and the trial emails sent before the store has a name say "your store" and
+  link the owner's list of stores.
+- The store step's "Card added on PayFast" banner shows only once PayFast's
+  own notice has confirmed the card. A taken address offers one with the
+  owner's first name, then a number. The setting-up screen checks each line
+  against the store itself.
+- The cookie banner now comes with the page instead of appearing a few
+  seconds later on phones, where it had become the plan page's slowest paint
+  (5.2 s against the 3 s budget). A one-line check that the page policy
+  allows by hash hides it before the first paint for visitors who have
+  already chosen, so they never see it flash. Same banner, same words. The
+  browser security test checks that this check is on each page exactly once,
+  word for word, and that every other script still carries the page's nonce.
+- Step 2 done-check: a test walks a whole sign-up on mocked, signed PayFast
+  notices (PayFast gave no sandbox): a bad signature and an early charge
+  change nothing, the R0 notice puts the card on for the plan its form named,
+  the store stays hidden until named, and the day-15 charge is kept once
+  while a charge for the wrong plan's price is refused.
+- The seven small sign-up states are now drawn and approved (SU-card-limit,
+  SU-card-off, SU-details-error, SU-details-sending, SU-details-terms,
+  SU-setup-done, SU-store-error, SU-store-waiting, SU-stores), with two
+  wording fixes Tshepo approved on 26 Dec: the card step's back link reads
+  "Your plan", and the switched-off line reads "Adding a card isn’t switched
+  on yet." The unnamed store's card on Your stores now copies SU-stores
+  value for value (an hourglass on the trial tag, a full-width Finish sign-up
+  button, the trial end as "31 December"); one icon added to the icon font.
+  Only the free trial is drawn, so a store cancelled before it was named
+  keeps the list's own "Cancelled" badge and says when it closes. A stored
+  cookie choice that can't be read now brings the banner back.
+- Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
+  box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
+  set by the server only when the form says so; a caller can't set it. The
+  card step needs it. "Kgosi terms" and "privacy policy" link to `/terms` and
+  `/privacy`.
+- Passwords need at least 12 characters, as FA-details says (was 10).
+- Six new icons in the site's icon font (`check_box`, `check_box_outline_blank`,
+  `expand_more`, `progress_activity`, `radio_button_checked`,
+  `radio_button_unchecked`); the 45 icons already in use are unchanged.
+- PayFast's card form now carries its plan (`custom_str1`), and the card goes
+  on for the plan in PayFast's signed notice, so two tabs can't leave Kgosi
+  and PayFast on different plans. A plan only changes from the plan step's
+  own form (a server action), never from loading a page; going back to the
+  card step after naming a store doesn't open another draft; a draft whose
+  plan was cancelled before any card went on starts afresh.
+- An owner whose card is on but who hasn't named the store yet sees it in
+  their store list as "Not named yet", with Finish sign-up and Plan and card,
+  and can cancel there before the first charge (its plan page and the cancel
+  action open for a store still in sign-up). The store step waits up to 8
+  seconds for PayFast's notice, so the "Card added" banner usually shows.
+- The address rule for a new store (`addressProblem`) also keeps `new` and
+  `claim` free for the dashboard's own pages.
+- Removed the old create-store form (`CreateStoreForm`, `createStoreAction`)
+  and the helpers only it used (`createStore`, `openPlans`, `defaultPlanId`).
+- The refund line on a receipt for money taken after a cancel is now marked
+  approved in the code (Tshepo, 25 Dec: "Yes to all four").
+- Temporary link (build plan): "Continue when ready" on the setting-up screen
+  goes to the store's dashboard overview until the welcome screen (OB-welcome,
+  build step 3) is built.
+
 ### A missing product, order, payment or shipping page answers 404 (fix/store-not-found-status)
 
 - A product a store doesn't have, or an order reference it doesn't know,

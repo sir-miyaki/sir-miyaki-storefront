@@ -19,7 +19,8 @@ type Search = { card?: string; cancel?: string; cancelled?: string; pf?: string;
 export default async function BillingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/billing`);
+  // Open for a store still in sign-up too, so its owner can cancel.
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/billing`, { allowDraft: true });
   // A plan still waiting for its card gets its full trial from today, before
   // the terms and the PayFast form below read the end date.
   // Not while PayFast is confirming a card the owner just added: the date it
@@ -42,7 +43,7 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const canCancel = sub && !sub.complimentary && sub.status !== "cancelled";
 
   return (
-    <AppShell area={store.name} nav={storeNav(store.slug, role)} who={viewer.email}>
+    <AppShell area={store.name || "Your new store"} nav={storeNav(store.slug, role)} who={viewer.email}>
       <div className={ui.stack}>
         <div className={ui.between}>
           <h1 className={ui.h1}>Billing</h1>

@@ -4,10 +4,13 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { slugProblem } from "@/lib/routes";
 
-/** The store (with its plan) or null when the slug can't be a store or none exists. */
+/** The store (with its plan) or null when the slug can't be a store, none
+ *  exists, or it is still in sign-up (status "setup", lib/signup.ts): shoppers
+ *  never see a store before its owner has named it. */
 export const loadStore = cache(async (slug: string) => {
   if (typeof slug !== "string" || slugProblem(slug) !== null) return null;
-  return prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
+  const store = await prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
+  return store && store.status !== "setup" ? store : null;
 });
 
 export type StorefrontStore = NonNullable<Awaited<ReturnType<typeof loadStore>>>;

@@ -126,9 +126,9 @@ describe("SignUpForm", () => {
     expect(email).toHaveAttribute("autocomplete", "email");
     expect(password).toHaveAttribute("type", "password");
     expect(password).toHaveAttribute("autocomplete", "new-password");
-    expect(password).toHaveAttribute("minlength", "10");
+    expect(password).toHaveAttribute("minlength", "12");
     expect(screen.getByText(PASSWORD_RULE)).toBeInTheDocument();
-    expect(PASSWORD_RULE).toMatch(/at least 10 characters/i);
+    expect(PASSWORD_RULE).toMatch(/at least 12 characters/i);
     expect(password).toHaveAccessibleDescription(PASSWORD_RULE);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/signin");
   });
@@ -245,34 +245,27 @@ function formSignInLink(): HTMLElement {
 }
 
 describe("sign-up page", () => {
-  it("shows the chosen plan, its price and the trial line, and sends the form to the new-store step", async () => {
-    render(await SignUpPage({ searchParams: Promise.resolve({ plan: "middle" }) }));
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Start your store");
-    expect(screen.getByRole("heading", { name: "Middle" })).toBeInTheDocument();
-    expect(screen.getByText("R1,035")).toBeInTheDocument();
-    expect(screen.getByText(trialSummary(getPlan("middle")))).toBeInTheDocument();
-    expect(formSignInLink()).toHaveAttribute(
-      "href",
-      `/signin?next=${encodeURIComponent("/dashboard/new?plan=middle")}`,
-    );
-  });
-
-  it("can't choose a plan that isn't open yet", async () => {
-    render(await SignUpPage({ searchParams: Promise.resolve({ plan: "pro" }) }));
-    expect(screen.getByRole("heading", { name: "Starter" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Pro" })).toBeNull();
-    expect(screen.getByText(/Pro is opening later/)).toBeInTheDocument();
-    expect(formSignInLink()).toHaveAttribute(
-      "href",
-      `/signin?next=${encodeURIComponent("/dashboard/new?plan=starter")}`,
-    );
-  });
-
-  it("ignores an off-site next", async () => {
+  it("is step 1 of the owner sign-up for a plain visit, an asked plan or a new-store next", async () => {
+    render(await SignUpPage({ searchParams: Promise.resolve({ plan: "starter" }) }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pick a plan");
+    expect((screen.getByRole("radio", { name: /Starter/ }) as HTMLInputElement).checked).toBe(true);
+    cleanup();
+    render(await SignUpPage({ searchParams: Promise.resolve({ next: "/dashboard/new?plan=middle" }) }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pick a plan");
+    cleanup();
+    // An off-site next counts as no next: the sign-up steps.
     render(await SignUpPage({ searchParams: Promise.resolve({ plan: "starter", next: "//evil.example/x" }) }));
-    expect(formSignInLink().getAttribute("href")).toBe(
-      `/signin?next=${encodeURIComponent("/dashboard/new?plan=starter")}`,
-    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Pick a plan");
+  });
+
+  it("is the account form alone for someone going elsewhere, such as a store claim link", async () => {
+    render(await SignUpPage({ searchParams: Promise.resolve({ plan: "pro", next: "/dashboard/claim?t=abc" }) }));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Start your store");
+    expect(screen.getByRole("heading", { name: "Starter" })).toBeInTheDocument();
+    expect(screen.getByText(/Pro is opening later/)).toBeInTheDocument();
+    expect(screen.getByText("R575")).toBeInTheDocument();
+    expect(screen.getByText(trialSummary(getPlan("starter")))).toBeInTheDocument();
+    expect(formSignInLink()).toHaveAttribute("href", `/signin?next=${encodeURIComponent("/dashboard/claim?t=abc")}`);
   });
 
   it("for the CRM, makes an account with no store plan and goes back to the CRM", async () => {
@@ -291,14 +284,11 @@ describe("sign-up page", () => {
     await waitFor(() => expect(goTo).toHaveBeenCalledWith("/crm/stores/new"));
   });
 
-  it("sends someone already signed in straight on to next", async () => {
+  it("sends someone already signed in and going elsewhere straight on to next", async () => {
     session = { user: { id: "u1", email: "Owner@Example.com", name: "Owner" } };
-    expect(await redirectTarget(SignUpPage({ searchParams: Promise.resolve({ plan: "middle" }) }))).toBe(
-      "/dashboard/new?plan=middle",
+    expect(await redirectTarget(SignUpPage({ searchParams: Promise.resolve({ next: "/dashboard/claim?t=abc" }) }))).toBe(
+      "/dashboard/claim?t=abc",
     );
-    expect(
-      await redirectTarget(SignUpPage({ searchParams: Promise.resolve({ next: "https://evil.example" }) })),
-    ).toBe("/dashboard/new?plan=starter");
   });
 });
 

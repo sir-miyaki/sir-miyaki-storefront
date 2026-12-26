@@ -7,6 +7,8 @@ import { getPlan } from "@/lib/plans";
 import { requireViewer } from "@/lib/platform";
 import { listViewerStores, subscriptionBadge } from "@/lib/dashboard/stores";
 import { badgeClass } from "./_components/ui";
+import { SetupStoreCard } from "@/components/signup/SetupStoreCard";
+import { longDay } from "@/lib/signup";
 
 function cancelledLine(until: Date | null): string {
   return until ? `Open until ${formatDay(until)}` : "Not taking orders";
@@ -55,6 +57,26 @@ export default async function DashboardPage() {
           <ul className={`${ui.grid} ${ui.grid2}`}>
             {stores.map(({ store, role, subscription }) => {
               const badge = subscriptionBadge(subscription);
+              if (store.status === "setup") {
+                // Card on, not named yet (design SU-stores-p): finish the sign-up, or cancel.
+                return (
+                  <SetupStoreCard
+                    key={store.id}
+                    badge={badge.label}
+                    tagClass={subscription?.status === "trialing" ? undefined : badgeClass(badge.tone)}
+                    planLine={
+                      subscription
+                        ? `${getPlan(subscription.plan).name} plan · ${
+                            subscription.status === "cancelled"
+                              ? cancelledLine(openUntil(subscription))
+                              : `Free trial ends ${longDay(shownTrialEnd(subscription))}`
+                          }`
+                        : null
+                    }
+                    billingHref={`/dashboard/${store.slug}/billing`}
+                  />
+                );
+              }
               return (
                 <li key={store.id} className={ui.card}>
                   <div className={ui.stack}>

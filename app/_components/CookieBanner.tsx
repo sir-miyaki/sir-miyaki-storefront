@@ -17,8 +17,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 import { PRIVACY_HREF } from "@/lib/legal";
-
-const STORAGE_KEY = "sm-cookie-consent";
+import { CONSENT_STORAGE_KEY as STORAGE_KEY } from "@/lib/cookie-consent";
 
 export interface CookieConsent {
   essential: true;
@@ -51,15 +50,19 @@ function persist(consent: CookieConsent) {
 }
 
 export function CookieBanner() {
-  // Start closed so SSR + first client paint never flash the banner over the
-  // hero CTA; we open it only after confirming no stored choice exists.
-  const [open, setOpen] = useState(false);
+  // In the page from the first paint, so it isn't the page's last thing to
+  // appear. A visitor who has chosen never sees it: the check in the root
+  // layout (lib/cookie-consent.ts) hides it before the first paint, and it
+  // closes here once the page's scripts confirm the stored choice.
+  const [open, setOpen] = useState(true);
   const [manage, setManage] = useState(false);
   const [analytics, setAnalytics] = useState(DEFAULT_CONSENT.analytics);
   const [marketing, setMarketing] = useState(DEFAULT_CONSENT.marketing);
 
   useEffect(() => {
-    if (!readStored()) setOpen(true);
+    if (readStored()) setOpen(false);
+    // A stored value that can't be read is no choice: ask again.
+    else document.documentElement.removeAttribute("data-cookie-choice");
   }, []);
 
   if (!open) return null;
@@ -79,6 +82,7 @@ export function CookieBanner() {
     <div
       role="dialog"
       aria-label="Cookie consent"
+      data-cookie-banner=""
       style={{
         position: "fixed",
         left: 16,

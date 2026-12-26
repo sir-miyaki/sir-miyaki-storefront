@@ -40,6 +40,10 @@ export const PAYMENT_FORM_HOSTS = ["https://sandbox.payfast.co.za", "https://www
 /** sha256 of JSON.stringify(SPECULATION_RULES), the only inline speculation rules allowed. */
 export const SPECULATION_RULES_HASH = "'sha256-7NC/vNzYGwSi2fNEgUMnCdHDRPKD8wr0vMmhHmfVko0='";
 
+/** sha256 of CONSENT_PRECHECK (lib/cookie-consent.ts), the cookie banner's
+ *  one-line check that runs before the first paint. */
+export const CONSENT_PRECHECK_HASH = "'sha256-PWx8uyPnhKpq6WvY8RV1ccY4eh46GNgq6HpHq/vdFgI='";
+
 /** A fresh random nonce for one response (base64 of 16 random bytes). */
 export function makeNonce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
@@ -48,7 +52,7 @@ export function makeNonce(): string {
 
 export function contentSecurityPolicy(isProd: boolean, nonce?: string): string {
   const scripts = nonce
-    ? ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", SPECULATION_RULES_HASH]
+    ? ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", SPECULATION_RULES_HASH, CONSENT_PRECHECK_HASH]
     : ["'self'"];
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
