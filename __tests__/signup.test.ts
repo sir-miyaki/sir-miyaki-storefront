@@ -705,6 +705,11 @@ describe("the review's fixes", () => {
     const f = form({ confirm: "on" });
     expect(await outcome(() => cancelPlanAction(d.store.slug, f))).toMatch(new RegExp(`^REDIRECT /dashboard/${d.store.slug}/billing\\?cancelled=1`));
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).status).toBe("cancelled");
+    // Only the free trial is drawn (SU-stores-p): a cancelled one keeps the list's own badge, with no hourglass.
+    const after = text(await html(DashboardPage()));
+    expect(after).toContain("Not named yet Cancelled Middle plan ·");
+    expect(after).not.toContain("hourglass_top");
+    expect(after).not.toContain("Free trial ends");
   });
 
   it("waits a moment for PayFast's notice, and stops as soon as it lands", async () => {

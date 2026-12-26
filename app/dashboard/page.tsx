@@ -63,7 +63,16 @@ export default async function DashboardPage() {
                   <SetupStoreCard
                     key={store.id}
                     badge={badge.label}
-                    planLine={subscription ? `${getPlan(subscription.plan).name} plan · Free trial ends ${longDay(shownTrialEnd(subscription))}` : null}
+                    tagClass={subscription?.status === "trialing" ? undefined : badgeClass(badge.tone)}
+                    planLine={
+                      subscription
+                        ? `${getPlan(subscription.plan).name} plan · ${
+                            subscription.status === "cancelled"
+                              ? cancelledLine(openUntil(subscription))
+                              : `Free trial ends ${longDay(shownTrialEnd(subscription))}`
+                          }`
+                        : null
+                    }
                     billingHref={`/dashboard/${store.slug}/billing`}
                   />
                 );

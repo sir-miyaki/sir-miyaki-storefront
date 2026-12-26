@@ -61,6 +61,8 @@ export function CookieBanner() {
 
   useEffect(() => {
     if (readStored()) setOpen(false);
+    // A stored value that can't be read is no choice: ask again.
+    else document.documentElement.removeAttribute("data-cookie-choice");
   }, []);
 
   if (!open) return null;

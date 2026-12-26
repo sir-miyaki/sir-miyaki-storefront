@@ -453,6 +453,14 @@ describe("AC3 — CookieBanner POPIA opt-in (default-off + persistence)", () => 
     expect(layout).toMatch(/<head>\s*\{\/\*[^*]*\*\/\}\s*<script dangerouslySetInnerHTML=\{\{ __html: CONSENT_PRECHECK \}\} \/>/);
   });
 
+  it("a stored value that can't be read asks again, and lifts the before-paint hide", () => {
+    window.localStorage.setItem("sm-cookie-consent", "not json");
+    document.documentElement.setAttribute("data-cookie-choice", "");
+    render(<CookieBanner />);
+    expect(screen.getByRole("dialog", { name: "Cookie consent" })).toBeInTheDocument();
+    expect(document.documentElement.hasAttribute("data-cookie-choice")).toBe(false);
+  });
+
   it("toggling Analytics in Manage flips it on (user opt-in path)", () => {
     render(<CookieBanner />);
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));

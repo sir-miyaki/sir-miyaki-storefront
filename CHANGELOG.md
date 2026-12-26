@@ -45,6 +45,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   on yet." The unnamed store's card on Your stores now copies SU-stores
   value for value (an hourglass on the trial tag, a full-width Finish sign-up
   button, the trial end as "31 December"); one icon added to the icon font.
+  Only the free trial is drawn, so a store cancelled before it was named
+  keeps the list's own "Cancelled" badge and says when it closes. A stored
+  cookie choice that can't be read now brings the banner back.
 - Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
   box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
   set by the server only when the form says so; a caller can't set it. The

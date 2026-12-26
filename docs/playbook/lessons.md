@@ -119,3 +119,10 @@ lesson changes how work is done, also update the matching playbook file.
   so /signup failed the phone LCP budget. Rule: anything that shows on first
   visit goes in the server's HTML; a stored choice hides it before paint with
   a constant script allowed by hash, never by opening it late.
+
+- 26 Dec, PR 99 review: a drawn card (SU-stores-p) for one state (free trial)
+  was used for every state of that store, so a cancelled one showed a green
+  "Cancelled" with an hourglass. Rule: a drawing covers the state it draws;
+  every other state keeps its existing look until its own drawing is approved,
+  and gets a test. Also: a before-paint hide must be undone when the stored
+  value turns out unreadable, or consent is never asked again.

@@ -50,3 +50,4 @@
 a.btn { color: #1E2A24; text-decoration: none; }
 .link { font-size: 13px; align-self: flex-start; min-height: 44px; display: flex; align-items: center; color: #1F4D3A; }
 .link:hover { color: #163A2B; }
+.tagOther { margin-left: auto; }
