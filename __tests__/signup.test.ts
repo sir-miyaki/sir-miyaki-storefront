@@ -533,7 +533,7 @@ describe("the step pages", () => {
       "check_circle Making your web address (done) check_circle Setting up your shop pages (done) check_circle Adding the shared layout and your colours (done) check_circle Getting your dashboard ready (done)",
     );
     expect(markup).toContain('aria-valuenow="100"');
-    expect(markup).toContain(`href="/dashboard/${slug}"`);
+    expect(markup).toContain(`href="/dashboard/${slug}?welcome=1"`);
     expect(await outcome(() => SetupStep({ searchParams: sp({ store: "../x" }) }))).toBe("NOT_FOUND");
     const stranger = await makeUser("p5x");
     signIn(stranger);

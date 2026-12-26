@@ -170,12 +170,14 @@ describe("the styles, copied from OS-share, OS-share-done and OS-more", () => {
   const more = read("app/dashboard/[slug]/more/More.module.css");
 
   it("heads the page as the phone and computer designs do", () => {
-    expect(rule(phone, ".head")).toBe("display: flex; flex-direction: column; gap: 6px;");
+    expect(rule(phone, ".headRow")).toBe("display: flex; flex-direction: column; gap: 6px;");
+    expect(rule(phone, ".head, .actions")).toBe("display: contents;");
     expect(rule(phone, ".kick")).toBe("font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--frame-primary);");
     expect(rule(phone, ".title")).toBe("margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24;");
     expect(rule(phone, ".lead")).toBe("margin: 0; font-size: 14px; line-height: 1.5;");
-    expect(rule(computer, ".headRow")).toBe("display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;");
-    expect(rule(computer, ".head")).toBe("gap: 8px; flex: 1 1 360px;");
+    expect(rule(computer, ".headRow")).toBe("flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px;");
+    expect(rule(computer, ".head")).toBe("display: flex; flex-direction: column; gap: 8px; flex: 1 1 360px;");
+    expect(rule(computer, ".actions")).toBe("display: flex; flex-wrap: wrap; gap: 8px;");
     expect(rule(computer, ".title")).toBe("font: 400 48px/1 var(--font-display);");
     expect(rule(computer, ".lead")).toBe("font-size: 15px; color: #3A4740;");
   });

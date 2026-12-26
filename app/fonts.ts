@@ -112,6 +112,7 @@ export const ICON_NAMES = [
   "tour",
   "verified",
   "view_list",
+  "visibility",
   "workspace_premium",
 ] as const;
 

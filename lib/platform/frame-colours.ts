@@ -40,13 +40,18 @@ export interface FrameColourSource extends DashboardColourSource {
 /** A missing or broken value counts as Kgosi's, as the store pages treat it. */
 const same = (value: string | null | undefined, kgosi: string) => safeHex(value, kgosi).toUpperCase() === kgosi;
 
-export function frameColours(store: FrameColourSource): FrameColours {
-  const onKgosiColours =
+/** Whether a store still has Kgosi's own colours, as every new store starts. */
+export function onKgosiColours(store: FrameColourSource): boolean {
+  return (
     same(store.colorPrimary, KGOSI_STORE.primary) &&
     same(store.colorAccent, KGOSI_STORE.accent) &&
     same(store.colorBackground, KGOSI_STORE.background) &&
-    !store.colorPrimaryHover;
-  if (onKgosiColours) return KGOSI_FRAME_COLOURS;
+    !store.colorPrimaryHover
+  );
+}
+
+export function frameColours(store: FrameColourSource): FrameColours {
+  if (onKgosiColours(store)) return KGOSI_FRAME_COLOURS;
   const { shade, hover, text } = dashboardColours(store);
   const accent = safeHex(store.colorAccent, KGOSI_STORE.accent).toUpperCase();
   return { primary: shade, hover, text, accent, metal: accent };
