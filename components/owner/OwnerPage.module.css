@@ -6,7 +6,11 @@
    store's own background (Kgosi's Bone on Kgosi colours). Phone first; from
    800px, where the frame shows its side menu, the computer design. */
 
-.head { display: flex; flex-direction: column; gap: 6px; }
+/* On a phone the title, its lines and any button stack in one column, the
+   button stretched across it (OO-first-p); on a computer the button sits to
+   the right (OO-first). */
+.headRow { display: flex; flex-direction: column; gap: 6px; }
+.head, .actions { display: contents; }
 .kick {
   font-family: var(--font-mono);
   font-size: 11px;
@@ -16,11 +20,10 @@
 }
 .title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
 .lead { margin: 0; font-size: 14px; line-height: 1.5; }
-.actions { display: none; }
 
 @media (min-width: 800px) {
-  .headRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
-  .head { gap: 8px; flex: 1 1 360px; }
+  .headRow { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .head { display: flex; flex-direction: column; gap: 8px; flex: 1 1 360px; }
   .title { font: 400 48px/1 var(--font-display); }
   .lead { font-size: 15px; color: #3A4740; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -53,6 +56,7 @@
 }
 .btnMain, a.btnMain { background: var(--frame-primary); color: var(--frame-text); border: 1px solid var(--frame-primary); }
 .btnQuiet, a.btnQuiet { background: transparent; color: #1E2A24; border: 1px solid #CBBC9E; }
+.btn:hover { text-decoration: none; }
 .btnMain:hover { color: var(--frame-text); }
 .btnQuiet:hover { color: #1E2A24; }
 

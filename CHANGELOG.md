@@ -5,6 +5,39 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The owner's first-visit Overview, the welcome and the quick tour (feature/owner-overview)
+
+- Build plan step 3. An owner whose store has no paid order yet now gets the
+  new Overview in the owner frame, phone and computer, as the approved designs
+  draw it: OO-first and OO-first-3 (the to-do list "Get your store ready" and
+  "Your store so far"), OB-welcome (the note that the store is ready, shown
+  when sign-up's last step sends the owner here) and the quick tour OB-tour1
+  to OB-tour3 (three stops, each ringing the part it points at in the
+  store's metal; Back, Next, Skip tour and Done). The tour is plain links,
+  so it works before the page's scripts run, and "Take the quick tour"
+  reopens it at any time.
+- The to-do list ticks itself from the store: a product added, its own
+  PayFast details saved or Paystack linked, its own colours or a logo, and
+  the first use of a share tool (`sharedAt`). The step the owner is on gets
+  Start; the others Open.
+- Each step's link goes to today's older page until its own screen is built
+  (new product, settings), and the Customers and Store visits rows show
+  without their link until those pages exist (step 14). Listed under
+  "Temporary links" in the build plan.
+- Sign-up's "Continue when ready" now opens this Overview with the welcome.
+- Everyone else keeps today's older overview until their screen is built: a
+  store with paid orders (its figures, TH-overview), staff, a store on hold,
+  and a plan waiting for a card or cancelled. The older page's welcome
+  drawer is removed, so there is one tour.
+- The owner frame can ring its menu for the tour's last stop, and passes the
+  seal's metal to pages (`--frame-metal`). One icon added (visibility).
+- Review fixes: the rows' arrows in the link colour, no underline on the
+  page's buttons when pointed at (the designs change colour only), each tour
+  stop moves focus to its card (#tour), and a cancelled plan, even one covered
+  by Kgosi, or a trial past its grace days keeps today's older overview.
+- Open item: all five steps done before the first order shows the list fully
+  ticked; that state has no drawing yet and the design thread has been asked.
+
 ### Share your store and the phone's More tab (feature/share-and-more)
 
 - Build plan step 3. Two new owner pages in the shared owner frame, as the

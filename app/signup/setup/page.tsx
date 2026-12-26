@@ -1,9 +1,7 @@
 // Step 5 of the owner sign-up (design FA-setup): what was set up for the new
 // store, each line checked against the store itself (lib/signup.ts).
-//
-// Temporary link (build plan, "Temporary links"): "Continue when ready" goes to
-// the store's dashboard overview until the welcome screen (OB-welcome, step 3
-// of the build plan) is built.
+// "Continue when ready" opens the store's Overview with the welcome note
+// (OB-welcome, ?welcome=1).
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -54,7 +52,7 @@ export default async function SetupStep({ searchParams }: { searchParams: Search
         </ul>
       </section>
       <div className={su.actions}>
-        <Link href={`/dashboard/${store.slug}`} className={`${su.btn} ${su.quiet}`}>
+        <Link href={`/dashboard/${store.slug}?welcome=1`} className={`${su.btn} ${su.quiet}`}>
           Continue when ready
         </Link>
       </div>

@@ -1,4 +1,15 @@
-// /dashboard/<slug>: store overview with plan status and share tools.
+// /dashboard/<slug>: the store's Overview.
+//
+// An owner whose store has no paid order yet gets the first-visit Overview
+// (build plan step 3; designs OO-first, OO-first-3, OB-welcome, OB-tour1 to
+// OB-tour3, phone and computer): the welcome after sign-up (?welcome=1), the
+// to-do list, the store so far and the quick tour (?tour=1 to 3).
+//
+// Everyone else sees today's older overview until their screen is built
+// (build plan, "Temporary links"): a store with paid orders (its figures,
+// TH-overview), staff, a store on hold, and a plan waiting for a card or
+// cancelled, whose next step (add the card, or the date the store closes)
+// only the older page shows.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { formatDay, openUntil, shownTrialEnd } from "@/lib/billing";
@@ -16,16 +27,22 @@ function cancelledLine(until: Date | null): string {
     : "Your plan is cancelled, and your store doesn't take orders.";
 }
 import { CopyButton } from "../_components/CopyButton";
-import { WelcomeTour } from "@/components/platform/WelcomeTour";
+import { FirstVisitOverview, showsFirstVisit } from "./_overview/FirstVisitOverview";
 
 export const metadata: Metadata = { title: "Store overview · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function StoreOverview({ params }: { params: Promise<{ slug: string }> }) {
+type Search = { welcome?: string | string[]; tour?: string | string[] };
+
+export default async function StoreOverview({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<Search> }) {
   const { slug } = await params;
+  const sp = (await searchParams) ?? {};
   const { viewer, role, store } = await requireStoreAccess(slug);
   const sub = store.subscription;
   const counts = await storeCounts(store.id);
+  if (showsFirstVisit(role, store, counts.paidOrders)) {
+    return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} search={sp} />;
+  }
   const share = shareLinks(store.name, store.slug);
   const badge = subscriptionBadge(sub);
   const isOwner = role === "owner";
@@ -91,7 +108,7 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
           </div>
         </section>
 
-        <section className={ui.card} aria-labelledby="share-h" data-tour="share">
+        <section className={ui.card} aria-labelledby="share-h">
           <h2 id="share-h" className={ui.h2}>
             Share your store
           </h2>
@@ -117,7 +134,6 @@ export default async function StoreOverview({ params }: { params: Promise<{ slug
           </div>
         </section>
       </div>
-      {isOwner ? <WelcomeTour ownerId={viewer.id} slug={store.slug} /> : null}
     </AppShell>
   );
 }

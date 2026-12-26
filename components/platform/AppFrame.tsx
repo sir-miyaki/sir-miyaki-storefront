@@ -79,6 +79,9 @@ export interface AppFrameProps {
   alerts?: FrameAlerts;
   /** Shows the "Sample data" tag, for demo stores. */
   sampleData?: boolean;
+  /** The quick tour's last stop (OB-tour3): rings the menu, the side menu on
+   *  a computer and the tabs on a phone. */
+  ringNav?: boolean;
   children: ReactNode;
 }
 
@@ -117,6 +120,7 @@ export function AppFrame({
   search,
   alerts,
   sampleData = false,
+  ringNav = false,
   children,
 }: AppFrameProps) {
   const colours = safeColours(given);
@@ -125,6 +129,7 @@ export function AppFrame({
     "--frame-hover": colours.hover,
     "--frame-text": colours.text,
     "--frame-accent": colours.accent,
+    "--frame-metal": colours.metal,
     "--frame-page": FRAME_FIXED.page,
     "--frame-line": FRAME_FIXED.line,
     "--frame-field": FRAME_FIXED.field,
@@ -148,7 +153,7 @@ export function AppFrame({
             <span className={styles.brandName}>{name}</span>
           </div>
         </div>
-        <nav aria-label={navLabel} className={styles.navList}>
+        <nav aria-label={navLabel} className={ringNav ? `${styles.navList} ${styles.ring}` : styles.navList}>
           {nav.map((link) => (
             <SideLink key={linkKey(link)} link={link} current={link.href === current} />
           ))}
@@ -218,7 +223,7 @@ export function AppFrame({
         <div className={styles.content}>{children}</div>
       </main>
 
-      <nav aria-label={navLabel} className={styles.tabs}>
+      <nav aria-label={navLabel} className={ringNav ? `${styles.tabs} ${styles.ring}` : styles.tabs}>
         {phoneNav.map((link) => {
           const on = link.href === phoneCurrent;
           return (

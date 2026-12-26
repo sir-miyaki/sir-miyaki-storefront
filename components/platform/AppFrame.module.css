@@ -252,3 +252,7 @@
   background: var(--frame-alert);
 }
 .pushRight { margin-left: auto; }
+
+/* The quick tour's ring around what a stop points at (OB-tour1 to 3): the
+   seal's metal, Kgosi's brass on Kgosi colours. */
+.ring { outline: 3px solid var(--frame-metal); outline-offset: 4px; }

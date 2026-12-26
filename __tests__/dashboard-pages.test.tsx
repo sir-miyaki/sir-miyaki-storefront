@@ -367,8 +367,9 @@ describe("/dashboard/<slug> (overview)", () => {
     await makeStore("ov-comp", owner, { sub: { status: "pending_card", complimentary: true } });
     await makeStore("ov-none", other, { sub: null });
     signIn(owner);
+    // A plan covered by Kgosi runs, so its owner gets the first-visit Overview (OO-first), with no card talk.
     await show(StoreOverview({ params: p({ slug: slug("ov-comp") }) }));
-    expect(screen.getByText("Starter plan, covered by Kgosi.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Get your store ready" })).toBeInTheDocument();
     expect(screen.queryByText(/card/i)).toBeNull();
     cleanup();
     signIn(other);

@@ -345,6 +345,11 @@ const PHONE_RULES: Record<string, string[]> = {
   ".pushRight": [
     "margin-left: auto",
   ],
+  // The quick tour's ring on the menu (OB-tour3, OB-tour3-p).
+  ".ring": [
+    "outline: 3px solid var(--frame-metal)",
+    "outline-offset: 4px",
+  ],
 };
 
 const COMPUTER_RULES: Record<string, string[]> = {

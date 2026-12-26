@@ -60,7 +60,10 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByRole("heading", { name: "Setting up your store" })).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "Setting up your store" })).toHaveAttribute("aria-valuenow", "100");
   await page.getByRole("link", { name: "Continue when ready" }).click();
-  await page.waitForURL(`**/dashboard/${slug}`);
+  await page.waitForURL(`**/dashboard/${slug}?welcome=1`);
+  // PayFast never confirmed a card here, so the plan still waits for one: today's
+  // older overview shows, with the way to add it.
+  await expect(page.getByRole("link", { name: "Add your card" })).toBeVisible();
 
   // The plan page still asks for the card, since PayFast never confirmed one.
   await page.goto(`/dashboard/${slug}/billing`);
