@@ -190,7 +190,7 @@ describe("the swatches", () => {
     const saved = savedLook({ ...GROCERY, fontPairing: "classic" });
     expect(swatches(saved)).toEqual([
       { hex: "#3E5A1E", label: "Green, your colour" },
-      { hex: "#1F4D3B", label: "Forest" },
+      { hex: "#1F4D3A", label: "Forest" },
       { hex: "#1E2A24", label: "Ink" },
       { hex: "#8C5A3C", label: "Clay" },
       { hex: "#2F4A6B", label: "Indigo" },
@@ -201,6 +201,12 @@ describe("the swatches", () => {
   it("shows only the four when the store's colour is one of them", () => {
     const saved = savedLook({ ...GROCERY, colorPrimary: "#8c5a3c", fontPairing: "classic" });
     expect(swatches(saved).map((s) => s.label)).toEqual(PRESETS.map((p) => p.name));
+  });
+
+  it("a new store on Kgosi's colours sees Forest picked, with no second green", () => {
+    const saved = savedLook({ colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4", fontPairing: "classic" });
+    expect(swatches(saved).map((s) => s.hex)).toEqual(["#1F4D3A", "#1E2A24", "#8C5A3C", "#2F4A6B"]);
+    expect(allowedPrimary(saved, "#1F4D3A")).toBe("#1F4D3A");
   });
 
   it("lets an owner save only a swatch", () => {
@@ -259,7 +265,7 @@ describe("the Look page", () => {
     expect(markup).toContain('role="switch" aria-checked="true" aria-readonly="true"');
     expect(markup).toContain('role="radiogroup" aria-label="Main colour"');
     expect(markup).toMatch(/type="radio" aria-label="Green, your colour" class="[^"]+" name="primary" checked="" value="#3E5A1E"/);
-    expect(markup).toMatch(/aria-label="Forest" class="[^"]+" name="primary" value="#1F4D3B"/);
+    expect(markup).toMatch(/aria-label="Forest" class="[^"]+" name="primary" value="#1F4D3A"/);
     expect(markup).toContain('<option value="classic" selected="">Instrument Serif and Archivo</option>');
     // Choose logo goes to today's settings page until a chosen logo is drawn.
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings" class="`);
@@ -267,6 +273,18 @@ describe("the Look page", () => {
     expect(t).not.toContain("Use Kgosi colours instead");
     // Settings is current in the side menu, More on the phone.
     expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/more" class="[^"]*" aria-current="page"`));
+  });
+
+  it("shows the products in the store's own order, oldest first when they share a place", async () => {
+    const u = await makeUser("order");
+    const store = await makeStore(u.id, GROCERY);
+    for (const [i, name] of ["First loaf", "Second loaf", "Third loaf"].entries()) {
+      await prisma.storeProduct.create({
+        data: { storeId: store.id, slug: `same-${i}`, name, priceCents: 2000, sortOrder: 0, createdAt: new Date(Date.UTC(2026, 11, 1 + i)) },
+      });
+    }
+    signIn(u);
+    expect(text(await html(LookPage(params(store.slug))))).toContain("Preview Kgosi demo: Grocery First loaf R20 Second loaf R20");
   });
 
   it("TH-look-fallback: the darker shade, the switch and Save look in it", async () => {

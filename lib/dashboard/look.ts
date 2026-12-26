@@ -12,8 +12,11 @@ import { frameColours, onKgosiColours } from "@/lib/platform/frame-colours";
 import { contrastRatio, dashboardColours, ratioLabel } from "@/lib/shop/readable";
 import { fontPairing, safeHex, type FontPairing } from "@/lib/shop/theme";
 
+// The drawings give Forest as #1F4D3B, one step from Kgosi's own Forest
+// #1F4D3A that every new store starts with; it is Kgosi's Forest, so a new
+// store sees Forest picked rather than two greens that look the same.
 export const PRESETS = [
-  { name: "Forest", hex: "#1F4D3B" },
+  { name: "Forest", hex: "#1F4D3A" },
   { name: "Ink", hex: "#1E2A24" },
   { name: "Clay", hex: "#8C5A3C" },
   { name: "Indigo", hex: "#2F4A6B" },
@@ -174,7 +177,8 @@ export function previewItems(products: { name: string; priceCents: number }[]): 
 export async function lookPreviewProducts(storeId: string) {
   return prisma.storeProduct.findMany({
     where: { storeId, active: true },
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    // The store's own order (lib/shop/store.ts activeProducts).
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     take: 2,
     select: { name: true, priceCents: true },
   });

@@ -105,6 +105,9 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   const lookSaved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/dashboard/${slug}/settings/look`);
   await page.getByRole("button", { name: "Save look" }).click();
   await lookSaved;
+  // Back from Save look, the panel and the picked swatch still show Clay.
+  await expect(page.getByText("#8C5A3C", { exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await page.reload();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);

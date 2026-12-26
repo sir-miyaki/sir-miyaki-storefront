@@ -33,7 +33,9 @@ export default async function LookPage({ params }: { params: Promise<{ slug: str
     >
       <PageHead title="Look" />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Look" />
+      {/* A new key after each save starts the form from the saved look. */}
       <LookForm
+        key={`${saved.primary}|${saved.font}`}
         saved={saved}
         swatches={swatches(saved)}
         storeName={store.name}
