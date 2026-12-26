@@ -32,6 +32,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   already chosen, so they never see it flash. Same banner, same words. The
   browser security test checks that this check is on each page exactly once,
   word for word, and that every other script still carries the page's nonce.
+- Step 2 done-check: a test walks a whole sign-up on mocked, signed PayFast
+  notices (PayFast gave no sandbox): a bad signature and an early charge
+  change nothing, the R0 notice puts the card on for the plan its form named,
+  the store stays hidden until named, and the day-15 charge is kept once
+  while a charge for the wrong plan's price is refused.
 - Accounts keep the time the "I agree to the Kgosi terms and privacy policy"
   box was ticked (`termsAcceptedAt`, migration `20261225120000_terms_accepted`),
   set by the server only when the form says so; a caller can't set it. The

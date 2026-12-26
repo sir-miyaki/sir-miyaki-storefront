@@ -4,6 +4,7 @@
 // terms tick, and each step's page, value by value. Every row made here
 // carries a random suffix and is removed in afterAll.
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -578,10 +579,63 @@ describe("the review's fixes", () => {
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: e.store.id } })).plan).toBe("starter");
   });
 
-  it("passes PayFast's signed plan from its notice to the card", async () => {
-    const src = (await import("node:fs")).readFileSync(`${process.cwd()}/lib/shop/itn.ts`, "utf8");
-    expect(src).toContain('await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());');
-    expect(typeof handleItn).toBe("function");
+  it("step 2 done-check: a sign-up runs end to end on mocked, signed PayFast notices", async () => {
+    const savedPass = process.env.PAYFAST_PASSPHRASE;
+    process.env.PAYFAST_PASSPHRASE = "platform-test-pass";
+    try {
+      const valid = vi.fn(async () => ({ ok: true, text: async () => "VALID" }));
+      const u = await makeUser("itn", { name: "Lerato Mokoena" });
+      const d = await startDraft(u.id, getPlan("middle"));
+      if (!d.ok) throw new Error("no draft");
+      const sent = Object.fromEntries(cardForm(d.store, d.subscription, u.email)!.fields);
+      // Another tab switches to Starter after the Middle form went to PayFast.
+      await startDraft(u.id, getPlan("starter"), { changePlan: true });
+      const pfPayment = String(7_000_000_000 + Math.floor(Math.random() * 1e9));
+      const notice = (amount: string, status = "COMPLETE", pass = "platform-test-pass"): Array<[string, string]> => {
+        const pairs: Array<[string, string]> = [
+          ["m_payment_id", sent.m_payment_id],
+          ["pf_payment_id", pfPayment],
+          ["payment_status", status],
+          ["item_name", sent.item_name],
+          ["amount_gross", amount],
+          ["custom_str1", sent.custom_str1],
+          ["merchant_id", "10000100"],
+          ["token", "test-token-0000-0000-000000000099"],
+        ];
+        const base = pairs.map(([k, v]) => `${k}=${encodeURIComponent(v).replace(/%20/g, "+")}`).join("&");
+        const sig = createHash("md5").update(`${base}&passphrase=${encodeURIComponent(pass).replace(/%20/g, "+")}`).digest("hex");
+        return [...pairs, ["signature", sig]];
+      };
+      // Nothing changes on a bad signature or a charge before the card is on file.
+      expect(await handleItn(notice("0.00", "COMPLETE", "wrong-pass"), { fetcher: valid })).toMatchObject({ valid: false });
+      expect(await handleItn(notice("1035.00"), { fetcher: valid })).toMatchObject({ valid: false, reason: "wrong_amount" });
+      expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).cardAddedAt).toBeNull();
+      // PayFast's R0 notice puts the card on for the plan its form named.
+      expect(await handleItn(notice("0.00"), { fetcher: valid })).toMatchObject({ kind: "subscription", valid: true, applied: "card_added" });
+      expect(await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).toMatchObject({
+        plan: "middle",
+        amountCents: 103500,
+        status: "trialing",
+      });
+      expect(await waitForCard(d.store.id, { tries: 1, everyMs: 0 })).not.toBeNull();
+      // Still hidden from shoppers until it has a name.
+      expect(await loadStore(d.store.slug)).toBeNull();
+      signIn(u);
+      const named = await nameStore(u, { name: "Lerato Goods", address: `kgosi.shop/lerato-${SUFFIX}`, kind: "Clothing" }, "kgosi.shop");
+      expect(named).toMatchObject({ ok: true });
+      expect(await loadStore(`lerato-${SUFFIX}`)).not.toBeNull();
+      // Day 15: the R1,035 charge is kept once; a Starter-sized charge is refused.
+      expect(await handleItn(notice("575.00"), { fetcher: valid })).toMatchObject({ valid: false, reason: "wrong_amount" });
+      expect(await handleItn(notice("1035.00"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+      expect(await handleItn(notice("1035.00"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+      const payments = await prisma.planPayment.findMany({ where: { storeId: d.store.id } });
+      expect(payments).toHaveLength(1);
+      expect(payments[0]).toMatchObject({ plan: "middle", amountCents: 103500, pfPaymentId: pfPayment });
+      await prisma.planPayment.deleteMany({ where: { storeId: d.store.id } });
+    } finally {
+      if (savedPass === undefined) delete process.env.PAYFAST_PASSPHRASE;
+      else process.env.PAYFAST_PASSPHRASE = savedPass;
+    }
   });
 
   it("starts afresh after a plan cancelled before any card went on", async () => {
