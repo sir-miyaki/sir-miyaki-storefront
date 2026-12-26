@@ -20,6 +20,16 @@ test("a demo store lists its products and a product page shows its price", async
   await expect(page.getByRole("button", { name: "Add to bag", exact: true })).toBeEnabled();
 });
 
+test("a product, order or payment page that doesn't exist returns 404 with the not-found page", async ({ request }) => {
+  for (const path of [`/${DEMO}/p/no-such-product`, `/${DEMO}/order/KG-ZZZZZZZZZZ`, `/${DEMO}/pay/KG-ZZZZZZZZZZ`, `/${DEMO}/order/nonsense`]) {
+    const res = await request.get(path);
+    expect(res.status(), path).toBe(404);
+    expect(await res.text(), path).toContain("This page sold out, or never existed");
+  }
+  // A real product still opens.
+  expect((await request.get(`/${DEMO}/p/grid-beanie`)).status()).toBe(200);
+});
+
 test("the cart adds delivery and keeps quantities", async ({ page }) => {
   await addToCart(page, DEMO, "grid-beanie", 2);
   await page.goto(`/${DEMO}/cart`);

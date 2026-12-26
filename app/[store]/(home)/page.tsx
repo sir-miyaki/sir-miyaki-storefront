@@ -4,7 +4,7 @@ import { activeProducts, loadStore } from "@/lib/shop/store";
 import { safeImageSrc } from "@/lib/shop/theme";
 import { storeCategories, toSMProduct } from "@/lib/shop/view";
 import { StoreHome } from "@/components/storefront/StoreHome";
-import { joinListAction } from "./list-actions";
+import { joinListAction } from "../list-actions";
 
 export default async function StoreHomePage({ params }: { params: Promise<{ store: string }> }) {
   const { store: slug } = await params;

@@ -78,6 +78,26 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   goes to the store's dashboard overview until the welcome screen (OB-welcome,
   build step 3) is built.
 
+### A missing product, order, payment or shipping page answers 404 (fix/store-not-found-status)
+
+- A product a store doesn't have, or an order reference it doesn't know,
+  showed the "not found" page with a 200 status, because the store's loading
+  outline (`app/[store]/loading.tsx`) wrapped every store page and started
+  streaming before the page knew. Browsers, search engines and scanners took
+  those pages as real.
+- The store home's outline moved into its own group
+  (`app/[store]/(home)/`), so it no longer wraps the other store pages. The
+  unsubscribe page keeps the same outline through its own `loading.tsx`.
+- The product, order and payment pages each get a small layout that checks
+  the product or order first and answers 404 before their loading outline
+  starts. The shipping page gets the same check for a store with no contact
+  email, which has no such page. The outlines themselves are unchanged. The product lookup is cached
+  for the request, so the check and the page share one read; the order check
+  only counts.
+- Tests: the checks answer 404 for the same addresses the pages do; a browser
+  test asks for a missing product, order and payment page and gets 404, and a
+  real product still opens; a test keeps `app/[store]/loading.tsx` from
+  coming back.
 
 ### ZAP attack scan on a local build in CI (ci/local-zap-scan)
 
