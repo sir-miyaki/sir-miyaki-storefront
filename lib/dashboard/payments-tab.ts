@@ -94,8 +94,19 @@ export function problemText(problem: PaystackProblem): ProblemText {
         text: "Copy the secret key from Paystack and paste it again. Nothing was saved.",
         field: { name: "secretKey", text: "That doesn’t look like a secret key. It starts with sk_test_ or sk_live_." },
       };
-    case "mixed_modes":
     case "wrong_mode":
+      return {
+        title: NOT_ACCEPTED,
+        text: "Nothing was saved.",
+        field: {
+          name: "secretKey",
+          text:
+            process.env.PAYSTACK_MODE?.trim().toLowerCase() === "live"
+              ? "These keys are for testing. Use your live keys, which start with pk_live_ and sk_live_."
+              : "These keys are for real payments. Use your test keys, which start with pk_test_ and sk_test_.",
+        },
+      };
+    case "mixed_modes":
       return {
         title: NOT_ACCEPTED,
         text: "Copy both keys from the same row on Paystack and paste them again. Nothing was saved.",

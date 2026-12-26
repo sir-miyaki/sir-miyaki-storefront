@@ -27,6 +27,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   "Test payment" row on PS-linked (left out), the switch screen when PayFast
   is already linked (its first line left out), and where "I don't have
   Paystack yet" goes (Paystack's sign-up page, in a new tab).
+- Review fixes: the last error no longer shows while a new check runs; one
+  person can check keys at most 10 times in 15 minutes; switching to PayFast
+  needs PayFast able to take payments (its saved passphrase readable); the
+  secret key's box asks browsers not to fill or keep it as a password; keys
+  that don't match how Kgosi runs (test or live) get their own line.
+- Raised for the owner: test keys on the real site (PS-linked-test), and a
+  way back from PayFast to Paystack, which no drawing has yet.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

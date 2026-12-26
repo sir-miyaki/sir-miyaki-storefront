@@ -15,7 +15,7 @@ export interface MoreSection {
 
 export function moreSections(slug: string): MoreSection[] {
   const base = `/dashboard/${slug}`;
-  // Today's settings page holds store details and delivery.
+  // Today's settings page holds store details, PayFast linking and delivery.
   const settings = `${base}/settings`;
   return [
     {

@@ -40,6 +40,16 @@ describe("Your Paystack details", () => {
     expect(secret.getAttribute("aria-invalid")).toBe("true");
     expect((screen.getByLabelText(/Public key/) as HTMLInputElement).getAttribute("aria-invalid")).toBeNull();
     expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+    expect(secret.value).toBe("");
+    expect(secret.getAttribute("autocomplete")).toBe("new-password");
+    // Checking again: PS-checking draws no error while it runs.
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    });
+    expect(screen.getByText("Checking with Paystack. This takes a few seconds.")).toBeTruthy();
+    expect(screen.queryByText("Paystack didn’t accept these details")).toBeNull();
+    expect(container.querySelector("[aria-invalid]")).toBeNull();
+    await act(async () => finish({ publicKey: "pk_test_8f3c21a9d04e6b7f5c1e", problem: "rejected" }));
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/dashboard/amahle/settings/payments?step=paystack");
   });
 
@@ -110,6 +120,11 @@ describe("the Payments styles", () => {
       "flex: 1 1 220px; display: flex; align-items: center; min-height: 44px; padding: 0 12px; background: #ECE5D8; border: 1px solid #DDD2BE; border-radius: 2px; font: 13px var(--font-mono); color: #1E2A24; overflow-wrap: anywhere;",
     );
     expect(rule(css, ".checking")).toBe("display: flex; gap: 10px; align-items: center; font-size: 14px; color: #1E2A24;");
+    expect(rule(css, ".lead")).toBe("margin: 0; font-size: 14px; line-height: 1.5;");
+    expect(rule(css, ".self")).toBe("align-self: flex-start;");
+    expect(rule(css, ".link")).toBe("display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24;");
+    expect(rule(css, ".linkRow")).toBe("display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap;");
+    expect(rule(css, ".actions")).toBe("display: flex; flex-wrap: wrap; gap: 8px; align-items: center;");
     expect(rule(css, ".facts")).toBe("margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px;");
     expect(rule(css, ".fact")).toBe("margin: 0; color: #1E2A24;");
     expect(rule(css, ".factMono")).toBe("font-family: var(--font-mono);");

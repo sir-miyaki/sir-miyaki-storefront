@@ -154,3 +154,9 @@ lesson changes how work is done, also update the matching playbook file.
   (font names, a focus ring, a swatch colour) went into develop before the
   owner approved their drawings. Rule: anything that matches or comes near an
   unapproved drawing is raised first and waits for his yes, however small.
+
+- 26 Dec, Payments review: a form's last error stayed on screen while the
+  next check ran (the drawn checking state has none), and the key check had
+  no limit, so it could be used to try stolen keys. Rules: clear errors while
+  a form is pending; every action that calls an outside service for an owner
+  gets a per-person rate limit and a test for it.

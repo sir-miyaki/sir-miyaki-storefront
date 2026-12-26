@@ -22,7 +22,8 @@ export function PaystackForm({
   publicKey: string;
 }) {
   const [state, formAction, pending] = useActionState(action, { publicKey });
-  const problem = state.problem ? problemText(state.problem) : null;
+  // While a new check runs (PS-checking), the last error is gone.
+  const problem = !pending && state.problem ? problemText(state.problem) : null;
   const errorOn = (name: "publicKey" | "secretKey") => (problem?.field?.name === name ? problem.field.text : null);
 
   return (
@@ -109,7 +110,7 @@ function Field({
         name={name}
         defaultValue={defaultValue}
         required
-        autoComplete="off"
+        autoComplete={type === "password" ? "new-password" : "off"}
         spellCheck={false}
         maxLength={200}
         aria-invalid={error ? "true" : undefined}

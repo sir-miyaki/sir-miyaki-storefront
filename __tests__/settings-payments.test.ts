@@ -89,15 +89,17 @@ const paystackAnswers = (status: number) =>
     vi.fn(async () => ({ ok: status === 200, status, json: async () => (status === 200 ? { status: true, data: [] } : { status: false }) })),
   );
 
-const saved = { mode: process.env.PAYSTACK_MODE, url: process.env.BETTER_AUTH_URL };
+const saved = { mode: process.env.PAYSTACK_MODE, url: process.env.BETTER_AUTH_URL, pf: process.env.PAYFAST_MODE, rl: process.env.RATE_LIMIT };
 beforeEach(() => {
   process.env.PAYSTACK_MODE = "sandbox";
+  process.env.PAYFAST_MODE = "sandbox";
+  delete process.env.RATE_LIMIT;
   process.env.BETTER_AUTH_URL = "https://kgosi.shop";
   signIn(null);
 });
 afterEach(() => vi.unstubAllGlobals());
 afterAll(async () => {
-  for (const [k, v] of [["PAYSTACK_MODE", saved.mode], ["BETTER_AUTH_URL", saved.url]] as const) {
+  for (const [k, v] of [["PAYSTACK_MODE", saved.mode], ["BETTER_AUTH_URL", saved.url], ["PAYFAST_MODE", saved.pf], ["RATE_LIMIT", saved.rl]] as const) {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
@@ -159,7 +161,9 @@ describe("the words for a check that didn't pass", () => {
     expect(problemText("bad_public_key").field?.name).toBe("publicKey");
     expect(problemText("bad_secret_key").field?.name).toBe("secretKey");
     expect(problemText("mixed_modes").field?.text).toBe("One key is for testing and the other for real payments. Use two of the same kind.");
-    expect(problemText("wrong_mode").field?.name).toBe("secretKey");
+    expect(problemText("wrong_mode").field?.text).toBe("These keys are for real payments. Use your test keys, which start with pk_test_ and sk_test_.");
+    process.env.PAYSTACK_MODE = "live";
+    expect(problemText("wrong_mode").field?.text).toBe("These keys are for testing. Use your live keys, which start with pk_live_ and sk_live_.");
     expect(problemText("unavailable")).toEqual({ title: "Kgosi couldn’t reach Paystack just now", text: "Nothing was saved. Try again in a minute." });
     expect(problemText("off").field).toBeUndefined();
     expect(problemText("open_payments").title).toBe("A shopper may still be paying with your old Paystack account");
@@ -210,7 +214,7 @@ describe("the Payments page", () => {
     expect(t).toContain("Check and link Cancel");
     expect(markup).toMatch(/<input type="text" required="" autoComplete="off" spellCheck="false" maxLength="200" class="[^"]+" name="publicKey" value="pk_test_8f3c21a9d04e6b7f5c1e"\/>/);
     // The secret key's box is always empty.
-    expect(markup).toMatch(/<input type="password" required="" autoComplete="off" spellCheck="false" maxLength="200" class="[^" ]+" name="secretKey"\/>/);
+    expect(markup).toMatch(/<input type="password" required="" autoComplete="new-password" spellCheck="false" maxLength="200" class="[^" ]+" name="secretKey"\/>/);
     expect(markup).not.toContain("sealed");
   });
 
@@ -243,6 +247,17 @@ describe("the Payments page", () => {
     );
   });
 
+  it("sends a store paid with PayFast to today's settings page, and drops the switch screen's first line once PayFast is linked", async () => {
+    const u = await makeUser("pf");
+    const payfast = await makeStore(u.id, { payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
+    const both = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
+    signIn(u);
+    expect(await outcome(() => page(payfast.slug))).toBe(`REDIRECT /dashboard/${payfast.slug}/settings`);
+    const t = text(await html(page(both.slug, "switch")));
+    expect(t).toContain("Switch shoppers to PayFast? From now on, shoppers pay on PayFast’s page.");
+    expect(t).not.toContain("PayFast needs to be linked first");
+  });
+
   it("is the owner's: staff and people outside the store don't get it", async () => {
     const owner = await makeUser("own");
     const staff = await makeUser("staff");
@@ -266,6 +281,11 @@ describe("linking Paystack", () => {
     expect(await outcome(() => linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: ` ${PK} `, secretKey: SK })))).toBe(
       `REDIRECT /dashboard/${store.slug}/settings/payments`,
     );
+    // Paystack's balance check, with the store's own secret key and a time limit.
+    const [url, init] = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls[0];
+    expect(url).toBe("https://api.paystack.co/balance");
+    expect(new Headers(init.headers).get("authorization")).toBe(`Bearer ${SK}`);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after.paymentProvider).toBe("paystack");
     expect(after.paystackPublicKey).toBe(PK);
@@ -278,18 +298,61 @@ describe("linking Paystack", () => {
     const store = await makeStore(u.id);
     signIn(u);
     paystackAnswers(401);
-    expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }))).toEqual({ publicKey: PK, problem: "rejected" });
+    const rejected = await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }));
+    expect(rejected).toEqual({ publicKey: PK, problem: "rejected" });
+    // The secret key never comes back.
+    expect(JSON.stringify(rejected)).not.toContain(SK);
     paystackAnswers(500);
     expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }))).toEqual({ publicKey: PK, problem: "unavailable" });
     expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: "nope", secretKey: SK }))).toEqual({ publicKey: "nope", problem: "bad_public_key" });
     expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({}))).toEqual({ publicKey: "", problem: "bad_public_key" });
+    // Anything past 200 characters is cut before it is checked.
+    const long = await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: `pk_test_${"a".repeat(400)}`, secretKey: SK }));
+    expect(long.publicKey).toHaveLength(200);
+    process.env.PAYSTACK_MODE = "off";
+    expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }))).toEqual({ publicKey: PK, problem: "off" });
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after.paymentProvider).toBe("payfast");
     expect(after.paystackSecretKey).toBeNull();
   });
 });
 
+describe("trying keys", () => {
+  it("lets one person check keys 10 times in 15 minutes", async () => {
+    process.env.RATE_LIMIT = "on";
+    const u = await makeUser("rl");
+    const store = await makeStore(u.id);
+    signIn(u);
+    paystackAnswers(401);
+    for (let i = 0; i < 10; i += 1) {
+      expect((await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }))).problem).toBe("rejected");
+    }
+    expect((await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK }))).problem).toBe("unavailable");
+    expect(fetch).toHaveBeenCalledTimes(10);
+  });
+
+  it("can't touch another owner's store", async () => {
+    const a = await makeUser("a");
+    const b = await makeUser("b");
+    const theirs = await makeStore(b.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
+    signIn(a);
+    paystackAnswers(200);
+    expect(await outcome(() => linkPaystackAction(theirs.slug, { publicKey: "" }, form({ publicKey: PK, secretKey: SK })))).toBe("NOT_FOUND");
+    expect(await outcome(() => switchToPayfastAction(theirs.slug))).toBe("NOT_FOUND");
+    const after = await prisma.store.findUniqueOrThrow({ where: { id: theirs.id } });
+    expect([after.paymentProvider, after.paystackSecretKey]).toEqual(["paystack", "sealed"]);
+  });
+});
+
 describe("switching to PayFast", () => {
+  it("doesn't switch when PayFast's saved passphrase can't be opened", async () => {
+    const u = await makeUser("sw3");
+    const store = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc", payfastPassphrase: "not-sealed" });
+    signIn(u);
+    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings`);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("paystack");
+  });
+
   it("opens PayFast's linking steps when PayFast isn't linked, and changes nothing", async () => {
     const u = await makeUser("sw1");
     const store = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date() });

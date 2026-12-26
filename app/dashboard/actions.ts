@@ -15,6 +15,8 @@ import { emailPlanReceipt } from "@/lib/plan-documents";
 import { markShared } from "@/lib/dashboard/share";
 import { saveLook } from "@/lib/dashboard/look";
 import { linkPaystack, switchProvider } from "@/lib/dashboard/paystack";
+import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
+import { storeMerchant } from "@/lib/store-pay";
 import { payfastLinked, paymentsLinks } from "@/lib/dashboard/payments-tab";
 import type { LinkFormState } from "@/lib/dashboard/payments-form";
 
@@ -121,12 +123,13 @@ export async function saveLookAction(slugArg: string, form: FormData): Promise<v
  *  A failed check comes back with the public key only (PS-error). */
 export async function linkPaystackAction(slugArg: string, _prev: LinkFormState, form: FormData): Promise<LinkFormState> {
   const slug = cleanSlug(slugArg);
-  const { store } = await requireStoreAccess(slug, ["owner"]);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
   const field = (name: string) => {
     const v = form.get(name);
     return typeof v === "string" ? v.slice(0, 200) : "";
   };
   const publicKey = field("publicKey").trim();
+  if (rateLimitEnabled() && !hit(`paystack-link:${viewer.id}`, LIMITS.paystackLink).ok) return { publicKey, problem: "unavailable" };
   const res = await linkPaystack(store.id, { publicKey, secretKey: field("secretKey") });
   if (!res.ok) return { publicKey, problem: res.reason };
   revalidatePath(`/dashboard/${slug}`, "layout");
@@ -139,7 +142,9 @@ export async function switchToPayfastAction(slugArg: string): Promise<void> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   const links = paymentsLinks(slug);
-  if (!payfastLinked(store)) redirect(links.payfast);
+  // PayFast must be able to take a payment, its saved passphrase included.
+  const payfast = storeMerchant(store);
+  if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) redirect(links.payfast);
   await switchProvider(store, "payfast");
   revalidatePath(`/dashboard/${slug}`, "layout");
   redirect(links.tab);
