@@ -53,13 +53,16 @@ export interface PublicProduct {
   sizes: PublicSize[];
 }
 
-/** One active product of a store by its slug, or null. */
-export async function activeProduct(storeId: string, slug: string): Promise<PublicProduct | null> {
+/**
+ * One active product of a store by its slug, or null. Cached for the request,
+ * so the product page's not-found check and the page share one read.
+ */
+export const activeProduct = cache(async (storeId: string, slug: string): Promise<PublicProduct | null> => {
   return prisma.storeProduct.findFirst({
     where: { storeId, slug, active: true },
     select: PUBLIC_PRODUCT_SELECT,
   });
-}
+});
 
 export async function activeProducts(storeId: string): Promise<PublicProduct[]> {
   return prisma.storeProduct.findMany({

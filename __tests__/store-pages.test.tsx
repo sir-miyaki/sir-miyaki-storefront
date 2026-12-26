@@ -24,7 +24,7 @@ import { paramString, pfEncode, signFields, type Fetcher } from "@/lib/payfast";
 import { handleItn } from "@/lib/shop/itn";
 import { newReference } from "@/lib/shop/reference";
 import StoreLayout, { generateMetadata as layoutMetadata } from "@/app/[store]/layout";
-import StoreHome from "@/app/[store]/page";
+import StoreHome from "@/app/[store]/(home)/page";
 import StoreShopPage from "@/app/[store]/shop/page";
 import ProductPage, { generateMetadata as productMetadata } from "@/app/[store]/p/[product]/page";
 import CartPage from "@/app/[store]/cart/page";
@@ -32,6 +32,9 @@ import CheckoutPage from "@/app/[store]/checkout/page";
 import { checkoutAction } from "@/app/[store]/checkout/actions";
 import OrderPage from "@/app/[store]/order/[ref]/page";
 import PayPage from "@/app/[store]/pay/[ref]/page";
+import ProductGuard from "@/app/[store]/p/[product]/layout";
+import OrderGuard from "@/app/[store]/order/[ref]/layout";
+import PayGuard from "@/app/[store]/pay/[ref]/layout";
 import RouteError from "@/app/error";
 import RouteLoading from "@/app/_components/RouteLoading";
 
@@ -394,11 +397,16 @@ describe("product page", () => {
     ]) {
       expect(await nextError(ProductPage(pp(store, product))), `${store}/${product}`).toMatch(/404/);
       expect(await productMetadata(pp(store, product))).toEqual({});
+      // The check ahead of the loading outline answers 404 for the same ones,
+      // so the status is a real 404 and not a 200 with a "not found" page.
+      expect(await nextError(ProductGuard({ children: null, ...pp(store, product) })), `guard ${store}/${product}`).toMatch(/404/);
     }
+    expect(await ProductGuard({ children: "page", ...pp(shop.slug, "hat") })).toBe("page");
   });
 
   it("leaves a store on hold to the layout", async () => {
     expect(await ProductPage(pp(held.slug, "hat"))).toBeNull();
+    expect(await ProductGuard({ children: "page", ...pp(held.slug, "nothing-here") })).toBe("page");
     expect(await productMetadata(pp(held.slug, "hat"))).toEqual({});
   });
 });
@@ -615,8 +623,19 @@ describe("order page", () => {
     const theirs = await makeOrder(demo.id, "paid");
     for (const ref of ["KG-ZZZZZZZZZZ", "KG-123", "nonsense", "%E0%A4%A", theirs.reference]) {
       expect(await nextError(OrderPage(pr(shop.slug, ref))), ref).toMatch(/404/);
+      // The checks ahead of the order and pay pages' loading outlines answer
+      // 404 for the same ones, so the status is a real 404.
+      for (const Guard of [OrderGuard, PayGuard]) {
+        expect(await nextError(Guard({ children: null, ...pr(shop.slug, ref) })), `guard ${ref}`).toMatch(/404/);
+      }
     }
     expect(await nextError(OrderPage(pr(`nope-${SUFFIX}`, theirs.reference)))).toMatch(/404/);
+    for (const Guard of [OrderGuard, PayGuard]) {
+      expect(await nextError(Guard({ children: null, ...pr(`nope-${SUFFIX}`, theirs.reference) }))).toMatch(/404/);
+      // The right store finds it, and a store on hold is left to the layout.
+      expect(await Guard({ children: "page", ...pr(demo.slug, theirs.reference) })).toBe("page");
+      expect(await Guard({ children: "page", ...pr(held.slug, "KG-ZZZZZZZZZZ") })).toBe("page");
+    }
     // The right store finds it.
     expect(await OrderPage(pr(demo.slug, theirs.reference))).not.toBeNull();
   });

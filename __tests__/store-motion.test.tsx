@@ -16,7 +16,7 @@ import { REVEAL_STAGGER_MS } from "@/components/ui/reveal";
 import { ProductGrid } from "@/app/(home)/ProductGrid";
 import { Header } from "@/components/shell/Header";
 import { StoreSkeleton } from "@/components/storefront/StoreSkeleton";
-import HomeLoading from "@/app/[store]/loading";
+import HomeLoading from "@/app/[store]/(home)/loading";
 import ShopLoading from "@/app/[store]/shop/loading";
 import ProductLoading from "@/app/[store]/p/[product]/loading";
 import CartLoading from "@/app/[store]/cart/loading";
