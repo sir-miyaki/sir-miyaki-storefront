@@ -5,6 +5,27 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Overview with figures, and store visits counted without cookies (feature/overview-figures)
+
+- Build plan step 3. The owner of a store with paid orders now gets the
+  Overview with figures, phone and computer, as TH-overview and its Beauty,
+  fallback, 7-day, 12-month, table, first-month, down, no-sales, all-clear
+  and every-kind versions draw it: sales, orders, visits and what needs
+  attention this month, the sales chart with hover dots (the headline is the
+  sum of its points), 7 days / 30 days / 12 months and Table as links
+  (?range=, ?view=table; the phone stays 30 days), and "Needs you today"
+  from the store's real orders, payments, stock and trial, each row linking to
+  its page.
+- Store visits: one person opening a store on one day. Each page view gets a
+  scrambled tag (HMAC-SHA256 of a random daily secret over the store, IP
+  address and browser); only today's tags and secret are kept and both are
+  deleted once the day is over; only a daily total per store is stored. No
+  cookie, nothing in the browser, the IP address never stored. Bots, link
+  prefetches and the store's own owner and staff aren't counted, and counting
+  runs after the page is sent. New tables StoreVisitDay, StoreVisitTag and
+  VisitSecret (migration 20261228120000_store_visits).
+- The privacy notice's "Cookies and your browser" says how visits are counted.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

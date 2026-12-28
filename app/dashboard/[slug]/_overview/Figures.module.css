@@ -1,0 +1,240 @@
+/* The Overview with figures (TH-overview and its phone, Beauty and fallback
+   versions, TH-overview-7d, -12m, -table, -first, -down, -nosales, -allclear,
+   -allkinds). Every value is copied from those designs. The store's colours
+   come from the frame: --frame-primary for the label, the lines, icons, the
+   main button and the picked range; --frame-text for the panels (the store's
+   own background); --frame-accent for the tiles' icons and the warning tags.
+   Phone first; from 800px, where the frame shows its side menu, the computer
+   design. The phone always shows 30 days, without the range or Table. */
+
+.deskOnly { display: none; }
+.phoneOnly { display: contents; }
+
+/* The page head. */
+.head { display: flex; flex-direction: column; gap: 6px; }
+.headText { display: contents; }
+.kick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--frame-primary);
+}
+.title { margin: 0; font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 15px; line-height: 1.5; color: #3A4740; }
+
+/* TH-overview-fallback: the colour was too light for text. */
+.note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  background: var(--frame-text);
+  border: 1px solid var(--frame-primary);
+  border-left: 4px solid var(--frame-primary);
+  border-radius: 2px;
+  color: #1E2A24;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.noteIcon { color: var(--frame-primary); }
+.noteLink { color: var(--frame-primary); text-decoration: underline; text-underline-offset: 3px; }
+.noteLink:hover { color: #163A2B; }
+
+/* The four tiles. */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.tile {
+  background: var(--frame-text);
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tileHead { display: contents; }
+.tileKick {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #3A4740;
+}
+.tileIcon { display: none; color: var(--frame-accent); }
+.tileValue { font: 400 32px/1 var(--font-display); color: #1E2A24; }
+.tileLine { font-size: 12px; line-height: 1.35; }
+.spark { display: none; }
+.sparkSvg { display: block; overflow: visible; }
+.sparkLine { fill: none; stroke: var(--frame-primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sparkEnd { fill: var(--frame-primary); }
+.stopTop { stop-color: var(--frame-primary); stop-opacity: .2; }
+.stopTopChart { stop-color: var(--frame-primary); stop-opacity: .22; }
+.stopEnd { stop-color: var(--frame-primary); stop-opacity: 0; }
+
+/* The sales chart. */
+.chart {
+  background: var(--frame-text);
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chartTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chartKick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #3A4740;
+}
+.chartTotal { font: 400 34px/1 var(--font-display); color: #1E2A24; }
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: #E5DCCB;
+  color: #1E2A24;
+  font: 500 12px var(--font-sans);
+}
+.badgeUp { font-size: 14px; color: var(--frame-primary); }
+.badgeDown { font-size: 14px; color: #8C2F23; }
+.phoneNote { font-size: 12px; }
+.chartSvg { display: block; overflow: visible; }
+.grid { stroke: #DDD2BE; stroke-width: 1; stroke-dasharray: 2 4; }
+.gridBase { stroke: #DDD2BE; stroke-width: 1; }
+.axis { font-family: var(--font-mono); fill: #3A4740; }
+.line { fill: none; stroke: var(--frame-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.endDot { fill: var(--frame-primary); stroke: var(--frame-text); stroke-width: 2; }
+.endLabel { font-family: var(--font-mono); font-size: 12px; font-weight: 500; fill: #1E2A24; }
+.emptyText { font-family: var(--font-sans); font-size: 15px; fill: #3A4740; }
+.hit { fill: transparent; cursor: crosshair; }
+.dot, .guide { opacity: 0; transition: opacity .12s; }
+.pt:hover .dot, .pt:hover .guide { opacity: 1; }
+.dot { fill: var(--frame-primary); stroke: var(--frame-text); stroke-width: 2; }
+.guide { stroke: #3A4740; stroke-width: 1; stroke-dasharray: 2 3; }
+
+/* The computer chart's head: the total, the range and Table. */
+.chartHead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.chartHeadText { display: flex; flex-direction: column; gap: 8px; flex: 1 1 280px; }
+.totalRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+.bigTotal { font: 400 56px/1 var(--font-display); color: #1E2A24; }
+.totalNote { font-size: 13px; color: #3A4740; }
+.chartLead { font-size: 14px; color: #3A4740; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; }
+.ranges { display: inline-flex; border: 1px solid #CBBC9E; border-radius: 2px; overflow: hidden; }
+.range {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: #1E2A24;
+  font: 500 13px var(--font-sans);
+  cursor: pointer;
+  text-decoration: none;
+}
+.range + .range { border-left: 1px solid #CBBC9E; }
+.rangeOn, a.rangeOn, a.rangeOn:hover { background: var(--frame-primary); color: var(--frame-text); }
+.range:hover { color: #1E2A24; text-decoration: none; }
+.tableBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: transparent;
+  color: #1E2A24;
+  font: 500 13px var(--font-sans);
+  cursor: pointer;
+  text-decoration: none;
+}
+.tableBtn:hover { color: #1E2A24; text-decoration: none; }
+.tableBtnOn, a.tableBtnOn, a.tableBtnOn:hover { border: 1px solid var(--frame-primary); background: var(--frame-primary); color: var(--frame-text); }
+.tableIcon { font-size: 18px; }
+
+/* TH-overview-table. */
+.tableWrap { max-height: 360px; overflow-y: auto; border: 1px solid #DDD2BE; border-radius: 2px; }
+.t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th {
+  font: 500 11px var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #3A4740;
+  background: #E5DCCB;
+  padding: 12px 16px;
+  border-bottom: 1px solid #CBBC9E;
+}
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td { border-bottom: none; }
+.t .num { text-align: right; }
+.t .money { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+.t .orders { text-align: right; font-family: var(--font-mono); }
+.caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Needs you today. */
+.needs { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; }
+.needsHead { display: flex; justify-content: space-between; align-items: center; padding: 16px; }
+.h2 { margin: 0; font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.allLink { font-size: 14px; color: var(--frame-primary); }
+.allLink:hover { color: #163A2B; }
+.list { list-style: none; margin: 0; padding: 0; }
+.prow { padding: 14px 16px; border-top: 1px solid #DDD2BE; display: flex; flex-direction: column; gap: 8px; }
+.prowTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.prowTitle, a.prowTitle { color: #1E2A24; font-weight: 500; text-decoration: none; font-size: 15px; }
+a.prowTitle:hover { color: #1E2A24; text-decoration: none; }
+.prowBody { font-size: 13px; line-height: 1.45; }
+.pclear { padding: 14px 16px; border-top: 1px solid #DDD2BE; display: flex; gap: 12px; align-items: flex-start; }
+.pclearIcon { color: var(--frame-primary); }
+.pclearText { display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 20px; border-top: 1px solid #DDD2BE; }
+.rowIcon { color: var(--frame-primary); font-size: 24px; }
+.rowText { flex: 1 1 240px; display: flex; flex-direction: column; gap: 4px; }
+.rowTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
+.rowBody { font-size: 13px; color: #3A4740; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font: 500 12px var(--font-sans);
+  white-space: nowrap;
+}
+.tagIcon { font-size: 14px; }
+.tagPaid { background: var(--frame-primary); color: var(--frame-text); }
+.tagAttention { background: var(--frame-accent); color: #1E2A24; }
+.tagTrial { background: transparent; color: var(--frame-primary); border: 1px solid var(--frame-primary); }
+.tagWaiting { background: #E5DCCB; color: #1E2A24; }
+
+@media (min-width: 800px) {
+  .deskOnly { display: contents; }
+  .phoneOnly { display: none; }
+
+  .head { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .headText { display: flex; flex-direction: column; gap: 8px; flex: 1 1 360px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .tiles { display: flex; flex-wrap: wrap; gap: 16px; }
+  .tile { padding: 20px; gap: 12px; flex: 1 1 200px; }
+  .tileHead { display: flex; align-items: center; justify-content: space-between; }
+  .tileKick { font-size: 11px; }
+  .tileIcon { display: inline; }
+  .tileValue { font: 400 44px/1 var(--font-display); }
+  .tileLine { font-size: 13px; line-height: normal; color: #3A4740; }
+  .spark { display: block; margin-top: 4px; }
+
+  .chart { padding: 24px; gap: 20px; }
+
+  .needs { flex: 3 1 520px; min-width: 0; }
+  .needsHead { padding: 20px; }
+  .h2 { font-size: 26px; }
+}

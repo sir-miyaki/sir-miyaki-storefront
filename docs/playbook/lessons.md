@@ -149,3 +149,11 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec, Overview figures build: the chart's curve was first written as the
+  textbook monotone curve (slope held to half the mean), but the drawings hold
+  it to three times the smaller slope, and draw 7 days and 12 months flat at
+  every point; the week labels also took one label too many. Rule: test a
+  drawn curve against the drawing's own path string, point for point, before
+  building on it. Also: run every vitest with the build's own DATABASE_URL;
+  without it the setup falls back to the shared test database.

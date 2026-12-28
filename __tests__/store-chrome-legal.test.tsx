@@ -433,6 +433,12 @@ describe("Privacy notice page", () => {
     expect(screen.getAllByText(/Newsletter sign-ups:/, { selector: "li" })).toHaveLength(2);
     expect(screen.getAllByText(/PayFast/).length).toBeGreaterThan(0);
     expect(screen.getByText(/hosting provider/)).toBeInTheDocument();
+    // How store visits are counted (build plan step 3, lib/visits.ts).
+    expect(
+      screen.getByText(
+        "We count how many people open each store with a scrambled tag that is deleted every night. It keeps no cookie and no IP address, and store owners see only a daily total.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Last updated 17 December 2026/)).toBeInTheDocument();
   });
 

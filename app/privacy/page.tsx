@@ -133,6 +133,11 @@ export default function PrivacyPage() {
                     off until you do, and you can change your choice any time. We don&apos;t use
                     advertising cookies.
                   </li>
+                  <li>
+                    We count how many people open each store with a scrambled tag that is deleted
+                    every night. It keeps no cookie and no IP address, and store owners see only a
+                    daily total.
+                  </li>
                 </ul>
               ),
             },
