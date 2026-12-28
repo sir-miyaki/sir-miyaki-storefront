@@ -5,7 +5,8 @@ import { prisma } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { payfastMode } from "@/lib/payfast";
 import { storeMerchant, type PaySource } from "@/lib/store-pay";
-import { STORE_KINDS } from "./stores";
+// Store details (step 4) saves the 28 Dec "What you sell" list.
+import { SELL_KINDS, STORE_KINDS } from "./stores";
 import { centsToInput, checked, echo, HEX_RE, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
 
 export const FONT_PAIRINGS = [
@@ -102,7 +103,7 @@ export function parseSettings(raw: Raw, sandbox: boolean) {
   if (about.length > 2000) errors.about = "Keep this under 2,000 characters.";
 
   const kind = str(raw, "kind");
-  if (!(STORE_KINDS as readonly string[]).includes(kind)) errors.kind = "Pick what your store sells.";
+  if (!(STORE_KINDS as readonly string[]).includes(kind) && !(SELL_KINDS as readonly string[]).includes(kind)) errors.kind = "Pick what your store sells.";
 
   const colours = {
     colorPrimary: str(raw, "colorPrimary"),

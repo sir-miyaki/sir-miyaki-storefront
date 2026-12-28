@@ -18,11 +18,30 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   delivery once the order reaches it.
 - The Settings tabs and the phone's More rows for Store details and Delivery
   now go to the new tabs. Payments still goes to the older settings page.
-- Set up collection shows as drawn in Delivery's Collection row, but can't be
-  pressed (aria-disabled) until OC-settings (step 11) is built; no page today
-  covers collection. Temporary.
-- Free delivery from refuses amounts above R9,999,999.99 with the fee's
-  "too high" line. The read-only web address no longer has a field name.
+- 28 Dec, after Tshepo's "Approve all": Delivery now follows the approved
+  18 Dec main-canvas OS-delivery and OS-delivery-saved (the canvas-2 copy is
+  gone): "How your orders reach shoppers.", Delivery fee (rand) and Free
+  delivery from (rand) side by side on the computer (typed as 95 and 1,500),
+  Delivery time shown to shoppers, a Collection panel (Shoppers can collect
+  their order, Where, When), "What shoppers see at checkout", Save delivery
+  with no Cancel, and "Delivery saved. Checkout shows the new fee now."
+  New Store columns deliveryTime, collectionOn, collectionWhere and
+  collectionWhen (migration 20261228130000_delivery_time_collection).
+  Set up collection and its disabled stand-in are gone.
+- OS-delivery-error (design file 3): free delivery at or below the fee isn't
+  saved, with "Delivery wasn’t saved" above the panels and "Set this above
+  your delivery fee of R95, or leave it empty." OS-details-error-name: an
+  empty store name gives "Add your store’s name." and "Add your store’s name,
+  then press Save again."
+- What you sell uses the approved list: Clothes and shoes, Groceries, Bakery
+  and food, Beauty, Home and décor, Gifts, Something else. A store with an
+  older kind shows the nearest one; today's older settings page still saves
+  either list.
+- The cart's summary (under Shipping) and checkout's summary (under Delivery)
+  show "Free delivery · On orders of R1,500 or more" when the store sets Free
+  delivery from, worded as OS-delivery's checkout lines.
+- Free delivery from still refuses amounts above R9,999,999.99 with the fee's
+  "too high" line until the new wording gets its yes.
 - New tests: Paystack is sent 38000 then 60000 for the two orders, a sent
   deliveryCents of 0 is ignored, the cart at R599.99 and R600, and Facebook
   look-alike hosts are refused.

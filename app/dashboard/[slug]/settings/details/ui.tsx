@@ -1,7 +1,7 @@
 "use client";
 // The pieces of Settings > Store details and Delivery, copied from the
 // approved designs (OS-details-full, OS-details-saved, OS-details-error,
-// OS-delivery, phone and computer). A failed Save keeps what was typed and marks the field
+// OS-details-error-name, OS-delivery, OS-delivery-saved and OS-delivery-error, phone and computer). A failed Save keeps what was typed and marks the field
 // (OS-details-error), and a saved one shows the note (OS-details-saved).
 import { useActionState, type ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -26,10 +26,14 @@ export function SettingsForm({
   action,
   cancelHref,
   savedNote,
+  submitLabel = "Save",
   children,
 }: {
   action: Action;
-  cancelHref: string;
+  /** Left out where the design draws no Cancel (OS-delivery). */
+  cancelHref?: string;
+  /** "Save delivery" on Delivery (OS-delivery). */
+  submitLabel?: string;
   /** The note after a save, where one is drawn ("Store details saved"). */
   savedNote?: string;
   children: (state: FormState) => ReactNode;
@@ -40,23 +44,25 @@ export function SettingsForm({
       {children(state)}
       <div className={styles.actions}>
         <button type="submit" disabled={pending} className={`${ownerStyles.btn} ${ownerStyles.btnMain}`}>
-          Save
+          {submitLabel}
         </button>
-        <a href={cancelHref} className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
-          Cancel
-        </a>
+        {cancelHref ? (
+          <a href={cancelHref} className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
+            Cancel
+          </a>
+        ) : null}
       </div>
       {state.ok && savedNote ? <Toast>{savedNote}</Toast> : null}
     </form>
   );
 }
 
-export function Banner({ line }: { line: string }) {
+export function Banner({ line, title = "Your changes weren't saved" }: { line: string; title?: string }) {
   return (
     <div role="alert" className={styles.banner}>
       <SMIcon name="error" />
       <div className={styles.bannerText}>
-        <span className={styles.bannerTitle}>Your changes weren&apos;t saved</span>
+        <span className={styles.bannerTitle}>{title}</span>
         <span className={styles.bannerLine}>{line}</span>
       </div>
     </div>
@@ -163,16 +169,42 @@ export function AreaField({ label, name, value, error }: { label: string; name: 
   );
 }
 
-export function CollectionRow() {
+/** Fields side by side on the computer, one under the other on the phone (OS-delivery). */
+export function FieldGrid({ children }: { children: ReactNode }) {
+  return <div className={styles.grid}>{children}</div>;
+}
+
+/** "Shoppers can collect their order" (OS-delivery): a real checkbox, drawn as
+ *  the design's check_box icon. The icon follows the box without scripts. */
+export function CheckRow({ label, name, checked }: { label: string; name: string; checked: boolean }) {
   return (
-    <div className={styles.row}>
-      <span className={styles.tag}>Off</span>
-      <span className={styles.rowText}>Let shoppers pick up their order from you instead.</span>
-      {/* Drawn as a link to OC-settings (build step 11), which isn't built yet
-          and has no older page, so it shows as drawn but can't be pressed. */}
-      <button type="button" aria-disabled="true" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
-        Set up collection
-      </button>
-    </div>
+    <label className={styles.check}>
+      <input type="checkbox" name={name} defaultChecked={checked} className={styles.checkInput} />
+      <span className={styles.checkOn}>
+        <SMIcon name="check_box" fill />
+      </span>
+      <span className={styles.checkOff}>
+        <SMIcon name="check_box_outline_blank" />
+      </span>
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function Note({ children }: { children: ReactNode }) {
+  return <p className={styles.note}>{children}</p>;
+}
+
+/** "What shoppers see at checkout" (OS-delivery). */
+export function Lines({ rows }: { rows: [string, string][] }) {
+  return (
+    <dl className={styles.dl}>
+      {rows.map(([k, v]) => (
+        <div key={k} className={styles.dlRow}>
+          <dt>{k}</dt>
+          <dd className={styles.dd}>{v}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

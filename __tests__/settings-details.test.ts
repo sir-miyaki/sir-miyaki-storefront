@@ -29,8 +29,9 @@ import { prisma } from "@/lib/db";
 import DetailsPage from "@/app/dashboard/[slug]/settings/details/page";
 import DeliveryPage from "@/app/dashboard/[slug]/settings/delivery/page";
 import { saveDeliveryAction, saveDetailsAction } from "@/app/dashboard/[slug]/settings/details/actions";
-import { deliveryView, detailsView, fixLine, parseDelivery, parseDetails, webAddress } from "@/lib/dashboard/details";
+import { checkoutLines, deliveryView, detailsView, fixLine, freeDeliveryLine, parseDelivery, parseDetails, sellKind, webAddress } from "@/lib/dashboard/details";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
+import { parseSettings } from "@/lib/dashboard/settings";
 import { moreSections } from "@/lib/dashboard/more";
 import { deliveryCharge } from "@/lib/shop/delivery";
 import { cartState } from "@/lib/shop/view";
@@ -103,7 +104,7 @@ const form = (values: Record<string, string>) => {
 const DETAILS = {
   name: "Kgosi demo: Streetwear",
   tagline: "Made in Johannesburg, worn everywhere",
-  kind: "Clothing",
+  kind: "Clothes and shoes",
   about: "Streetwear made in Johannesburg.",
   contactEmail: "hello@example.com",
   whatsapp: "071 000 0000",
@@ -158,7 +159,7 @@ describe("Store details (OS-details-full)", () => {
         "Your store Shoppers see these on your store and in their emails.",
         "Store name Web address This can’t change once the store is open.",
         "Tagline Optional. A short line under your store name.",
-        "What you sell Clothing Food Beauty Crafts Home Other expand_more We use this to suggest pages and sections.",
+        "What you sell Clothes and shoes Groceries Bakery and food Beauty Home and décor Gifts Something else expand_more We use this to suggest pages and sections.",
         "About your store Streetwear made in Johannesburg.",
         "How shoppers reach you All optional except the email.",
         "Contact email Shoppers reply to this address.",
@@ -211,13 +212,13 @@ describe("Store details (OS-details-full)", () => {
     const owner = await makeUser("sv");
     const store = await makeStore([{ userId: owner.id, role: "owner" }], { colorPrimary: "#3E5A1E", payfastMerchantId: "10000100" });
     signIn(owner);
-    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  New name ", slug: "hacked", kind: "Food", contactEmail: "SHOP@Example.com", whatsapp: "", instagram: "", facebook: "" }));
+    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  New name ", slug: "hacked", kind: "Groceries", contactEmail: "SHOP@Example.com", whatsapp: "", instagram: "", facebook: "" }));
     expect(res).toEqual({ ok: true });
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after).toMatchObject({
       name: "New name",
       slug: store.slug,
-      kind: "Food",
+      kind: "Groceries",
       contactEmail: "shop@example.com",
       whatsapp: null,
       instagram: null,
@@ -228,6 +229,15 @@ describe("Store details (OS-details-full)", () => {
     });
     await saveDetailsAction(store.slug, {}, form(DETAILS));
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).facebook).toBe("https://facebook.com/kgosistreetwear");
+  });
+
+  it("OS-details-error-name: an empty name isn't saved, with the drawn banner and line", async () => {
+    const owner = await makeUser("nm");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  " }));
+    expect(res).toMatchObject({ ok: false, message: "Add your store’s name, then press Save again.", errors: { name: "Add your store’s name." } });
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).name).toBe("Kgosi demo: Streetwear");
   });
 
   it("OS-details-error: a wrong email isn't saved, with the drawn banner and line", async () => {
@@ -252,7 +262,8 @@ describe("the rules kept from today's settings", () => {
   };
   it("checks each field", () => {
     expect(parseDetails(DETAILS).ok).toBe(true);
-    expect(bad({ name: "" }).name).toBe("Give your store a name.");
+    expect(bad({ name: "" }).name).toBe("Add your store’s name.");
+    expect(bad({ kind: "Clothing" }).kind).toBe("Pick what your store sells.");
     expect(bad({ name: "x".repeat(81) }).name).toBe("Keep the name under 80 characters.");
     expect(bad({ tagline: "x".repeat(141) }).tagline).toBe("Keep the tagline under 140 characters.");
     expect(bad({ about: "x".repeat(2001) }).about).toBe("Keep this under 2,000 characters.");
@@ -268,7 +279,31 @@ describe("the rules kept from today's settings", () => {
     expect(parseDetails({ ...DETAILS, facebook: "https://www.facebook.com/x" }).ok).toBe(true);
     expect(parseDetails({ ...DETAILS, name: 5 }).ok).toBe(false);
   });
+  it("today's older settings page still saves a store whose kind is from the new list", () => {
+    const errs = (kind: string) => {
+      const r = parseSettings({ name: "A", kind }, false);
+      return r.ok ? {} : r.errors;
+    };
+    expect(errs("Home and décor").kind).toBeUndefined();
+    expect(errs("Clothing").kind).toBeUndefined();
+    expect(errs("Weapons").kind).toBe("Pick what your store sells.");
+  });
+  it("shows an older kind as the nearest approved one", () => {
+    expect(["Clothing", "Food", "Beauty", "Crafts", "Home", "Other", "Streetwear", "Gifts"].map(sellKind)).toEqual([
+      "Clothes and shoes",
+      "Bakery and food",
+      "Beauty",
+      "Gifts",
+      "Home and décor",
+      "Something else",
+      "Something else",
+      "Gifts",
+    ]);
+  });
   it("names every field that needs fixing", () => {
+    expect(fixLine({ name: "Add your store’s name." }, ["name"])).toBe("Add your store’s name, then press Save again.");
+    expect(fixLine({ name: "Keep the name under 80 characters." }, ["name"])).toBe("Fix the store name, then press Save again.");
+    expect(fixLine({ freeFrom: "x" }, ["freeFrom"], "Save delivery")).toBe("Fix the amount for free delivery, then press Save delivery again.");
     expect(fixLine({ contactEmail: "x" }, ["name", "contactEmail"])).toBe("Fix the email address, then press Save again.");
     expect(fixLine({ name: "x", contactEmail: "x", whatsapp: "x" }, ["name", "contactEmail", "whatsapp"])).toBe(
       "Fix the store name, email address and WhatsApp number, then press Save again.",
@@ -276,34 +311,67 @@ describe("the rules kept from today's settings", () => {
   });
 });
 
-describe("Delivery (OS-delivery)", () => {
-  it("shows the page word for word, with R80 and R600", async () => {
+describe("Delivery (OS-delivery, 18 Dec)", () => {
+  it("shows the page word for word, with 95, 1,500 and collection", async () => {
     const owner = await makeUser("dl");
-    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    const store = await makeStore([{ userId: owner.id, role: "owner" }], {
+      deliveryCents: 9500,
+      freeDeliveryFromCents: 150000,
+      deliveryTime: "2 to 4 working days",
+      collectionOn: true,
+      collectionWhere: "12 Example Street, Johannesburg",
+      collectionWhen: "Saturdays, 09:00 to 12:00",
+    });
     signIn(owner);
     const m = await html(DeliveryPage(params(store.slug)));
     expect(text(m)).toContain(
       [
-        "Settings Delivery How orders reach your shoppers.",
+        "Settings Delivery How your orders reach shoppers.",
         "Store details Look Payments Delivery Plan",
-        "Delivery Shoppers see this fee at checkout.",
-        "Delivery fee What shoppers pay for delivery on each order.",
-        "Free delivery from Optional. Orders worth this much or more get free delivery. Leave it empty to always charge the fee.",
-        "Collection from your store Off Let shoppers pick up their order from you instead. Set up collection",
-        "Save Cancel",
+        "Delivery What shoppers pay to get their order.",
+        "Delivery fee (rand) One fee for the whole of South Africa.",
+        "Free delivery from (rand) Leave empty for no free delivery.",
+        "Delivery time shown to shoppers",
+        "Collection Let shoppers collect for free.",
+        "check_box check_box_outline_blank Shoppers can collect their order",
+        "Where When Shoppers see this address only after they pay.",
+        "What shoppers see at checkout",
+        "Delivery R95 · 2 to 4 working days Free delivery On orders of R1,500 or more Collect Free · Saturdays, 09:00 to 12:00",
+        "Save delivery",
       ].join(" "),
     );
-    expect(m).toContain('value="R80"');
-    expect(m).toContain('value="R600"');
-    // Drawn, but OC-settings isn't built yet: shown, and can't be pressed.
-    expect(m).toMatch(/<button type="button" aria-disabled="true"[^>]*>Set up collection<\/button>/);
-    expect(m).not.toMatch(/<a [^>]*>Set up collection/);
+    for (const v of ["95", "1,500", "2 to 4 working days", "12 Example Street, Johannesburg", "Saturdays, 09:00 to 12:00"]) expect(m).toContain(`value="${v}"`);
+    expect(m).toMatch(/<input type="checkbox"[^>]*name="collectionOn" checked=""/);
+    expect(text(m)).not.toContain("Cancel");
+    expect(text(m)).not.toContain("Set up collection");
+  });
+
+  it("leaves out the lines that aren't set", () => {
+    const view = { delivery: "0", freeFrom: "", deliveryTime: "", collectionOn: "", collectionWhere: "", collectionWhen: "" };
+    expect(checkoutLines(view)).toEqual([["Delivery", "Free"]]);
+    expect(checkoutLines({ ...view, delivery: "80", collectionOn: "on" })).toEqual([
+      ["Delivery", "R80"],
+      ["Collect", "Free"],
+    ]);
+    expect(checkoutLines({ ...view, delivery: "lots" })).toEqual([["Delivery", "lots"]]);
+    expect(freeDeliveryLine(1_000_050)).toBe("On orders of R10,000.50 or more");
   });
 
   it("views and parses amounts", () => {
-    expect(deliveryView({ deliveryCents: 9950, freeDeliveryFromCents: null })).toEqual({ delivery: "R99.50", freeFrom: "" });
-    expect(parseDelivery({ delivery: "R80", freeFrom: "R600" })).toEqual({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 60000 } });
-    expect(parseDelivery({ delivery: "", freeFrom: "" })).toEqual({ ok: true, data: { deliveryCents: 0, freeDeliveryFromCents: null } });
+    const base = { deliveryTime: "", collectionOn: false, collectionWhere: "", collectionWhen: "" };
+    expect(deliveryView({ ...base, deliveryCents: 9950, freeDeliveryFromCents: null })).toEqual({
+      delivery: "99.50",
+      freeFrom: "",
+      deliveryTime: "",
+      collectionOn: "",
+      collectionWhere: "",
+      collectionWhen: "",
+    });
+    expect(deliveryView({ ...base, deliveryCents: 9500, freeDeliveryFromCents: 150000, collectionOn: true })).toMatchObject({ delivery: "95", freeFrom: "1,500", collectionOn: "on" });
+    const empty = { deliveryTime: "", collectionOn: false, collectionWhere: "", collectionWhen: "" };
+    expect(parseDelivery({ delivery: "R80", freeFrom: "R600" })).toEqual({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 60000, ...empty } });
+    expect(parseDelivery({ delivery: "95", freeFrom: "1,500" })).toEqual({ ok: true, data: { deliveryCents: 9500, freeDeliveryFromCents: 150000, ...empty } });
+    expect(parseDelivery({ delivery: "", freeFrom: "" })).toEqual({ ok: true, data: { deliveryCents: 0, freeDeliveryFromCents: null, ...empty } });
     expect(parseDelivery({ delivery: "-5", freeFrom: "abc" })).toEqual({
       ok: false,
       errors: { delivery: "Enter the fee in rand, like 80 or 99.50.", freeFrom: "Enter an amount in rand, like 600, or leave it empty." },
@@ -314,8 +382,29 @@ describe("Delivery (OS-delivery)", () => {
     });
   });
 
+  it("OS-delivery-error: free delivery must start above the fee", () => {
+    expect(parseDelivery({ delivery: "95", freeFrom: "50" })).toEqual({ ok: false, errors: { freeFrom: "Set this above your delivery fee of R95, or leave it empty." } });
+    expect(parseDelivery({ delivery: "1500", freeFrom: "1,500" })).toEqual({ ok: false, errors: { freeFrom: "Set this above your delivery fee of R1,500, or leave it empty." } });
+    expect(parseDelivery({ delivery: "95", freeFrom: "95.01" }).ok).toBe(true);
+  });
+
+  it("checks the delivery time and collection", () => {
+    const errs = (raw: Record<string, string>) => {
+      const r = parseDelivery({ delivery: "95", ...raw });
+      return r.ok ? {} : r.errors;
+    };
+    expect(errs({ collectionOn: "on" })).toEqual({ collectionWhere: "Add where shoppers collect.", collectionWhen: "Add when shoppers can collect." });
+    expect(errs({ deliveryTime: "x".repeat(81), collectionWhere: "x".repeat(201), collectionWhen: "x".repeat(121) })).toEqual({
+      deliveryTime: "Keep this under 80 characters.",
+      collectionWhere: "Keep this under 200 characters.",
+      collectionWhen: "Keep this under 120 characters.",
+    });
+    // Unticked, the address and times are kept for later.
+    expect(parseDelivery({ delivery: "95", collectionWhere: "12 Example Street", collectionWhen: "" })).toMatchObject({ ok: true, data: { collectionOn: false, collectionWhere: "12 Example Street" } });
+  });
+
   it("refuses a free-from amount above R9,999,999.99, as it does a fee", () => {
-    expect(parseDelivery({ delivery: "80", freeFrom: "9999999.99" })).toEqual({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 999_999_999 } });
+    expect(parseDelivery({ delivery: "80", freeFrom: "9999999.99" })).toMatchObject({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 999_999_999 } });
     expect(parseDelivery({ delivery: "80", freeFrom: "10000000" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
     expect(parseDelivery({ delivery: "80", freeFrom: "R 12 000 000.50" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
   });
@@ -324,11 +413,26 @@ describe("Delivery (OS-delivery)", () => {
     const owner = await makeUser("ds");
     const store = await makeStore([{ userId: owner.id, role: "owner" }]);
     signIn(owner);
-    expect(await saveDeliveryAction(store.slug, {}, form({ delivery: "R95", freeFrom: "" }))).toEqual({ ok: true });
-    expect(await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).toMatchObject({ deliveryCents: 9500, freeDeliveryFromCents: null });
-    const res = await saveDeliveryAction(store.slug, {}, form({ delivery: "lots", freeFrom: "R600" }));
-    expect(res).toMatchObject({ ok: false, message: "Fix the delivery fee, then press Save again.", values: { delivery: "lots" } });
-    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).deliveryCents).toBe(9500);
+    expect(
+      await saveDeliveryAction(
+        store.slug,
+        {},
+        form({ delivery: "95", freeFrom: "1,500", deliveryTime: " 2 to 4 working days ", collectionOn: "on", collectionWhere: "12 Example Street, Johannesburg", collectionWhen: "Saturdays, 09:00 to 12:00" }),
+      ),
+    ).toEqual({ ok: true });
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).toMatchObject({
+      deliveryCents: 9500,
+      freeDeliveryFromCents: 150000,
+      deliveryTime: "2 to 4 working days",
+      collectionOn: true,
+      collectionWhere: "12 Example Street, Johannesburg",
+      collectionWhen: "Saturdays, 09:00 to 12:00",
+    });
+    const res = await saveDeliveryAction(store.slug, {}, form({ delivery: "95", freeFrom: "50" }));
+    expect(res).toMatchObject({ ok: false, message: "Fix the amount for free delivery, then press Save delivery again.", values: { freeFrom: "50" } });
+    const bad = await saveDeliveryAction(store.slug, {}, form({ delivery: "lots", freeFrom: "R600" }));
+    expect(bad).toMatchObject({ ok: false, message: "Fix the delivery fee, then press Save delivery again." });
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).toMatchObject({ deliveryCents: 9500, collectionOn: true });
   });
 });
 

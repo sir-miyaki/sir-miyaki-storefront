@@ -3,6 +3,7 @@
 // line price, then Subtotal, Delivery and Total. Amounts are in cents.
 import { Kicker, Price } from "@/components/ui";
 import { formatRand } from "@/lib/plans";
+import { FreeDeliveryRow } from "./FreeDeliveryRow";
 
 export interface OrderLineItem {
   key: string;
@@ -19,9 +20,11 @@ export interface OrderLinesProps {
   subtotalCents: number;
   deliveryCents: number;
   totalCents: number;
+  /** "On orders of R1,500 or more" when the store gives free delivery from an amount. */
+  freeDeliveryLine?: string;
 }
 
-export function OrderLines({ items, subtotalCents, deliveryCents, totalCents }: OrderLinesProps) {
+export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, freeDeliveryLine }: OrderLinesProps) {
   const count = items.reduce((n, i) => n + i.qty, 0);
   const rows: [string, number][] = [
     ["Subtotal", subtotalCents],
@@ -84,6 +87,7 @@ export function OrderLines({ items, subtotalCents, deliveryCents, totalCents }: 
             </span>
           </div>
         ))}
+        {freeDeliveryLine ? <FreeDeliveryRow line={freeDeliveryLine} gap={10} /> : null}
         <div
           style={{
             display: "flex",

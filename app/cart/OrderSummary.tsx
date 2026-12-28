@@ -10,6 +10,7 @@ import { formatZAR } from "@/lib/money";
 import { formatRand } from "@/lib/plans";
 import { FREE_SHIP_THRESHOLD } from "@/lib/cart-client";
 import { FreeShipProgress } from "./FreeShipProgress";
+import { FreeDeliveryRow } from "@/components/storefront/FreeDeliveryRow";
 import type { CartState } from "@/lib/cart-client";
 
 export interface OrderSummaryProps {
@@ -24,6 +25,8 @@ export interface OrderSummaryProps {
   freeShipThreshold?: number | null;
   /** Small print under the summary. */
   note?: string;
+  /** "On orders of R1,500 or more", under Shipping (a Kgosi store's free delivery). */
+  freeDeliveryLine?: string;
 }
 
 export function CheckoutCta({ onCheckout }: { onCheckout: () => void }) {
@@ -41,6 +44,7 @@ export function OrderSummary({
   cents = false,
   freeShipThreshold = FREE_SHIP_THRESHOLD,
   note = "Shopify checkout · PayFast · The Courier Guy",
+  freeDeliveryLine,
 }: OrderSummaryProps) {
   const format = cents ? formatRand : formatZAR;
   const rows: Array<[string, number]> = [
@@ -78,6 +82,7 @@ export function OrderSummary({
           </span>
         </div>
       ))}
+      {freeDeliveryLine ? <FreeDeliveryRow line={freeDeliveryLine} gap={12} /> : null}
 
       <div
         style={{

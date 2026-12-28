@@ -5,6 +5,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DetailsForm } from "@/app/dashboard/[slug]/settings/details/DetailsForm";
+import { OrderLines } from "@/components/storefront/OrderLines";
+import { OrderSummary } from "@/app/cart/OrderSummary";
+import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
+import { useCart } from "@/app/cart/CartProvider";
 import { DeliveryForm } from "@/app/dashboard/[slug]/settings/delivery/DeliveryForm";
 import type { FormState } from "@/lib/dashboard/forms";
 
@@ -56,23 +60,74 @@ describe("Store details form", () => {
   });
 });
 
+const DELIVERY = { delivery: "95", freeFrom: "1,500", deliveryTime: "2 to 4 working days", collectionOn: "on", collectionWhere: "12 Example Street, Johannesburg", collectionWhen: "Saturdays, 09:00 to 12:00" };
+
 describe("Delivery form", () => {
-  it("marks a wrong fee and shows no saved note (none is drawn)", async () => {
+  it("OS-delivery-error: the banner above the panels and the marked amount", async () => {
     const { container } = render(
       <DeliveryForm
-        saved={{ delivery: "R80", freeFrom: "R600" }}
-        cancelHref="/x"
-        action={async () => ({ ok: false, message: "Fix the delivery fee, then press Save again.", errors: { delivery: "Enter the fee in rand, like 80 or 99.50." }, values: { delivery: "lots", freeFrom: "R600" } })}
+        saved={DELIVERY}
+        action={async () => ({
+          ok: false,
+          message: "Fix the amount for free delivery, then press Save delivery again.",
+          errors: { freeFrom: "Set this above your delivery fee of R95, or leave it empty." },
+          values: { delivery: "95", freeFrom: "50", deliveryTime: "2 to 4 working days", collectionWhere: "", collectionWhen: "" },
+        })}
       />,
     );
     await submit(container);
-    expect(await screen.findByText("Fix the delivery fee, then press Save again.")).toBeTruthy();
-    expect((container.querySelector('input[name="delivery"]') as HTMLInputElement).value).toBe("lots");
+    expect(await screen.findByText("Delivery wasn’t saved")).toBeTruthy();
+    expect(screen.getByText("Fix the amount for free delivery, then press Save delivery again.")).toBeTruthy();
+    expect(screen.getByText("Set this above your delivery fee of R95, or leave it empty.")).toBeTruthy();
+    expect(screen.queryByText("Leave empty for no free delivery.")).toBeNull();
+    expect(container.querySelector('[role="alert"]')!.nextElementSibling!.tagName).toBe("SECTION");
+    const free = container.querySelector('input[name="freeFrom"]') as HTMLInputElement;
+    expect(free.value).toBe("50");
+    expect(free.getAttribute("aria-invalid")).toBe("true");
+    // Not sent, so the box shows as unticked; the checkout lines stay as saved.
+    expect((container.querySelector('input[name="collectionOn"]') as HTMLInputElement).checked).toBe(false);
+    expect(container.querySelector("dl")!.textContent).toContain("On orders of R1,500 or more");
   });
 
-  it("saves quietly", async () => {
-    const { container } = render(<DeliveryForm saved={{ delivery: "R80", freeFrom: "" }} cancelHref="/x" action={async () => ({ ok: true })} />);
+  it("OS-delivery-saved: the note after a save", async () => {
+    const { container } = render(<DeliveryForm saved={DELIVERY} action={async () => ({ ok: true })} />);
     await submit(container);
-    expect(screen.queryByRole("status")).toBeNull();
+    expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
+    expect(container.querySelector('button[type="submit"]')!.textContent).toBe("Save delivery");
+  });
+});
+
+describe("the free delivery line shoppers see (OS-delivery, What shoppers see at checkout)", () => {
+  const cart = { lines: [], subtotal: 30000, shipping: 9500, total: 39500 };
+  it("shows under Delivery at checkout and under Shipping in the cart, only when set", () => {
+    const one = render(<OrderLines items={[]} subtotalCents={30000} deliveryCents={9500} totalCents={39500} freeDeliveryLine="On orders of R1,500 or more" />);
+    expect(one.container.textContent).toContain("DeliveryR95Free deliveryOn orders of R1,500 or moreTotal");
+    one.unmount();
+    const two = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} freeDeliveryLine="On orders of R1,500 or more" />);
+    expect(two.container.textContent).toContain("Free deliveryOn orders of R1,500 or more");
+    two.unmount();
+    const none = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} />);
+    expect(none.container.textContent).not.toContain("Free delivery");
+  });
+
+  it("the store's cart gives it from the owner's amount", () => {
+    let seen: string | undefined = "unset";
+    function Probe() {
+      seen = useCart().meta?.freeDeliveryLine;
+      return null;
+    }
+    const a = render(
+      <StoreCartProvider slug="s" products={[]} deliveryCents={9500} freeDeliveryFromCents={150000}>
+        <Probe />
+      </StoreCartProvider>,
+    );
+    expect(seen).toBe("On orders of R1,500 or more");
+    a.unmount();
+    render(
+      <StoreCartProvider slug="s" products={[]} deliveryCents={9500}>
+        <Probe />
+      </StoreCartProvider>,
+    );
+    expect(seen).toBeUndefined();
   });
 });

@@ -6,8 +6,21 @@
 import type { Prisma, Store } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { MAX_DELIVERY_CENTS } from "./settings";
-import { STORE_KINDS } from "./stores";
-import { centsToInput, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
+import { SELL_KINDS } from "./stores";
+import { randLabel, withCommas, type DeliveryView } from "./delivery-lines";
+import { centsToInput, checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
+
+export { SELL_KINDS };
+
+/** A store's kind from sign-up's older list, shown as the nearest approved one. */
+const OLDER_KINDS: Record<string, (typeof SELL_KINDS)[number]> = {
+  Clothing: "Clothes and shoes",
+  Food: "Bakery and food",
+  Beauty: "Beauty",
+  Crafts: "Gifts",
+  Home: "Home and décor",
+  Other: "Something else",
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FB_HOSTS = /(^|\.)facebook\.com$/i;
@@ -18,7 +31,12 @@ const TOO_MANY_DIGITS = /^\d{8,}(\.\d{1,2})?$/;
 
 /** The fields each tab's form sends, in the order the design draws them. */
 export const DETAILS_FIELDS = ["name", "tagline", "kind", "about", "contactEmail", "whatsapp", "instagram", "facebook"] as const;
-export const DELIVERY_FIELDS = ["delivery", "freeFrom"] as const;
+export const DELIVERY_FIELDS = ["delivery", "freeFrom", "deliveryTime", "collectionWhere", "collectionWhen"] as const;
+
+export function sellKind(kind: string): string {
+  if ((SELL_KINDS as readonly string[]).includes(kind)) return kind;
+  return OLDER_KINDS[kind] ?? "Something else";
+}
 
 /** How the banner names a field (OS-details-error: "Fix the email address"). */
 export const FIELD_NAMES: Record<string, string> = {
@@ -31,15 +49,24 @@ export const FIELD_NAMES: Record<string, string> = {
   instagram: "Instagram name",
   facebook: "Facebook page",
   delivery: "delivery fee",
-  freeFrom: "free delivery amount",
+  freeFrom: "amount for free delivery",
+  deliveryTime: "delivery time",
+  collectionWhere: "collection address",
+  collectionWhen: "collection times",
 };
 
 /** "Fix the email address, then press Save again." (OS-details-error). */
-export function fixLine(errors: Record<string, string>, order: readonly string[]): string {
-  const names = order.filter((k) => errors[k]).map((k) => FIELD_NAMES[k]);
+export function fixLine(errors: Record<string, string>, order: readonly string[], button = "Save"): string {
+  const keys = order.filter((k) => errors[k]);
+  // OS-details-error-name (28 Dec): "Add your store’s name, then press Save again."
+  if (keys.length === 1 && keys[0] === "name" && errors.name === NAME_MISSING) return `Add your store’s name, then press ${button} again.`;
+  const names = keys.map((k) => FIELD_NAMES[k]);
   const list = names.length <= 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `Fix the ${list}, then press Save again.`;
+  return `Fix the ${list}, then press ${button} again.`;
 }
+
+/** Under the empty store name (OS-details-error-name). */
+export const NAME_MISSING = "Add your store’s name.";
 
 export type DetailsView = Record<(typeof DETAILS_FIELDS)[number], string>;
 
@@ -47,7 +74,7 @@ export function detailsView(store: Store): DetailsView {
   return {
     name: store.name,
     tagline: store.tagline,
-    kind: store.kind,
+    kind: sellKind(store.kind),
     about: store.about,
     contactEmail: store.contactEmail ?? "",
     whatsapp: store.whatsapp ?? "",
@@ -68,7 +95,7 @@ const optional = (v: string) => (v === "" ? null : v);
 export function parseDetails(raw: Raw) {
   const errors: Record<string, string> = {};
   const name = field(raw, "name");
-  if (!name) errors.name = "Give your store a name.";
+  if (!name) errors.name = NAME_MISSING;
   else if (name.length > 80) errors.name = "Keep the name under 80 characters.";
 
   const tagline = field(raw, "tagline");
@@ -77,7 +104,7 @@ export function parseDetails(raw: Raw) {
   if (about.length > 2000) errors.about = "Keep this under 2,000 characters.";
 
   const kind = field(raw, "kind");
-  if (!(STORE_KINDS as readonly string[]).includes(kind)) errors.kind = "Pick what your store sells.";
+  if (!(SELL_KINDS as readonly string[]).includes(kind)) errors.kind = "Pick what your store sells.";
 
   const contactEmail = field(raw, "contactEmail").toLowerCase();
   // "All optional except the email" (OS-details-full).
@@ -116,26 +143,31 @@ export function parseDetails(raw: Raw) {
   return { ok: true as const, data };
 }
 
-export interface DeliveryView {
-  delivery: string;
-  freeFrom: string;
-}
+export { checkoutLines, freeDeliveryLine, randLabel, withCommas, type DeliveryView } from "./delivery-lines";
 
-/** "R80" and "R600", as drawn (OS-delivery). */
-export function deliveryView(store: Pick<Store, "deliveryCents" | "freeDeliveryFromCents">): DeliveryView {
+/** "95" and "1,500", as drawn (OS-delivery, 18 Dec). */
+export function deliveryView(
+  store: Pick<Store, "deliveryCents" | "freeDeliveryFromCents" | "deliveryTime" | "collectionOn" | "collectionWhere" | "collectionWhen">,
+): DeliveryView {
   return {
-    delivery: `R${centsToInput(store.deliveryCents)}`,
-    freeFrom: store.freeDeliveryFromCents === null ? "" : `R${centsToInput(store.freeDeliveryFromCents)}`,
+    delivery: withCommas(centsToInput(store.deliveryCents)),
+    freeFrom: store.freeDeliveryFromCents === null ? "" : withCommas(centsToInput(store.freeDeliveryFromCents)),
+    deliveryTime: store.deliveryTime,
+    collectionOn: store.collectionOn ? "on" : "",
+    collectionWhere: store.collectionWhere,
+    collectionWhen: store.collectionWhen,
   };
 }
 
+const rand = (raw: Raw, key: string) => field(raw, key).replace(/,/g, "");
+
 export function parseDelivery(raw: Raw) {
   const errors: Record<string, string> = {};
-  const deliveryCents = parseRandToCents(field(raw, "delivery") || "0");
+  const deliveryCents = parseRandToCents(rand(raw, "delivery") || "0");
   if (deliveryCents === null) errors.delivery = "Enter the fee in rand, like 80 or 99.50.";
   else if (deliveryCents > MAX_DELIVERY_CENTS) errors.delivery = "That delivery fee is too high.";
 
-  const freeText = field(raw, "freeFrom");
+  const freeText = rand(raw, "freeFrom");
   let freeFrom: number | null = null;
   if (freeText) {
     freeFrom = parseRandToCents(freeText);
@@ -144,16 +176,40 @@ export function parseDelivery(raw: Raw) {
     if (freeFrom === null && TOO_MANY_DIGITS.test(freeText.trim().replace(/^r\s*/i, "").replace(/[\s\u00a0]/g, ""))) {
       errors.freeFrom = "That delivery fee is too high.";
     } else if (freeFrom === null || freeFrom === 0) errors.freeFrom = "Enter an amount in rand, like 600, or leave it empty.";
+    else if (deliveryCents !== null && !errors.delivery && freeFrom <= deliveryCents) {
+      // OS-delivery-error (28 Dec).
+      errors.freeFrom = `Set this above your delivery fee of ${randLabel(deliveryCents)}, or leave it empty.`;
+    }
   }
 
+  const deliveryTime = field(raw, "deliveryTime");
+  if (deliveryTime.length > 80) errors.deliveryTime = "Keep this under 80 characters.";
+  const collectionOn = checked(raw, "collectionOn");
+  const collectionWhere = field(raw, "collectionWhere");
+  if (collectionWhere.length > 200) errors.collectionWhere = "Keep this under 200 characters.";
+  else if (collectionOn && !collectionWhere) errors.collectionWhere = "Add where shoppers collect.";
+  const collectionWhen = field(raw, "collectionWhen");
+  if (collectionWhen.length > 120) errors.collectionWhen = "Keep this under 120 characters.";
+  else if (collectionOn && !collectionWhen) errors.collectionWhen = "Add when shoppers can collect.";
+
   if (Object.keys(errors).length > 0) return { ok: false as const, errors };
-  return { ok: true as const, data: { deliveryCents: deliveryCents!, freeDeliveryFromCents: freeFrom } satisfies Prisma.StoreUpdateInput };
+  return {
+    ok: true as const,
+    data: {
+      deliveryCents: deliveryCents!,
+      freeDeliveryFromCents: freeFrom,
+      deliveryTime,
+      collectionOn,
+      collectionWhere,
+      collectionWhen,
+    } satisfies Prisma.StoreUpdateInput,
+  };
 }
 
 export type SaveResult = { ok: true } | ({ ok: false } & FormState);
 
-function failed(raw: Raw, errors: Record<string, string>, order: readonly string[]): SaveResult {
-  return { ok: false, errors, values: echo(raw), message: fixLine(errors, order) };
+function failed(raw: Raw, errors: Record<string, string>, order: readonly string[], button = "Save"): SaveResult {
+  return { ok: false, errors, values: echo(raw), message: fixLine(errors, order, button) };
 }
 
 export async function saveDetails(store: Pick<Store, "id">, raw: Raw): Promise<SaveResult> {
@@ -165,7 +221,7 @@ export async function saveDetails(store: Pick<Store, "id">, raw: Raw): Promise<S
 
 export async function saveDelivery(store: Pick<Store, "id">, raw: Raw): Promise<SaveResult> {
   const parsed = parseDelivery(raw);
-  if (!parsed.ok) return failed(raw, parsed.errors, DELIVERY_FIELDS);
+  if (!parsed.ok) return failed(raw, { ...parsed.errors }, DELIVERY_FIELDS, "Save delivery");
   await prisma.store.update({ where: { id: store.id }, data: parsed.data });
   return { ok: true };
 }

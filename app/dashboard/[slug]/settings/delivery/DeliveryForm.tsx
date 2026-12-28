@@ -1,40 +1,60 @@
 "use client";
-// Settings > Delivery (OS-delivery, phone and computer).
+// Settings > Delivery: the approved 18 Dec main-canvas screens OS-delivery and
+// OS-delivery-saved, with OS-delivery-error (design file 3, 28 Dec), phone and
+// computer.
 import type { FormState } from "@/lib/dashboard/forms";
-import { Banner, CollectionRow, Field, Panel, SettingsForm } from "../details/ui";
+import { checkoutLines, type DeliveryView } from "@/lib/dashboard/delivery-lines";
+import { Banner, CheckRow, Field, FieldGrid, Lines, Note, Panel, SettingsForm } from "../details/ui";
 
 export interface DeliveryFormProps {
-  saved: { delivery: string; freeFrom: string };
-  cancelHref: string;
+  saved: DeliveryView;
   action: (prev: FormState, form: FormData) => Promise<FormState>;
 }
 
-export function DeliveryForm({ saved, cancelHref, action }: DeliveryFormProps) {
+export function DeliveryForm({ saved, action }: DeliveryFormProps) {
   return (
-    <SettingsForm action={action} cancelHref={cancelHref}>
+    <SettingsForm action={action} submitLabel="Save delivery" savedNote="Delivery saved. Checkout shows the new fee now.">
       {(state) => {
-        const v = state.ok === false && state.values ? { ...saved, ...state.values } : saved;
+        const failed = state.ok === false && state.values;
+        // An unticked box sends nothing, so a failed save reads it from what was sent.
+        const v: DeliveryView = failed ? { ...saved, ...state.values, collectionOn: state.values?.collectionOn ?? "" } : saved;
         const e = state.ok === false ? (state.errors ?? {}) : {};
         return (
           <>
-            <Panel
-              title="Delivery"
-              lead="Shoppers see this fee at checkout."
-              banner={state.ok === false && state.message ? <Banner line={state.message} /> : undefined}
-            >
-              <Field label="Delivery fee" name="delivery" value={v.delivery} error={e.delivery} mono maxLength={20} hint="What shoppers pay for delivery on each order." />
-              <Field
-                label="Free delivery from"
-                name="freeFrom"
-                value={v.freeFrom}
-                error={e.freeFrom}
-                mono
-                maxLength={20}
-                hint="Optional. Orders worth this much or more get free delivery. Leave it empty to always charge the fee."
-              />
+            {state.ok === false && state.message ? <Banner title="Delivery wasn’t saved" line={state.message} /> : null}
+            <Panel title="Delivery" lead="What shoppers pay to get their order.">
+              <FieldGrid>
+                <Field
+                  label="Delivery fee (rand)"
+                  name="delivery"
+                  value={v.delivery}
+                  error={e.delivery}
+                  mono
+                  maxLength={20}
+                  hint={e.delivery ? undefined : "One fee for the whole of South Africa."}
+                />
+                <Field
+                  label="Free delivery from (rand)"
+                  name="freeFrom"
+                  value={v.freeFrom}
+                  error={e.freeFrom}
+                  mono
+                  maxLength={20}
+                  hint={e.freeFrom ? undefined : "Leave empty for no free delivery."}
+                />
+              </FieldGrid>
+              <Field label="Delivery time shown to shoppers" name="deliveryTime" value={v.deliveryTime} error={e.deliveryTime} maxLength={80} />
             </Panel>
-            <Panel title="Collection from your store">
-              <CollectionRow />
+            <Panel title="Collection" lead="Let shoppers collect for free.">
+              <CheckRow label="Shoppers can collect their order" name="collectionOn" checked={v.collectionOn !== ""} />
+              <FieldGrid>
+                <Field label="Where" name="collectionWhere" value={v.collectionWhere} error={e.collectionWhere} maxLength={200} />
+                <Field label="When" name="collectionWhen" value={v.collectionWhen} error={e.collectionWhen} maxLength={120} />
+              </FieldGrid>
+              <Note>Shoppers see this address only after they pay.</Note>
+            </Panel>
+            <Panel title="What shoppers see at checkout">
+              <Lines rows={checkoutLines(saved)} />
             </Panel>
           </>
         );

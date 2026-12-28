@@ -6,8 +6,7 @@ import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { requireStoreAccess } from "@/lib/platform";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
-import { detailsView, webAddress } from "@/lib/dashboard/details";
-import { STORE_KINDS } from "@/lib/dashboard/stores";
+import { detailsView, SELL_KINDS, webAddress } from "@/lib/dashboard/details";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { saveDetailsAction } from "./actions";
 import { DetailsForm } from "./DetailsForm";
@@ -31,7 +30,7 @@ export default async function DetailsPage({ params }: { params: Promise<{ slug: 
         key={Object.values(saved).join("|")}
         saved={{ ...saved }}
         webAddress={webAddress(store.slug)}
-        kinds={STORE_KINDS}
+        kinds={SELL_KINDS}
         cancelHref={`/dashboard/${store.slug}/settings/details`}
         action={saveDetailsAction.bind(null, store.slug)}
       />

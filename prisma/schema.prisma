@@ -337,6 +337,14 @@ model Store {
   deliveryCents      Int                @default(0)
   /// Orders worth this much or more get free delivery (Settings > Delivery); null = always charge.
   freeDeliveryFromCents Int?
+  /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
+  deliveryTime       String             @default("")
+  /// Shoppers may collect for free (Settings > Delivery, Collection).
+  collectionOn       Boolean            @default(false)
+  /// Where shoppers collect; shown to them only after they pay.
+  collectionWhere    String             @default("")
+  /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
+  collectionWhen     String             @default("")
   payfastMerchantId  String?
   payfastMerchantKey String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).

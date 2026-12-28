@@ -160,3 +160,5 @@ lesson changes how work is done, also update the matching playbook file.
 - A drawn control whose page isn't built yet is still drawn: don't leave it
   out. Link it to the nearest existing page, or show it as drawn but
   disabled (aria-disabled), and list it as temporary in the report.
+
+- 28 Dec (settings-details): Delivery was first built from a canvas-2 copy of a screen the main canvas already had approved (18 Dec OS-delivery). Before building any screen, search the main canvas for the same name and build the approved one; a later copy is never the source.

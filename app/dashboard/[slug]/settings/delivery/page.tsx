@@ -1,5 +1,6 @@
 // /dashboard/<slug>/settings/delivery (owner only): Settings > Delivery
-// (build plan step 4; design OS-delivery, phone and computer).
+// (build plan step 4; the approved 18 Dec designs OS-delivery and
+// OS-delivery-saved, and OS-delivery-error, phone and computer).
 import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
@@ -23,12 +24,11 @@ export default async function DeliveryPage({ params }: { params: Promise<{ slug:
       {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
-      <Head title="Delivery" line="How orders reach your shoppers." />
+      <Head title="Delivery" line="How your orders reach shoppers." />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Delivery" />
       <DeliveryForm
-        key={`${saved.delivery}|${saved.freeFrom}`}
+        key={Object.values(saved).join("|")}
         saved={saved}
-        cancelHref={`/dashboard/${store.slug}/settings/delivery`}
         action={saveDeliveryAction.bind(null, store.slug)}
       />
     </AppFrame>

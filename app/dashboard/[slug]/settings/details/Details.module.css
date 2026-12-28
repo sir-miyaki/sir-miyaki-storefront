@@ -48,9 +48,21 @@
 .bannerTitle { font-weight: 600; font-size: 15px; }
 .bannerLine { font-size: 14px; line-height: 1.5; }
 
-.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; font: 500 12px var(--font-sans); white-space: nowrap; background: #E5DCCB; color: #1E2A24; }
-.rowText { flex: 1 1 200px; font-size: 14px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 16px; }
+
+.check { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px; }
+.checkInput { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: pointer; }
+.checkOn, .checkOff { display: flex; color: #1F4D3A; }
+.checkOff { display: none; }
+.checkInput:not(:checked) ~ .checkOn { display: none; }
+.checkInput:not(:checked) ~ .checkOff { display: flex; }
+.checkInput:focus-visible ~ .checkOn, .checkInput:focus-visible ~ .checkOff { outline: 2px solid #1F4D3A; outline-offset: 2px; }
+
+.note { margin: 0; font-size: 13px; }
+
+.dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; }
+.dlRow { display: contents; }
+.dd { margin: 0; color: #1E2A24; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .actions > * { justify-content: center; width: 100%; }

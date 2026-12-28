@@ -10,6 +10,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CartContext, type CartContextValue, type CartMeta } from "@/app/cart/CartProvider";
 import { MAX_QTY, addToCart, setCartQty } from "@/lib/shop/cart";
 import { cartState, resolveLines, type ViewProduct } from "@/lib/shop/view";
+import { freeDeliveryLine } from "@/lib/dashboard/delivery-lines";
 import { useCart as useStoredCart } from "./useCart";
 
 /** Splits a line id (`productId|size`) back into its parts. */
@@ -85,6 +86,7 @@ export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryF
       cartHref: `/${slug}/cart`,
       shopHref: `/${slug}/shop`,
       freeShipThreshold: null,
+      freeDeliveryLine: freeDeliveryFromCents ? freeDeliveryLine(freeDeliveryFromCents) : undefined,
       drawerNote: "Pay on PayFast's secure page",
       summaryNote: "Secure payment on PayFast",
       maxQtyFor: (lineId: string) => {
@@ -92,7 +94,7 @@ export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryF
         return Math.max(1, maxFor(productId, size));
       },
     }),
-    [slug, maxFor],
+    [slug, maxFor, freeDeliveryFromCents],
   );
 
   const value: CartContextValue = {
