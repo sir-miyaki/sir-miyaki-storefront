@@ -419,8 +419,8 @@ describe("Delivery (OS-delivery, 18 Dec)", () => {
 
   it("refuses a free-from amount above R9,999,999.99, as it does a fee", () => {
     expect(parseDelivery({ delivery: "80", freeFrom: "9999999.99" })).toMatchObject({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 999_999_999 } });
-    expect(parseDelivery({ delivery: "80", freeFrom: "10000000" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
-    expect(parseDelivery({ delivery: "80", freeFrom: "R 12 000 000.50" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
+    expect(parseDelivery({ delivery: "80", freeFrom: "10000000" })).toEqual({ ok: false, errors: { freeFrom: "That amount is too high. Use R9,999,999.99 or less." } });
+    expect(parseDelivery({ delivery: "80", freeFrom: "R 12 000 000.50" })).toEqual({ ok: false, errors: { freeFrom: "That amount is too high. Use R9,999,999.99 or less." } });
   });
 
   it("saves, and a wrong amount isn't saved", async () => {

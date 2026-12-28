@@ -54,6 +54,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   still come back on the form with what was typed. The form starts fresh after
   a good save (keyed on the store's updatedAt), so no old error stays.
 
+- "Free delivery from" over R9,999,999.99 now says the approved line "That amount is too high. Use R9,999,999.99 or less." (approved 28 Dec).
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

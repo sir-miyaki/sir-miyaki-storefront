@@ -172,9 +172,9 @@ export function parseDelivery(raw: Raw) {
   if (freeText) {
     freeFrom = parseRandToCents(freeText);
     // Amounts take at most 7 rand digits (R9,999,999.99); a longer number
-    // gets the same "too high" line the fee does.
+    // gets its own approved "too high" line (28 Dec).
     if (freeFrom === null && TOO_MANY_DIGITS.test(freeText.trim().replace(/^r\s*/i, "").replace(/[\s\u00a0]/g, ""))) {
-      errors.freeFrom = "That delivery fee is too high.";
+      errors.freeFrom = "That amount is too high. Use R9,999,999.99 or less.";
     } else if (freeFrom === null || freeFrom === 0) errors.freeFrom = "Enter an amount in rand, like 600, or leave it empty.";
     else if (deliveryCents !== null && !errors.delivery && freeFrom <= deliveryCents) {
       // OS-delivery-error (28 Dec).
