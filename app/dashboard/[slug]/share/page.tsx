@@ -58,6 +58,7 @@ export default async function SharePage({ params }: { params: Promise<{ slug: st
         products={products}
         qr={qr}
         qrHref={`${page}/qr`}
+        storyHref={`${page}/story`}
         onShare={markSharedAction.bind(null, store.slug)}
       />
     </AppFrame>

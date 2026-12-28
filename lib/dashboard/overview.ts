@@ -45,6 +45,13 @@ export function currentStep(steps: TodoStep[]): number {
   return steps.findIndex((s) => !s.done);
 }
 
+/** The line under the welcome title (OO-first; OO-first-done once all five steps are done). */
+export function firstVisitLead(steps: TodoStep[]): string {
+  return steps.every((s) => s.done)
+    ? "Your store is made. Your store is ready for shoppers. Your first order shows here."
+    : "Your store is made. A few steps and shoppers can buy from you.";
+}
+
 /** "Your store · Thursday 17 December", in South Africa's time. */
 export function todayKick(now = new Date()): string {
   const parts = new Intl.DateTimeFormat("en-ZA", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Johannesburg" }).formatToParts(now);

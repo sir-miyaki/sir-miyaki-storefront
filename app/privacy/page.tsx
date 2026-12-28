@@ -133,6 +133,11 @@ export default function PrivacyPage() {
                     off until you do, and you can change your choice any time. We don&apos;t use
                     advertising cookies.
                   </li>
+                  <li>
+                    We count how many people open each store with a scrambled tag that is deleted
+                    every night. It keeps no cookie and no IP address, and store owners see only a
+                    daily total.
+                  </li>
                 </ul>
               ),
             },
@@ -144,6 +149,11 @@ export default function PrivacyPage() {
                     PayFast takes payments: both the subscriptions store owners pay Kgosi and what
                     shoppers pay each store. You enter your card on PayFast&apos;s own page, so
                     card details never reach Kgosi.
+                  </li>
+                  <li>
+                    Paystack takes payments for stores that choose it: what shoppers pay those
+                    stores. You enter your card on Paystack’s own page, so card details never reach
+                    Kgosi.
                   </li>
                   <li>
                     Our hosting provider runs the servers and the database Kgosi is stored on.
