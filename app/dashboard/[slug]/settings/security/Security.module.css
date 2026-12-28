@@ -1,12 +1,17 @@
 /* The parts of Settings, Security that differ between phone and computer
-   (OS-security-pw-p, OS-2fa-setup-p, OS-2fa-backup-p, OS-2fa-off-p against the
+   (OS-security-pw-p, OS-2fa-setup-p, OS-2fa-codes-p, OS-2fa-password-p and
+   OS-2fa-off-p against the
    computer designs). Phone first; from 800px, where the frame shows its side
    menu, the computer design. */
 
-/* A form's own buttons (Save new password, Turn on, I've saved them, Turn
-   off): full width and centred on a phone. */
+/* A form's own buttons (Save new password, Continue, Check code, Finish,
+   Turn off): full width and centred on a phone. */
 .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .actions > * { justify-content: center; width: 100%; }
+
+/* A step's name beside its number (OS-2fa-setup): on a phone only the
+   current step shows its name. */
+.stepName { display: none; }
 
 /* "Keep your store safe." under the title: 14px on a phone, 15px on a computer. */
 .line { margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740; }
@@ -14,4 +19,5 @@
 @media (min-width: 800px) {
   .actions > * { justify-content: flex-start; width: auto; }
   .line { font-size: 15px; }
+  .stepName { display: inline; }
 }

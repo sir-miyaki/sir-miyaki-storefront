@@ -1,14 +1,19 @@
 // /dashboard/<slug>/settings/security (owner only): the password, two-step
 // sign-in and where the owner is signed in (build plan step 4, approved by the
-// owner on 28 Dec 2026; designs OS-security-pw, OS-security-pwwrong,
-// OS-security-pwdone, OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off,
-// OS-session-out and OS-session-out-all, phone and computer).
+// owner on 28 Dec 2026). The 18 Dec main-canvas screens OS-security,
+// OS-security-pw, OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup,
+// OS-2fa-codes, OS-2fa-on and OS-session-out; canvas 2's OS-2fa-off and
+// OS-session-out-all; design file 3's OS-2fa-password, OS-2fa-setup-wrong
+// and OS-2fa-off-wrong. Phone and computer.
 //
 // ?pw=1 opens the Change password dialog; ?done=password shows "Password
-// changed"; ?twostep=setup and ?twostep=off show those cards in place of the
-// page's; ?out=all and ?out=<device> show the signed-out notes.
+// changed" and ?done=twostep "Two-step sign-in is on"; ?twostep=password,
+// ?twostep=setup and ?twostep=off show those cards in place of the page's
+// (setup only within 15 minutes of the password); ?out=all and
+// ?out=<device> show the signed-out notes.
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { auth } from "@/lib/kgosi-auth";
@@ -16,13 +21,22 @@ import { requireStoreAccess } from "@/lib/platform";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { qrModules, qrPath } from "@/lib/dashboard/qr";
-import { loadSecurity, pendingTwoStep, startTwoStep } from "@/lib/dashboard/security";
-import { DEVICE_LABELS, TOO_MANY, dayMonth, groupKey, lastUsed, twoStepLine } from "@/lib/dashboard/security-text";
+import { loadSecurity, pendingTwoStep } from "@/lib/dashboard/security";
+import { DEVICE_LABELS, TOO_MANY, dayMonth, groupKey, lastUsed } from "@/lib/dashboard/security-text";
 import { Toast } from "../plan/Toast";
-import { changePasswordAction, confirmTwoStepAction, newBackupCodesAction, signOutOthersAction, signOutSessionAction, turnOffTwoStepAction } from "./actions";
+import {
+  changePasswordAction,
+  confirmTwoStepAction,
+  newBackupCodesAction,
+  signOutOthersAction,
+  signOutSessionAction,
+  turnOffTwoStepAction,
+  twoStepPasswordAction,
+} from "./actions";
 import { TwoStepOn } from "./NewCodes";
 import { PasswordForm } from "./PasswordForm";
 import { TurnOffForm } from "./TurnOffForm";
+import { TwoStepPassword } from "./TwoStepPassword";
 import { TwoStepSetup } from "./TwoStepSetup";
 import { Banner, DevicesCard, Dialog, FieldError, PasswordCard, SecurityHead, TwoStepOffCard, linkBtn, quietBtn, row } from "./ui";
 
@@ -32,6 +46,8 @@ export const dynamic = "force-dynamic";
 type Search = { pw?: string | string[]; done?: string | string[]; twostep?: string | string[]; out?: string | string[]; limit?: string | string[] };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+const TURN_ON = "Turn on two-step sign-in.";
 
 export default async function SecurityPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
@@ -43,34 +59,58 @@ export default async function SecurityPage({ params, searchParams }: { params: P
   const state = await loadSecurity(viewer.id, sessionId);
   const step = one(sp.twostep);
   const out = one(sp.out);
+  const tabs = <SettingsTabs tabs={settingsTabs(store.slug)} current="Security" />;
+  const head = (line?: string) => (
+    <>
+      <SecurityHead line={line} />
+      {tabs}
+    </>
+  );
+  const doneHref = `${tab}?done=twostep`;
 
   let main;
-  if (step === "setup" && !state.twoStep.on) {
-    const setup = (await pendingTwoStep(viewer.id, viewer.email)) ?? (await startTwoStep(viewer.id, viewer.email));
-    const modules = setup ? qrModules(setup.uri) : [];
-    main = setup ? (
-      <TwoStepSetup
-        qrSize={modules.length + 2}
-        qrPath={qrPath(modules, 1)}
-        keyText={groupKey(setup.key)}
-        action={confirmTwoStepAction.bind(null, store.slug)}
-        doneHref={tab}
-      />
-    ) : null;
+  let toast: string | null = one(sp.done) === "password" ? "Password changed" : one(sp.done) === "twostep" && state.twoStep.on ? "Two-step sign-in is on" : null;
+  if (step === "password" && !state.twoStep.on) {
+    main = (
+      <>
+        {head(TURN_ON)}
+        <TwoStepPassword action={twoStepPasswordAction.bind(null, store.slug)} cancelHref={tab} />
+      </>
+    );
+  } else if (step === "setup" && !state.twoStep.on) {
+    // Only the key a right password started in the last 15 minutes.
+    const setup = await pendingTwoStep(viewer.id, viewer.email);
+    if (!setup) redirect(`${tab}?twostep=password`);
+    const modules = qrModules(setup.uri);
+    main = (
+      <>
+        {head(TURN_ON)}
+        <TwoStepSetup
+          qrSize={modules.length + 2}
+          qrPath={qrPath(modules, 1)}
+          keyText={groupKey(setup.key)}
+          action={confirmTwoStepAction.bind(null, store.slug)}
+          cancelHref={tab}
+          doneHref={doneHref}
+        />
+      </>
+    );
   } else if (step === "off" && state.twoStep.on) {
-    main = <TurnOffForm action={turnOffTwoStepAction.bind(null, store.slug)} keepHref={tab} />;
+    main = (
+      <>
+        {head()}
+        <TurnOffForm action={turnOffTwoStepAction.bind(null, store.slug)} keepHref={tab} />
+      </>
+    );
   } else {
     const signOut = signOutSessionAction.bind(null, store.slug);
     const rows = state.sessions.map((s) => ({ id: s.id, label: s.label, icon: s.icon, current: s.current, when: lastUsed(s.lastUsedAt, s.current) }));
-    const note =
-      out === "all" ? (
-        <Banner title="Signed out everywhere else">Only this device is still signed in. Any other device needs your password to get back in.</Banner>
-      ) : out && DEVICE_LABELS.has(out) ? (
-        <Banner title={`Signed out of ${out}`}>That device needs your password to get back in. If you don’t recognise it, change your password now.</Banner>
-      ) : null;
+    if (out && out !== "all" && DEVICE_LABELS.has(out)) toast = `Signed out of ${out}`;
     const before = (
       <>
-        {note}
+        {out === "all" ? (
+          <Banner title="Signed out everywhere else">Only this device is still signed in. Any other device needs your password to get back in.</Banner>
+        ) : null}
         {one(sp.limit) === "1" ? <FieldError id="limit-error">{TOO_MANY}</FieldError> : null}
         <PasswordCard changed={state.passwordChangedAt ? dayMonth(state.passwordChangedAt) : null} href={`${tab}?pw=1`} />
       </>
@@ -95,18 +135,12 @@ export default async function SecurityPage({ params, searchParams }: { params: P
       />
     );
     main = state.twoStep.on ? (
-      <TwoStepOn
-        action={newBackupCodesAction.bind(null, store.slug)}
-        doneHref={tab}
-        line={twoStepLine(state.twoStep.enabledAt, state.twoStep.codesLeft)}
-        offHref={`${tab}?twostep=off`}
-        before={before}
-        after={after}
-      />
+      <TwoStepOn action={newBackupCodesAction.bind(null, store.slug)} doneHref={tab} head={head()} codesHead={head(TURN_ON)} before={before} after={after} />
     ) : (
       <>
+        {head()}
         {before}
-        <TwoStepOffCard setupHref={`${tab}?twostep=setup`} />
+        <TwoStepOffCard setupHref={`${tab}?twostep=password`} />
         {after}
       </>
     );
@@ -117,15 +151,13 @@ export default async function SecurityPage({ params, searchParams }: { params: P
       {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
-      <SecurityHead />
-      <SettingsTabs tabs={settingsTabs(store.slug)} current="Security" />
       {main}
       {one(sp.pw) === "1" && !step ? (
         <Dialog title="Change password" closeHref={tab}>
           <PasswordForm action={changePasswordAction.bind(null, store.slug)} cancelHref={tab} />
         </Dialog>
       ) : null}
-      {one(sp.done) === "password" ? <Toast>Password changed</Toast> : null}
+      {toast ? <Toast>{toast}</Toast> : null}
     </AppFrame>
   );
 }

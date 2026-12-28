@@ -1,7 +1,10 @@
-// Settings, Security's pieces, each copied from the approved designs
-// (OS-security-pw, OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup,
-// OS-2fa-backup, OS-2fa-on, OS-2fa-off, OS-session-out, OS-session-out-all,
-// phone and computer). No server code: the client forms use these too.
+// Settings, Security's pieces, each copied from the approved designs: the
+// 18 Dec screens of the main canvas (OS-security, OS-security-pw,
+// OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup, OS-2fa-codes,
+// OS-2fa-on, OS-session-out), canvas 2 (OS-2fa-off, OS-session-out-all) and
+// design file 3 (OS-2fa-password, OS-2fa-setup-wrong, OS-2fa-off-wrong),
+// phone and computer. The main canvas's cards use the straight apostrophe
+// ("Where you're signed in"), so these do too. No server code: the client forms use these too.
 import type { CSSProperties, ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import type { ICON_NAMES } from "@/app/fonts";
@@ -45,14 +48,15 @@ export const inputWrong: CSSProperties = { ...input, borderColor: ALERT, borderW
 export const hint: CSSProperties = { fontSize: 12, color: "#3A4740", fontWeight: 400 };
 export { btn, mono, quietBtn };
 
-/** The page's head: "Settings", "Security", "Keep your store safe." */
-export function SecurityHead() {
+/** The page's head: "Settings", "Security" and its line, "Keep your store
+ *  safe." or, while turning two-step sign-in on, "Turn on two-step sign-in." */
+export function SecurityHead({ line = "Keep your store safe." }: { line?: string }) {
   return (
     <div className={head.headRow}>
       <div className={head.headText}>
         <span style={{ ...kick, color: "var(--frame-primary)" }}>Settings</span>
         <h1 className={head.title}>Security</h1>
-        <p className={styles.line}>Keep your store safe.</p>
+        <p className={styles.line}>{line}</p>
       </div>
       <div className={head.headActions} />
     </div>
@@ -69,7 +73,7 @@ export function FieldError({ id, children }: { id: string; children: ReactNode }
   );
 }
 
-/** The green note at the top (OS-2fa-backup, OS-session-out, OS-session-out-all). */
+/** The green note (OS-2fa-on's "Two-step sign-in is on", OS-session-out-all). */
 export function Banner({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div role="status" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "var(--frame-primary)", color: "var(--frame-text)", borderRadius: 2 }}>
@@ -124,38 +128,65 @@ export function TwoStepOffCard({ setupHref }: { setupHref: string }) {
   );
 }
 
-/** Two-step sign-in on (OS-2fa-on). The New backup codes button is a form. */
-export function TwoStepOnCard({ line, offHref, newCodes, error }: { line: string; offHref: string; newCodes: ReactNode; error?: ReactNode }) {
+/** Two-step sign-in on (OS-2fa-on, OS-session-out). The New backup codes
+ *  button is a form, passed in. */
+export function TwoStepOnCard({ newCodes, error }: { newCodes: ReactNode; error?: ReactNode }) {
   return (
     <section style={card}>
-      <CardHead title="Two-step sign-in">Each new sign-in needs a code from your authenticator app.</CardHead>
-      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-        <span
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 4,
-            padding: "3px 8px",
-            borderRadius: 2,
-            font: `500 12px ${sans}`,
-            whiteSpace: "nowrap",
-            background: "var(--frame-primary)",
-            color: "var(--frame-text)",
-          }}
-        >
-          <SMIcon name="check_circle" style={{ fontSize: 14 }} />
-          On
-        </span>
-        <span style={{ fontSize: 14 }}>{line}</span>
-      </div>
-      <div style={row}>
-        {newCodes}
-        <a style={redBtn} href={offHref}>
-          Turn off
-        </a>
-      </div>
+      <CardHead title="Two-step sign-in" />
+      <Banner title="Two-step sign-in is on">Each new sign-in asks for a code from your authenticator app.</Banner>
+      <div style={row}>{newCodes}</div>
       {error}
     </section>
+  );
+}
+
+/** The three steps of turning two-step sign-in on (OS-2fa-setup,
+ *  OS-2fa-codes): on a phone only the current step keeps its name. */
+export function Steps({ at }: { at: 2 | 3 }) {
+  const names = ["Scan", "Enter code", "Backup codes"];
+  const dot = (done: boolean): CSSProperties => ({
+    width: 28,
+    height: 28,
+    borderRadius: "50%",
+    border: `1px solid ${done ? "var(--frame-primary)" : "#CBBC9E"}`,
+    background: done ? "var(--frame-primary)" : "transparent",
+    color: done ? "var(--frame-text)" : "#3A4740",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    font: `500 13px ${mono}`,
+  });
+  const line = <li aria-hidden="true" style={{ flex: 1, minWidth: 12, height: 1, background: "#CBBC9E" }} />;
+  return (
+    <ol aria-label={`Step ${at} of 3`} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", alignItems: "center", gap: 8 }}>
+      {names.map((name, i) => {
+        const n = i + 1;
+        const current = n === at;
+        return (
+          <Step key={name} first={i === 0} line={line}>
+            <li aria-current={current ? "step" : undefined} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={dot(n <= at)}>{n < at ? <SMIcon name="check" style={{ fontSize: 16 }} /> : n}</span>
+              <span
+                className={current ? undefined : styles.stepName}
+                style={{ fontSize: 13, color: current ? "#1E2A24" : "#3A4740", fontWeight: current ? 600 : 400 }}
+              >
+                {name}
+              </span>
+            </li>
+          </Step>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Step({ first, line, children }: { first: boolean; line: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      {first ? null : line}
+      {children}
+    </>
   );
 }
 
@@ -173,7 +204,7 @@ export function DevicesCard({ rows, signOut, signOutAll }: { rows: DeviceRow[]; 
   const others = rows.some((r) => !r.current);
   return (
     <section style={card}>
-      <CardHead title="Where you’re signed in">Sign out anywhere you don’t recognise, then change your password.</CardHead>
+      <CardHead title="Where you're signed in">Sign out anywhere you don&apos;t recognise, then change your password.</CardHead>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
         {rows.map((r) => (
           <li key={r.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: "1px solid #DDD2BE", flexWrap: "wrap" }}>

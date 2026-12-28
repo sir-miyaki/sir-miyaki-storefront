@@ -307,6 +307,9 @@ model TwoFactor {
   /// The 30-second step of the last authenticator code used, so a code
   /// works once (lib/totp-step.ts, ASVS 2.8.4).
   lastTotpStep            Int?
+  /// When a right password started turning it on (OS-2fa-password). An
+  /// unconfirmed key older than 15 minutes needs the password again.
+  startedAt               DateTime?
 
   @@index([userId])
   @@index([secret])

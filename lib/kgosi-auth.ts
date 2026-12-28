@@ -72,16 +72,18 @@ async function refuseUsedTotp(ctx: Parameters<Parameters<typeof createAuthMiddle
   }
 }
 
-/** Ten backup codes of 8 digits, as OS-2fa-backup draws them ("4821 7730"),
- *  kept without the space. */
+/** The letters and digits a backup code is made of: no I, O, 0 or 1, which
+ *  read alike. 32 of them, so each one is 5 random bits with no bias. */
+export const BACKUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Eight backup codes of 8 letters and digits (40 random bits each), as
+ *  OS-2fa-codes draws them ("7KQ2-M4PX"), kept without the dash. */
 export function backupCodes(): string[] {
   const out = new Set<string>();
-  while (out.size < 10) {
-    const n = new Uint32Array(1);
-    crypto.getRandomValues(n);
-    // 2^32 is not a multiple of 10^8: draw again above the last whole block.
-    if (n[0] >= 4_200_000_000) continue;
-    out.add(String(n[0] % 100_000_000).padStart(8, "0"));
+  while (out.size < 8) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    out.add(Array.from(bytes, (b) => BACKUP_ALPHABET[b % 32]).join(""));
   }
   return [...out];
 }
@@ -185,7 +187,7 @@ export const auth = betterAuth({
   },
   plugins: [
     // Two-step sign-in (OS-2fa-*, KW-2fa): an authenticator app's 6-digit
-    // code, or one of ten backup codes, after the password. The secret and
+    // code, or one of eight backup codes, after the password. The secret and
     // the codes are stored encrypted with the auth secret. No "trust this
     // device" (not drawn), so every new sign-in asks. Backup codes are
     // encrypted, not hashed, on purpose: OS-2fa-on shows how many are left,

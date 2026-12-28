@@ -166,3 +166,11 @@ lesson changes how work is done, also update the matching playbook file.
   claims, value by value, even when a similar page already exists. Also: a
   shadow database for `prisma migrate diff` is wiped, so never give it your
   test database either; use a throwaway one.
+
+- 28 Dec, Security rebuild: the first build followed the 26 Dec canvas-2
+  copies (ten 8-digit codes, "Turn on", a "Turned on … codes left" line)
+  where approved 18 Dec main-canvas screens already existed (eight
+  "7KQ2-M4PX" codes, steps 1-2-3, "Check code", the on-banner and toasts).
+  Rule: before building a screen, list every design file for that screen
+  name across all canvases and build the one the owner approved; when two
+  differ, ask, don't pick.

@@ -9,14 +9,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 - Build plan step 4, approved 28 Dec. The owner's new Security tab in
   Settings, phone and computer, as OS-security-pw, OS-security-pwwrong,
-  OS-security-pwdone, OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off,
-  OS-session-out and OS-session-out-all draw it. The Settings tabs and the
+  OS-security-pwdone, OS-2fa-setup, OS-2fa-codes, OS-2fa-on, OS-2fa-off,
+  OS-session-out and OS-session-out-all draw it (see the 28 Dec rebuild
+  below). The Settings tabs and the
   phone's More list now open it.
 - Change password needs the current password, shows the approved error lines
   under their fields, keeps this device signed in and signs every other
   device out. "Last changed" is the day the password was last set.
 - Two-step sign-in with an authenticator app (Better Auth's two-factor
-  plugin): a QR code and key, a right 6-digit code to turn it on, then ten
+  plugin): a QR code and key, a right 6-digit code to turn it on, then eight
   backup codes shown once (Download, Copy). The key and codes are stored
   encrypted with the auth secret. New backup codes replace the old ones;
   turning it off needs the password.
@@ -43,6 +44,40 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Design pass: KW-2fa is drawn as two even columns with no photo (64px
   heading, 44px on a phone, 15px line); it no longer uses the sign-in page's
   photo frame.
+- Rebuilt on 28 Dec to the screens Tshepo approved ("Approve all"): the 18 Dec
+  main-canvas OS-security, OS-security-pw, -pwwrong, -pwdone, OS-2fa-setup,
+  OS-2fa-codes, OS-2fa-on and OS-session-out; canvas 2's OS-2fa-off and
+  OS-session-out-all; design file 3's OS-2fa-password, OS-2fa-setup-wrong,
+  OS-2fa-off-wrong, KW-2fa-wrong and KW-2fa-backup. Phone and computer.
+- Turning two-step sign-in on asks for the password first (OS-2fa-password),
+  with the same sign-in account lock and per-person limit as turning it off.
+  The key it starts is good for 15 minutes; after that, setup asks for the
+  password again (kgosi_two_factor.startedAt, migration
+  20261228140000_two_step_password_first).
+- Setup shows the three steps (Scan, Enter code, Backup codes; on a phone
+  only the current step's name), the QR code with the 32-character key beside
+  it, and "Check code". A wrong code reads "That code didn’t work. Type the
+  code your app shows now. It changes every 30 seconds."
+- Backup codes are now eight codes of 8 letters and digits, shown as
+  "7KQ2-M4PX" on "3. Keep your backup codes", with Download codes, Copy, the
+  "I've saved my backup codes" tick and Finish, which waits for the tick.
+  "New backup codes" opens the same screen. Codes typed at sign-in can be in
+  any case, with or without the dash.
+- Two-step on: the card holds the green "Two-step sign-in is on" note and
+  New backup codes; Finish brings the "Two-step sign-in is on" toast.
+  Signing out one device now shows the "Signed out of …" toast and the device
+  is gone from the list.
+- Turning off with a wrong password reads "That password isn’t right.
+  Two-step sign-in is still on."
+- The sign-in step: a wrong code shows a red field and the drawn line under
+  it (KW-2fa-wrong); "Use a backup code instead" goes to the backup code step
+  (KW-2fa-backup, `&use=backup`), which has "Use your authenticator app
+  instead".
+- Device times read "Now", "Today, 09:14", "Yesterday" and "2 days ago", in
+  South African time, with no town. The cards use the main canvas's words
+  ("Where you're signed in").
+- Kept: one use per authenticator code, Better Auth's endpoints server-only,
+  the session cookie cache off, the account lock.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

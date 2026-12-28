@@ -20,9 +20,15 @@ export const PASSWORD_ERRORS = {
 /** Over the per-person limit (the wording the Plan tab already uses). */
 export const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 
-/** Not drawn: the line under a code that isn't right, at setup and at
- *  sign-in (reported as a gap; shown in the drawn error style). */
-export const WRONG_CODE = "That code didn't work. Type the code your app shows now.";
+/** A code that isn't right at sign-in (KW-2fa-wrong). */
+export const WRONG_CODE = "That code didn’t work. Type the code your app shows now.";
+
+/** A code that isn't right while turning two-step sign-in on
+ *  (OS-2fa-setup-wrong). */
+export const WRONG_SETUP_CODE = "That code didn’t work. Type the code your app shows now. It changes every 30 seconds.";
+
+/** A wrong password while turning two-step sign-in off (OS-2fa-off-wrong). */
+export const WRONG_OFF_PASSWORD = "That password isn’t right. Two-step sign-in is still on.";
 
 /** Better Auth's limits (lib/kgosi-auth.ts). */
 export const MIN_PASSWORD = 12;
@@ -52,13 +58,16 @@ function sastDay(d: Date): number {
   return Math.floor((d.getTime() + SAST_MS) / DAY_MS);
 }
 
-/** When a device was last used, with no town (the owner's choice, 28 Dec):
- *  "Now" for this device, "2 days ago" for others (OS-2fa-on). The same day
- *  reads "Today" and the day before "Yesterday". */
+/** When a device was last used, with no town (the approved wording of
+ *  28 Dec): "Now" for this device, "Today, 09:14", "Yesterday" and
+ *  "2 days ago" for others, in South African time. */
 export function lastUsed(at: Date, current: boolean, now: Date = new Date()): string {
   if (current) return "Now";
   const days = Math.max(0, sastDay(now) - sastDay(at));
-  if (days === 0) return "Today";
+  if (days === 0) {
+    const t = new Date(at.getTime() + SAST_MS);
+    return `Today, ${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}`;
+  }
   if (days === 1) return "Yesterday";
   return `${days} days ago`;
 }
@@ -111,18 +120,13 @@ export function groupKey(key: string): string {
   return key.replace(/(.{4})(?=.)/g, "$1 ");
 }
 
-/** "4821 7730" (OS-2fa-backup). */
+/** "7KQ2-M4PX": a backup code as OS-2fa-codes draws it, kept without the
+ *  dash. */
 export function groupBackupCode(code: string): string {
-  return `${code.slice(0, 4)} ${code.slice(4)}`;
-}
-
-/** "Turned on 26 December. 10 backup codes left." (OS-2fa-on). */
-export function twoStepLine(enabledAt: Date | null, codesLeft: number): string {
-  const left = `${codesLeft} backup ${codesLeft === 1 ? "code" : "codes"} left.`;
-  return enabledAt ? `Turned on ${dayMonth(enabledAt)}. ${left}` : left;
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
 }
 
 /** A code typed at sign-in or setup, spaces and dashes taken out. */
 export function cleanCode(raw: unknown): string {
-  return typeof raw === "string" ? raw.replace(/[\s-]/g, "").slice(0, 16) : "";
+  return typeof raw === "string" ? raw.replace(/[\s-]/g, "").slice(0, 16).toUpperCase() : "";
 }

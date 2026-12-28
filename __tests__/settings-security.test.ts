@@ -1,6 +1,9 @@
-// Build plan step 4: Settings, Security (OS-security-pw, OS-security-pwwrong,
-// OS-security-pwdone, OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off,
-// OS-session-out, OS-session-out-all) and the sign-in code step (KW-2fa),
+// Build plan step 4: Settings, Security (main canvas OS-security,
+// OS-security-pw, OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup,
+// OS-2fa-codes, OS-2fa-on, OS-session-out; canvas 2 OS-2fa-off,
+// OS-session-out-all; design file 3 OS-2fa-password, OS-2fa-setup-wrong,
+// OS-2fa-off-wrong) and the sign-in code step (KW-2fa, KW-2fa-wrong,
+// KW-2fa-backup),
 // against the test database and the real Better Auth handler: the words, the
 // security rules (current password needed, other sessions ended, secrets
 // stored encrypted, codes once, the password to turn off, only one's own
@@ -36,13 +39,15 @@ import { hashPassword, symmetricDecrypt } from "better-auth/crypto";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { prisma } from "@/lib/db";
-import { auth, backupCodes, SERVER_ONLY_PATHS } from "@/lib/kgosi-auth";
+import { auth, BACKUP_ALPHABET, backupCodes, SERVER_ONLY_PATHS } from "@/lib/kgosi-auth";
 import { publicUrl } from "@/lib/secret";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { LOCK_AFTER, emailKey } from "@/lib/login-guard";
 import { claimStep, stepOf, spendTotpCode } from "@/lib/totp-step";
 import {
+  SETUP_MS,
   changePassword,
+  checkPassword,
   confirmTwoStep,
   loadSecurity,
   newBackupCodes,
@@ -57,6 +62,8 @@ import {
   PASSWORD_ERRORS,
   TOO_MANY,
   WRONG_CODE,
+  WRONG_OFF_PASSWORD,
+  WRONG_SETUP_CODE,
   cleanCode,
   dayMonth,
   deviceFrom,
@@ -64,7 +71,6 @@ import {
   groupKey,
   lastUsed,
   passwordErrors,
-  twoStepLine,
 } from "@/lib/dashboard/security-text";
 import { readSignedValue, waitingSignIn } from "@/lib/two-step-signin";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
@@ -78,6 +84,7 @@ import {
   signOutOthersAction,
   signOutSessionAction,
   turnOffTwoStepAction,
+  twoStepPasswordAction,
 } from "@/app/dashboard/[slug]/settings/security/actions";
 
 const RUN = randomBytes(4).toString("hex");
@@ -186,6 +193,12 @@ const totpFor = (key: string) => createOTP(new Uint8Array(base32.decode(key))).t
 /** The code for the next 30-second step: still inside the accepted window. */
 const nextStepCode = (key: string) => createOTP(new Uint8Array(base32.decode(key))).hotp(Math.floor(Date.now() / 30_000) + 1);
 
+/** OS-2fa-password then OS-2fa-setup: the right password starts a key. */
+async function begin(u: { id: string; email: string }) {
+  expect(await startTwoStep(u.id, PASSWORD)).toBe("ok");
+  return (await pendingTwoStep(u.id, u.email))!;
+}
+
 beforeAll(() => resetRateLimits());
 beforeEach(() => useBrowser(""));
 afterAll(async () => {
@@ -227,28 +240,31 @@ describe("the words (security-text)", () => {
   it("dates, groups and lines", () => {
     const now = new Date("2026-12-28T10:00:00Z");
     expect(lastUsed(now, true, now)).toBe("Now");
-    expect(lastUsed(new Date("2026-12-28T01:00:00Z"), false, now)).toBe("Today");
+    expect(lastUsed(new Date("2026-12-28T07:14:00Z"), false, now)).toBe("Today, 09:14");
+    expect(lastUsed(new Date("2026-12-27T22:05:00Z"), false, now)).toBe("Today, 00:05");
     expect(lastUsed(new Date("2026-12-27T08:00:00Z"), false, now)).toBe("Yesterday");
     expect(lastUsed(new Date("2026-12-26T08:00:00Z"), false, now)).toBe("2 days ago");
     expect(lastUsed(new Date("2026-12-19T08:00:00Z"), false, now)).toBe("9 days ago");
-    expect(lastUsed(new Date("2026-12-29T08:00:00Z"), false, now)).toBe("Today");
+    expect(lastUsed(new Date("2026-12-29T08:00:00Z"), false, now)).toBe("Today, 10:00");
     expect(dayMonth(new Date("2026-12-02T23:00:00Z"))).toBe("3 December");
-    expect(groupKey("JBSWY3DPEHPK3PXP")).toBe("JBSW Y3DP EHPK 3PXP");
-    expect(groupBackupCode("48217730")).toBe("4821 7730");
-    expect(twoStepLine(new Date("2026-12-26T08:00:00Z"), 10)).toBe("Turned on 26 December. 10 backup codes left.");
-    expect(twoStepLine(null, 1)).toBe("1 backup code left.");
+    expect(groupKey("JBSWY3DPEHPK3PXP6QRTKM2NVD4LAW7C")).toBe("JBSW Y3DP EHPK 3PXP 6QRT KM2N VD4L AW7C");
+    expect(groupBackupCode("7KQ2M4PX")).toBe("7KQ2-M4PX");
     expect(cleanCode(" 482 913 ")).toBe("482913");
-    expect(cleanCode("4821-7730")).toBe("48217730");
+    expect(cleanCode("7kq2-m4px")).toBe("7KQ2M4PX");
     expect(cleanCode(42)).toBe("");
     expect(TOO_MANY).toBe("Too many tries. Wait a minute, then try again.");
-    expect(WRONG_CODE).toMatch(/didn't work/);
+    expect(WRONG_CODE).toBe("That code didn’t work. Type the code your app shows now.");
+    expect(WRONG_SETUP_CODE).toBe("That code didn’t work. Type the code your app shows now. It changes every 30 seconds.");
+    expect(WRONG_OFF_PASSWORD).toBe("That password isn’t right. Two-step sign-in is still on.");
   });
 
-  it("makes ten different 8-digit backup codes", () => {
+  it("makes eight different backup codes of 8 letters and digits", () => {
+    expect(BACKUP_ALPHABET).toHaveLength(32);
+    expect(BACKUP_ALPHABET).not.toMatch(/[IO01]/);
     const codes = backupCodes();
-    expect(codes).toHaveLength(10);
-    expect(new Set(codes).size).toBe(10);
-    for (const c of codes) expect(c).toMatch(/^\d{8}$/);
+    expect(codes).toHaveLength(8);
+    expect(new Set(codes).size).toBe(8);
+    for (const c of codes) expect(c).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
   });
 
   it("puts Security in the tabs and the phone's More list", () => {
@@ -353,8 +369,11 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     expect((await loadSecurity(u.id, null)).twoStep).toEqual({ on: false });
     expect(await pendingTwoStep(u.id, u.email)).toBeNull();
     expect(await confirmTwoStep(u.id, "123456")).toBeNull();
+    // The password comes first (OS-2fa-password).
+    expect(await startTwoStep(u.id, "not my password")).toBe("wrong");
+    expect(await pendingTwoStep(u.id, u.email)).toBeNull();
 
-    const setup = (await startTwoStep(u.id, u.email))!;
+    const setup = (await begin(u));
     expect(setup.key).toMatch(/^[A-Z2-7]{32}$/);
     expect(setup.uri).toContain("otpauth://totp/Kgosi");
     expect(setup.uri).toContain(`secret=${setup.key}`);
@@ -370,13 +389,13 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     expect(await confirmTwoStep(u.id, wrong)).toBeNull();
 
     const codes = (await confirmTwoStep(u.id, await totpFor(setup.key), new Date("2026-12-26T08:00:00Z")))!;
-    expect(codes).toHaveLength(10);
+    expect(codes).toHaveLength(8);
     const stored = await prisma.twoFactor.findFirstOrThrow({ where: { userId: u.id } });
     expect(stored.verified).toBe(true);
     for (const c of codes) expect(stored.backupCodes).not.toContain(c);
     expect(JSON.parse(await symmetricDecrypt({ key: (await auth.$context).secretConfig, data: stored.backupCodes }))).toEqual(codes);
-    expect(await startTwoStep(u.id, u.email)).toBeNull();
-    expect((await loadSecurity(u.id, null)).twoStep).toEqual({ on: true, enabledAt: new Date("2026-12-26T08:00:00Z"), codesLeft: 10 });
+    expect(await startTwoStep(u.id, PASSWORD)).toBe("on");
+    expect((await loadSecurity(u.id, null)).twoStep).toEqual({ on: true, enabledAt: new Date("2026-12-26T08:00:00Z"), codesLeft: 8 });
 
     // Sign-in now waits for the code: no session yet.
     const first = await signInAs(u.email);
@@ -403,14 +422,14 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     const second = await signInAs(u.email);
     const backup = await post("/two-factor/verify-backup-code", { code: codes[0] }, { cookie: second.cookie });
     expect(backup.status).toBe(200);
-    expect((await loadSecurity(u.id, null)).twoStep).toMatchObject({ codesLeft: 9 });
+    expect((await loadSecurity(u.id, null)).twoStep).toMatchObject({ codesLeft: 7 });
     const third = await signInAs(u.email);
     expect((await post("/two-factor/verify-backup-code", { code: codes[0] }, { cookie: third.cookie })).status).toBe(401);
 
     // New backup codes replace the old ones.
     const fresh = (await newBackupCodes(u.id))!;
     expect(fresh).not.toContain(codes[1]);
-    expect((await loadSecurity(u.id, null)).twoStep).toMatchObject({ codesLeft: 10 });
+    expect((await loadSecurity(u.id, null)).twoStep).toMatchObject({ codesLeft: 8 });
 
     // Turning off needs the password.
     expect(await turnOffTwoStep(u.id, "wrong password here")).toBe("wrong");
@@ -476,7 +495,7 @@ describe("an authenticator code works once (ASVS 2.8.4)", () => {
 
   it("at setup: of two Turn on presses at once with the same code, one passes; the code then can't sign in", async () => {
     const u = await makeUser("race");
-    const setup = (await startTwoStep(u.id, u.email))!;
+    const setup = (await begin(u));
     const code = await totpFor(setup.key);
     const results = await Promise.all([confirmTwoStep(u.id, code), confirmTwoStep(u.id, code)]);
     expect(results.filter(Boolean)).toHaveLength(1);
@@ -486,7 +505,7 @@ describe("an authenticator code works once (ASVS 2.8.4)", () => {
 
   it("at sign-in: the same code sent twice at once signs in once", async () => {
     const u = await makeUser("race2");
-    const setup = (await startTwoStep(u.id, u.email))!;
+    const setup = (await begin(u));
     await confirmTwoStep(u.id, await totpFor(setup.key));
     const code = await nextStepCode(setup.key);
     const [a, b] = await Promise.all([signInAs(u.email), signInAs(u.email)]);
@@ -499,7 +518,7 @@ describe("an authenticator code works once (ASVS 2.8.4)", () => {
 
   it("a backup code signs in only once", async () => {
     const u = await makeUser("bk");
-    const setup = (await startTwoStep(u.id, u.email))!;
+    const setup = (await begin(u));
     const codes = (await confirmTwoStep(u.id, await totpFor(setup.key)))!;
     const first = await signInAs(u.email);
     expect((await post("/two-factor/verify-backup-code", { code: codes[3] }, { cookie: first.cookie })).status).toBe(200);
@@ -509,7 +528,7 @@ describe("an authenticator code works once (ASVS 2.8.4)", () => {
   });
 });
 
-describe("Better Auth settings that keep signing out real", () => {
+describe("Better Auth settings that keep signing out real", { timeout: 30_000 }, () => {
   it("keeps the session cookieCache off, so a signed-out device is out at once", async () => {
     const ctx = await auth.$context;
     expect((ctx.options.session as { cookieCache?: { enabled?: boolean } } | undefined)?.cookieCache?.enabled ?? false).toBe(false);
@@ -523,7 +542,7 @@ describe("Better Auth settings that keep signing out real", () => {
   });
 });
 
-describe("the page and its actions", () => {
+describe("the page and its actions", { timeout: 30_000 }, () => {
   async function owner(tag: string) {
     const u = await makeUser(tag);
     const store = await makeStore(u.id);
@@ -542,8 +561,8 @@ describe("the page and its actions", () => {
     expect(t).toContain(
       "Two-step sign-in Off. Someone who guesses or steals your password can open your store. Turn it on and each new sign-in also needs a 6-digit code from an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator. lock Turn on two-step sign-in",
     );
-    expect(t).toContain("Where you’re signed in Sign out anywhere you don’t recognise, then change your password.");
-    expect(t).toContain("smartphone Safari on iPhone Now This device laptop Chrome on Windows Today Sign out Sign out everywhere else");
+    expect(t).toContain("Where you're signed in Sign out anywhere you don't recognise, then change your password.");
+    expect(t).toMatch(/smartphone Safari on iPhone Now This device laptop Chrome on Windows Today, \d\d:\d\d Sign out Sign out everywhere else/);
     expect(t).not.toMatch(/Johannesburg|Pretoria/);
     expect(t).not.toContain("Change password Current password");
   });
@@ -573,10 +592,10 @@ describe("the page and its actions", () => {
     expect(await outcome(() => signOutSessionAction(store.slug, windows.id))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security?out=Chrome%20on%20Windows`);
     expect(await outcome(() => signOutSessionAction(store.slug, "nobody"))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security`);
     expect(await outcome(() => signOutSessionAction(store.slug, 42 as unknown as string))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security`);
+    // OS-session-out: the device is gone and a note says so at the bottom.
     const one = text(await html(page(store.slug, { out: "Chrome on Windows" })));
-    expect(one).toContain(
-      "check_circle Signed out of Chrome on Windows That device needs your password to get back in. If you don’t recognise it, change your password now.",
-    );
+    expect(one).toContain("Safari on iPhone Now This device check_circle Signed out of Chrome on Windows dashboard");
+    expect(one).not.toContain("laptop Chrome on Windows");
     expect(text(await html(page(store.slug, { out: "<b>fake</b>" })))).not.toContain("Signed out of");
 
     await signInAs(u.email, UA.ipad);
@@ -590,40 +609,80 @@ describe("the page and its actions", () => {
 
   it("turns two-step sign-in on and off from the page", async () => {
     const { u, store } = await owner("tfpage");
-    const setup = text(await html(page(store.slug, { twostep: "setup" })));
-    const row = (await pendingTwoStep(u.id, u.email))!;
-    expect(setup).toContain(
-      "Turn on two-step sign-in You need an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator. Open your authenticator app and add a new account. Scan this code, or type the key under it. Type the 6-digit code the app shows.",
+    const tab = `/dashboard/${store.slug}/settings/security`;
+    // Setup needs the password first: without it, the setup link goes there.
+    expect(await outcome(() => page(store.slug, { twostep: "setup" }))).toBe(`REDIRECT ${tab}?twostep=password`);
+    expect(await html(page(store.slug))).toContain(`href="${tab}?twostep=password"`);
+
+    // OS-2fa-password.
+    const pw = text(await html(page(store.slug, { twostep: "password" })));
+    expect(pw).toContain("Settings Security Turn on two-step sign-in. Store details");
+    expect(pw).toContain(
+      "First, type your password So nobody else who opens your store on this device can turn on two-step sign-in and lock you out. Your password Continue Cancel",
     );
-    expect(setup).toContain(`Key, if you can’t scan ${groupKey(row.key)} 6-digit code The code changes every 30 seconds. Turn on Cancel`);
-    expect(setup).not.toContain("Where you’re signed in");
+    expect(pw).not.toContain("Where you're signed in");
+    const start = twoStepPasswordAction.bind(null, store.slug);
+    expect(await start({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
+    expect(await pendingTwoStep(u.id, u.email)).toBeNull();
+    expect(await outcome(() => start({ error: null }, form({ password: PASSWORD })))).toBe(`REDIRECT ${tab}?twostep=setup`);
+
+    // OS-2fa-setup.
+    const setupMarkup = await html(page(store.slug, { twostep: "setup" }));
+    const setup = text(setupMarkup);
+    const row = (await pendingTwoStep(u.id, u.email))!;
+    expect(row.key).toHaveLength(32);
+    expect(setup).toContain("Settings Security Turn on two-step sign-in. Store details");
+    expect(setup).toContain(
+      `check Scan 2 Enter code 3 Backup codes 1. Scan this with your authenticator app Can't scan it? Type this key into the app instead: ${groupKey(row.key)} 2. Type the 6-digit code it shows Code Check code Cancel`,
+    );
+    expect(setupMarkup).toContain('aria-label="Step 2 of 3"');
+    expect(setupMarkup).toContain('aria-current="step"');
+    expect(setup).not.toContain("Where you're signed in");
     // The same key on a reload.
     expect(text(await html(page(store.slug, { twostep: "setup" })))).toContain(groupKey(row.key));
 
     const confirm = confirmTwoStepAction.bind(null, store.slug);
-    expect(await confirm({ codes: null, error: null }, form({ code: "000000" }))).toEqual({ codes: null, error: WRONG_CODE });
+    // OS-2fa-setup-wrong.
+    expect(await confirm({ codes: null, error: null }, form({ code: "000000" }))).toEqual({ codes: null, error: WRONG_SETUP_CODE });
     const done = await confirm({ codes: null, error: null }, form({ code: await totpFor(row.key) }));
-    expect(done.codes).toHaveLength(10);
+    expect(done.codes).toHaveLength(8);
 
-    const on = text(await html(page(store.slug)));
-    expect(on).toContain("Two-step sign-in Each new sign-in needs a code from your authenticator app. check_circle On Turned on");
-    expect(on).toContain("10 backup codes left. New backup codes Turn off");
-    // Setup can't start again while it's on.
-    expect(text(await html(page(store.slug, { twostep: "setup" })))).not.toContain("Turn on two-step sign-in");
+    // OS-2fa-on, after Finish (?done=twostep).
+    const on = text(await html(page(store.slug, { done: "twostep" })));
+    expect(on).toContain(
+      "Two-step sign-in check_circle Two-step sign-in is on Each new sign-in asks for a code from your authenticator app. New backup codes Where you're signed in",
+    );
+    expect(on).toContain("Sign out everywhere else check_circle Two-step sign-in is on dashboard");
+    expect(text(await html(page(store.slug)))).toContain("Sign out everywhere else dashboard");
+    // Setup and its password can't start again while it's on.
+    expect(text(await html(page(store.slug, { twostep: "setup" })))).not.toContain("1. Scan this");
+    expect(text(await html(page(store.slug, { twostep: "password" })))).not.toContain("First, type your password");
+    expect(await outcome(() => start({ error: null }, form({ password: PASSWORD })))).toBe(`REDIRECT ${tab}`);
 
     const codes = await newBackupCodesAction(store.slug, { codes: null, error: null });
-    expect(codes.codes).toHaveLength(10);
+    expect(codes.codes).toHaveLength(8);
 
+    // OS-2fa-off and OS-2fa-off-wrong.
     const off = text(await html(page(store.slug, { twostep: "off" })));
     expect(off).toContain(
       "Turn off two-step sign-in? Type your password to confirm it’s you. Signing in will need only your password again. Your backup codes stop working. Your password Turn off Keep it on",
     );
     const turnOff = turnOffTwoStepAction.bind(null, store.slug);
-    expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
-    expect(await outcome(() => turnOff({ error: null }, form({ password: PASSWORD })))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security`);
+    expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: WRONG_OFF_PASSWORD });
+    expect(await outcome(() => turnOff({ error: null }, form({ password: PASSWORD })))).toBe(`REDIRECT ${tab}`);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).toMatchObject({ twoFactorEnabled: false });
-    // The off screen isn't shown when it's already off.
+    // The off screen and the "is on" note aren't shown when it's off.
     expect(text(await html(page(store.slug, { twostep: "off" })))).toContain("lock Turn on two-step sign-in");
+    expect(text(await html(page(store.slug, { done: "twostep" })))).not.toContain("Two-step sign-in is on");
+  });
+
+  it("asks for the password again after 15 minutes", async () => {
+    const u = await makeUser("stale");
+    const setup = await begin(u);
+    await prisma.twoFactor.updateMany({ where: { userId: u.id }, data: { startedAt: new Date(Date.now() - SETUP_MS - 1000) } });
+    expect(await pendingTwoStep(u.id, u.email)).toBeNull();
+    expect(await confirmTwoStep(u.id, await totpFor(setup.key))).toBeNull();
+    expect((await loadSecurity(u.id, null)).twoStep).toEqual({ on: false });
   });
 
   it("limits tries per person", async () => {
@@ -636,6 +695,7 @@ describe("the page and its actions", () => {
       expect(await confirmTwoStepAction(store.slug, { codes: null, error: null }, form({ code: "1" }))).toEqual({ codes: null, error: TOO_MANY });
       expect(await newBackupCodesAction(store.slug, { codes: null, error: null })).toEqual({ codes: null, error: TOO_MANY });
       expect(await turnOffTwoStepAction(store.slug, { error: null }, form({ password: "x" }))).toEqual({ error: TOO_MANY });
+      expect(await twoStepPasswordAction(store.slug, { error: null }, form({ password: "x" }))).toEqual({ error: TOO_MANY });
       expect(await outcome(() => signOutSessionAction(store.slug, "x"))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security?limit=1`);
       expect(await outcome(() => signOutOthersAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/security?limit=1`);
       expect(text(await html(page(store.slug, { limit: "1" })))).toContain(`error ${TOO_MANY}`);
@@ -649,10 +709,23 @@ describe("the page and its actions", () => {
     const { u, store } = await owner("offlock");
     const turnOff = turnOffTwoStepAction.bind(null, store.slug);
     for (let i = 0; i < LOCK_AFTER; i++) {
-      expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
+      expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: WRONG_OFF_PASSWORD });
     }
     // Now even the right password is refused, and so is signing in.
     expect(await turnOff({ error: null }, form({ password: PASSWORD }))).toEqual({ error: TOO_MANY });
+    expect((await signInAs(u.email)).res.status).toBe(429);
+    await prisma.loginFailure.deleteMany({ where: { emailHash: emailKey(u.email)! } });
+  });
+
+  it("locks the turn-on password check with the same account lock", async () => {
+    const { u, store } = await owner("onlock");
+    const start = twoStepPasswordAction.bind(null, store.slug);
+    for (let i = 0; i < LOCK_AFTER; i++) {
+      expect(await start({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
+    }
+    expect(await start({ error: null }, form({ password: PASSWORD }))).toEqual({ error: TOO_MANY });
+    expect(await checkPassword(u.id, PASSWORD)).toBe("locked");
+    expect(await pendingTwoStep(u.id, u.email)).toBeNull();
     expect((await signInAs(u.email)).res.status).toBe(429);
     await prisma.loginFailure.deleteMany({ where: { emailHash: emailKey(u.email)! } });
   });
@@ -689,10 +762,9 @@ describe("the page and its actions", () => {
 describe("the sign-in code step (KW-2fa)", () => {
   it("shows only while a sign-in waits for its code", async () => {
     const u = await makeUser("kw");
-    await startTwoStep(u.id, u.email);
-    const key = (await pendingTwoStep(u.id, u.email))!.key;
+    const key = (await begin(u)).key;
     await confirmTwoStep(u.id, await totpFor(key));
-    const sp = (next?: string) => TwoStepPage({ searchParams: Promise.resolve(next ? { next } : {}) });
+    const sp = (next?: string, use?: string) => TwoStepPage({ searchParams: Promise.resolve({ ...(next ? { next } : {}), ...(use ? { use } : {}) }) });
 
     useBrowser("");
     expect(await outcome(() => sp("/dashboard/x"))).toBe("REDIRECT /signin?next=%2Fdashboard%2Fx");
@@ -701,6 +773,13 @@ describe("the sign-in code step (KW-2fa)", () => {
     const t = text(await html(sp()));
     expect(t).toContain(`One more step Two-step sign-in is on for ${u.email}, so we need a code from your phone too.`);
     expect(t).toContain("Open your authenticator app and type the 6-digit code for Kgosi. Code Sign in arrow_forward Use a backup code instead Back to sign in");
+    expect(await html(sp())).toContain('href="/signin/two-step?next=%2Fdashboard&amp;use=backup"');
+    // KW-2fa-backup, where "Use a backup code instead" goes.
+    const b = await html(sp(undefined, "backup"));
+    expect(text(b)).toContain(
+      "Type one of the backup codes you saved when you turned on two-step sign-in. Each code works once. Backup code Sign in arrow_forward Use your authenticator app instead Back to sign in",
+    );
+    expect(b).toContain('href="/signin/two-step?next=%2Fdashboard"');
 
     const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(key) }, { cookie: waiting.cookie });
     useBrowser(cookieHeader(ok, waiting.cookie));

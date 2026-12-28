@@ -1,10 +1,11 @@
 "use client";
 
-// The sign-in step that asks for the code (KW-2fa): the 6-digit code from the
-// authenticator app, or one of the backup codes (8 digits), which the same
-// field takes. Posts to Better Auth's two-factor plugin, which signs in only
-// with a right code, allows five tries per sign-in and then asks for the
-// password again.
+// The sign-in step that asks for the code: the 6-digit code from the
+// authenticator app (KW-2fa), or one of the backup codes (KW-2fa-backup,
+// where "Use a backup code instead" goes). A wrong code reads as
+// KW-2fa-wrong draws it, under the field. Posts to Better Auth's two-factor
+// plugin, which signs in only with a right code, allows five tries per
+// sign-in and then asks for the password again.
 import { useEffect, useState, type FormEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { WRONG_CODE, cleanCode } from "@/lib/dashboard/security-text";
@@ -12,10 +13,13 @@ import { ERRORS } from "./errors";
 import { goTo } from "./navigate";
 import styles from "./auth.module.css";
 
+/** KW-2fa-wrong's red, for the field's edge and the line under it. */
+const ALERT = "#8C2F23";
+
 export const VERIFY_TOTP_URL = "/api/kauth/two-factor/verify-totp";
 export const VERIFY_BACKUP_URL = "/api/kauth/two-factor/verify-backup-code";
 
-export function TwoStepForm({ next, signinHref }: { next: string; signinHref: string }) {
+export function TwoStepForm({ next, signinHref, backup, otherHref }: { next: string; signinHref: string; backup: boolean; otherHref: string }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +30,8 @@ export function TwoStepForm({ next, signinHref }: { next: string; signinHref: st
     event.preventDefault();
     if (busy) return;
     const code = cleanCode(new FormData(event.currentTarget).get("code"));
-    const url = /^\d{6}$/.test(code) ? VERIFY_TOTP_URL : /^\d{8}$/.test(code) ? VERIFY_BACKUP_URL : null;
+    // A backup code is 8 letters and digits ("7KQ2-M4PX", lib/kgosi-auth.ts).
+    const url = backup ? (/^[A-Z0-9]{8}$/.test(code) ? VERIFY_BACKUP_URL : null) : /^\d{6}$/.test(code) ? VERIFY_TOTP_URL : null;
     if (!url) {
       setError(WRONG_CODE);
       return;
@@ -57,46 +62,48 @@ export function TwoStepForm({ next, signinHref }: { next: string; signinHref: st
     setBusy(false);
   }
 
+  const linkStyle = { fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" } as const;
   return (
-    <form className={styles.form} method="post" onSubmit={onSubmit} noValidate aria-describedby={error ? "twostep-error" : undefined}>
-      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>Open your authenticator app and type the 6-digit code for Kgosi.</p>
-      {error ? (
-        <p id="twostep-error" className={styles.error} role="alert">
-          {error}
-        </p>
-      ) : null}
+    <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
+      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+        {backup
+          ? "Type one of the backup codes you saved when you turned on two-step sign-in. Each code works once."
+          : "Open your authenticator app and type the 6-digit code for Kgosi."}
+      </p>
       <div className={styles.field}>
         <label htmlFor="twostep-code" className={styles.label}>
-          Code
+          {backup ? "Backup code" : "Code"}
         </label>
         <input
           id="twostep-code"
           name="code"
           type="text"
-          inputMode="numeric"
+          inputMode={backup ? "text" : "numeric"}
           autoComplete="one-time-code"
+          autoCapitalize={backup ? "characters" : undefined}
           maxLength={11}
           required
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "twostep-error" : undefined}
           className={styles.input}
+          style={error ? { borderColor: ALERT, borderWidth: 2 } : undefined}
         />
       </div>
+      {error ? (
+        <span id="twostep-error" role="alert" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 500, color: ALERT }}>
+          <SMIcon name="error" style={{ fontSize: 16 }} />
+          {error}
+        </span>
+      ) : null}
       <button type="submit" className={styles.submit} disabled={!ready || busy}>
         Sign in
         <SMIcon name="arrow_forward" style={{ fontSize: 16 }} />
       </button>
       <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-        {/* The one Code field takes a backup code too (8 digits), so this
-            link only puts the cursor in it. */}
-        <a
-          href="#twostep-code"
-          onClick={(event) => {
-            event.preventDefault();
-            document.getElementById("twostep-code")?.focus();
-          }}
-          style={{ fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" }}>
-          Use a backup code instead
+        <a href={otherHref} style={linkStyle}>
+          {backup ? "Use your authenticator app instead" : "Use a backup code instead"}
         </a>
-        <a href={signinHref} style={{ fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" }}>
+        <a href={signinHref} style={linkStyle}>
           Back to sign in
         </a>
       </div>

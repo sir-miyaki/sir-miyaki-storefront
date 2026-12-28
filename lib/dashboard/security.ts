@@ -8,7 +8,8 @@
 //   the auth secret, exactly as Better Auth's two-factor plugin stores them,
 //   so its sign-in step reads them; they are never logged, and the codes are
 //   handed back once, when they are made;
-// - turning two-step sign-in off needs the password;
+// - turning two-step sign-in on or off needs the password, which counts
+//   against the sign-in account lock;
 // - signing a device out only ever touches this person's own sessions;
 // - a device shows as its browser and system and a day, never a town or an
 //   address (no lookup of any kind).
@@ -131,11 +132,35 @@ function keyBytes(key: string): Uint8Array {
   return new Uint8Array(base32.decode(key));
 }
 
-/** OS-2fa-setup: a new authenticator key, kept unconfirmed until a right code
- *  comes back. Starting again replaces an unconfirmed key; nothing is made
- *  while two-step sign-in is already on. */
-export async function startTwoStep(userId: string, email: string): Promise<TwoStepSetup | null> {
-  if (await prisma.twoFactor.findFirst({ where: { userId, verified: true } })) return null;
+/** How long a key started with the password waits for its first code. */
+export const SETUP_MS = 15 * 60_000;
+
+export type PasswordCheck = "ok" | "wrong" | "locked";
+
+/** The password for turning two-step sign-in on (OS-2fa-password) or off
+ *  (OS-2fa-off). It counts against the same per-account lock as signing in
+ *  (lib/login-guard.ts, kept in Postgres): ten wrong passwords in 15 minutes,
+ *  here or at sign-in, and all of them answer "too many tries" until the
+ *  oldest ages out. */
+export async function checkPassword(userId: string, password: string): Promise<PasswordCheck> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  const lock = emailKey(user?.email);
+  if (!lock) return "wrong";
+  // If the count can't be checked in time, answer as if locked.
+  if (!(await reserveTry(lock).catch(() => false))) return "locked";
+  if (!(await passwordIsRight(userId, password))) return "wrong";
+  await clearFailures(lock);
+  return "ok";
+}
+
+/** "Continue" on OS-2fa-password: with the right password, a new
+ *  authenticator key, kept unconfirmed until a right code comes back
+ *  (OS-2fa-setup). Starting again replaces an unconfirmed key; nothing is
+ *  made while two-step sign-in is already on. */
+export async function startTwoStep(userId: string, password: string, now: Date = new Date()): Promise<PasswordCheck | "on"> {
+  if (await prisma.twoFactor.findFirst({ where: { userId, verified: true } })) return "on";
+  const check = await checkPassword(userId, password);
+  if (check !== "ok") return check;
   // 20 random bytes (160 bits, RFC 6238's HMAC-SHA1 key length).
   const key = base32.encode(randomBytes(20), { padding: false });
   const k = await secretKey();
@@ -145,15 +170,21 @@ export async function startTwoStep(userId: string, email: string): Promise<TwoSt
   const empty = await symmetricEncrypt({ key: k, data: "[]" });
   await prisma.$transaction([
     prisma.twoFactor.deleteMany({ where: { userId } }),
-    prisma.twoFactor.create({ data: { id: randomUUID(), userId, secret, backupCodes: empty, verified: false } }),
+    prisma.twoFactor.create({ data: { id: randomUUID(), userId, secret, backupCodes: empty, verified: false, startedAt: now } }),
   ]);
-  return { uri: createOTP(keyBytes(key)).url(ISSUER, email), key };
+  return "ok";
 }
 
-/** The setup screen again for the key already started (a reload, or a wrong
- *  code): the same QR code, so the app the owner just set up keeps working. */
-export async function pendingTwoStep(userId: string, email: string): Promise<TwoStepSetup | null> {
-  const tf = await prisma.twoFactor.findFirst({ where: { userId, verified: false } });
+/** The unconfirmed key the password started, while it is fresh. */
+function freshPending(userId: string, now: Date) {
+  return prisma.twoFactor.findFirst({ where: { userId, verified: false, startedAt: { gt: new Date(now.getTime() - SETUP_MS) } } });
+}
+
+/** OS-2fa-setup for the key the password started (also after a reload or a
+ *  wrong code: the same QR code, so the app just set up keeps working).
+ *  Null when no password was given in the last 15 minutes. */
+export async function pendingTwoStep(userId: string, email: string, now: Date = new Date()): Promise<TwoStepSetup | null> {
+  const tf = await freshPending(userId, now);
   if (!tf) return null;
   const key = await readKey(tf.secret);
   return key ? { uri: createOTP(keyBytes(key)).url(ISSUER, email), key } : null;
@@ -163,11 +194,11 @@ async function readKey(stored: string): Promise<string | null> {
   return readTotpKey(await secretKey(), stored);
 }
 
-/** "Turn on" on OS-2fa-setup: a right 6-digit code turns two-step sign-in on
- *  and makes ten backup codes, handed back this once (OS-2fa-backup). */
+/** "Check code" on OS-2fa-setup: a right 6-digit code turns two-step sign-in
+ *  on and makes eight backup codes, handed back this once (OS-2fa-codes). */
 export async function confirmTwoStep(userId: string, code: string, now: Date = new Date()): Promise<string[] | null> {
   if (!/^\d{6}$/.test(code)) return null;
-  const tf = await prisma.twoFactor.findFirst({ where: { userId, verified: false } });
+  const tf = await freshPending(userId, now);
   if (!tf) return null;
   // A code works once (ASVS 2.8.4): its step is claimed here, atomically.
   if ((await spendTotpCode(await secretKey(), tf, code)) !== "ok") return null;
@@ -180,7 +211,7 @@ export async function confirmTwoStep(userId: string, code: string, now: Date = n
   return codes;
 }
 
-/** "New backup codes" on OS-2fa-on: ten fresh codes, the old ones stop
+/** "New backup codes" on OS-2fa-on: eight fresh codes, the old ones stop
  *  working. Null when two-step sign-in is off. */
 export async function newBackupCodes(userId: string): Promise<string[] | null> {
   const tf = await prisma.twoFactor.findFirst({ where: { userId, verified: true } });
@@ -193,19 +224,11 @@ export async function newBackupCodes(userId: string): Promise<string[] | null> {
 
 export type TurnOffResult = "off" | "wrong" | "locked";
 
-/** OS-2fa-off: with the right password, two-step sign-in goes off and the
- *  key and backup codes are deleted. The password check counts against the
- *  same per-account lock as signing in (lib/login-guard.ts, kept in
- *  Postgres): ten wrong passwords in 15 minutes, here or at sign-in, and both
- *  answer "too many tries" until the oldest ages out. */
+/** OS-2fa-off: with the right password (checkPassword's lock), two-step
+ *  sign-in goes off and the key and backup codes are deleted. */
 export async function turnOffTwoStep(userId: string, password: string): Promise<TurnOffResult> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-  const lock = emailKey(user?.email);
-  if (!lock) return "wrong";
-  // If the count can't be checked in time, answer as if locked.
-  if (!(await reserveTry(lock).catch(() => false))) return "locked";
-  if (!(await passwordIsRight(userId, password))) return "wrong";
-  await clearFailures(lock);
+  const check = await checkPassword(userId, password);
+  if (check !== "ok") return check;
   await prisma.$transaction([
     prisma.twoFactor.deleteMany({ where: { userId } }),
     prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } }),

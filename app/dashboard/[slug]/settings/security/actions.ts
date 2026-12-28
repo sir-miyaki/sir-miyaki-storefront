@@ -9,8 +9,8 @@ import { redirect } from "next/navigation";
 import { auth } from "@/lib/kgosi-auth";
 import { requireStoreAccess } from "@/lib/platform";
 import { LIMITS, hit, rateLimitEnabled } from "@/lib/rate-limit";
-import { changePassword, confirmTwoStep, newBackupCodes, signOutOthers, signOutSession, turnOffTwoStep } from "@/lib/dashboard/security";
-import { PASSWORD_ERRORS, TOO_MANY, WRONG_CODE, cleanCode, type PasswordErrors } from "@/lib/dashboard/security-text";
+import { changePassword, confirmTwoStep, newBackupCodes, signOutOthers, signOutSession, startTwoStep, turnOffTwoStep } from "@/lib/dashboard/security";
+import { PASSWORD_ERRORS, TOO_MANY, WRONG_OFF_PASSWORD, WRONG_SETUP_CODE, cleanCode, type PasswordErrors } from "@/lib/dashboard/security-text";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -63,12 +63,25 @@ export async function signOutOthersAction(slugArg: string): Promise<void> {
 
 export type CodesState = { codes: string[] | null; error: string | null };
 
-/** "Turn on" on OS-2fa-setup: the backup codes come back this once. */
+export type PasswordStepState = { error: string | null };
+
+/** "Continue" on OS-2fa-password: the password first, with the same account
+ *  lock and per-person limit as turning two-step sign-in off. */
+export async function twoStepPasswordAction(slugArg: string, _prev: PasswordStepState, form: FormData): Promise<PasswordStepState> {
+  const { viewer, tab } = await owner(slugArg);
+  if (limited(viewer.id)) return { error: TOO_MANY };
+  const res = await startTwoStep(viewer.id, text(form, "password"));
+  if (res === "locked") return { error: TOO_MANY };
+  if (res === "wrong") return { error: PASSWORD_ERRORS.wrongCurrent };
+  redirect(res === "on" ? tab : `${tab}?twostep=setup`);
+}
+
+/** "Check code" on OS-2fa-setup: the backup codes come back this once. */
 export async function confirmTwoStepAction(slugArg: string, _prev: CodesState, form: FormData): Promise<CodesState> {
   const { viewer } = await owner(slugArg);
   if (limited(viewer.id)) return { codes: null, error: TOO_MANY };
   const codes = await confirmTwoStep(viewer.id, cleanCode(form.get("code")));
-  return codes ? { codes, error: null } : { codes: null, error: WRONG_CODE };
+  return codes ? { codes, error: null } : { codes: null, error: WRONG_SETUP_CODE };
 }
 
 /** "New backup codes" on OS-2fa-on. */
@@ -80,12 +93,12 @@ export async function newBackupCodesAction(slugArg: string, _prev: CodesState): 
 
 export type TurnOffState = { error: string | null };
 
-/** "Turn off" on OS-2fa-off: needs the password. */
+/** "Turn off" on OS-2fa-off: needs the password (OS-2fa-off-wrong). */
 export async function turnOffTwoStepAction(slugArg: string, _prev: TurnOffState, form: FormData): Promise<TurnOffState> {
   const { viewer, tab } = await owner(slugArg);
   if (limited(viewer.id)) return { error: TOO_MANY };
   const res = await turnOffTwoStep(viewer.id, text(form, "password"));
   if (res === "locked") return { error: TOO_MANY };
-  if (res === "wrong") return { error: PASSWORD_ERRORS.wrongCurrent };
+  if (res === "wrong") return { error: WRONG_OFF_PASSWORD };
   redirect(tab);
 }
