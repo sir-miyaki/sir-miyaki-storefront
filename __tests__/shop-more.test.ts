@@ -364,6 +364,9 @@ describe("lib/payfast", () => {
     expect(seen[0].init.method).toBe("PUT");
     const headers = seen[0].init.headers as Record<string, string>;
     expect(headers["merchant-id"]).toBe("test-merchant-1");
+    // An ISO-8601 time that says it is UTC: PayFast reads a time with no offset as GMT+2.
+    expect(headers.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+00:00$/);
+    expect(Math.abs(Date.parse(headers.timestamp) - Date.now())).toBeLessThan(60_000);
     expect(headers.signature).toBe(
       apiSignature({ "merchant-id": headers["merchant-id"], version: "v1", timestamp: headers.timestamp }, SANDBOX.passphrase),
     );
