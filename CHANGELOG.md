@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
+
+- The cancel request sent its time in UTC without saying so, and PayFast
+  reads a time with no offset as South African time, two hours ahead. A
+  signed request with a time two hours off can be refused, which would leave
+  a cancelled plan still charging. It now ends in +00:00. Found while
+  building PayFast's linking check.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,
