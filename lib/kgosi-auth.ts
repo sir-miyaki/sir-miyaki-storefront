@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
@@ -13,6 +14,39 @@ const base = publicUrl();
 const secure = base.startsWith("https://");
 
 const SIGN_IN = "/sign-in/email";
+
+// Settings, Security changes the password and turns two-step sign-in on and
+// off through its own server actions (app/dashboard/[slug]/settings/security),
+// which apply the owner's rules: the current password to change it, every
+// other sign-in ended, the password again to turn two-step off, and backup
+// codes shown once. So these Better Auth endpoints answer only calls from the
+// server itself, never a request from a browser. The sign-in step that asks
+// for the code (/two-factor/verify-totp, /two-factor/verify-backup-code)
+// stays open.
+export const SERVER_ONLY_PATHS = new Set([
+  "/change-password",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/get-totp-uri",
+  "/two-factor/generate-backup-codes",
+  "/two-factor/view-backup-codes",
+  "/two-factor/send-otp",
+  "/two-factor/verify-otp",
+]);
+
+/** Ten backup codes of 8 digits, as OS-2fa-backup draws them ("4821 7730"),
+ *  kept without the space. */
+export function backupCodes(): string[] {
+  const out = new Set<string>();
+  while (out.size < 10) {
+    const n = new Uint32Array(1);
+    crypto.getRandomValues(n);
+    // 2^32 is not a multiple of 10^8: draw again above the last whole block.
+    if (n[0] >= 4_200_000_000) continue;
+    out.add(String(n[0] % 100_000_000).padStart(8, "0"));
+  }
+  return [...out];
+}
 const LOCKED = "ACCOUNT_LOCKED";
 
 function signInEmailKey(body: unknown): string | null {
@@ -75,6 +109,7 @@ export const auth = betterAuth({
   // Per-account lock on top of the per-IP limits above (lib/login-guard.ts).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (SERVER_ONLY_PATHS.has(ctx.path) && ctx.request) throw new APIError("NOT_FOUND");
       if (ctx.path !== SIGN_IN) return;
       const key = signInEmailKey(ctx.body);
       if (!key) return;
@@ -107,7 +142,17 @@ export const auth = betterAuth({
     // would let anyone pick a fresh address for every try.
     ipAddress: { ipAddressHeaders: ["x-real-ip"] },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // Two-step sign-in (OS-2fa-*, KW-2fa): an authenticator app's 6-digit
+    // code, or one of ten backup codes, after the password. The secret and
+    // the codes are stored encrypted with the auth secret. No "trust this
+    // device" (not drawn), so every new sign-in asks.
+    twoFactor({
+      issuer: "Kgosi",
+      backupCodeOptions: { storeBackupCodes: "encrypted", customBackupCodesGenerate: backupCodes },
+    }),
+    nextCookies(),
+  ],
 });
 
 export type KgosiSession = typeof auth.$Infer.Session;

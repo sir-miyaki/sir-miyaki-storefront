@@ -34,6 +34,8 @@ export const LIMITS = {
   paystackReturn: { limit: 20, windowMs: 10 * 60_000 },
   /** Pay-page loads that may start a trip to Paystack, per order. */
   paystackStart: { limit: 20, windowMs: 10 * 60_000 },
+  /** Settings, Security: password checks, two-step codes and sign-outs, per person. */
+  security: { limit: 5, windowMs: 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

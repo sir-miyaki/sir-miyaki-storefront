@@ -229,11 +229,15 @@ model User {
   /// When this person ticked "I agree to the Kgosi terms and privacy policy"
   /// on sign-up (design FA-details). A store can't be started without it.
   termsAcceptedAt DateTime?
+  /// Two-step sign-in (Better Auth's two-factor plugin): true once the owner
+  /// has scanned the code and typed a right one (Settings, Security).
+  twoFactorEnabled Boolean?     @default(false)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   sessions        Session[]
   accounts        Account[]
   memberships     StoreMember[]
+  twoFactors      TwoFactor[]
 
   @@map("kgosi_user")
 }
@@ -283,6 +287,27 @@ model Verification {
 
   @@index([identifier])
   @@map("kgosi_verification")
+}
+
+// Two-step sign-in for one person (Better Auth's two-factor plugin). The
+// authenticator secret and the backup codes are kept encrypted with the auth
+// secret, as Better Auth does; they are never logged or shown again after
+// setup. verified stays false until the owner types a right code.
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+  /// When a right code turned it on ("Turned on 26 December").
+  enabledAt               DateTime?
+
+  @@index([userId])
+  @@index([secret])
+  @@map("kgosi_two_factor")
 }
 
 // Better Auth's sign-in rate limits, kept in Postgres so they hold across

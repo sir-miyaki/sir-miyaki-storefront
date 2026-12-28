@@ -1,0 +1,249 @@
+// Settings, Security's pieces, each copied from the approved designs
+// (OS-security-pw, OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup,
+// OS-2fa-backup, OS-2fa-on, OS-2fa-off, OS-session-out, OS-session-out-all,
+// phone and computer). No server code: the client forms use these too.
+import type { CSSProperties, ReactNode } from "react";
+import { SMIcon } from "@/components/ui/SMIcon";
+import type { ICON_NAMES } from "@/app/fonts";
+import { btn, kick, quietBtn } from "../plan/ui";
+import head from "../plan/PlanTab.module.css";
+import styles from "./Security.module.css";
+
+const serif = "var(--font-display)";
+const sans = "var(--font-sans)";
+const mono = "var(--font-mono)";
+export const ALERT = "#8C2F23";
+
+export const card: CSSProperties = {
+  background: "#F3EEE4",
+  border: "1px solid #DDD2BE",
+  borderRadius: 2,
+  padding: 24,
+  display: "flex",
+  flexDirection: "column",
+  gap: 18,
+};
+export const h2: CSSProperties = { margin: 0, font: `400 26px/1.1 ${serif}`, color: "#1E2A24" };
+export const body: CSSProperties = { margin: 0, fontSize: 14, lineHeight: 1.5 };
+export const solidBtn: CSSProperties = { ...btn, background: "var(--frame-primary)", color: "var(--frame-text)", border: "1px solid var(--frame-primary)" };
+export const redBtn: CSSProperties = { ...quietBtn, color: ALERT };
+export const row: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" };
+export const label: CSSProperties = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, fontWeight: 500, color: "#1E2A24", minWidth: 0 };
+export const input: CSSProperties = {
+  minHeight: 44,
+  padding: "0 12px",
+  border: "1px solid #CBBC9E",
+  borderRadius: 2,
+  background: "#F3EEE4",
+  font: `15px ${sans}`,
+  color: "#1E2A24",
+  boxSizing: "border-box",
+  width: "100%",
+};
+/** A field with an error (OS-security-pwwrong). */
+export const inputWrong: CSSProperties = { ...input, borderColor: ALERT, borderWidth: 2 };
+export const hint: CSSProperties = { fontSize: 12, color: "#3A4740", fontWeight: 400 };
+export { btn, mono, quietBtn };
+
+/** The page's head: "Settings", "Security", "Keep your store safe." */
+export function SecurityHead() {
+  return (
+    <div className={head.headRow}>
+      <div className={head.headText}>
+        <span style={{ ...kick, color: "var(--frame-primary)" }}>Settings</span>
+        <h1 className={head.title}>Security</h1>
+        <p className={styles.line}>Keep your store safe.</p>
+      </div>
+      <div className={head.headActions} />
+    </div>
+  );
+}
+
+/** The red line under a field (OS-security-pwwrong). */
+export function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <span id={id} role="alert" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: ALERT, fontWeight: 500 }}>
+      <SMIcon name="error" style={{ fontSize: 16 }} />
+      {children}
+    </span>
+  );
+}
+
+/** The green note at the top (OS-2fa-backup, OS-session-out, OS-session-out-all). */
+export function Banner({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div role="status" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "var(--frame-primary)", color: "var(--frame-text)", borderRadius: 2 }}>
+      <SMIcon name="check_circle" />
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
+        <span style={{ fontWeight: 600, fontSize: 15 }}>{title}</span>
+        <span style={{ fontSize: 14, lineHeight: 1.5 }}>{children}</span>
+      </div>
+    </div>
+  );
+}
+
+export function CardHead({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <h2 style={h2}>{title}</h2>
+      {children ? <p style={body}>{children}</p> : null}
+    </div>
+  );
+}
+
+/** Password (OS-security-pw). */
+export function PasswordCard({ changed, href }: { changed: string | null; href: string }) {
+  return (
+    <section style={card}>
+      <CardHead title="Password">{changed ? `Last changed ${changed}.` : null}</CardHead>
+      <div style={row}>
+        <a style={quietBtn} href={href}>
+          Change password
+        </a>
+      </div>
+    </section>
+  );
+}
+
+/** Two-step sign-in off (OS-security-pw). */
+export function TwoStepOffCard({ setupHref }: { setupHref: string }) {
+  return (
+    <section style={card}>
+      <CardHead title="Two-step sign-in">Off. Someone who guesses or steals your password can open your store.</CardHead>
+      <p style={body}>
+        Turn it on and each new sign-in also needs a 6-digit code from an authenticator app on your phone, such as Google Authenticator or Microsoft
+        Authenticator.
+      </p>
+      <div style={row}>
+        <a style={solidBtn} href={setupHref}>
+          <SMIcon name="lock" />
+          Turn on two-step sign-in
+        </a>
+      </div>
+    </section>
+  );
+}
+
+/** Two-step sign-in on (OS-2fa-on). The New backup codes button is a form. */
+export function TwoStepOnCard({ line, offHref, newCodes, error }: { line: string; offHref: string; newCodes: ReactNode; error?: ReactNode }) {
+  return (
+    <section style={card}>
+      <CardHead title="Two-step sign-in">Each new sign-in needs a code from your authenticator app.</CardHead>
+      <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 4,
+            padding: "3px 8px",
+            borderRadius: 2,
+            font: `500 12px ${sans}`,
+            whiteSpace: "nowrap",
+            background: "var(--frame-primary)",
+            color: "var(--frame-text)",
+          }}
+        >
+          <SMIcon name="check_circle" style={{ fontSize: 14 }} />
+          On
+        </span>
+        <span style={{ fontSize: 14 }}>{line}</span>
+      </div>
+      <div style={row}>
+        {newCodes}
+        <a style={redBtn} href={offHref}>
+          Turn off
+        </a>
+      </div>
+      {error}
+    </section>
+  );
+}
+
+export interface DeviceRow {
+  id: string;
+  label: string;
+  icon: (typeof ICON_NAMES)[number];
+  when: string;
+  current: boolean;
+}
+
+/** Where you're signed in (OS-2fa-on, OS-session-out, OS-session-out-all).
+ *  The sign-out buttons are forms, passed in by the page. */
+export function DevicesCard({ rows, signOut, signOutAll }: { rows: DeviceRow[]; signOut: (id: string) => ReactNode; signOutAll: ReactNode }) {
+  const others = rows.some((r) => !r.current);
+  return (
+    <section style={card}>
+      <CardHead title="Where you’re signed in">Sign out anywhere you don’t recognise, then change your password.</CardHead>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {rows.map((r) => (
+          <li key={r.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 0", borderTop: "1px solid #DDD2BE", flexWrap: "wrap" }}>
+            <SMIcon name={r.icon} style={{ color: "var(--frame-primary)" }} />
+            <div style={{ display: "flex", flexDirection: "column", gap: 2, flex: "1 1 180px" }}>
+              <span style={{ fontWeight: 500, color: "#1E2A24" }}>{r.label}</span>
+              <span style={{ fontSize: 13 }}>{r.when}</span>
+            </div>
+            {r.current ? (
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 8px", borderRadius: 2, font: `500 12px ${sans}`, whiteSpace: "nowrap", background: "#E5DCCB", color: "#1E2A24" }}>
+                This device
+              </span>
+            ) : (
+              signOut(r.id)
+            )}
+          </li>
+        ))}
+      </ul>
+      {others ? <div style={row}>{signOutAll}</div> : null}
+    </section>
+  );
+}
+
+/** The "Sign out" link beside a device, as a button in a form. */
+export const linkBtn: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 6,
+  minHeight: 44,
+  color: "var(--frame-primary)",
+  background: "none",
+  border: "none",
+  padding: 0,
+  textDecoration: "underline",
+  cursor: "pointer",
+  font: `500 14px ${sans}`,
+};
+
+/** The dialog over the page (OS-security-pw). */
+export function Dialog({ title, closeHref, children }: { title: string; closeHref: string; children: ReactNode }) {
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 20, background: "rgba(30,42,36,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, boxSizing: "border-box" }}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{
+          background: "#F3EEE4",
+          border: "1px solid #DDD2BE",
+          borderRadius: 2,
+          width: 480,
+          maxWidth: "100%",
+          maxHeight: "calc(100% - 32px)",
+          overflow: "auto",
+          padding: 24,
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
+          gap: 18,
+          boxShadow: "0 16px 48px rgba(30,42,36,.3)",
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "flex-start" }}>
+          <h2 style={h2}>{title}</h2>
+          <a href={closeHref} aria-label="Close" style={{ color: "#1E2A24", minWidth: 44, minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <SMIcon name="close" />
+          </a>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}

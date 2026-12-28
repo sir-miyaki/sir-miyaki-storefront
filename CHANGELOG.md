@@ -5,6 +5,32 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
+
+- Build plan step 4, approved 28 Dec. The owner's new Security tab in
+  Settings, phone and computer, as OS-security-pw, OS-security-pwwrong,
+  OS-security-pwdone, OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off,
+  OS-session-out and OS-session-out-all draw it. The Settings tabs and the
+  phone's More list now open it.
+- Change password needs the current password, shows the approved error lines
+  under their fields, keeps this device signed in and signs every other
+  device out. "Last changed" is the day the password was last set.
+- Two-step sign-in with an authenticator app (Better Auth's two-factor
+  plugin): a QR code and key, a right 6-digit code to turn it on, then ten
+  backup codes shown once (Download, Copy). The key and codes are stored
+  encrypted with the auth secret. New backup codes replace the old ones;
+  turning it off needs the password.
+- Sign-in asks for the code once two-step sign-in is on (KW-2fa,
+  /signin/two-step), taking the app's code or a backup code, five tries per
+  sign-in.
+- Where you're signed in: each device by browser and system and a day, never
+  a town or an address. Sign out one device or every other one; only the
+  owner's own sessions are touched.
+- Better Auth's own change-password and two-step management endpoints answer
+  only the server; every Security action is limited per person.
+- New table kgosi_two_factor and kgosi_user.twoFactorEnabled (migration
+  20261228120000_two_step_sign_in). New icons: laptop, tablet.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

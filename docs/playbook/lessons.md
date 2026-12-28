@@ -149,3 +149,11 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec, Security build: a "use server" file may export only async
+  functions; constants (error lines) exported from one break the build. Rule:
+  keep shared wording in a plain lib file. Also: in jsdom tests, a form with
+  `required` fields doesn't submit until they are filled, and React 19 clears
+  a form after each action, so fill it again before every submit. And never
+  point `prisma migrate diff --shadow-database-url` at a database that holds
+  data (it was aimed at the `postgres` database once; nothing was lost).

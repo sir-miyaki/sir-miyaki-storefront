@@ -1,0 +1,89 @@
+"use server";
+// Settings, Security's server actions. Each checks who is signed in and that
+// they own the store (requireStoreAccess) before it touches anything, counts
+// against a per-person limit (lib/rate-limit.ts), and works only on the
+// signed-in person's own password, two-step sign-in and sessions: no id of a
+// person ever comes from the browser.
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/kgosi-auth";
+import { requireStoreAccess } from "@/lib/platform";
+import { LIMITS, hit, rateLimitEnabled } from "@/lib/rate-limit";
+import { changePassword, confirmTwoStep, newBackupCodes, signOutOthers, signOutSession, turnOffTwoStep } from "@/lib/dashboard/security";
+import { PASSWORD_ERRORS, TOO_MANY, WRONG_CODE, cleanCode, type PasswordErrors } from "@/lib/dashboard/security-text";
+
+function cleanSlug(slug: unknown): string {
+  return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
+}
+
+function text(form: FormData, name: string): string {
+  const v = form.get(name);
+  return typeof v === "string" ? v : "";
+}
+
+async function owner(slugArg: string) {
+  const slug = cleanSlug(slugArg);
+  const { viewer } = await requireStoreAccess(slug, ["owner"]);
+  const h = await headers();
+  const session = (await auth.api.getSession({ headers: h })) as { session?: { id?: string } } | null;
+  return { slug, viewer, h, sessionId: session?.session?.id ?? null, tab: `/dashboard/${slug}/settings/security` };
+}
+
+function limited(userId: string): boolean {
+  return rateLimitEnabled() && !hit(`security:${userId}`, LIMITS.security).ok;
+}
+
+export type PasswordState = { errors: PasswordErrors };
+
+/** OS-security-pw: Save new password. */
+export async function changePasswordAction(slugArg: string, _prev: PasswordState, form: FormData): Promise<PasswordState> {
+  const { viewer, h, tab } = await owner(slugArg);
+  if (limited(viewer.id)) return { errors: { current: TOO_MANY } };
+  const res = await changePassword(h, text(form, "current"), text(form, "next"), text(form, "again"));
+  if (!res.ok) return { errors: res.errors };
+  redirect(`${tab}?done=password`);
+}
+
+/** "Sign out" beside one device (OS-session-out). */
+export async function signOutSessionAction(slugArg: string, sessionId: string): Promise<void> {
+  const { viewer, sessionId: current, tab } = await owner(slugArg);
+  if (limited(viewer.id)) redirect(`${tab}?limit=1`);
+  const device = await signOutSession(viewer.id, current, typeof sessionId === "string" ? sessionId.slice(0, 64) : "");
+  redirect(device ? `${tab}?out=${encodeURIComponent(device.label)}` : tab);
+}
+
+/** "Sign out everywhere else" (OS-session-out-all). */
+export async function signOutOthersAction(slugArg: string): Promise<void> {
+  const { viewer, sessionId, tab } = await owner(slugArg);
+  if (!sessionId) redirect(tab);
+  if (limited(viewer.id)) redirect(`${tab}?limit=1`);
+  await signOutOthers(viewer.id, sessionId);
+  redirect(`${tab}?out=all`);
+}
+
+export type CodesState = { codes: string[] | null; error: string | null };
+
+/** "Turn on" on OS-2fa-setup: the backup codes come back this once. */
+export async function confirmTwoStepAction(slugArg: string, _prev: CodesState, form: FormData): Promise<CodesState> {
+  const { viewer } = await owner(slugArg);
+  if (limited(viewer.id)) return { codes: null, error: TOO_MANY };
+  const codes = await confirmTwoStep(viewer.id, cleanCode(form.get("code")));
+  return codes ? { codes, error: null } : { codes: null, error: WRONG_CODE };
+}
+
+/** "New backup codes" on OS-2fa-on. */
+export async function newBackupCodesAction(slugArg: string, _prev: CodesState): Promise<CodesState> {
+  const { viewer } = await owner(slugArg);
+  if (limited(viewer.id)) return { codes: null, error: TOO_MANY };
+  return { codes: await newBackupCodes(viewer.id), error: null };
+}
+
+export type TurnOffState = { error: string | null };
+
+/** "Turn off" on OS-2fa-off: needs the password. */
+export async function turnOffTwoStepAction(slugArg: string, _prev: TurnOffState, form: FormData): Promise<TurnOffState> {
+  const { viewer, tab } = await owner(slugArg);
+  if (limited(viewer.id)) return { error: TOO_MANY };
+  if (!(await turnOffTwoStep(viewer.id, text(form, "password")))) return { error: PASSWORD_ERRORS.wrongCurrent };
+  redirect(tab);
+}
