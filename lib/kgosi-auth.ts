@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 import { queueOwnerConfirm } from "@/lib/email/owner-emails";
+import { spendTotpCode } from "@/lib/totp-step";
 
 /** The confirm link lands on the owner's store list once it's done. */
 export function confirmLink(url: string): string {
@@ -14,7 +15,6 @@ export function confirmLink(url: string): string {
   u.searchParams.set("callbackURL", "/dashboard");
   return u.toString();
 }
-import { spendTotpCode } from "@/lib/totp-step";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need

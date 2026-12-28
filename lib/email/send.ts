@@ -12,6 +12,7 @@
 //   MAX_ATTEMPTS, or on an error retrying can't fix, the row is marked failed.
 // - Logs carry only the row id and a status: never addresses, bodies or the key.
 import { prisma } from "@/lib/db";
+import { holdUnpaidPlans } from "@/lib/billing";
 import type { DocumentRef } from "@/lib/plan-documents";
 
 export const RESEND_URL = "https://api.resend.com/emails";
@@ -204,6 +205,11 @@ export function startEmailSender(env: NodeJS.ProcessEnv = process.env): boolean 
     if (running) return;
     running = true;
     try {
+      // Nothing else runs on a schedule, so this loop also puts stores whose
+      // failed plan charge went unpaid for 10 days on hold.
+      await holdUnpaidPlans().catch((err: unknown) => {
+        console.error("billing: unpaid-plan hold skipped:", err instanceof Error ? err.name : "error");
+      });
       await sendDueEmails(config);
     } catch (err) {
       console.error("email sender: pass skipped:", err instanceof Error ? err.name : "error");

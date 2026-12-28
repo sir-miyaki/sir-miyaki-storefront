@@ -7,6 +7,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
+- A failed plan charge now follows the approved OS-plan-failed and
+  EM-plan-failed (18 Dec): the store stays open, and goes on hold 10 days
+  after the first failed try with no payment, the first charge after the
+  free trial included (the old 3-day trial cut-off is gone). PayFast's FAILED
+  notice records the first try (StoreSubscription.chargeFailedAt, migration
+  20261228150000_plan_charge_failed); with no notice the charge date counts.
+  holdUnpaidPlans runs when the store or dashboard loads, in the CRM and in
+  the email sender's loop. A later payment clears the try and reopens a store
+  held for it. No wording changed. Tests in
+  `__tests__/billing-charge-failed.test.ts`.
 - lib/email/send.ts sends due EmailOutbox rows (sendAfter passed, not sent,
   not failed), oldest first, 10 at a time, every 30 seconds in the server
   process (instrumentation.ts, Node runtime only).

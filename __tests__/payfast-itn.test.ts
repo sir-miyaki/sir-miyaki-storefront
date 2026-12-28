@@ -307,6 +307,10 @@ describe("subscription ITN", () => {
     expect(failed).toHaveLength(1);
     expect(failed[0]).toMatchObject({ to: user.email, subject: "Your R575 plan payment didn’t go through" });
     expect(failed[0].body).toContain("PayFast couldn’t take R575 for your Starter plan on ");
+    // The first failed try is kept (the hold day doesn't move); the store stays open.
+    const failedSub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    expect(failedSub.chargeFailedAt).toBeInstanceOf(Date);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).status).toBe("open");
     // A failed notice that isn't signed right queues nothing.
     expect(await handleItn(subPairs("575.00", "FAILED", "not-the-passphrase"), { fetcher: valid })).toMatchObject({ valid: false });
 

@@ -3,7 +3,7 @@
 // the amount we expect, records it, and only then changes anything.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cardAdded, chargeSucceeded } from "@/lib/billing";
+import { cardAdded, chargeFailed, chargeSucceeded } from "@/lib/billing";
 import { queuePlanFailed } from "@/lib/email/owner-emails";
 import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { storeMerchant } from "@/lib/store-pay";
@@ -161,6 +161,8 @@ async function handleSubscription(
     // EM-plan-failed, once per PayFast payment (or per day without its id).
     const pfId = get("pf_payment_id").trim();
     const notice = /^\d{1,20}$/.test(pfId) ? pfId : new Date().toISOString().slice(0, 10);
+    // The store stays open; it goes on hold 10 days after this first try.
+    await chargeFailed(storeId);
     await queuePlanFailed(storeId, notice);
     return { ...base, valid: true, reason: "ok", applied: "charge_failed" };
   }

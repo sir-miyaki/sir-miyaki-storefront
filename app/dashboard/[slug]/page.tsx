@@ -15,7 +15,7 @@
 // store closes) only the older page shows.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { formatDay, openUntil, shownTrialEnd } from "@/lib/billing";
+import { formatDay, holdUnpaidPlans, openUntil, shownTrialEnd } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -45,6 +45,8 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   const { slug } = await params;
   const sp = (await searchParams) ?? {};
   const { viewer, role, store } = await requireStoreAccess(slug);
+  // A plan charge unpaid 10 days after its first failed try puts the store on hold.
+  if (store.status === "open" && (await holdUnpaidPlans(store.id)) > 0) store.status = "on_hold";
   const sub = store.subscription;
   const counts = await storeCounts(store.id);
   if (showsFirstVisit(role, store, counts.paidOrders)) {

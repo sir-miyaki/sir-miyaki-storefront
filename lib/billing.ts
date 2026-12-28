@@ -30,8 +30,15 @@ import {
 
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
-/** Days after the trial ends that a store still takes orders while the first charge is pending. */
+/** Days after the trial ends that the CRM still counts a first charge as on time
+ *  (PayFast retries a failed charge 3 days later). It no longer closes a store:
+ *  see PLAN_FAIL_HOLD_DAYS. */
 export const TRIAL_GRACE_DAYS = 3;
+/** A failed plan charge keeps the store open; this many days after the first
+ *  failed try with no payment, the store goes on hold (OS-plan-failed and
+ *  EM-plan-failed, approved 18 Dec). Counts for the first charge after the
+ *  free trial too. */
+export const PLAN_FAIL_HOLD_DAYS = 10;
 
 export type SubState = "pending_card" | "trialing" | "active" | "cancelled";
 
@@ -52,10 +59,9 @@ export function formatDay(d: Date): string {
 export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscription | null, now = new Date()): boolean {
   if (store.status !== "open" || !sub) return false;
   if (sub.complimentary) return true;
-  if (sub.status === "active") return true;
-  // A trial whose first charge never came through stops taking orders a few
-  // days after it ends (PayFast retries a failed charge for a few days).
-  if (sub.status === "trialing") return trialEndsAt(sub).getTime() + TRIAL_GRACE_DAYS * DAY > now.getTime();
+  // A trial or paying plan whose charge failed stays open until
+  // PLAN_FAIL_HOLD_DAYS after the first failed try (OS-plan-failed).
+  if (sub.status === "active" || sub.status === "trialing") return !chargeOverdue(sub, now);
   // A cancelled plan keeps the store open until the trial or paid month it
   // already had ends, but only if a card went on file: a plan that never had a
   // card never took orders, and cancelling it must not open the store for a
@@ -106,6 +112,71 @@ export function addMonths(d: Date, months: number): Date {
   target.setUTCDate(Math.min(d.getUTCDate(), lastDay));
   target.setUTCHours(d.getUTCHours(), d.getUTCMinutes(), d.getUTCSeconds(), d.getUTCMilliseconds());
   return target;
+}
+
+type FailFields = Pick<StoreSubscription, "status" | "complimentary" | "chargeFailedAt" | "trialEndsAt" | "createdAt"> & {
+  paidUntil?: Date | null;
+};
+
+/** The first try of the charge that is still unpaid, or null when nothing is
+ *  owed. PayFast's FAILED notice records it; without one, the charge date
+ *  counts as the first try (the trial's end for the first charge, the end of
+ *  the paid month after that), so a charge that never came in at all is held
+ *  on the same day as one PayFast told us failed. */
+export function firstFailedTry(sub: FailFields, now = new Date()): Date | null {
+  if (sub.complimentary || (sub.status !== "trialing" && sub.status !== "active")) return null;
+  if (sub.chargeFailedAt) return sub.chargeFailedAt;
+  const due = sub.status === "trialing" ? trialEndsAt(sub) : (sub.paidUntil ?? null);
+  return due && due.getTime() <= now.getTime() ? due : null;
+}
+
+/** The day the store goes on hold if the failed charge is still unpaid. */
+export function failHoldDay(sub: FailFields, now = new Date()): Date | null {
+  const first = firstFailedTry(sub, now);
+  return first ? new Date(first.getTime() + PLAN_FAIL_HOLD_DAYS * DAY) : null;
+}
+
+/** Whether a failed plan charge has gone unpaid for PLAN_FAIL_HOLD_DAYS. */
+export function chargeOverdue(sub: FailFields, now = new Date()): boolean {
+  const hold = failHoldDay(sub, now);
+  return hold !== null && hold.getTime() <= now.getTime();
+}
+
+/** Records PayFast's first failed try since the last payment. Later failed
+ *  tries keep the first one, so the hold day never moves. */
+export async function chargeFailed(storeId: string, now = new Date()): Promise<void> {
+  await prisma.storeSubscription.updateMany({
+    where: { storeId, chargeFailedAt: null, status: { in: ["trialing", "active"] }, complimentary: false },
+    data: { chargeFailedAt: now },
+  });
+}
+
+/** Puts stores whose failed plan charge has gone unpaid for
+ *  PLAN_FAIL_HOLD_DAYS on hold (never deletes them). Pass a store id, or a
+ *  list, to check just those. A store a Kgosi admin reopened after its hold
+ *  is left open for that charge. Returns how many changed. */
+export async function holdUnpaidPlans(storeIds?: string | string[], now = new Date()): Promise<number> {
+  const only = storeIds === undefined ? {} : { storeId: { in: Array.isArray(storeIds) ? storeIds : [storeIds] } };
+  const candidates = await prisma.storeSubscription.findMany({
+    where: { status: { in: ["trialing", "active"] }, complimentary: false, store: { status: "open" }, ...only },
+  });
+  const due = candidates.filter((s) => {
+    if (!chargeOverdue(s, now)) return false;
+    const first = firstFailedTry(s, now);
+    return !(s.failHeldAt && first && s.failHeldAt.getTime() >= first.getTime());
+  });
+  let changed = 0;
+  for (const s of due) {
+    // Only a store still open, with this plan unchanged since it was read,
+    // is changed; the plan then records that this charge's hold was applied.
+    const res = await prisma.store.updateMany({
+      where: { id: s.storeId, status: "open", subscription: { updatedAt: s.updatedAt } },
+      data: { status: "on_hold" },
+    });
+    if (res.count > 0) await prisma.storeSubscription.update({ where: { storeId: s.storeId }, data: { failHeldAt: now } });
+    changed += res.count;
+  }
+  return changed;
 }
 
 type EndFields = Pick<StoreSubscription, "cardAddedAt" | "trialEndsAt" | "createdAt"> & { paidUntil?: Date | null };
@@ -364,8 +435,16 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
   // to us twice, or late, never moves the paid month backwards.
   const res = await prisma.storeSubscription.updateMany({
     where: { storeId, status: { not: "cancelled" } },
-    data: { status: "active" },
+    data: { status: "active", chargeFailedAt: null },
   });
+  // A store held for this unpaid charge opens again as soon as it is paid
+  // (OS-plan-failed: "it opens again as soon as you pay").
+  if (res.count > 0 && sub?.failHeldAt) {
+    await prisma.$transaction([
+      prisma.store.updateMany({ where: { id: storeId, status: "on_hold" }, data: { status: "open" } }),
+      prisma.storeSubscription.updateMany({ where: { storeId }, data: { failHeldAt: null } }),
+    ]);
+  }
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
   } else if (paid) {

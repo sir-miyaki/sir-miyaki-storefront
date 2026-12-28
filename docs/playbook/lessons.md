@@ -332,3 +332,7 @@ lesson changes how work is done, also update the matching playbook file.
   - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+### 28 Dec: plan-failed timing in code didn't match the approved screens
+- **What went wrong:** OS-plan-failed and EM-plan-failed (18 Dec) say a failed plan charge keeps the store open and holds it 10 days after the first try, but the code closed a trial 3 days after it ended and never held an active plan. The design thread found it, not a test.
+- **Rule:** when an approved screen or email states a time rule (days, retries, hold dates), find the code that enforces it and test that exact number before calling the screen built.
