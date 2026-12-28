@@ -266,3 +266,28 @@ lesson changes how work is done, also update the matching playbook file.
 - The product page's blocking time failed in one run of three, from one 301 ms task in Next's app-router chunk at 4.8 s, after load. Next prefetches every `<Link>` near the screen, and each prefetch of a dynamic route is a fetch plus a router-data parse on the main thread; under phone throttling they bunch into one long task.
 - Lesson: long link lists (cards, category bars, nav strips, footers) get `prefetch={false}`; keep prefetch only on the one or two links a shopper most likely presses next. When a long task comes after load, read which chunk owns it before guessing.
 - 28 Dec (feature/look-states): moving useActionState above the key wasn't enough; a revalidation re-render could still drop the answer. When a press's answer decides navigation, call the server action from onSubmit (preventDefault, FormData with the submitter), await it and act on the result in that same call; keep `<form action>` only for the no-script post.
+
+- 28 Dec, PayFast linking: PayFast reads an API timestamp with no offset as
+  South African time (GMT+2), but the subscription cancel call sends UTC with
+  no offset, so its signed time is two hours off. The drawn FC-error ("key
+  doesn't match the ID") also can't happen, because the ping doesn't check
+  the merchant key. Rules: send API timestamps with an explicit offset; check
+  each drawn error against what the outside API can actually answer before
+  building it, and raise the ones it can't.
+
+- 28 Dec, PayFast review: linkPayfast moved shoppers to PayFast even when a
+  linked Paystack was in use, the tab judged "linked" from saved fields, not
+  what checkout uses, and "Switch to Paystack" trusted a secret it couldn't
+  open. The first design pass also missed the brass spinner and the hidden key
+  hint on FC-error-pass. Rules: a link never changes the active provider of a
+  store already on a linked one; base screens and switches on the same
+  helpers checkout uses (storeMerchant, storePaystack); read every drawn state
+  of every screen, phone and computer, value by value.
+
+### 28 Dec: a develop merge pushed with conflict markers in code and the icon font
+- **What went wrong:** a keep-both script crashed on the binary icon font. The `git add` and `git commit` after it still ran, so the merge into look and search went up with conflict markers. CI caught it before anything merged.
+- **Rule:** keep-both is for CHANGELOG.md and lessons.md only. Resolve every code, schema and binary conflict by hand.
+  - A conflict in the icon list means rerunning `node scripts/fetch-icon-font.mjs`.
+  - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
+  - Never chain add and commit after a step that can fail.
+- **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.

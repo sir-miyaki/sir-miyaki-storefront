@@ -15,11 +15,14 @@ export function PaystackForm({
   webhookUrl,
   cancelHref,
   publicKey,
+  notice,
 }: {
   action: (prev: LinkFormState, form: FormData) => Promise<LinkFormState>;
   webhookUrl: string;
   cancelHref: string;
   publicKey: string;
+  /** PS-form-reenter's amber banner, shown until a check fails. */
+  notice?: { title: string; text: string };
 }) {
   const [state, formAction, pending] = useActionState(action, { publicKey });
   // While a new check runs (PS-checking), the last error is gone.
@@ -34,6 +37,14 @@ export function PaystackForm({
           <div className={styles.noticeText}>
             <span className={styles.noticeTitle}>{problem.title}</span>
             <span className={styles.noticeLine}>{problem.text}</span>
+          </div>
+        </div>
+      ) : notice ? (
+        <div role="status" className={`${styles.notice} ${styles.noticeWarn}`}>
+          <SMIcon name="warning" />
+          <div className={styles.noticeText}>
+            <span className={styles.noticeTitle}>{notice.title}</span>
+            <span className={styles.noticeLine}>{notice.text}</span>
           </div>
         </div>
       ) : null}

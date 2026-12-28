@@ -342,6 +342,8 @@ model Store {
   payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
   payfastPassphrase     String?
+  /// When the owner last linked PayFast on the Payments tab (FC-linked).
+  payfastLinkedAt       DateTime?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
   usePlatformSandbox    Boolean            @default(false)
   /// Which payment company the store's checkout uses: "payfast" | "paystack".

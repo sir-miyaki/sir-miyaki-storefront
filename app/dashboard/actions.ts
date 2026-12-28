@@ -13,11 +13,13 @@ import { createProduct, deleteProduct, setProductActive, updateProduct } from "@
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
 import { markShared } from "@/lib/dashboard/share";
-import { linkPaystack, switchProvider } from "@/lib/dashboard/paystack";
+import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/paystack";
+import { linkPayfast } from "@/lib/dashboard/payfast";
 import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
 import { storeMerchant } from "@/lib/store-pay";
+import { storePaystack } from "@/lib/store-paystack";
 import { payfastLinked, paymentsLinks } from "@/lib/dashboard/payments-tab";
-import type { LinkFormState } from "@/lib/dashboard/payments-form";
+import type { LinkFormState, PayfastFormState } from "@/lib/dashboard/payments-form";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -130,8 +132,52 @@ export async function switchToPayfastAction(slugArg: string): Promise<void> {
   const links = paymentsLinks(slug);
   // PayFast must be able to take a payment, its saved passphrase included.
   const payfast = storeMerchant(store);
-  if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) redirect(links.payfast);
+  if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) redirect(links.payfastStart);
   await switchProvider(store, "payfast");
+  revalidatePath(`/dashboard/${slug}`, "layout");
+  redirect(links.tab);
+}
+
+/** "Check and link" on Your PayFast details (FC-form): the merchant ID and
+ *  passphrase are checked with PayFast's API ping and saved only when they
+ *  pass (lib/dashboard/payfast.ts). A failed check comes back with the
+ *  merchant ID and key only, never the passphrase (FC-error-pass). */
+export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState, form: FormData): Promise<PayfastFormState> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const field = (name: string) => {
+    const v = form.get(name);
+    return typeof v === "string" ? v.slice(0, 200) : "";
+  };
+  const merchantId = field("merchantId").trim();
+  const merchantKey = field("merchantKey").trim();
+  if (
+    rateLimitEnabled() &&
+    (!hit(`payfast-link:${viewer.id}`, LIMITS.payfastLink).ok || !hit(`payfast-link:${store.id}`, LIMITS.payfastLink).ok)
+  )
+    return { merchantId, merchantKey, problem: "unavailable" };
+  const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
+  if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
+  revalidatePath(`/dashboard/${slug}`, "layout");
+  // Still on Paystack: the drawn switch screen asks before shoppers move.
+  if (!res.switched) redirect(paymentsLinks(slug).switch);
+  redirect(`/dashboard/${slug}/settings/payments?linked=payfast`);
+}
+
+/** "Switch to Paystack" (FC-switch, FC-switch-linked). Without Paystack
+ *  linked it opens Paystack's linking steps and nothing changes; with it,
+ *  shoppers pay with Paystack. */
+export async function switchToPaystackAction(slugArg: string): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  const links = paymentsLinks(slug);
+  // Paystack must be able to take a payment. A saved secret that can't be
+  // opened keeps shoppers where they are and asks for the keys again
+  // (PS-form-reenter); nothing changes until new keys pass the check.
+  const paystack = storePaystack(store);
+  if (paystack.unreadable) redirect(links.paystackReenter);
+  if (!paystackView(store).linked || paystack.source !== "own" || !paystack.creds) redirect(links.paystackStart);
+  await switchProvider(store, "paystack");
   revalidatePath(`/dashboard/${slug}`, "layout");
   redirect(links.tab);
 }

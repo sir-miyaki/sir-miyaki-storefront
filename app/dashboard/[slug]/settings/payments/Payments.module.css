@@ -82,3 +82,5 @@
 .factStack { display: flex; flex-direction: column; gap: 4px; }
 .waiting { display: inline-flex; align-items: center; gap: 6px; }
 .waitingNote { font-size: 13px; color: #3A4740; }
+/* FC-error-pass: the field PayFast didn't accept has a 2px border. */
+.inputBad[aria-invalid="true"] { border: 2px solid #8C2F23; }

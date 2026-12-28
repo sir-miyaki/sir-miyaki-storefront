@@ -5,6 +5,39 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Payments: linking PayFast (feature/settings-payfast)
+
+- PayFast's own Payments screens, as approved on 28 Dec: FC-start, FC-form
+  (with the merchant key hint), FC-checking, FC-linked (no test payment row,
+  with "Switch to Paystack"), FC-error-pass, FC-switch and FC-switch-linked.
+  "Link PayFast", switching to an unlinked PayFast and a store paid with
+  PayFast no longer go to the older settings page.
+- The merchant ID and passphrase are checked with PayFast's API ping before
+  anything is saved; the passphrase is stored encrypted and never sent back.
+  The approved error lines show for a short merchant ID, an ID PayFast
+  doesn't know, a missing merchant key and when PayFast can't be reached.
+- Checks are limited to 10 per person and 10 per store in 15 minutes (payfastLink).
+- Approved 28 Dec: the "PayFast is linked" note now shows only right after
+  linking, not every time the linked screen opens. A missing passphrase keeps
+  the approved passphrase error ("PayFast says this merchant ID and passphrase
+  don’t match."). The PayFast sign-up link stays https://payfast.io/ for now.
+- Review fixes: linking PayFast on a store that pays with a linked Paystack
+  saves the details and opens the switch screen instead of moving shoppers;
+  the Payments tab says "linked" only for what checkout really uses; "Switch
+  to Paystack" changes nothing when the saved Paystack secret can't be opened;
+  an unknown PayFast 401 or a 400 logs a short code, never the body; a
+  merchant ID that isn't 8 to 20 digits never reaches a header; "Linked on"
+  is hidden for stores linked before the date was kept.
+- PS-form-reenter, approved 28 Dec: when "Switch to Paystack" finds a saved
+  Paystack secret that can't be opened, it opens "Your Paystack details" with
+  the amber "Paste your Paystack keys again" banner and both key boxes empty
+  (the old keys are never shown or filled in). Shoppers stay on PayFast and
+  nothing is saved until the new keys pass Paystack's check; a passing check
+  saves them sealed and moves shoppers to Paystack.
+- Design pass: the FC-checking spinner is brass (#A8874A), and the merchant
+  key hint is hidden on FC-error-pass, as drawn.
+- New column Store.payfastLinkedAt for FC-linked's "Linked on".
+
 ### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
 
 - Build plan step 4. The owner's new Payments tab in Settings, phone and

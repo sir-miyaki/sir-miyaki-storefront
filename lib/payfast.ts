@@ -209,3 +209,62 @@ export async function cancelSubscription(
     return false;
   }
 }
+
+// ------------------------------------------------------- linking check --
+
+export type PingProblem = "unknown_merchant" | "bad_passphrase" | "unavailable";
+export type PingResult = { ok: true } | { ok: false; reason: PingProblem };
+
+/** What the ping needs from fetch: the status and the body. */
+export type StatusFetcher = (url: string, init: RequestInit) => Promise<{ status: number; text(): Promise<string> }>;
+
+export const PING_URL = "https://api.payfast.co.za/ping";
+
+/** The signed headers of a PayFast API call. The timestamp carries its
+ *  offset: without one PayFast reads it as South African time. */
+export function apiHeaders(merchantId: string, passphrase: string, now: Date = new Date()): Record<string, string> {
+  const headers: Record<string, string> = {
+    "merchant-id": merchantId,
+    version: "v1",
+    timestamp: `${now.toISOString().slice(0, 19)}+00:00`,
+  };
+  return { ...headers, signature: apiSignature(headers, passphrase) };
+}
+
+/** Checks a merchant ID and passphrase with PayFast's API ping (fixed host,
+ *  10 second limit). PayFast doesn't check the merchant key here: it only
+ *  does so when a shopper pays. */
+export async function pingPayfast(opts: {
+  merchantId: string;
+  passphrase: string;
+  mode: MerchantCreds["mode"];
+  fetcher?: StatusFetcher;
+  now?: Date;
+}): Promise<PingResult> {
+  // Nothing that isn't a plain merchant ID ever goes into a header.
+  if (!/^\d{8,20}$/.test(opts.merchantId)) return { ok: false, reason: "unknown_merchant" };
+  const fetcher = opts.fetcher ?? (fetch as unknown as StatusFetcher);
+  const url = opts.mode === "sandbox" ? `${PING_URL}?testing=true` : PING_URL;
+  try {
+    const res = await fetcher(url, {
+      method: "GET",
+      headers: apiHeaders(opts.merchantId, opts.passphrase, opts.now),
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (res.status >= 200 && res.status < 300) return { ok: true };
+    if (res.status === 401) {
+      const body = (await res.text()).slice(0, 2000).toLowerCase();
+      if (body.includes("merchant not found")) return { ok: false, reason: "unknown_merchant" };
+      if (body.includes("authorisation failed") || body.includes("authorization failed")) return { ok: false, reason: "bad_passphrase" };
+      // Only a short code is logged, never PayFast's body: it can echo what was sent.
+      console.warn("payfast ping: refused, code ping_401_unrecognised");
+    } else if (res.status === 400) {
+      console.warn("payfast ping: refused, code ping_400");
+    }
+    return { ok: false, reason: "unavailable" };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
