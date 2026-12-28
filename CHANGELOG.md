@@ -17,6 +17,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   the email sender's loop. A later payment clears the try and reopens a store
   held for it. No wording changed. Tests in
   `__tests__/billing-charge-failed.test.ts`.
+- The owner's Plan tab now shows the approved OS-plan-failed (18 Dec,
+  computer and phone) for a plan whose charge failed and isn't paid yet: the
+  red alert, the Last try and Next try rows (the next try 3 days after the
+  first) and the hold line with failHoldDay's date. "Pay now on PayFast" goes
+  to today's billing page, since Kgosi has no PayFast step yet that pays a
+  failed charge. Every other Plan state is unchanged. Tests in
+  `__tests__/plan-failed.test.ts`.
 - lib/email/send.ts sends due EmailOutbox rows (sendAfter passed, not sent,
   not failed), oldest first, 10 at a time, every 30 seconds in the server
   process (instrumentation.ts, Node runtime only).

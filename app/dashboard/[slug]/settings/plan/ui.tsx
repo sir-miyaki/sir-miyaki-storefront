@@ -2,7 +2,7 @@
 // FP-empty, FP-loading, FP-error, FP-sent and their phone versions).
 import type { CSSProperties, ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
-import type { PaymentRow, PlanSummary } from "@/lib/dashboard/plan-tab";
+import type { PaymentRow, PlanFailed, PlanSummary } from "@/lib/dashboard/plan-tab";
 import styles from "./PlanTab.module.css";
 
 const serif = "var(--font-display)";
@@ -72,6 +72,38 @@ export function PlanCard({ summary, changeHref }: { summary: PlanSummary; change
         </a>
       </div>
     </section>
+  );
+}
+
+/** OS-plan-failed (computer and phone): the red alert with "Pay now on
+ *  PayFast", then the plan card with its tries and the hold line. */
+export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHref: string }) {
+  return (
+    <>
+      <div role="alert" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "#8C2F23", color: "#F3EEE4", borderRadius: 2 }}>
+        <SMIcon name="error" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
+          <span style={{ fontWeight: 600, fontSize: 15 }}>{failed.title}</span>
+          <span style={{ fontSize: 14, lineHeight: 1.5 }}>{failed.text}</span>
+        </div>
+        <a style={{ ...btn, background: "#1F4D3A", color: "#F3EEE4", border: "1px solid #1F4D3A" }} href={payHref}>
+          Pay now on PayFast
+        </a>
+      </div>
+      <section style={{ ...card, padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <h2 style={h2}>{failed.heading}</h2>
+        </div>
+        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 16px", fontSize: 14 }}>
+          {failed.rows.map((r) => (
+            <Row key={r.label} label={r.label}>
+              {r.mono ? <span style={{ fontFamily: mono }}>{r.value}</span> : r.value}
+            </Row>
+          ))}
+        </dl>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>{failed.holdLine}</p>
+      </section>
+    </>
   );
 }
 
