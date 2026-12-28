@@ -170,6 +170,9 @@ describe("store copy", () => {
       "Kgosi demo store · Orders use PayFast's test mode and nothing is charged · Delivery R40",
     );
     expect(storeAnnouncement({ isDemo: false, deliveryCents: 0 }, formatRand)).toBe("Free delivery");
+    // Free delivery from an amount (approved 28 Dec).
+    expect(storeAnnouncement({ isDemo: false, deliveryCents: 9500, freeDeliveryFromCents: 150000 }, formatRand)).toBe("Delivery R95, free from R1,500");
+    expect(storeAnnouncement({ isDemo: false, deliveryCents: 9500, freeDeliveryFromCents: null }, formatRand)).toBe("Delivery R95");
   });
 
   it("writes the product page rows from the store's own settings", () => {

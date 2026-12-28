@@ -70,6 +70,26 @@ describe("Your Paystack details", () => {
   });
 });
 
+describe("PS-form-reenter (approved 28 Dec)", () => {
+  it("shows the amber note with Cancel back to Payments, and a failed check puts the red error in its place", async () => {
+    const action = vi.fn(async () => ({ publicKey: "", problem: "rejected" }) as LinkFormState);
+    const notice = { title: "Paste your Paystack keys again", text: "Kgosi couldn’t use the Paystack keys it saved." };
+    const { container } = render(
+      <PaystackForm action={action} webhookUrl={URL} cancelHref="/dashboard/amahle/settings/payments" publicKey="" notice={notice} />,
+    );
+    expect(screen.getByText("Paste your Paystack keys again")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/dashboard/amahle/settings/payments");
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    });
+    // Only one message shows: the usual red Paystack error.
+    expect(screen.getByText("Paystack didn’t accept these details")).toBeTruthy();
+    expect(screen.queryByText("Paste your Paystack keys again")).toBeNull();
+    expect(screen.getAllByRole("status")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/dashboard/amahle/settings/payments");
+  });
+});
+
 describe("the webhook link", () => {
   it("copies the link and reads Copied, or selects it where the browser won't copy", async () => {
     const writeText = vi.fn(async () => {});

@@ -3,7 +3,9 @@
 // and "Earlier this month". Every alert comes from the store's own data,
 // always scoped by its storeId:
 //   - "New order KS-1053": an order waiting for PayFast or Paystack to confirm
-//     payment, made this month.
+//     payment, made this month and less than 48 hours ago. An order unpaid
+//     after 48 hours shows "Not paid" and leaves the bell, the same as Needs
+//     you today (approved 28 Dec).
 //   - "KS-1052 is paid": a paid order waiting to be sent.
 //   - "Seasonal fruit box is running low": an active product with
 //     OWNER_LOW_STOCK_AT (3) or fewer left (and more than none).
@@ -25,6 +27,7 @@ import { shownTrialEnd } from "@/lib/billing";
 import { OWNER_LOW_STOCK_AT } from "./stock";
 import type { ICON_NAMES } from "@/app/fonts";
 import { paymentsLinked } from "./overview";
+import { WAITING_HOURS } from "./figures-data";
 
 /** Approved 28 Dec: the trial alert starts 3 days before the trial ends. */
 export const TRIAL_ALERT_DAYS = 3;
@@ -100,7 +103,11 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
   const base = `/dashboard/${store.slug}`;
   const [waiting, paid, low] = await Promise.all([
     prisma.storeOrder.findMany({
-      where: { storeId: store.id, status: "pending_payment", createdAt: { gte: monthStart(now) } },
+      where: {
+        storeId: store.id,
+        status: "pending_payment",
+        createdAt: { gte: new Date(Math.max(monthStart(now).getTime(), now.getTime() - WAITING_HOURS * 3_600_000)) },
+      },
       orderBy: { createdAt: "desc" },
       take: PER_KIND,
       select: { reference: true, createdAt: true, paymentProvider: true },

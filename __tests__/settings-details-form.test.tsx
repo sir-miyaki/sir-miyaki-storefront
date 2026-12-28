@@ -156,7 +156,7 @@ describe("Delivery form", () => {
 
 describe("the free delivery line shoppers see (OS-delivery, What shoppers see at checkout)", () => {
   const cart = { lines: [], subtotal: 30000, shipping: 9500, total: 39500 };
-  it("shows under Delivery at checkout and under Shipping in the cart, only when set", () => {
+  it("shows under Delivery at checkout and in the bag, only when set", () => {
     // GR-cart-free: the rule sits under Delivery, and Delivery reads Free once reached.
     const one = render(<OrderLines items={[]} subtotalCents={155700} deliveryCents={0} totalCents={155700} freeDeliveryLine="Free on orders of R1,500 or more" />);
     expect(one.container.textContent).toContain("DeliveryFree on orders of R1,500 or moreFreeTotal");
@@ -169,8 +169,16 @@ describe("the free delivery line shoppers see (OS-delivery, What shoppers see at
     expect(below.container.textContent).toContain("DeliveryFree on orders of R1,500 or moreR95Total");
     below.unmount();
     const two = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} freeDeliveryLine="Free on orders of R1,500 or more" />);
-    expect(two.container.textContent).toContain("ShippingFree on orders of R1,500 or more");
+    // GR-cart (approved 28 Dec): "Order summary", and Delivery R95 with the rule under it.
+    expect(two.container.textContent).toContain("Order summarySubtotalR300DeliveryFree on orders of R1,500 or moreR95Total");
+    expect(two.container.textContent).not.toContain("Shipping");
     two.unmount();
+    // The original shop's bag keeps "Summary" and "Shipping".
+    const shop = render(<OrderSummary cart={cart} onCheckout={() => {}} freeShipThreshold={null} />);
+    expect(shop.container.textContent).toContain("SummarySubtotal");
+    expect(shop.container.textContent).toContain("Shipping");
+    expect(shop.container.textContent).not.toContain("Order summary");
+    shop.unmount();
     // Off: no free delivery line at all.
     const none = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} />);
     expect(none.container.textContent).not.toContain("Free on orders");
