@@ -168,15 +168,30 @@ export function storeAnnouncement(store: { isDemo: boolean; deliveryCents: numbe
   return parts.join(" · ");
 }
 
+/** The store's delivery line. With Free delivery from set (approved 28 Dec):
+ *  "Delivery is R95, free on orders of R1,500 or more." */
+export function deliveryLine(deliveryCents: number, freeFromCents: number | null): string {
+  if (deliveryCents <= 0) return "Delivery is free.";
+  if (freeFromCents !== null && freeFromCents > 0) {
+    return `Delivery is ${formatRand(deliveryCents)}, free on orders of ${formatRand(freeFromCents)} or more.`;
+  }
+  return `Delivery is ${formatRand(deliveryCents)} on every order.`;
+}
+
 /** The rows under the add button: what the store's own settings say, nothing invented. */
-export function storeAccordions(store: { deliveryCents: number; contactEmail: string | null; whatsapp: string | null }) {
+export function storeAccordions(store: {
+  deliveryCents: number;
+  freeDeliveryFromCents?: number | null;
+  contactEmail: string | null;
+  whatsapp: string | null;
+}) {
   const email = safeEmail(store.contactEmail);
   const wa = whatsappDigits(store.whatsapp);
   const reach = email && wa ? `email ${email} or WhatsApp +${wa}` : email ? `email ${email}` : wa ? `WhatsApp +${wa}` : null;
   return [
     {
       h: "Delivery",
-      b: store.deliveryCents > 0 ? `Delivery is ${formatRand(store.deliveryCents)} on every order.` : "Delivery is free.",
+      b: deliveryLine(store.deliveryCents, store.freeDeliveryFromCents ?? null),
     },
     { h: "Payment", b: "You pay on PayFast's secure page. Your card details go to PayFast, never to this store." },
     {

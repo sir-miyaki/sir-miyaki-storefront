@@ -5,7 +5,6 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
-<<<<<<< HEAD
 ### Settings, Store details and Delivery tabs (feature/settings-details)
 
 - Build plan step 4. The owner's Store details tab (OS-details-full, with
@@ -56,7 +55,27 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   a good save (keyed on the store's updatedAt), so no old error stays.
 
 - "Free delivery from" over R9,999,999.99 now says the approved line "That amount is too high. Use R9,999,999.99 or less." (approved 28 Dec).
-=======
+- 28 Dec, after "I approve all screens" (second batch):
+  - OS-delivery-collect-error: collection ticked with Where or When empty
+    gives "Add the address shoppers collect from." and "Add the days and times
+    shoppers can collect.", with "Add where and when shoppers can collect, then
+    press Save delivery again." in the banner.
+  - OS-delivery-nocollect: with collection unticked, Where, When and the
+    address note hide (CSS only), the empty box is drawn in #3A4740, and
+    checkout's preview drops the Collect line.
+  - GR-cart-free: the cart and checkout put "Free on orders of R1,500 or more"
+    under Delivery (Shipping in the cart) in 12px muted text, and the row reads
+    Free once the order reaches it. The separate Free delivery row is gone.
+  - "Make this shorter." under a Store details or Delivery field past its
+    limit (store name 80, tagline 140, about 2,000, delivery time 80, where
+    200, when 120 characters).
+  - The store's delivery line (product page rows and Shipping & returns) reads
+    "Delivery is R95, free on orders of R1,500 or more." with the store's own
+    amounts when Free delivery from is set; otherwise today's line.
+  - Sign-up's "What do you sell?" offers the same 7 kinds as Store details and
+    stores them as shown. Stores made with the older kinds keep them, and
+    Store details shows the nearest new one.
+
 ### Store home loads its first picture sooner (fix/store-home-lcp)
 
 - The phone speed check's LCP on the demo store home sat at 3008-3108 ms
@@ -79,7 +98,6 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   paint came late (2.3 to 2.8 s). The budget and its limits are unchanged.
 - The speed check's log now says, for each page, when it first drew and what
   it downloaded before that (scripts/lcp-report.mjs).
->>>>>>> origin/develop
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

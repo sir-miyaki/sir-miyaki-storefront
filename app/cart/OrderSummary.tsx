@@ -10,7 +10,7 @@ import { formatZAR } from "@/lib/money";
 import { formatRand } from "@/lib/plans";
 import { FREE_SHIP_THRESHOLD } from "@/lib/cart-client";
 import { FreeShipProgress } from "./FreeShipProgress";
-import { FreeDeliveryRow } from "@/components/storefront/FreeDeliveryRow";
+import { DeliveryLabel } from "@/components/storefront/DeliveryLabel";
 import type { CartState } from "@/lib/cart-client";
 
 export interface OrderSummaryProps {
@@ -72,9 +72,7 @@ export function OrderSummary({
           key={k}
           style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}
         >
-          <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>
-            {k}
-          </span>
+          <DeliveryLabel label={k} rule={k === "Shipping" ? freeDeliveryLine : undefined} />
           <span
             style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}
           >
@@ -82,7 +80,6 @@ export function OrderSummary({
           </span>
         </div>
       ))}
-      {freeDeliveryLine ? <FreeDeliveryRow line={freeDeliveryLine} gap={12} /> : null}
 
       <div
         style={{

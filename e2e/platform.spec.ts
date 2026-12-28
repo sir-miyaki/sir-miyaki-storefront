@@ -50,7 +50,7 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   const address = page.getByLabel("Web address", { exact: true });
   await address.fill(slug);
   await expect(address).toHaveValue(slug);
-  await page.getByLabel("What do you sell?", { exact: true }).selectOption("Home");
+  await page.getByLabel("What do you sell?", { exact: true }).selectOption("Home and décor");
   const setup = wholePageLoad(page, (url) => url.pathname === "/signup/setup" && url.searchParams.get("store") === slug);
   await page.getByRole("button", { name: "Create my store" }).click();
 

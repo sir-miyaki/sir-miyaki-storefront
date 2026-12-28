@@ -53,9 +53,13 @@
 .check { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px; }
 .checkInput { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: pointer; }
 .checkOn, .checkOff { display: flex; color: #1F4D3A; }
-.checkOff { display: none; }
+.checkOff { display: none; color: #3A4740; }
 .checkInput:not(:checked) ~ .checkOn { display: none; }
 .checkInput:not(:checked) ~ .checkOff { display: flex; }
+/* Collection (OS-delivery, OS-delivery-nocollect): where, when and the note
+   show only while the box is ticked. display: contents keeps the panel's gap. */
+.collect, .collectFields { display: contents; }
+.collect:has(.checkInput:not(:checked)) .collectFields { display: none; }
 .checkInput:focus-visible ~ .checkOn, .checkInput:focus-visible ~ .checkOff { outline: 2px solid #1F4D3A; outline-offset: 2px; }
 
 .note { margin: 0; font-size: 13px; }

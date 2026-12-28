@@ -29,7 +29,7 @@ import { prisma } from "@/lib/db";
 import DetailsPage from "@/app/dashboard/[slug]/settings/details/page";
 import DeliveryPage from "@/app/dashboard/[slug]/settings/delivery/page";
 import { saveDeliveryAction, saveDetailsAction } from "@/app/dashboard/[slug]/settings/details/actions";
-import { checkoutLines, deliveryView, detailsView, fixLine, freeDeliveryLine, parseDelivery, parseDetails, sellKind, webAddress } from "@/lib/dashboard/details";
+import { checkoutLines, DELIVERY_FIELDS, deliveryView, detailsView, fixLine, freeDeliveryLine, parseDelivery, parseDetails, sellKind, webAddress } from "@/lib/dashboard/details";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { parseSettings } from "@/lib/dashboard/settings";
 import { moreSections } from "@/lib/dashboard/more";
@@ -278,9 +278,10 @@ describe("the rules kept from today's settings", () => {
     expect(parseDetails(DETAILS).ok).toBe(true);
     expect(bad({ name: "" }).name).toBe("Add your store’s name.");
     expect(bad({ kind: "Clothing" }).kind).toBe("Pick what your store sells.");
-    expect(bad({ name: "x".repeat(81) }).name).toBe("Keep the name under 80 characters.");
-    expect(bad({ tagline: "x".repeat(141) }).tagline).toBe("Keep the tagline under 140 characters.");
-    expect(bad({ about: "x".repeat(2001) }).about).toBe("Keep this under 2,000 characters.");
+    expect(bad({ name: "x".repeat(81) }).name).toBe("Make this shorter.");
+    expect(bad({ tagline: "x".repeat(141) }).tagline).toBe("Make this shorter.");
+    expect(bad({ about: "x".repeat(2001) }).about).toBe("Make this shorter.");
+    expect(bad({ name: "x".repeat(80), tagline: "x".repeat(140), about: "x".repeat(2000) })).toEqual({});
     expect(bad({ kind: "Weapons" }).kind).toBe("Pick what your store sells.");
     expect(bad({ contactEmail: "" }).contactEmail).toBe("Enter an email address like name@example.com.");
     expect(bad({ whatsapp: "call me" }).whatsapp).toBe("Use numbers, + and spaces only (up to 20).");
@@ -318,6 +319,13 @@ describe("the rules kept from today's settings", () => {
     expect(fixLine({ name: "Add your store’s name." }, ["name"])).toBe("Add your store’s name, then press Save again.");
     expect(fixLine({ name: "Keep the name under 80 characters." }, ["name"])).toBe("Fix the store name, then press Save again.");
     expect(fixLine({ freeFrom: "x" }, ["freeFrom"], "Save delivery")).toBe("Fix the amount for free delivery, then press Save delivery again.");
+    // OS-delivery-collect-error: where or when (or both) left empty.
+    const COLLECT = "Add where and when shoppers can collect, then press Save delivery again.";
+    const where = { collectionWhere: "Add the address shoppers collect from." };
+    const when = { collectionWhen: "Add the days and times shoppers can collect." };
+    expect(fixLine({ ...where, ...when }, DELIVERY_FIELDS, "Save delivery")).toBe(COLLECT);
+    expect(fixLine(where, DELIVERY_FIELDS, "Save delivery")).toBe(COLLECT);
+    expect(fixLine({ ...where, freeFrom: "x" }, DELIVERY_FIELDS, "Save delivery")).toBe("Fix the amount for free delivery and collection address, then press Save delivery again.");
     expect(fixLine({ contactEmail: "x" }, ["name", "contactEmail"])).toBe("Fix the email address, then press Save again.");
     expect(fixLine({ name: "x", contactEmail: "x", whatsapp: "x" }, ["name", "contactEmail", "whatsapp"])).toBe(
       "Fix the store name, email address and WhatsApp number, then press Save again.",
@@ -407,12 +415,14 @@ describe("Delivery (OS-delivery, 18 Dec)", () => {
       const r = parseDelivery({ delivery: "95", ...raw });
       return r.ok ? {} : r.errors;
     };
-    expect(errs({ collectionOn: "on" })).toEqual({ collectionWhere: "Add where shoppers collect.", collectionWhen: "Add when shoppers can collect." });
+    expect(errs({ collectionOn: "on" })).toEqual({ collectionWhere: "Add the address shoppers collect from.", collectionWhen: "Add the days and times shoppers can collect." });
     expect(errs({ deliveryTime: "x".repeat(81), collectionWhere: "x".repeat(201), collectionWhen: "x".repeat(121) })).toEqual({
-      deliveryTime: "Keep this under 80 characters.",
-      collectionWhere: "Keep this under 200 characters.",
-      collectionWhen: "Keep this under 120 characters.",
+      deliveryTime: "Make this shorter.",
+      collectionWhere: "Make this shorter.",
+      collectionWhen: "Make this shorter.",
     });
+    // Each field keeps its own limit: 80, 200 and 120 are still fine.
+    expect(errs({ deliveryTime: "x".repeat(80), collectionWhere: "x".repeat(200), collectionWhen: "x".repeat(120) })).toEqual({});
     // Unticked, the address and times are kept for later.
     expect(parseDelivery({ delivery: "95", collectionWhere: "12 Example Street", collectionWhen: "" })).toMatchObject({ ok: true, data: { collectionOn: false, collectionWhere: "12 Example Street" } });
   });

@@ -178,3 +178,5 @@ lesson changes how work is done, also update the matching playbook file.
 - The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
 - Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
+
+- 28 Dec (settings-details): after resolving a merge conflict in one file, `git add -A` committed another file (CHANGELOG.md) that still held conflict markers. Before committing a merge, grep the whole tree for `^<<<<<<<` and `^>>>>>>>`, not only the files you fixed.

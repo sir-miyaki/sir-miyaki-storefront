@@ -60,10 +60,21 @@ export function fixLine(errors: Record<string, string>, order: readonly string[]
   const keys = order.filter((k) => errors[k]);
   // OS-details-error-name (28 Dec): "Add your store’s name, then press Save again."
   if (keys.length === 1 && keys[0] === "name" && errors.name === NAME_MISSING) return `Add your store’s name, then press ${button} again.`;
+  // OS-delivery-collect-error: only collection's where or when is missing.
+  if (keys.length > 0 && keys.every((k) => errors[k] === WHERE_MISSING || errors[k] === WHEN_MISSING)) return COLLECT_FIX;
   const names = keys.map((k) => FIELD_NAMES[k]);
   const list = names.length <= 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `Fix the ${list}, then press ${button} again.`;
 }
+
+/** Under a field past its limit (approved 28 Dec). Each field keeps its own
+ *  limit: store name 80, tagline 140, about 2,000, delivery time 80, where 200,
+ *  when 120 characters. */
+export const TOO_LONG = "Make this shorter.";
+/** Collection ticked with where or when left empty (OS-delivery-collect-error). */
+export const WHERE_MISSING = "Add the address shoppers collect from.";
+export const WHEN_MISSING = "Add the days and times shoppers can collect.";
+const COLLECT_FIX = "Add where and when shoppers can collect, then press Save delivery again.";
 
 /** Under the empty store name (OS-details-error-name). */
 export const NAME_MISSING = "Add your store’s name.";
@@ -96,12 +107,12 @@ export function parseDetails(raw: Raw) {
   const errors: Record<string, string> = {};
   const name = field(raw, "name");
   if (!name) errors.name = NAME_MISSING;
-  else if (name.length > 80) errors.name = "Keep the name under 80 characters.";
+  else if (name.length > 80) errors.name = TOO_LONG;
 
   const tagline = field(raw, "tagline");
-  if (tagline.length > 140) errors.tagline = "Keep the tagline under 140 characters.";
+  if (tagline.length > 140) errors.tagline = TOO_LONG;
   const about = field(raw, "about");
-  if (about.length > 2000) errors.about = "Keep this under 2,000 characters.";
+  if (about.length > 2000) errors.about = TOO_LONG;
 
   const kind = field(raw, "kind");
   if (!(SELL_KINDS as readonly string[]).includes(kind)) errors.kind = "Pick what your store sells.";
@@ -183,14 +194,14 @@ export function parseDelivery(raw: Raw) {
   }
 
   const deliveryTime = field(raw, "deliveryTime");
-  if (deliveryTime.length > 80) errors.deliveryTime = "Keep this under 80 characters.";
+  if (deliveryTime.length > 80) errors.deliveryTime = TOO_LONG;
   const collectionOn = checked(raw, "collectionOn");
   const collectionWhere = field(raw, "collectionWhere");
-  if (collectionWhere.length > 200) errors.collectionWhere = "Keep this under 200 characters.";
-  else if (collectionOn && !collectionWhere) errors.collectionWhere = "Add where shoppers collect.";
+  if (collectionWhere.length > 200) errors.collectionWhere = TOO_LONG;
+  else if (collectionOn && !collectionWhere) errors.collectionWhere = WHERE_MISSING;
   const collectionWhen = field(raw, "collectionWhen");
-  if (collectionWhen.length > 120) errors.collectionWhen = "Keep this under 120 characters.";
-  else if (collectionOn && !collectionWhen) errors.collectionWhen = "Add when shoppers can collect.";
+  if (collectionWhen.length > 120) errors.collectionWhen = TOO_LONG;
+  else if (collectionOn && !collectionWhen) errors.collectionWhen = WHEN_MISSING;
 
   if (Object.keys(errors).length > 0) return { ok: false as const, errors };
   return {

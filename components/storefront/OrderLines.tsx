@@ -3,7 +3,7 @@
 // line price, then Subtotal, Delivery and Total. Amounts are in cents.
 import { Kicker, Price } from "@/components/ui";
 import { formatRand } from "@/lib/plans";
-import { FreeDeliveryRow } from "./FreeDeliveryRow";
+import { DeliveryLabel } from "./DeliveryLabel";
 
 export interface OrderLineItem {
   key: string;
@@ -81,13 +81,12 @@ export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, fr
       <div style={{ borderTop: "1px solid var(--border-default)", paddingTop: 14 }}>
         {rows.map(([k, v]) => (
           <div key={k} style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>{k}</span>
+            <DeliveryLabel label={k} rule={k === "Delivery" ? freeDeliveryLine : undefined} />
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}>
               {k === "Delivery" && v === 0 ? "Free" : formatRand(v)}
             </span>
           </div>
         ))}
-        {freeDeliveryLine ? <FreeDeliveryRow line={freeDeliveryLine} gap={10} /> : null}
         <div
           style={{
             display: "flex",

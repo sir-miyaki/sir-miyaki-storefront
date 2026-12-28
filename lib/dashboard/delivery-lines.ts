@@ -42,3 +42,9 @@ export function checkoutLines(v: Pick<DeliveryView, "delivery" | "freeFrom" | "d
 export function freeDeliveryLine(freeFromCents: number): string {
   return `On orders of ${randLabel(freeFromCents)} or more`;
 }
+
+/** "Free on orders of R1,500 or more": the rule under Delivery in the
+ *  shopper's bag and at checkout (GR-cart-free, approved 28 Dec). */
+export function cartFreeRule(freeFromCents: number): string {
+  return `Free on orders of ${randLabel(freeFromCents)} or more`;
+}

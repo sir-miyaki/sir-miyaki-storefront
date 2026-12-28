@@ -108,6 +108,40 @@ describe("Delivery form", () => {
     expect(container.querySelector("dl")!.textContent).toContain("On orders of R1,500 or more");
   });
 
+  it("OS-delivery-collect-error: ticked with where and when empty", async () => {
+    const { container } = render(
+      <DeliveryForm
+        saved={DELIVERY}
+        action={async () => ({
+          ok: false,
+          message: "Add where and when shoppers can collect, then press Save delivery again.",
+          errors: { collectionWhere: "Add the address shoppers collect from.", collectionWhen: "Add the days and times shoppers can collect." },
+          values: { delivery: "95", freeFrom: "1,500", deliveryTime: "2 to 4 working days", collectionOn: "on", collectionWhere: "", collectionWhen: "" },
+        })}
+      />,
+    );
+    await submit(container);
+    expect(await screen.findByText("Add where and when shoppers can collect, then press Save delivery again.")).toBeTruthy();
+    expect(screen.getByText("Add the address shoppers collect from.")).toBeTruthy();
+    expect(screen.getByText("Add the days and times shoppers can collect.")).toBeTruthy();
+    expect(screen.getByText("Leave empty for no free delivery.")).toBeTruthy();
+    for (const n of ["collectionWhere", "collectionWhen"]) {
+      expect(container.querySelector(`input[name="${n}"]`)!.getAttribute("aria-invalid")).toBe("true");
+    }
+    expect((container.querySelector('input[name="collectionOn"]') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("OS-delivery-nocollect: where, when and the note sit in the part that hides when unticked", () => {
+    const { container } = render(<DeliveryForm saved={{ ...DELIVERY, collectionOn: "" }} action={async () => ({})} />);
+    const box = container.querySelector('input[name="collectionOn"]') as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    const fields = container.querySelector('input[name="collectionWhere"]')!.closest("div[class]")!.parentElement!.closest("div")!;
+    expect(fields.textContent).toContain("Shoppers see this address only after they pay.");
+    expect(fields.contains(box)).toBe(false);
+    expect(fields.parentElement!.contains(box)).toBe(true);
+    expect(container.querySelector("dl")!.textContent).not.toContain("Collect");
+  });
+
   it("OS-delivery-saved: the note when the page comes back with ?saved=1", async () => {
     const { container } = render(<DeliveryForm saved={DELIVERY} showSaved action={async () => ({})} />);
     expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
@@ -123,14 +157,26 @@ describe("Delivery form", () => {
 describe("the free delivery line shoppers see (OS-delivery, What shoppers see at checkout)", () => {
   const cart = { lines: [], subtotal: 30000, shipping: 9500, total: 39500 };
   it("shows under Delivery at checkout and under Shipping in the cart, only when set", () => {
-    const one = render(<OrderLines items={[]} subtotalCents={30000} deliveryCents={9500} totalCents={39500} freeDeliveryLine="On orders of R1,500 or more" />);
-    expect(one.container.textContent).toContain("DeliveryR95Free deliveryOn orders of R1,500 or moreTotal");
+    // GR-cart-free: the rule sits under Delivery, and Delivery reads Free once reached.
+    const one = render(<OrderLines items={[]} subtotalCents={155700} deliveryCents={0} totalCents={155700} freeDeliveryLine="Free on orders of R1,500 or more" />);
+    expect(one.container.textContent).toContain("DeliveryFree on orders of R1,500 or moreFreeTotal");
+    const rule = one.getByText("Free on orders of R1,500 or more");
+    expect(rule.style.fontSize).toBe("12px");
+    expect(rule.style.color).toBe("var(--fg-muted)");
+    expect((rule.parentElement as HTMLElement).style.flexDirection).toBe("column");
     one.unmount();
-    const two = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} freeDeliveryLine="On orders of R1,500 or more" />);
-    expect(two.container.textContent).toContain("Free deliveryOn orders of R1,500 or more");
+    const below = render(<OrderLines items={[]} subtotalCents={30000} deliveryCents={9500} totalCents={39500} freeDeliveryLine="Free on orders of R1,500 or more" />);
+    expect(below.container.textContent).toContain("DeliveryFree on orders of R1,500 or moreR95Total");
+    below.unmount();
+    const two = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} freeDeliveryLine="Free on orders of R1,500 or more" />);
+    expect(two.container.textContent).toContain("ShippingFree on orders of R1,500 or more");
     two.unmount();
+    // Off: no free delivery line at all.
     const none = render(<OrderSummary cart={cart} onCheckout={() => {}} cents freeShipThreshold={null} />);
-    expect(none.container.textContent).not.toContain("Free delivery");
+    expect(none.container.textContent).not.toContain("Free on orders");
+    none.unmount();
+    const noneLines = render(<OrderLines items={[]} subtotalCents={30000} deliveryCents={9500} totalCents={39500} />);
+    expect(noneLines.container.textContent).not.toContain("Free on orders");
   });
 
   it("the store's cart gives it from the owner's amount", () => {
@@ -144,7 +190,7 @@ describe("the free delivery line shoppers see (OS-delivery, What shoppers see at
         <Probe />
       </StoreCartProvider>,
     );
-    expect(seen).toBe("On orders of R1,500 or more");
+    expect(seen).toBe("Free on orders of R1,500 or more");
     a.unmount();
     render(
       <StoreCartProvider slug="s" products={[]} deliveryCents={9500}>
