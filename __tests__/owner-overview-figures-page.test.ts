@@ -162,6 +162,43 @@ describe("the Overview with figures (TH-overview)", () => {
     expect(markup).toContain('role="status"');
   });
 
+  it("shows the email-confirmed note after the confirm link, only once the email really is confirmed (TH-overview-email-confirmed)", async () => {
+    const u = await makeUser("confirm");
+    const store = await makeStore(u.id);
+    await order(store.id, 200, "paid", new Date(Date.now() - 3_600_000));
+    signIn(u);
+    expect(text(await page(store.slug, { email: "confirmed" }))).not.toContain("Your email is confirmed");
+    await prisma.user.update({ where: { id: u.id }, data: { emailVerified: true } });
+    const markup = await page(store.slug, { email: "confirmed" });
+    expect(markup).toContain('role="status"');
+    expect(text(markup)).toContain(`check_circle Your email is confirmed Receipts and sign-in links for Kgosi now reach ${u.email}.`);
+    expect(text(markup).indexOf("Your email is confirmed")).toBeLessThan(text(markup).indexOf("Sales · last 30 days"));
+    expect(text(await page(store.slug))).not.toContain("Your email is confirmed");
+    expect(text(await page(store.slug, { email: "yes" }))).not.toContain("Your email is confirmed");
+  });
+
+  it("the confirm link's landing sends the owner to their open store's Overview, else the store list", async () => {
+    const { default: EmailConfirmed } = await import("@/app/dashboard/email-confirmed/page");
+    const go = async (search: Record<string, string> = {}) => {
+      try {
+        await EmailConfirmed({ searchParams: Promise.resolve(search) });
+        return "none";
+      } catch (e) {
+        return (e as Error).message;
+      }
+    };
+    signIn(null);
+    expect(await go()).toBe(`REDIRECT /signin?next=${encodeURIComponent("/dashboard/email-confirmed")}`);
+    const u = await makeUser("landing");
+    signIn(u);
+    expect(await go()).toBe("REDIRECT /dashboard");
+    await makeStore(u.id, { status: "setup" });
+    expect(await go()).toBe("REDIRECT /dashboard");
+    const open = await makeStore(u.id);
+    expect(await go()).toBe(`REDIRECT /dashboard/${open.slug}?email=confirmed`);
+    expect(await go({ error: "invalid_token" })).toBe("REDIRECT /dashboard");
+  });
+
   it("is for owners only: staff and a store on hold keep the older page", async () => {
     const owner = await makeUser("own2");
     const staff = await makeUser("staff2");

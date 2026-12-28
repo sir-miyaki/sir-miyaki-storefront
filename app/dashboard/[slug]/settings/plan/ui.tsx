@@ -75,8 +75,8 @@ export function PlanCard({ summary, changeHref }: { summary: PlanSummary; change
   );
 }
 
-/** OS-plan-failed (computer and phone): the red alert with "Pay now on
- *  PayFast", then the plan card with its tries and the hold line. */
+/** OS-plan-failed (computer and phone): the red alert with "Update card
+ *  on PayFast", then the plan card with its tries and the hold line. */
 export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHref: string }) {
   return (
     <>
@@ -87,7 +87,7 @@ export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHre
           <span style={{ fontSize: 14, lineHeight: 1.5 }}>{failed.text}</span>
         </div>
         <a style={{ ...btn, background: "#1F4D3A", color: "#F3EEE4", border: "1px solid #1F4D3A" }} href={payHref}>
-          Pay now on PayFast
+          Update card on PayFast
         </a>
       </div>
       <section style={{ ...card, padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
@@ -172,8 +172,9 @@ export function PaymentsError({ retryHref }: { retryHref: string }) {
   );
 }
 
-/** FP-empty: nothing charged during the free trial. */
-export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
+/** FP-empty: nothing charged during the free trial. FP-paying-empty
+ *  (`waiting`): a paying plan whose first payment PayFast hasn't confirmed. */
+export function PaymentsEmpty({ firstPayment, waiting = false }: { firstPayment: string; waiting?: boolean }) {
   return (
     <>
       <PaymentsHeading intro={false} />
@@ -181,8 +182,9 @@ export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
         <SMIcon name="receipt_long" size={48} style={{ color: "#A8874A" }} />
         <h2 style={h2}>No payments yet</h2>
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, maxWidth: 440 }}>
-          Nothing has been charged during your free trial. After your first payment on {firstPayment}, its invoice and receipt show here and come to
-          your email.
+          {waiting
+            ? "PayFast hasn’t confirmed your first payment yet. Once it does, its invoice and receipt show here and come to your email."
+            : `Nothing has been charged during your free trial. After your first payment on ${firstPayment}, its invoice and receipt show here and come to your email.`}
         </p>
       </section>
     </>

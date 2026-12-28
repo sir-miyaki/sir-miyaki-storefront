@@ -17,6 +17,7 @@ import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { formatDay, holdUnpaidPlans, openUntil, shownTrialEnd } from "@/lib/billing";
 import { getPlan } from "@/lib/plans";
+import { prisma } from "@/lib/db";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { storeCounts } from "@/lib/dashboard/orders";
@@ -39,7 +40,7 @@ import { rangeOf, viewOf } from "@/lib/dashboard/figures";
 export const metadata: Metadata = { title: "Store overview · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = { welcome?: string | string[]; tour?: string | string[]; range?: string | string[]; view?: string | string[] };
+type Search = { welcome?: string | string[]; tour?: string | string[]; range?: string | string[]; view?: string | string[]; email?: string | string[] };
 
 export default async function StoreOverview({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<Search> }) {
   const { slug } = await params;
@@ -54,7 +55,20 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   }
   if (showsFigures(role, store, counts.paidOrders)) {
     const { inputs, facts } = await loadFigures(store);
-    return <FiguresOverview viewer={viewer} store={store} inputs={inputs} facts={facts} range={rangeOf(sp.range)} view={viewOf(sp.view)} newAlerts={await newAlertCount(store)} />;
+    // TH-overview-email-confirmed: only once the address really is confirmed.
+    const confirmed = sp.email === "confirmed" && (await prisma.user.findUnique({ where: { id: viewer.id }, select: { emailVerified: true } }))?.emailVerified === true;
+    return (
+      <FiguresOverview
+        viewer={viewer}
+        store={store}
+        inputs={inputs}
+        facts={facts}
+        range={rangeOf(sp.range)}
+        view={viewOf(sp.view)}
+        newAlerts={await newAlertCount(store)}
+        emailConfirmed={confirmed}
+      />
+    );
   }
   const share = shareLinks(store.name, store.slug);
   const badge = subscriptionBadge(sub);

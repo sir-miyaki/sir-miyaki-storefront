@@ -595,17 +595,29 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
-  // EM-plan-cancelled is drawn for an owner's own cancel with a paid month
-  // still running. A cancel in the trial, or by the Kgosi team, has no design.
-  const until = openUntil(updated, cancelledAt);
-  if (!by.startsWith("kgosi:") && until && updated.paidUntil && until.getTime() === updated.paidUntil.getTime()) {
+  // The owner's own cancel: EM-plan-cancelled with a paid month running,
+  // EM-plan-cancelled-trial during the free trial. A cancel by the Kgosi
+  // team sends no email (approved 28 Dec).
+  const kind = by.startsWith("kgosi:") ? null : cancelEmailKind(updated, cancelledAt);
+  if (kind) {
     try {
-      await queuePlanCancelled(storeId, cancelledAt, until);
+      await queuePlanCancelled(storeId, cancelledAt, kind.until, kind.kind);
     } catch {
       console.error(`billing: couldn't queue the cancel email for store ${storeId}`);
     }
   }
   return { ok: true, payfastCancelled };
+}
+
+/** Which cancel email an owner's cancel gets, and the day its store goes on
+ *  hold: "paid" while a paid month runs, "trial" during the free trial with
+ *  no paid month. Null when the store already doesn't take orders. */
+export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial"; until: Date } | null {
+  const until = openUntil(sub, at);
+  if (!until) return null;
+  if (sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) return { kind: "paid", until };
+  if (!sub.paidUntil && at.getTime() < trialEndsAt(sub).getTime()) return { kind: "trial", until };
+  return null;
 }
 
 /** New plan for a new store, waiting for the card. The trial end is a first

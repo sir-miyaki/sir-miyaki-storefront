@@ -13,6 +13,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
+- Approved 28 Dec (21:02): OS-plan-failed's Last try reads "Didn’t go
+  through"; EM-plan-failed drops "Your bank declined the card." and its button
+  reads "Pay now" (to the Plan tab); new EM-plan-cancelled-trial (the owner
+  cancels in the free trial) and EM-plan-cancelled-payfast (a verified PayFast
+  CANCELLED notice with a paid month running), once per cancel; a cancel by
+  the Kgosi team sends no email; the confirm link lands on
+  /dashboard/email-confirmed, which opens the owner's first open store's
+  Overview with the "Your email is confirmed" note
+  (TH-overview-email-confirmed, shown only once the address is verified);
+  the Plan tab for a paying plan with no payment yet follows FP-paying-empty.
+  Tests in `owner-emails.test.ts`, `payfast-itn.test.ts`, `plan-tab*.test.*`,
+  `plan-failed.test.ts` and `owner-overview-figures-page.test.ts`.
 - Review fixes (no wording changed): a store a Kgosi admin reopened after
   an unpaid-plan hold takes orders again; EM-plan-failed goes out once per
   charge, for the first failed try only, with its retry and hold dates from
@@ -76,6 +88,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The owner's own cancel with a paid month left queues EM-plan-cancelled.
 - queueRefundAsked is ready for the refund request; nothing calls it yet.
 - All of these are queued only; nothing is sent from the app yet.
+- "Update card on PayFast" (approved 28 Dec 21:19): EM-plan-failed now reads
+  "If your card has changed, update it on PayFast before then.", its button
+  is "Update your card" (to the Plan tab) and its footer ends "Enter card
+  details only on PayFast’s own page." OS-plan-failed's lead line and button
+  match the drawing. In live PayFast mode the button opens PayFast's hosted
+  update-card page for the plan's own token, coming back to the Plan tab; in
+  sandbox (which has no such page) or off it goes to today's billing page.
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 

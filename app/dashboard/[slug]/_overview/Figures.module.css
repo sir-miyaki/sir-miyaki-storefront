@@ -238,3 +238,29 @@ a.prowTitle:hover { color: #1E2A24; text-decoration: none; }
   .needsHead { padding: 20px; }
   .h2 { font-size: 26px; }
 }
+
+/* TH-overview-email-confirmed: the green note after the confirm link. */
+.confirmed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  background: var(--frame-primary);
+  color: #F3EEE4;
+  border-radius: 2px;
+}
+.confirmedText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 220px;
+}
+.confirmedTitle {
+  font-weight: 600;
+  font-size: 15px;
+}
+.confirmedLine {
+  font-size: 14px;
+  line-height: 1.5;
+}
