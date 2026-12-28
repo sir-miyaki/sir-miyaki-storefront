@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import { DropCountdown, Kicker, SMButton } from "@/components/ui";
-import { unsplashSrcSet } from "@/lib/responsive-image";
+import { HERO_SIZES, SHOP_HERO_IMAGE, unsplashSrcSet } from "@/lib/responsive-image";
 
 export interface HeroAction {
   label: string;
@@ -13,7 +13,7 @@ export interface HeroAction {
   onClick?: () => void;
 }
 
-export const SHOP_HERO_IMAGE = "https://images.unsplash.com/photo-1604644401890-0bd678c83788?w=1400&q=80";
+export { SHOP_HERO_IMAGE };
 
 export interface HeroProps {
   /** Target timestamp (ms epoch) for the glass countdown card. */
@@ -68,8 +68,9 @@ export function Hero({
       <img
         src={image}
         srcSet={unsplashSrcSet(image)}
-        sizes="100vw"
+        sizes={HERO_SIZES}
         fetchPriority="high"
+        loading="eager"
         alt=""
         style={{
           position: "absolute",

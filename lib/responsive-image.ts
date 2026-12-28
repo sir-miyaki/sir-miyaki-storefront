@@ -29,3 +29,30 @@ export function unsplashSrcSet(src: string): string | undefined {
     return `${u.toString()} ${w}w`;
   }).join(", ");
 }
+
+/** The shop's own drop hero photo, used when a store has none of its own. */
+export const SHOP_HERO_IMAGE = "https://images.unsplash.com/photo-1604644401890-0bd678c83788?w=1400&q=80";
+
+/** The `sizes` the full-bleed hero picture is drawn at (always the full width). */
+export const HERO_SIZES = "100vw";
+
+/**
+ * What a <link rel="preload" as="image"> for the hero needs: the same src,
+ * srcset and sizes the hero <img> uses, so the browser fetches exactly the
+ * file the picture will draw, and fetches it first.
+ */
+export function heroPreload(src: string): {
+  href: string;
+  options: { as: "image"; fetchPriority: "high"; imageSizes: string; imageSrcSet?: string };
+} {
+  const srcSet = unsplashSrcSet(src);
+  return {
+    href: src,
+    options: {
+      as: "image",
+      fetchPriority: "high",
+      imageSizes: HERO_SIZES,
+      ...(srcSet ? { imageSrcSet: srcSet } : {}),
+    },
+  };
+}
