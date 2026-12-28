@@ -22,17 +22,19 @@ export interface StoreCartProviderProps {
   slug: string;
   products: ViewProduct[];
   deliveryCents: number;
+  /** Orders worth this much or more get free delivery (null: always charge). */
+  freeDeliveryFromCents?: number | null;
   /** False while the store can't take orders: the cart still works, checkout says so. */
   children: ReactNode;
 }
 
-export function StoreCartProvider({ slug, products, deliveryCents, children }: StoreCartProviderProps) {
+export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryFromCents = null, children }: StoreCartProviderProps) {
   const { lines, ready } = useStoredCart(slug);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resolved = useMemo(() => resolveLines(lines, products), [lines, products]);
-  const cart = useMemo(() => cartState(resolved, deliveryCents), [resolved, deliveryCents]);
+  const cart = useMemo(() => cartState(resolved, deliveryCents, freeDeliveryFromCents), [resolved, deliveryCents, freeDeliveryFromCents]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const maxFor = useCallback(

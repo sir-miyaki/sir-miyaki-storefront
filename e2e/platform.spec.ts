@@ -112,6 +112,33 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);
 
+  // Settings, Store details (OS-details-error, OS-details-saved): a wrong
+  // email isn't saved and is marked; fixed, Save shows the saved note.
+  await page.goto(`/dashboard/${slug}/settings/details`);
+  await waitForHydration(page);
+  await expect(page.getByLabel("Web address")).toHaveValue(`kgosi.shop/${slug}`);
+  await page.getByLabel("Contact email").fill("hello@example");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Fix the email address, then press Save again.")).toBeVisible();
+  await expect(page.getByLabel("Contact email")).toHaveValue("hello@example");
+  await page.getByLabel("Contact email").fill("hello@example.com");
+  await page.getByLabel("Tagline").fill("Hand-poured in Joburg");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Store details saved/);
+  await page.reload();
+  await expect(page.getByLabel("Tagline")).toHaveValue("Hand-poured in Joburg");
+
+  // Settings, Delivery (OS-delivery): the fee and Free delivery from are kept.
+  await page.goto(`/dashboard/${slug}/settings/delivery`);
+  await waitForHydration(page);
+  await page.getByLabel("Delivery fee").fill("R80");
+  await page.getByLabel("Free delivery from").fill("R600");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByLabel("Free delivery from")).toHaveValue("R600");
+  await page.reload();
+  await expect(page.getByLabel("Delivery fee")).toHaveValue("R80");
+  await expect(page.getByLabel("Free delivery from")).toHaveValue("R600");
+
   // Cancel before any card went on: needs the box ticked, nothing is charged
   // and the store doesn't start taking orders.
   await page.goto(`/dashboard/${slug}/billing`);

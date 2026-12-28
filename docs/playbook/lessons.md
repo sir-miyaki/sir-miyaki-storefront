@@ -149,3 +149,10 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec (Settings details, step 4): a client form run through
+  useActionState renders with a placeholder action until scripts load, so it
+  doesn't post without them; don't write "works without scripts" in its
+  comment unless the server action is passed to the form directly. Also, in
+  render tests, match links by href and text with a pattern, not by the
+  attribute order React happens to print.

@@ -60,7 +60,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
     productIds: products.map((p) => p.id),
   };
   return (
-    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents}>
+    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>
       {open ? (
         <StoreShell {...shell}>{children}</StoreShell>
       ) : (

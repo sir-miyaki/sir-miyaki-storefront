@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Store details and Delivery tabs (feature/settings-details)
+
+- Build plan step 4. The owner's Store details tab (OS-details-full, with
+  OS-details-saved and OS-details-error) and Delivery tab (OS-delivery),
+  phone and computer, at /dashboard/<store>/settings/details and /delivery.
+  Store details has the store name, the web address (read-only), tagline,
+  what you sell, about, contact email (now required, as drawn), WhatsApp
+  number, Instagram and Facebook page (typed with or without https://).
+- New "Free delivery from" (Store.freeDeliveryFromCents, migration
+  20261228120000_free_delivery_from): the cart and checkout charge no
+  delivery once the order reaches it.
+- The Settings tabs and the phone's More rows for Store details and Delivery
+  now go to the new tabs. Payments still goes to the older settings page.
+- Set up collection (OC-settings, step 11) stays hidden until it's built.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

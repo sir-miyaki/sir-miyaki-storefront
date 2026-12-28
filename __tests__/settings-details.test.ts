@@ -1,0 +1,336 @@
+// Build plan step 4: Settings > Store details and Settings > Delivery
+// (OS-details-full, OS-details-saved, OS-details-error, OS-delivery, phone
+// and computer) against the test database: the pages word for word, the
+// rules kept from today's settings, who may open and save them, and the
+// checkout's delivery fee with "Free delivery from".
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const session: { current: null | { user: { id: string; email: string; name: string; role: string } } } = { current: null };
+vi.mock("@/lib/kgosi-auth", async (orig) => {
+  const real = await orig<typeof import("@/lib/kgosi-auth")>();
+  return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
+});
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => "/dashboard",
+}));
+
+import { prisma } from "@/lib/db";
+import DetailsPage from "@/app/dashboard/[slug]/settings/details/page";
+import DeliveryPage from "@/app/dashboard/[slug]/settings/delivery/page";
+import { saveDeliveryAction, saveDetailsAction } from "@/app/dashboard/[slug]/settings/details/actions";
+import { deliveryView, detailsView, fixLine, parseDelivery, parseDetails, webAddress } from "@/lib/dashboard/details";
+import { settingsTabs } from "@/lib/dashboard/plan-tab";
+import { moreSections } from "@/lib/dashboard/more";
+import { deliveryCharge } from "@/lib/shop/delivery";
+import { cartState } from "@/lib/shop/view";
+import { placeOrder } from "@/lib/shop/checkout";
+import { resetRateLimits } from "@/lib/rate-limit";
+
+const SUFFIX = Math.random().toString(36).slice(2, 8);
+const userIds: string[] = [];
+const storeIds: string[] = [];
+const savedMode = process.env.PAYFAST_MODE;
+
+async function makeUser(tag: string) {
+  const id = `sd-${tag}-${SUFFIX}`;
+  await prisma.user.create({ data: { id, email: `${id}@example.test`, name: "Amahle Dube", role: "member" } });
+  userIds.push(id);
+  return { id, email: `${id}@example.test`, name: "Amahle Dube", role: "member" };
+}
+async function makeStore(members: { userId: string; role: string }[], data: Record<string, unknown> = {}) {
+  const store = await prisma.store.create({
+    data: {
+      slug: `details-${SUFFIX}-${storeIds.length}`,
+      name: "Kgosi demo: Streetwear",
+      tagline: "Made in Johannesburg, worn everywhere",
+      kind: "Clothing",
+      about: "Streetwear made in Johannesburg.",
+      contactEmail: "hello@example.com",
+      whatsapp: "071 000 0000",
+      instagram: "kgosi.streetwear",
+      facebook: "https://facebook.com/kgosistreetwear",
+      deliveryCents: 8000,
+      freeDeliveryFromCents: 60000,
+      ...data,
+      members: { create: members },
+      subscription: { create: { plan: "middle", status: "trialing", amountCents: 103500, trialEndsAt: new Date(Date.now() + 14 * 86_400_000), cardAddedAt: new Date(), complimentary: true } },
+    },
+  });
+  storeIds.push(store.id);
+  return store;
+}
+const signIn = (u: { id: string; email: string; name: string; role: string } | null) => {
+  session.current = u ? { user: u } : null;
+};
+const html = async (el: Promise<unknown>) => renderToStaticMarkup((await el) as ReactElement);
+const text = (markup: string) =>
+  markup
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+const outcome = async (fn: () => Promise<unknown>) => {
+  try {
+    await fn();
+    return "done";
+  } catch (e) {
+    return (e as Error).message;
+  }
+};
+const params = (slug: string) => ({ params: Promise.resolve({ slug }) });
+const form = (values: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(values)) f.set(k, v);
+  return f;
+};
+const DETAILS = {
+  name: "Kgosi demo: Streetwear",
+  tagline: "Made in Johannesburg, worn everywhere",
+  kind: "Clothing",
+  about: "Streetwear made in Johannesburg.",
+  contactEmail: "hello@example.com",
+  whatsapp: "071 000 0000",
+  instagram: "@kgosi.streetwear",
+  facebook: "facebook.com/kgosistreetwear",
+};
+
+beforeAll(() => {
+  process.env.PAYFAST_MODE = "sandbox";
+});
+beforeEach(() => {
+  signIn(null);
+  resetRateLimits();
+});
+afterAll(async () => {
+  await prisma.storeOrder.deleteMany({ where: { storeId: { in: storeIds } } });
+  await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+  if (savedMode === undefined) delete process.env.PAYFAST_MODE;
+  else process.env.PAYFAST_MODE = savedMode;
+});
+
+describe("the tabs and the More rows", () => {
+  it("Store details and Delivery go to their own tabs; Payments stays on today's page", () => {
+    expect(settingsTabs("s")).toEqual([
+      { label: "Store details", href: "/dashboard/s/settings/details" },
+      { label: "Look", href: "/dashboard/s/settings/look" },
+      { label: "Payments", href: "/dashboard/s/settings" },
+      { label: "Delivery", href: "/dashboard/s/settings/delivery" },
+      { label: "Plan", href: "/dashboard/s/settings/plan" },
+    ]);
+    const rows = moreSections("s")[1].rows;
+    expect(rows.find((r) => r.label === "Store details")?.href).toBe("/dashboard/s/settings/details");
+    expect(rows.find((r) => r.label === "Delivery")?.href).toBe("/dashboard/s/settings/delivery");
+    expect(rows.find((r) => r.label === "Payments")?.href).toBe("/dashboard/s/settings");
+  });
+});
+
+describe("Store details (OS-details-full)", () => {
+  it("shows every field word for word, the web address read-only", async () => {
+    const owner = await makeUser("own");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const m = await html(DetailsPage(params(store.slug)));
+    expect(text(m)).toContain(
+      [
+        "Settings Store details Name, address and how shoppers reach you.",
+        "Store details Look Payments Delivery Plan",
+        "Your store Shoppers see these on your store and in their emails.",
+        "Store name Web address This can’t change once the store is open.",
+        "Tagline Optional. A short line under your store name.",
+        "What you sell Clothing Food Beauty Crafts Home Other expand_more We use this to suggest pages and sections.",
+        "About your store Streetwear made in Johannesburg.",
+        "How shoppers reach you All optional except the email.",
+        "Contact email Shoppers reply to this address.",
+        "WhatsApp number Optional. Shown in your store footer, with a button that opens WhatsApp.",
+        "Your social pages",
+        "Instagram Optional. Your Instagram name, shown as a link in your store footer.",
+        "Facebook page Optional. Shown as a link in your store footer.",
+        "Save Cancel",
+      ].join(" "),
+    );
+    expect(m).toContain(`value="kgosi.shop/${store.slug}"`);
+    expect(m).toMatch(/readOnly=""|readonly=""/);
+    expect(m).not.toContain('name="slug"');
+    for (const v of ["Kgosi demo: Streetwear", "Made in Johannesburg, worn everywhere", "hello@example.com", "071 000 0000", "@kgosi.streetwear", "facebook.com/kgosistreetwear"]) {
+      expect(m).toContain(`value="${v}"`);
+    }
+    expect(m).toContain('aria-current="page"');
+    expect(m).toMatch(new RegExp(`href="/dashboard/${store.slug}/settings/details" class="[^"]+">Cancel`));
+  });
+
+  it("views as drawn", async () => {
+    const owner = await makeUser("view");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }], { instagram: null, facebook: null, contactEmail: null, whatsapp: null });
+    expect(detailsView(store)).toMatchObject({ instagram: "", facebook: "", contactEmail: "", whatsapp: "" });
+    expect(webAddress("streetwear")).toBe("kgosi.shop/streetwear");
+  });
+
+  it("only the owner may open it", async () => {
+    const owner = await makeUser("o2");
+    const staff = await makeUser("st");
+    const stranger = await makeUser("x");
+    const store = await makeStore([
+      { userId: owner.id, role: "owner" },
+      { userId: staff.id, role: "staff" },
+    ]);
+    expect(await outcome(() => DetailsPage(params(store.slug)))).toMatch(/REDIRECT/);
+    signIn(staff);
+    expect(await outcome(() => DetailsPage(params(store.slug)))).not.toBe("done");
+    signIn(stranger);
+    expect(await outcome(() => DetailsPage(params(store.slug)))).not.toBe("done");
+    expect(await outcome(() => DeliveryPage(params(store.slug)))).not.toBe("done");
+    expect(await outcome(() => saveDetailsAction(store.slug, {}, form(DETAILS)))).not.toBe("done");
+    signIn(staff);
+    expect(await outcome(() => saveDeliveryAction(store.slug, {}, form({ delivery: "1" })))).not.toBe("done");
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).deliveryCents).toBe(8000);
+  });
+
+  it("saves (OS-details-saved) and keeps the slug, colours and PayFast as they were", async () => {
+    const owner = await makeUser("sv");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }], { colorPrimary: "#3E5A1E", payfastMerchantId: "10000100" });
+    signIn(owner);
+    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  New name ", slug: "hacked", kind: "Food", contactEmail: "SHOP@Example.com", whatsapp: "", instagram: "", facebook: "" }));
+    expect(res).toEqual({ ok: true });
+    const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+    expect(after).toMatchObject({
+      name: "New name",
+      slug: store.slug,
+      kind: "Food",
+      contactEmail: "shop@example.com",
+      whatsapp: null,
+      instagram: null,
+      facebook: null,
+      colorPrimary: "#3E5A1E",
+      payfastMerchantId: "10000100",
+      deliveryCents: 8000,
+    });
+    await saveDetailsAction(store.slug, {}, form(DETAILS));
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).facebook).toBe("https://facebook.com/kgosistreetwear");
+  });
+
+  it("OS-details-error: a wrong email isn't saved, with the drawn banner and line", async () => {
+    const owner = await makeUser("er");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "Changed", contactEmail: "hello@example" }));
+    expect(res).toMatchObject({
+      ok: false,
+      message: "Fix the email address, then press Save again.",
+      errors: { contactEmail: "Enter an email address like name@example.com." },
+      values: { contactEmail: "hello@example", name: "Changed" },
+    });
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).name).toBe("Kgosi demo: Streetwear");
+  });
+});
+
+describe("the rules kept from today's settings", () => {
+  const bad = (over: Record<string, string>) => {
+    const r = parseDetails({ ...DETAILS, ...over });
+    return r.ok ? {} : r.errors;
+  };
+  it("checks each field", () => {
+    expect(parseDetails(DETAILS).ok).toBe(true);
+    expect(bad({ name: "" }).name).toBe("Give your store a name.");
+    expect(bad({ name: "x".repeat(81) }).name).toBe("Keep the name under 80 characters.");
+    expect(bad({ tagline: "x".repeat(141) }).tagline).toBe("Keep the tagline under 140 characters.");
+    expect(bad({ about: "x".repeat(2001) }).about).toBe("Keep this under 2,000 characters.");
+    expect(bad({ kind: "Weapons" }).kind).toBe("Pick what your store sells.");
+    expect(bad({ contactEmail: "" }).contactEmail).toBe("Enter an email address like name@example.com.");
+    expect(bad({ whatsapp: "call me" }).whatsapp).toBe("Use numbers, + and spaces only (up to 20).");
+    expect(bad({ instagram: "bad handle!" }).instagram).toMatch(/^Use your handle only/);
+    expect(bad({ facebook: "evil.example/x" }).facebook).toBe("Use your page's facebook.com address.");
+    expect(bad({ facebook: "http://facebook.com/x" }).facebook).toBeTruthy();
+    expect(bad({ facebook: "javascript://facebook.com" }).facebook).toBeTruthy();
+    expect(parseDetails({ ...DETAILS, facebook: "https://www.facebook.com/x" }).ok).toBe(true);
+    expect(parseDetails({ ...DETAILS, name: 5 }).ok).toBe(false);
+  });
+  it("names every field that needs fixing", () => {
+    expect(fixLine({ contactEmail: "x" }, ["name", "contactEmail"])).toBe("Fix the email address, then press Save again.");
+    expect(fixLine({ name: "x", contactEmail: "x", whatsapp: "x" }, ["name", "contactEmail", "whatsapp"])).toBe(
+      "Fix the store name, email address and WhatsApp number, then press Save again.",
+    );
+  });
+});
+
+describe("Delivery (OS-delivery)", () => {
+  it("shows the page word for word, with R80 and R600", async () => {
+    const owner = await makeUser("dl");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const m = await html(DeliveryPage(params(store.slug)));
+    expect(text(m)).toContain(
+      [
+        "Settings Delivery How orders reach your shoppers.",
+        "Store details Look Payments Delivery Plan",
+        "Delivery Shoppers see this fee at checkout.",
+        "Delivery fee What shoppers pay for delivery on each order.",
+        "Free delivery from Optional. Orders worth this much or more get free delivery. Leave it empty to always charge the fee.",
+        "Collection from your store Off Let shoppers pick up their order from you instead.",
+        "Save Cancel",
+      ].join(" "),
+    );
+    expect(m).toContain('value="R80"');
+    expect(m).toContain('value="R600"');
+    expect(m).not.toContain("Set up collection");
+  });
+
+  it("views and parses amounts", () => {
+    expect(deliveryView({ deliveryCents: 9950, freeDeliveryFromCents: null })).toEqual({ delivery: "R99.50", freeFrom: "" });
+    expect(parseDelivery({ delivery: "R80", freeFrom: "R600" })).toEqual({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 60000 } });
+    expect(parseDelivery({ delivery: "", freeFrom: "" })).toEqual({ ok: true, data: { deliveryCents: 0, freeDeliveryFromCents: null } });
+    expect(parseDelivery({ delivery: "-5", freeFrom: "abc" })).toEqual({
+      ok: false,
+      errors: { delivery: "Enter the fee in rand, like 80 or 99.50.", freeFrom: "Enter an amount in rand, like 600, or leave it empty." },
+    });
+    expect(parseDelivery({ delivery: "10001", freeFrom: "0" })).toEqual({
+      ok: false,
+      errors: { delivery: "That delivery fee is too high.", freeFrom: "Enter an amount in rand, like 600, or leave it empty." },
+    });
+  });
+
+  it("saves, and a wrong amount isn't saved", async () => {
+    const owner = await makeUser("ds");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    expect(await saveDeliveryAction(store.slug, {}, form({ delivery: "R95", freeFrom: "" }))).toEqual({ ok: true });
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).toMatchObject({ deliveryCents: 9500, freeDeliveryFromCents: null });
+    const res = await saveDeliveryAction(store.slug, {}, form({ delivery: "lots", freeFrom: "R600" }));
+    expect(res).toMatchObject({ ok: false, message: "Fix the delivery fee, then press Save again.", values: { delivery: "lots" } });
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).deliveryCents).toBe(9500);
+  });
+});
+
+describe("the delivery fee shoppers pay", () => {
+  it("is free from the amount the owner set", () => {
+    expect(deliveryCharge(59999, 8000, 60000)).toBe(8000);
+    expect(deliveryCharge(60000, 8000, 60000)).toBe(0);
+    expect(deliveryCharge(90000, 8000, null)).toBe(8000);
+    expect(deliveryCharge(90000, -1, undefined)).toBe(0);
+    expect(cartState([], 8000, 60000).shipping).toBe(0);
+  });
+
+  it("checkout charges it, or not, from the store's settings", async () => {
+    const store = await makeStore([], { payfastMerchantId: "10000100", payfastMerchantKey: "46f0cd694581a" });
+    const cheap = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "cap", name: "Cap", priceCents: 30000, stock: 10 } });
+    const order = async (qty: number) => {
+      const r = await placeOrder(store.slug, { name: "Sipho", email: `s-${SUFFIX}@example.test`, phone: "", address: "2 Test Road", lines: [{ productId: cheap.id, qty }] });
+      expect(r.ok).toBe(true);
+      return prisma.storeOrder.findUniqueOrThrow({ where: { reference: r.ok ? r.reference : "" } });
+    };
+    expect(await order(1)).toMatchObject({ subtotalCents: 30000, deliveryCents: 8000, totalCents: 38000 });
+    expect(await order(2)).toMatchObject({ subtotalCents: 60000, deliveryCents: 0, totalCents: 60000 });
+  });
+});

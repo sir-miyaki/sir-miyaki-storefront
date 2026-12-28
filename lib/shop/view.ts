@@ -2,6 +2,7 @@
 // (ProductCard, ProductGrid, the Collection page, the product page and the cart).
 // Pure and client-safe: it turns a store's PublicProduct rows into the shapes
 // those components already take, so every store reuses the original design.
+import { deliveryCharge } from "./delivery";
 import type { SMProduct, SMSize } from "@/components/ui/types";
 import type { CartLine as ShopCartLine, CartState } from "@/lib/cart-client";
 import type { CartLine } from "./cart";
@@ -144,7 +145,7 @@ export function resolveLines(lines: CartLine[], products: ViewProduct[]): Resolv
 }
 
 /** The cart in the original cart components' shape, with amounts in cents. */
-export function cartState(resolved: ResolvedLine[], deliveryCents: number): CartState {
+export function cartState(resolved: ResolvedLine[], deliveryCents: number, freeFromCents: number | null = null): CartState {
   const lines: ShopCartLine[] = resolved.map(({ line, product }) => ({
     id: lineKey(line.productId, line.size),
     productId: product.id,
@@ -155,7 +156,7 @@ export function cartState(resolved: ResolvedLine[], deliveryCents: number): Cart
     image: safeImageSrc(product.imageUrl) ?? PLACEHOLDER_IMAGE,
   }));
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
-  const shipping = lines.length > 0 ? Math.max(0, deliveryCents) : 0;
+  const shipping = lines.length > 0 ? deliveryCharge(subtotal, deliveryCents, freeFromCents) : 0;
   return { lines, subtotal, shipping, total: subtotal + shipping };
 }
 
