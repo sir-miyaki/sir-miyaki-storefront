@@ -64,6 +64,8 @@ function isPlain(href: string): boolean {
   return /^(https?:|mailto:|tel:)/.test(href);
 }
 
+// prefetch off: a long link list in view would each fetch and parse its page's
+// router data on the phone's main thread after load (fix/pdp-blocking-time).
 function FooterAnchor({ href, style, children }: { href: string; style: React.CSSProperties; children: React.ReactNode }) {
   if (isPlain(href)) {
     const external = href.startsWith("http");
@@ -74,7 +76,7 @@ function FooterAnchor({ href, style, children }: { href: string; style: React.CS
     );
   }
   return (
-    <Link href={href} style={style}>
+    <Link href={href} prefetch={false} style={style}>
       {children}
     </Link>
   );
