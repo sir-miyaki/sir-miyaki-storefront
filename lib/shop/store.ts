@@ -75,13 +75,18 @@ export const activeProduct = cache(async (storeId: string, slug: string): Promis
   });
 });
 
-export async function activeProducts(storeId: string): Promise<PublicProduct[]> {
+/**
+ * A store's active products in shelf order. Cached for the request, so the
+ * store layout and the page under it share one read instead of the page
+ * waiting on a second database round trip before it can draw.
+ */
+export const activeProducts = cache(async (storeId: string): Promise<PublicProduct[]> => {
   return prisma.storeProduct.findMany({
     where: { storeId, active: true },
     select: PUBLIC_PRODUCT_SELECT,
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
-}
+});
 
 /** Decodes a route param once, returning null for anything malformed. */
 export function decodeParam(value: string): string | null {

@@ -186,3 +186,15 @@ lesson changes how work is done, also update the matching playbook file.
 - Dec 28, Look e2e line 169: the `page.goto` wrapper in e2e/helpers.ts waited for `data-hydrated` after every goto, including the logo's plain-text 404, which has no React, so it timed out and looked like a Look hydration bug. Rule: a goto helper that waits for hydration must skip non-HTML answers; read the helper before blaming the page.
 
 - Dec 28, Look e2e flakes: the root hydration mark (root layout effect) doesn't mean a page behind `loading.tsx` has hydrated, since React hydrates that Suspense boundary on its own; and after a server-action press the old marks are still set, so `waitForHydration` proves nothing there. Rules: mark readiness from inside the page segment (PageReadyMark in AppFrame); after each action press wait for its POST answer and the state it leads to before the next press. Also count Next's log lines per request before calling one "extra": Next prints `Invalid Server Actions request` twice for one refused post.
+- 28 Dec, store home LCP: the demo store home passed the 3000 ms phone LCP
+  budget only by a hair, so a 0.5 KB icon-font change elsewhere tipped it
+  over. Cause: the hero photo was only found once the page streamed in after
+  the loading skeleton, and the page re-read the products the layout had
+  already read. Rules: a page's LCP picture must be discoverable in the first
+  flushed `<head>` (preload with the same srcset and sizes), and every
+  loader shared by a layout and its page goes through React `cache()`.
+
+## 28 Dec: measure speed on what a phone really downloads
+- The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
+- Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
+- Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.

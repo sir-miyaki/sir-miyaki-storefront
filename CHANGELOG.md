@@ -63,6 +63,28 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Look form no longer pulls Prisma into the browser. Look's actions moved to
   their own file.
 
+### Store home loads its first picture sooner (fix/store-home-lcp)
+
+- The phone speed check's LCP on the demo store home sat at 3008-3108 ms
+  against a 3000 ms budget. Nothing looks different; the budget and checks
+  are unchanged.
+- The store layout now preloads the hero photo in the first `<head>` on the
+  store's home page only (same src, srcset and sizes as the hero, high
+  priority). Before, the photo was found only once the page streamed in
+  after the loading skeleton.
+- `activeProducts` is cached for the request, so the store layout and the
+  page share one product read: one database round trip less before the
+  hero streams.
+- The hero `<img>` states `loading="eager"` next to `fetchPriority="high"`;
+  tests pin both, plus the preload matching the picture.
+
+- The phone speed check now measures through a small gzip stand-in
+  (scripts/gzip-proxy.mjs) for the production reverse proxy, because the app
+  itself runs with compression off (next.config.ts). Uncompressed, the main
+  stylesheet alone was 69 KB on a throttled phone line, so every page's first
+  paint came late (2.3 to 2.8 s). The budget and its limits are unchanged.
+- The speed check's log now says, for each page, when it first drew and what
+  it downloaded before that (scripts/lcp-report.mjs).
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

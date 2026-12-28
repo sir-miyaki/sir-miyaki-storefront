@@ -4,11 +4,14 @@
 // never need an account.
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { preload } from "react-dom";
+import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
 import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
-import { hasAboutBand, storeAnnouncement, storeCategories } from "@/lib/shop/view";
+import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
@@ -48,6 +51,14 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")
     .map((c) => c.label);
+  // On the store's home page the hero photo is the largest thing a phone
+  // draws first. The page under this layout streams in after the loading
+  // skeleton, so without this the browser only finds the photo late; the
+  // preload puts it in the first <head> with the same srcset the hero uses.
+  if (open && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
+    const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
+    preload(hero.href, hero.options);
+  }
   const shell = {
     slug: store.slug,
     name: store.name,
