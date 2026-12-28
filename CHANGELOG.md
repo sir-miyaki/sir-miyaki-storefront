@@ -78,6 +78,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   ("Where you're signed in").
 - Kept: one use per authenticator code, Better Auth's endpoints server-only,
   the session cookie cache off, the account lock.
+- Second batch, approved 28 Dec ("I approve all screens"), phone and computer:
+  - OS-2fa-on and OS-session-out: a "Turn off" button beside New backup
+    codes opens OS-2fa-off; the "See the sign-in step" link is gone.
+  - OS-2fa-codes-unticked: while the box isn't ticked, Finish waits and
+    "Tick the box once your codes are saved." shows beside it; the empty box
+    is grey.
+  - OS-2fa-codes-new: New backup codes now shows the "New backup codes made"
+    note ("Your old backup codes no longer work. Two-step sign-in is still
+    on."), "Your new backup codes" and Done, under the page's own head, with
+    no steps.
+  - KW-2fa-backup-wrong: a wrong backup code reads "That backup code didn’t
+    work. Check it, or try another of your codes."
+  - OS-2fa-password-wrong: checked against the drawing ("That isn't your
+    current password. Try again." under the field).
+  - "Make this shorter." under a Security password field over its 128
+    character limit (current and new password, turning two-step on or off).
 
 ### Store home loads its first picture sooner (fix/store-home-lcp)
 

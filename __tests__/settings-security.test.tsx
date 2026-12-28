@@ -1,7 +1,8 @@
 // Settings, Security's client parts (OS-security-pw, OS-security-pwwrong,
 // OS-2fa-password, OS-2fa-setup, OS-2fa-setup-wrong, OS-2fa-codes, OS-2fa-on,
 // OS-2fa-off, OS-2fa-off-wrong) and the sign-in code step (KW-2fa,
-// KW-2fa-wrong, KW-2fa-backup): what each shows, what it sends and what it does with the
+// KW-2fa-wrong, KW-2fa-backup, KW-2fa-backup-wrong; OS-2fa-codes-unticked,
+// OS-2fa-codes-new): what each shows, what it sends and what it does with the
 // answer.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -96,10 +97,12 @@ describe("TwoStepSetup (OS-2fa-setup, OS-2fa-setup-wrong) and BackupCodes (OS-2f
     await waitFor(() => expect(screen.getByText("3. Keep your backup codes")).toBeInTheDocument());
     expect(screen.getByRole("list", { name: "Step 3 of 3" })).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((li) => li.textContent).slice(-8)).toEqual(CODES.map((c) => `${c.slice(0, 4)}-${c.slice(4)}`));
-    // Finish waits for the tick.
+    // Finish waits for the tick (OS-2fa-codes-unticked).
     expect(screen.getByRole("button", { name: "Finish" })).toBeDisabled();
+    expect(screen.getByText("Tick the box once your codes are saved.")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText(/I've saved my backup codes/));
     expect(screen.getByRole("link", { name: "Finish" })).toHaveAttribute("href", "/sec?done=twostep");
+    expect(screen.queryByText("Tick the box once your codes are saved.")).toBeNull();
   });
 
   it("downloads and copies the codes on this device only", async () => {
@@ -138,18 +141,25 @@ describe("TurnOffForm (OS-2fa-off, OS-2fa-off-wrong)", () => {
 });
 
 describe("TwoStepOn (OS-2fa-on)", () => {
-  it("shows the cards, then fresh backup codes in their place with the codes screen's head", async () => {
+  it("shows the cards with Turn off, then the new codes in their place (OS-2fa-codes-new)", async () => {
     const action = vi.fn().mockResolvedValueOnce({ codes: null, error: TOO_MANY }).mockResolvedValueOnce({ codes: CODES, error: null });
-    render(<TwoStepOn action={action} doneHref="/sec" head={<p>HEAD</p>} codesHead={<p>CODES HEAD</p>} before={<p>BEFORE</p>} after={<p>AFTER</p>} />);
+    render(<TwoStepOn action={action} doneHref="/sec" head={<p>HEAD</p>} turnOffHref="/sec?twostep=off" before={<p>BEFORE</p>} after={<p>AFTER</p>} />);
+    expect(screen.getByRole("link", { name: "Turn off" })).toHaveAttribute("href", "/sec?twostep=off");
+    expect(screen.queryByText("See the sign-in step")).toBeNull();
     expect(screen.getByText("Each new sign-in asks for a code from your authenticator app.")).toBeInTheDocument();
     expect(screen.getByText("HEAD")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "New backup codes" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(TOO_MANY));
     fireEvent.click(screen.getByRole("button", { name: "New backup codes" }));
-    await waitFor(() => expect(screen.getByText("3. Keep your backup codes")).toBeInTheDocument());
-    expect(screen.getByText("CODES HEAD")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("Your new backup codes")).toBeInTheDocument());
+    expect(screen.getByRole("status")).toHaveTextContent("New backup codes madeYour old backup codes no longer work. Two-step sign-in is still on.");
+    expect(screen.queryByRole("list", { name: "Step 3 of 3" })).toBeNull();
+    expect(screen.getByText("HEAD")).toBeInTheDocument();
     expect(screen.queryByText("BEFORE")).toBeNull();
-    expect(screen.queryByText("HEAD")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Turn off" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
+    fireEvent.click(screen.getByLabelText(/I've saved my backup codes/));
+    expect(screen.getByRole("link", { name: "Done" })).toHaveAttribute("href", "/sec");
   });
 });
 
@@ -185,11 +195,20 @@ describe("TwoStepForm (KW-2fa, KW-2fa-wrong, KW-2fa-backup)", () => {
     expect(JSON.parse(String((fetchMock.mock.calls[0][1] as RequestInit).body))).toEqual({ code: "7KQ2M4PX" });
   });
 
-  it("KW-2fa-backup: a code of the wrong shape isn't sent", () => {
+  it("KW-2fa-backup-wrong: a code of the wrong shape isn't sent", async () => {
     view(true);
     type("482913");
     send();
-    expect(screen.getByRole("alert")).toHaveTextContent(WRONG_CODE);
+    expect(screen.getByRole("alert")).toHaveTextContent("That backup code didn’t work. Check it, or try another of your codes.");
+    expect(screen.getByLabelText("Backup code")).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock).not.toHaveBeenCalled();
+    // A backup code the server turns down reads the same.
+    fetchMock.mockResolvedValueOnce(json(401, { code: "INVALID_BACKUP_CODE" }));
+    type("7KQ2-M4PZ");
+    send();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("That backup code didn’t work. Check it, or try another of your codes."));
+    fetchMock.mockClear();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

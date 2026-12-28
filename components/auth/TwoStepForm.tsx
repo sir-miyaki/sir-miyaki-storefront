@@ -3,12 +3,13 @@
 // The sign-in step that asks for the code: the 6-digit code from the
 // authenticator app (KW-2fa), or one of the backup codes (KW-2fa-backup,
 // where "Use a backup code instead" goes). A wrong code reads as
-// KW-2fa-wrong draws it, under the field. Posts to Better Auth's two-factor
+// KW-2fa-wrong draws it, under the field, and a wrong backup code as
+// KW-2fa-backup-wrong draws it. Posts to Better Auth's two-factor
 // plugin, which signs in only with a right code, allows five tries per
 // sign-in and then asks for the password again.
 import { useEffect, useState, type FormEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
-import { WRONG_CODE, cleanCode } from "@/lib/dashboard/security-text";
+import { WRONG_BACKUP_CODE, WRONG_CODE, cleanCode } from "@/lib/dashboard/security-text";
 import { ERRORS } from "./errors";
 import { goTo } from "./navigate";
 import styles from "./auth.module.css";
@@ -26,6 +27,8 @@ export function TwoStepForm({ next, signinHref, backup, otherHref }: { next: str
 
   useEffect(() => setReady(true), []);
 
+  const wrong = backup ? WRONG_BACKUP_CODE : WRONG_CODE;
+
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -33,7 +36,7 @@ export function TwoStepForm({ next, signinHref, backup, otherHref }: { next: str
     // A backup code is 8 letters and digits ("7KQ2-M4PX", lib/kgosi-auth.ts).
     const url = backup ? (/^[A-Z0-9]{8}$/.test(code) ? VERIFY_BACKUP_URL : null) : /^\d{6}$/.test(code) ? VERIFY_TOTP_URL : null;
     if (!url) {
-      setError(WRONG_CODE);
+      setError(wrong);
       return;
     }
     setBusy(true);
@@ -55,7 +58,7 @@ export function TwoStepForm({ next, signinHref, backup, otherHref }: { next: str
         // Ten minutes passed, or too many wrong codes: start again.
         goTo(signinHref);
         return;
-      } else setError(WRONG_CODE);
+      } else setError(wrong);
     } catch {
       setError(ERRORS.offline);
     }

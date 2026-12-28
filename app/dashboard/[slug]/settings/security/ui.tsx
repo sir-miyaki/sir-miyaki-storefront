@@ -129,13 +129,19 @@ export function TwoStepOffCard({ setupHref }: { setupHref: string }) {
 }
 
 /** Two-step sign-in on (OS-2fa-on, OS-session-out). The New backup codes
- *  button is a form, passed in. */
-export function TwoStepOnCard({ newCodes, error }: { newCodes: ReactNode; error?: ReactNode }) {
+ *  button is a form, passed in; "Turn off" beside it (approved 28 Dec, where
+ *  "See the sign-in step" was) opens OS-2fa-off. */
+export function TwoStepOnCard({ newCodes, turnOffHref, error }: { newCodes: ReactNode; turnOffHref: string; error?: ReactNode }) {
   return (
     <section style={card}>
       <CardHead title="Two-step sign-in" />
       <Banner title="Two-step sign-in is on">Each new sign-in asks for a code from your authenticator app.</Banner>
-      <div style={row}>{newCodes}</div>
+      <div style={row}>
+        {newCodes}
+        <a style={quietBtn} href={turnOffHref}>
+          Turn off
+        </a>
+      </div>
       {error}
     </section>
   );

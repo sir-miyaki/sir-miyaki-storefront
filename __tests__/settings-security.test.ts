@@ -211,8 +211,8 @@ afterAll(async () => {
 describe("the words (security-text)", () => {
   it("checks a new password with the approved lines", () => {
     expect(passwordErrors("", "short", "short")).toEqual({ current: PASSWORD_ERRORS.wrongCurrent, next: "Use at least 12 characters." });
-    expect(passwordErrors("x".repeat(129), NEW_PASSWORD, NEW_PASSWORD)).toEqual({ current: PASSWORD_ERRORS.wrongCurrent });
-    expect(passwordErrors(PASSWORD, "y".repeat(129), "y".repeat(129))).toEqual({ next: "Use at least 12 characters." });
+    expect(passwordErrors("x".repeat(129), NEW_PASSWORD, NEW_PASSWORD)).toEqual({ current: "Make this shorter." });
+    expect(passwordErrors(PASSWORD, "y".repeat(129), "y".repeat(129))).toEqual({ next: "Make this shorter." });
     expect(passwordErrors(PASSWORD, PASSWORD, PASSWORD)).toEqual({ next: "Use a new password, not your current one." });
     expect(passwordErrors(PASSWORD, NEW_PASSWORD, "something else entirely")).toEqual({ again: "These don’t match. Type the new password again." });
     expect(passwordErrors(PASSWORD, NEW_PASSWORD, NEW_PASSWORD)).toEqual({});
@@ -648,10 +648,13 @@ describe("the page and its actions", { timeout: 30_000 }, () => {
     expect(done.codes).toHaveLength(8);
 
     // OS-2fa-on, after Finish (?done=twostep).
-    const on = text(await html(page(store.slug, { done: "twostep" })));
+    const onHtml = await html(page(store.slug, { done: "twostep" }));
+    const on = text(onHtml);
     expect(on).toContain(
-      "Two-step sign-in check_circle Two-step sign-in is on Each new sign-in asks for a code from your authenticator app. New backup codes Where you're signed in",
+      "Two-step sign-in check_circle Two-step sign-in is on Each new sign-in asks for a code from your authenticator app. New backup codes Turn off Where you're signed in",
     );
+    expect(onHtml).toContain(`href="${tab}?twostep=off"`);
+    expect(on).not.toContain("See the sign-in step");
     expect(on).toContain("Sign out everywhere else check_circle Two-step sign-in is on dashboard");
     expect(text(await html(page(store.slug)))).toContain("Sign out everywhere else dashboard");
     // Setup and its password can't start again while it's on.
@@ -669,6 +672,7 @@ describe("the page and its actions", { timeout: 30_000 }, () => {
     );
     const turnOff = turnOffTwoStepAction.bind(null, store.slug);
     expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: WRONG_OFF_PASSWORD });
+    expect(await turnOff({ error: null }, form({ password: "x".repeat(129) }))).toEqual({ error: "Make this shorter." });
     expect(await outcome(() => turnOff({ error: null }, form({ password: PASSWORD })))).toBe(`REDIRECT ${tab}`);
     expect(await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).toMatchObject({ twoFactorEnabled: false });
     // The off screen and the "is on" note aren't shown when it's off.
@@ -710,6 +714,7 @@ describe("the page and its actions", { timeout: 30_000 }, () => {
     const turnOff = turnOffTwoStepAction.bind(null, store.slug);
     for (let i = 0; i < LOCK_AFTER; i++) {
       expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: WRONG_OFF_PASSWORD });
+    expect(await turnOff({ error: null }, form({ password: "x".repeat(129) }))).toEqual({ error: "Make this shorter." });
     }
     // Now even the right password is refused, and so is signing in.
     expect(await turnOff({ error: null }, form({ password: PASSWORD }))).toEqual({ error: TOO_MANY });
@@ -720,6 +725,8 @@ describe("the page and its actions", { timeout: 30_000 }, () => {
   it("locks the turn-on password check with the same account lock", async () => {
     const { u, store } = await owner("onlock");
     const start = twoStepPasswordAction.bind(null, store.slug);
+    // A password over the limit (OS-2fa-password, "Make this shorter.").
+    expect(await start({ error: null }, form({ password: "x".repeat(129) }))).toEqual({ error: "Make this shorter." });
     for (let i = 0; i < LOCK_AFTER; i++) {
       expect(await start({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
     }

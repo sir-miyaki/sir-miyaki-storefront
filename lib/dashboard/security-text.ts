@@ -23,6 +23,13 @@ export const TOO_MANY = "Too many tries. Wait a minute, then try again.";
 /** A code that isn't right at sign-in (KW-2fa-wrong). */
 export const WRONG_CODE = "That code didn’t work. Type the code your app shows now.";
 
+/** A backup code that isn't right at sign-in (KW-2fa-backup-wrong). */
+export const WRONG_BACKUP_CODE = "That backup code didn’t work. Check it, or try another of your codes.";
+
+/** Under a field that is too long, with the field's own limit (approved
+ *  wording, 28 Dec). */
+export const TOO_LONG = "Make this shorter.";
+
 /** A code that isn't right while turning two-step sign-in on
  *  (OS-2fa-setup-wrong). */
 export const WRONG_SETUP_CODE = "That code didn’t work. Type the code your app shows now. It changes every 30 seconds.";
@@ -41,8 +48,10 @@ export type PasswordErrors = Partial<Record<PasswordField, string>>;
  *  itself is checked by Better Auth afterwards. */
 export function passwordErrors(current: string, next: string, again: string): PasswordErrors {
   const errors: PasswordErrors = {};
-  if (!current || current.length > MAX_PASSWORD) errors.current = PASSWORD_ERRORS.wrongCurrent;
-  if (next.length < MIN_PASSWORD || next.length > MAX_PASSWORD) errors.next = PASSWORD_ERRORS.tooShort;
+  if (current.length > MAX_PASSWORD) errors.current = TOO_LONG;
+  else if (!current) errors.current = PASSWORD_ERRORS.wrongCurrent;
+  if (next.length > MAX_PASSWORD) errors.next = TOO_LONG;
+  else if (next.length < MIN_PASSWORD) errors.next = PASSWORD_ERRORS.tooShort;
   else if (current && next === current) errors.next = PASSWORD_ERRORS.sameAsCurrent;
   if (!errors.next && again !== next) errors.again = PASSWORD_ERRORS.noMatch;
   return errors;

@@ -1,8 +1,7 @@
 "use client";
 // Settings, Security with two-step sign-in on (OS-2fa-on). "New backup codes"
 // makes eight fresh codes, which replace the old ones and show this once on
-// the backup codes screen (OS-2fa-codes), in place of the page's cards, with
-// that screen's head.
+// OS-2fa-codes-new, in place of the page's cards. "Turn off" opens OS-2fa-off.
 import { useActionState, type ReactNode } from "react";
 import type { CodesState } from "./actions";
 import { BackupCodes } from "./BackupCodes";
@@ -12,14 +11,14 @@ export function TwoStepOn({
   action,
   doneHref,
   head,
-  codesHead,
+  turnOffHref,
   before,
   after,
 }: {
   action: (prev: CodesState) => Promise<CodesState>;
   doneHref: string;
   head: ReactNode;
-  codesHead: ReactNode;
+  turnOffHref: string;
   before: ReactNode;
   after: ReactNode;
 }) {
@@ -27,8 +26,8 @@ export function TwoStepOn({
   if (state.codes)
     return (
       <>
-        {codesHead}
-        <BackupCodes codes={state.codes} doneHref={doneHref} />
+        {head}
+        <BackupCodes codes={state.codes} doneHref={doneHref} renewed />
       </>
     );
   return (
@@ -44,6 +43,7 @@ export function TwoStepOn({
             </button>
           </form>
         }
+        turnOffHref={turnOffHref}
       />
       {after}
     </>

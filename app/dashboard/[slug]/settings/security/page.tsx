@@ -4,7 +4,8 @@
 // OS-security-pw, OS-security-pwwrong, OS-security-pwdone, OS-2fa-setup,
 // OS-2fa-codes, OS-2fa-on and OS-session-out; canvas 2's OS-2fa-off and
 // OS-session-out-all; design file 3's OS-2fa-password, OS-2fa-setup-wrong
-// and OS-2fa-off-wrong. Phone and computer.
+// and OS-2fa-off-wrong, OS-2fa-password-wrong, OS-2fa-codes-unticked and
+// OS-2fa-codes-new. Phone and computer.
 //
 // ?pw=1 opens the Change password dialog; ?done=password shows "Password
 // changed" and ?done=twostep "Two-step sign-in is on"; ?twostep=password,
@@ -135,7 +136,7 @@ export default async function SecurityPage({ params, searchParams }: { params: P
       />
     );
     main = state.twoStep.on ? (
-      <TwoStepOn action={newBackupCodesAction.bind(null, store.slug)} doneHref={tab} head={head()} codesHead={head(TURN_ON)} before={before} after={after} />
+      <TwoStepOn action={newBackupCodesAction.bind(null, store.slug)} doneHref={tab} head={head()} turnOffHref={`${tab}?twostep=off`} before={before} after={after} />
     ) : (
       <>
         {head()}

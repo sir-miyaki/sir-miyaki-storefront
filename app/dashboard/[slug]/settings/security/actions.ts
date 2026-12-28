@@ -10,7 +10,7 @@ import { auth } from "@/lib/kgosi-auth";
 import { requireStoreAccess } from "@/lib/platform";
 import { LIMITS, hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { changePassword, confirmTwoStep, newBackupCodes, signOutOthers, signOutSession, startTwoStep, turnOffTwoStep } from "@/lib/dashboard/security";
-import { PASSWORD_ERRORS, TOO_MANY, WRONG_OFF_PASSWORD, WRONG_SETUP_CODE, cleanCode, type PasswordErrors } from "@/lib/dashboard/security-text";
+import { MAX_PASSWORD, PASSWORD_ERRORS, TOO_LONG, TOO_MANY, WRONG_OFF_PASSWORD, WRONG_SETUP_CODE, cleanCode, type PasswordErrors } from "@/lib/dashboard/security-text";
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -70,6 +70,7 @@ export type PasswordStepState = { error: string | null };
 export async function twoStepPasswordAction(slugArg: string, _prev: PasswordStepState, form: FormData): Promise<PasswordStepState> {
   const { viewer, tab } = await owner(slugArg);
   if (limited(viewer.id)) return { error: TOO_MANY };
+  if (text(form, "password").length > MAX_PASSWORD) return { error: TOO_LONG };
   const res = await startTwoStep(viewer.id, text(form, "password"));
   if (res === "locked") return { error: TOO_MANY };
   if (res === "wrong") return { error: PASSWORD_ERRORS.wrongCurrent };
@@ -97,6 +98,7 @@ export type TurnOffState = { error: string | null };
 export async function turnOffTwoStepAction(slugArg: string, _prev: TurnOffState, form: FormData): Promise<TurnOffState> {
   const { viewer, tab } = await owner(slugArg);
   if (limited(viewer.id)) return { error: TOO_MANY };
+  if (text(form, "password").length > MAX_PASSWORD) return { error: TOO_LONG };
   const res = await turnOffTwoStep(viewer.id, text(form, "password"));
   if (res === "locked") return { error: TOO_MANY };
   if (res === "wrong") return { error: WRONG_OFF_PASSWORD };
