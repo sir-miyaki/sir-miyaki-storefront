@@ -145,7 +145,7 @@ describe("AC6 — .env.example and .gitignore present; no real secrets", () => {
     const leak = ex
       .split("\n")
       .filter((l) => !l.trim().startsWith("#"))
-      .find((l) => /^(PAYFAST_\w+|EMAIL_API_KEY|EMAIL_FROM)\s*=\s*["']?.+/.test(l));
+      .find((l) => /^(PAYFAST_\w+|EMAIL_API_KEY|RESEND_API_KEY|EMAIL_FROM)\s*=\s*["']?.+/.test(l));
     expect(leak, `secret value leaked in .env.example: ${leak}`).toBeUndefined();
   });
 

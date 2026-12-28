@@ -20,5 +20,13 @@ export async function register(): Promise<void> {
       // Never stop the server for this: it tries again at the next start.
       console.error("stored secrets: re-sealing skipped:", err instanceof Error ? err.name : "error");
     }
+    try {
+      // Sends queued email through Resend, only with RESEND_API_KEY and
+      // EMAIL_FROM set and never in tests (lib/email/send.ts).
+      const { startEmailSender } = await import("./lib/email/send");
+      if (startEmailSender()) console.info("email sender: on");
+    } catch (err) {
+      console.error("email sender: not started:", err instanceof Error ? err.name : "error");
+    }
   }
 }

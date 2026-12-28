@@ -5,6 +5,24 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Email sender: queued email goes out through Resend (feature/email-sender)
+
+- lib/email/send.ts sends due EmailOutbox rows (sendAfter passed, not sent,
+  not failed), oldest first, 10 at a time, every 30 seconds in the server
+  process (instrumentation.ts, Node runtime only).
+- Each row is claimed with one conditional update and a 2-minute lease, so two
+  server processes never send the same mail; the row id is Resend's
+  Idempotency-Key as well.
+- Success records sentAt and Resend's id. A failure records the attempt and a
+  short code (http_500, network) and waits 1, 5, 30, then 120 minutes; the
+  fifth failure, or a broken attachment reference, marks the row failed.
+- Plan invoice and receipt PDFs are made from their references at send time,
+  unchanged.
+- Off unless RESEND_API_KEY and EMAIL_FROM are set, and always off when
+  APP_ENV is test; with no key mail stays queued. Logs hold only row ids and
+  status. New columns: sendAttempts, sendingUntil, providerId, failedAt,
+  lastError. How to switch it on: docs/email-sending.md.
+
 ### Step 2 owner emails: confirm, welcome, trial, failed payment, cancel, refund request (feature/step2-emails)
 
 - Seven emails approved 28 Dec, word for word in the approved frame (Kgosi

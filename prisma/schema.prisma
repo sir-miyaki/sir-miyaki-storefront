@@ -596,6 +596,15 @@ model EmailOutbox {
   sendAfter   DateTime  @default(now())
   sentAt      DateTime?
   createdAt   DateTime  @default(now())
+  /// The sender (lib/email/send.ts): how often it tried, until when one
+  /// server process holds the row, the provider's id once sent, and when it
+  /// gave up. lastError is a short code (http_500, network), never a body.
+  sendAttempts  Int       @default(0)
+  sendingUntil  DateTime?
+  providerId    String?
+  failedAt      DateTime?
+  lastError     String?
 
   @@index([storeId])
+  @@index([sentAt, failedAt, sendAfter])
 }
