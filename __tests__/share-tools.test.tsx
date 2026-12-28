@@ -24,6 +24,7 @@ function setup(onShare = vi.fn(async () => {})) {
       products={products}
       qr={<div>QR</div>}
       qrHref="/dashboard/s/share/qr"
+      storyHref="/dashboard/s/share/story"
       onShare={onShare}
     />,
   );
@@ -78,11 +79,15 @@ describe("Share your store's buttons", () => {
     expect(screen.getByRole("link", { name: /Download QR code/ })).toHaveAttribute("download");
   });
 
-  it("copies the link for Instagram", async () => {
+  it("saves the story picture and copies the link for Instagram (SH-story-grocery)", async () => {
     const write = clipboard(true);
     setup();
+    const ig = screen.getByRole("link", { name: /Instagram/ });
+    expect(ig).toHaveAttribute("href", "/dashboard/s/share/story");
+    expect(ig).toHaveAttribute("download");
+    ig.addEventListener("click", (e) => e.preventDefault());
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Instagram/ }));
+      fireEvent.click(ig);
     });
     expect(write).toHaveBeenCalledWith("https://kgosi.shop/s");
     // It copies the store link, so the store link's button reads Copied too.
@@ -102,6 +107,50 @@ describe("Share your store's buttons", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Link copied. Paste it anywhere.");
     // The store link's own button stays as it was.
     expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  });
+
+  it("opens the phone's share sheet for one product on a phone (SH-product-share-p)", async () => {
+    const write = clipboard(true);
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(window, "matchMedia", { value: vi.fn((q: string) => ({ matches: q === "(max-width: 799px)" })), configurable: true });
+    try {
+      const onShare = setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      });
+      expect(share).toHaveBeenCalledWith({ title: "Shadow Hoodie", url: "https://kgosi.shop/s/p/shadow-hoodie" });
+      expect(write).not.toHaveBeenCalled();
+      expect(onShare).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+      // Cancel on the sheet: nothing else happens.
+      share.mockRejectedValueOnce(new Error("AbortError"));
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      });
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(window, "matchMedia");
+    }
+  });
+
+  it("copies the product link on a computer even where the browser can share", async () => {
+    const write = clipboard(true);
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(window, "matchMedia", { value: vi.fn(() => ({ matches: false })), configurable: true });
+    try {
+      setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      });
+      expect(share).not.toHaveBeenCalled();
+      expect(write).toHaveBeenCalledWith("https://kgosi.shop/s/p/shadow-hoodie");
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(window, "matchMedia");
+    }
   });
 
   it("takes the note away after 4 seconds, and starts again on the next copy", async () => {

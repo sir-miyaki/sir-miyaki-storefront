@@ -5,6 +5,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Overview all done, Instagram story picture, phone product share, QR print file (feature/share-extras)
+
+- Overview (OO-first-done, OO-first-done-p): with all five to-do steps done before the first order, the line under the welcome reads "Your store is made. Your store is ready for shoppers. Your first order shows here."
+- Share your store, Instagram (SH-story-grocery, SH-story-kgosi): the tile now saves a 1080 x 1920 PNG story picture in the store's own colours (new owner-only route /dashboard/<slug>/share/story) and copies the link. JetBrains Mono 500 added to lib/documents/fonts for it.
+- Share one product on a phone (SH-product-share-p): opens the phone's own share sheet; the computer still copies the link.
+- QR code file (SH-qr-print): 1200 x 1200, the code 960 wide in the middle, never less than the four-square white edge a code needs.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

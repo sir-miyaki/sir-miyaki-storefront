@@ -3,7 +3,7 @@
 // A PDF carries its own fonts: lib/documents/pdf.ts embeds these files so the
 // page looks the same on every phone and computer. They are the site's own
 // three fonts (STYLE_RULES.md), as static TrueType files from Google Fonts:
-// Instrument Serif 400, Archivo 400 and 600, JetBrains Mono 400 and 600. The
+// Instrument Serif 400, Archivo 400 and 600, JetBrains Mono 400, 500 and 600. The
 // verified icon comes from the site's own icon font (public/fonts), and the
 // seal from public/email/kgosi-seal.png, so neither is fetched here.
 //
@@ -28,6 +28,7 @@ export const PDF_FONTS = [
   { family: "Archivo", weight: 400, file: "Archivo-Regular.ttf" },
   { family: "Archivo", weight: 600, file: "Archivo-SemiBold.ttf" },
   { family: "JetBrains Mono", weight: 400, file: "JetBrainsMono-Regular.ttf" },
+  { family: "JetBrains Mono", weight: 500, file: "JetBrainsMono-Medium.ttf" },
   { family: "JetBrains Mono", weight: 600, file: "JetBrainsMono-SemiBold.ttf" },
 ];
 
@@ -39,7 +40,7 @@ export const LICENCES = [
 ];
 
 export const STYLESHEET_URL =
-  "https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;600";
+  "https://fonts.googleapis.com/css2?family=Archivo:wght@400;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500;600";
 
 /** The TrueType address of each family and weight in Google's stylesheet. */
 export function fontUrls(css) {

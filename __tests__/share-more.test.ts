@@ -27,6 +27,8 @@ import { prisma } from "@/lib/db";
 import SharePage from "@/app/dashboard/[slug]/share/page";
 import MorePage from "@/app/dashboard/[slug]/more/page";
 import { GET as qrFile } from "@/app/dashboard/[slug]/share/qr/route";
+import { GET as storyFile } from "@/app/dashboard/[slug]/share/story/route";
+import { STORY_HEIGHT, STORY_WIDTH, storyColours } from "@/lib/dashboard/story";
 import { markSharedAction } from "@/app/dashboard/actions";
 import { facebookShare, markShared, shareProducts, shownAddress } from "@/lib/dashboard/share";
 import { qrModules, qrPath, qrSvg } from "@/lib/dashboard/qr";
@@ -139,6 +141,7 @@ describe("Share your store (OS-share)", () => {
       expect(await outcome(() => SharePage(params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => MorePage(params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => qrFile(new Request("https://kgosi.shop/x"), params(store.slug)))).toBe("NOT_FOUND");
+      expect(await outcome(() => storyFile(new Request("https://kgosi.shop/x"), params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => markSharedAction(store.slug))).toBe("NOT_FOUND");
     }
     signIn(null);
@@ -156,6 +159,33 @@ describe("Share your store (OS-share)", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.text()).toBe(qrSvg(`https://kgosi.shop/${store.slug}`));
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
+  });
+
+  it("gives the Instagram story picture as a 1080 x 1920 PNG, without ticking the to-do list (SH-story-kgosi)", async () => {
+    const u = await makeUser("story");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="${store.slug}-instagram-story.png"`);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    const png = Buffer.from(await res.arrayBuffer());
+    expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([STORY_WIDTH, STORY_HEIGHT]);
+    expect([STORY_WIDTH, STORY_HEIGHT]).toEqual([1080, 1920]);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
+  });
+
+  it("colours the story picture with the store's own colours, Kgosi's where one is missing or broken", () => {
+    // SH-story-grocery: the Grocery demo's colours.
+    expect(storyColours({ colorPrimary: "#3e5a1e", colorAccent: "#E0892B", colorBackground: "#F5F2E8" })).toEqual({
+      background: "#F5F2E8",
+      primary: "#3E5A1E",
+      accent: "#E0892B",
+    });
+    // SH-story-kgosi: Kgosi's own.
+    expect(storyColours({ colorPrimary: null, colorAccent: "red", colorBackground: null })).toEqual({ background: "#F3EEE4", primary: "#1F4D3A", accent: "#B8954F" });
   });
 
   it("marks the store as shared the first time, and keeps that first time", async () => {
@@ -206,7 +236,15 @@ describe("the QR code", () => {
     // A link with other letters is kept as its UTF-8 bytes, so it differs from its plain-letter look-alike.
     expect(qrModules("https://kgosi.shop/café")).not.toEqual(qrModules("https://kgosi.shop/cafe"));
     const svg = qrSvg("https://kgosi.shop/x");
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1"/);
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 ([\d.]+) \1" width="1200" height="1200"/);
+    // SH-qr-print: the code is 960 of the 1200 (4/5), with at least four white squares round it.
+    const long = "https://kgosi.shop/streetwear-amahle/product/shadow-hoodie";
+    const amahle = qrModules(long).length;
+    expect(amahle).toBeGreaterThanOrEqual(32);
+    const side = Number(qrSvg(long).match(/viewBox="0 0 ([\d.]+)/)![1]);
+    expect(amahle / side).toBeCloseTo(0.8, 5);
+    const tiny = qrModules("x").length;
+    expect(Number(qrSvg("x").match(/viewBox="0 0 ([\d.]+)/)![1])).toBe(tiny + 8);
     expect(svg).toContain('<rect width="');
     expect(svg).toContain('fill="#FFFFFF"');
     expect(svg).toContain('fill="#000000"');

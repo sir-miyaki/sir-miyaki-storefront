@@ -5,6 +5,11 @@
 // "Link copied. Paste it anywhere." at the bottom of the page. Each first use tells Kgosi, so the dashboard's to-do list can
 // tick "Share your store". Kgosi never posts for the owner: every tool only
 // opens the owner's own app or copies the link.
+//
+// Instagram also saves the story picture (SH-story-grocery, SH-story-kgosi).
+// On a phone, a product's Share opens the phone's own share sheet
+// (SH-product-share-p); on a computer, or where the phone has none, it copies
+// the link as before.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles as o } from "@/components/owner/OwnerPage";
@@ -15,6 +20,13 @@ export interface ShareProduct {
   name: string;
   url: string;
   imageUrl: string | null;
+}
+
+/** The phone frame (components/platform/AppFrame.module.css: the computer frame starts at 800px). */
+const PHONE = "(max-width: 799px)";
+
+function phoneShare(): boolean {
+  return typeof navigator.share === "function" && typeof window.matchMedia === "function" && window.matchMedia(PHONE).matches;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -44,6 +56,7 @@ export function ShareTools({
   products,
   qr,
   qrHref,
+  storyHref,
   onShare,
 }: {
   url: string;
@@ -53,6 +66,7 @@ export function ShareTools({
   products: ShareProduct[];
   qr: ReactNode;
   qrHref: string;
+  storyHref: string;
   onShare: () => Promise<void>;
 }) {
   const [copied, setCopied] = useState(false);
@@ -92,6 +106,19 @@ export function ShareTools({
     [shared, show, url],
   );
 
+  const shareProduct = useCallback(
+    async (p: ShareProduct) => {
+      if (!phoneShare()) return copyLink(p.url, false);
+      shared();
+      try {
+        await navigator.share({ title: p.name, url: p.url });
+      } catch {
+        // The owner closed the sheet (Cancel): nothing more to do.
+      }
+    },
+    [copyLink, shared],
+  );
+
   return (
     <>
       <section className={o.panel} aria-labelledby="share-link">
@@ -122,11 +149,11 @@ export function ShareTools({
           <span className={styles.tileName}>Facebook</span>
           <span className={styles.tileText}>Opens Facebook with a post ready to share.</span>
         </a>
-        <button type="button" className={styles.tile} onClick={() => void copyLink(url, true)}>
+        <a className={styles.tile} href={storyHref} download onClick={() => void copyLink(url, true)}>
           <SMIcon name="photo_camera" size={28} color="var(--frame-primary)" />
           <span className={styles.tileName}>Instagram</span>
           <span className={styles.tileText}>Saves a story picture and copies your link for the link sticker.</span>
-        </button>
+        </a>
       </div>
 
       {products.length > 0 ? (
@@ -146,7 +173,7 @@ export function ShareTools({
                   ) : null}
                 </span>
                 <span className={styles.productName}>{p.name}</span>
-                <button type="button" className={styles.productShare} onClick={() => void copyLink(p.url, false)} aria-label={`Share ${p.name}`}>
+                <button type="button" className={styles.productShare} onClick={() => void shareProduct(p)} aria-label={`Share ${p.name}`}>
                   <SMIcon name="share" size={18} />
                   Share
                 </button>
