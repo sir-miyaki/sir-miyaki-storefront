@@ -388,6 +388,62 @@ describe("the drawn form's save", () => {
     });
   });
 
+  it("an order taking stock while the edit form is open is never undone by the save", async () => {
+    const store = await makeStore("race", owner);
+    const prod = await prisma.storeProduct.create({
+      data: {
+        storeId: store.id, slug: "tee", name: "Tee", priceCents: 10000, stock: 12,
+        sizes: { create: [{ label: "S", stock: 2, sortOrder: 0 }, { label: "M", stock: 5, sortOrder: 1 }, { label: "L", stock: 5, sortOrder: 2 }] },
+      },
+    });
+    const loaded = { sizesBase: "S: 2\nM: 5\nL: 5", stockBase: "12" };
+    // The form opens; then a shopper pays for 2 S and 1 M.
+    const order = await prisma.storeOrder.create({ data: { reference: `KG-${SUFFIX}R`, storeId: store.id, email: "s@example.test", name: "S", subtotalCents: 1, totalCents: 1 } });
+    expect(await markOrderPaid({ id: order.id, storeId: store.id, lines: [{ productId: prod.id, size: "S", qty: 2 }, { productId: prod.id, size: "M", qty: 1 }] }, {})).toBe(true);
+    // The owner changes only L, and saves the form as it loaded.
+    expect(await saveDrawnProduct(store, prod.id, { name: "Tee", price: "100", active: "on", sizes: "S: 2\nM: 5\nL: 8", ...loaded })).toMatchObject({ ok: true });
+    const after = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
+    // S stays sold out (not brought back), M keeps the order's take, L takes the owner's number.
+    expect(after.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 0], ["M", 4], ["L", 8]]);
+    expect(after.stock).toBe(12);
+
+    // A size the owner explicitly changed takes their number even though an order moved it.
+    await prisma.storeProductSize.updateMany({ where: { productId: prod.id, label: "M" }, data: { stock: 3 } });
+    expect(await saveDrawnProduct(store, prod.id, { name: "Tee", price: "100", active: "on", sizes: "S: 0\nM: 10\nL: 8", sizesBase: "S: 0\nM: 4\nL: 8", stockBase: "12" })).toMatchObject({ ok: true });
+    const explicit = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
+    expect(explicit.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 0], ["M", 10], ["L", 8]]);
+    expect(explicit.stock).toBe(18);
+
+    // Unticking a size drops it; a size taken off elsewhere stays gone; one added elsewhere stays.
+    await prisma.storeProductSize.deleteMany({ where: { productId: prod.id, label: "L" } });
+    await prisma.storeProductSize.create({ data: { productId: prod.id, label: "XL", stock: 2, sortOrder: 9 } });
+    expect(await saveDrawnProduct(store, prod.id, { name: "Tee", price: "100", active: "on", sizes: "M: 10\nL: 8", sizesBase: "S: 0\nM: 10\nL: 8", stockBase: "18" })).toMatchObject({ ok: true });
+    const tidy = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
+    expect(tidy.sizes.map((z) => [z.label, z.stock])).toEqual([["M", 10], ["XL", 2]]);
+    expect(tidy.stock).toBe(12);
+
+    // Every size the owner left alone went meanwhile: nothing is left to sell.
+    await prisma.storeProductSize.deleteMany({ where: { productId: prod.id } });
+    expect(await saveDrawnProduct(store, prod.id, { name: "Tee", price: "100", active: "on", sizes: "M: 10", sizesBase: "M: 10", stockBase: "12" })).toMatchObject({ ok: true });
+    expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: true } })).toMatchObject({ stock: 0, sizes: [] });
+  });
+
+  it("a product with no sizes keeps an order's take unless the owner changed its Stock", async () => {
+    const store = await makeStore("race-plain", owner);
+    const prod = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "tote", name: "Tote", priceCents: 10000, stock: 5 } });
+    const order = await prisma.storeOrder.create({ data: { reference: `KG-${SUFFIX}P`, storeId: store.id, email: "s@example.test", name: "S", subtotalCents: 1, totalCents: 1 } });
+    expect(await markOrderPaid({ id: order.id, storeId: store.id, lines: [{ productId: prod.id, size: "", qty: 2 }] }, {})).toBe(true);
+    await saveDrawnProduct(store, prod.id, { name: "Tote 2", price: "100", stock: "5", sizes: "", sizesBase: "", stockBase: "5" });
+    expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id } })).toMatchObject({ name: "Tote 2", stock: 3 });
+    await saveDrawnProduct(store, prod.id, { name: "Tote 2", price: "100", stock: "7", sizes: "", sizesBase: "", stockBase: "3" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id } })).stock).toBe(7);
+    // An unreadable "as loaded" field is ignored: the owner's numbers are saved as sent.
+    await saveDrawnProduct(store, prod.id, { name: "Tote 2", price: "100", stock: "9", sizes: "", sizesBase: "S: lots", stockBase: "9" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id } })).stock).toBe(9);
+    await saveDrawnProduct(store, prod.id, { name: "Tote 2", price: "100", stock: "4", sizes: "", sizesBase: "", stockBase: "x" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id } })).stock).toBe(4);
+  });
+
   it("can't touch another store's product, and says so at the plan's limit", async () => {
     const store = await makeStore("edit-guard", owner, { plan: "starter" });
     const theirs = await makeStore("edit-theirs", other);
@@ -463,6 +519,10 @@ describe("EM-owner-stock", () => {
     expect(low.text).toContain("Something is running low, Amahle.");
     expect(low.text).toContain("Meridian Tee, L: 3 left");
     expect(low.text).toContain("Update stock: https://kgosi.shop/dashboard/streetwear/products");
+    expect(low.text).toContain("You get this email when something sells out or runs low, at most once a day. You keep 100% of your sales.");
+    expect(low.html).toContain("Something is running low, Amahle.");
+    expect(low.html).toContain("You get this email when something sells out or runs low, at most once a day.");
+    expect(low.text).not.toContain("sold out in");
     expect(ownerStockEmail({ name: "S", slug: "s" }, " ", [{ label: "A, M", left: 1 }]).text).toContain("Something is running low.");
     expect(stockLabel("Carry Tote", "")).toBe("Carry Tote, One size");
     expect(LOW_STOCK).toBe(3);

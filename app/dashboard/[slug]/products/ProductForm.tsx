@@ -352,6 +352,9 @@ export function ProductForm({
           <div className={styles.field}>
             <span id="pf-sizes-label">{W.sizes}</span>
             <input type="hidden" name="sizes" value={sizeLines(sizes)} />
+            {/* Stock as it was when the form opened, so a save changes only what the owner changed. */}
+            <input type="hidden" name="sizesBase" value={initial.sizes} />
+            <input type="hidden" name="stockBase" value={initial.stock} />
             <div className={`${styles.sizes}${sizesOpen ? ` ${styles.sizesOpen}` : ""}${bad("sizes")}`}>
               <button
                 type="button"

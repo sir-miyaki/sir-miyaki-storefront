@@ -12,7 +12,7 @@
 // sizes ticked keeps its own Stock box.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { centsToInput, checked, parseRandToCents, str, type Raw } from "./forms";
-import { createProduct, getProduct, MAX_GALLERY, updateProduct, type ProductResult } from "./products";
+import { createProduct, getProduct, MAX_GALLERY, parseStockBase, updateProduct, type ProductResult } from "./products";
 import { cleanUnsavedPhotos, dropUnusedPhotos, ownPhotoIds } from "./product-photos";
 import { photoIdOf } from "./photo-check";
 import { PRODUCT_WORDS } from "./product-words";
@@ -88,7 +88,7 @@ export async function saveDrawnProduct(store: StoreRef, id: string | null, raw: 
     active: checked(raw, "active") ? "on" : "",
   };
 
-  const res = id === null ? await createProduct(store, productRaw) : await updateProduct(store, id, productRaw);
+  const res = id === null ? await createProduct(store, productRaw) : await updateProduct(store, id, productRaw, typeof raw.stockBase === "string" ? parseStockBase(str(raw, "sizesBase").slice(0, 2000), str(raw, "stockBase").slice(0, 10)) : null);
   if (res.ok) {
     // Photos taken off the product go, and so do the store's day-old uploads
     // that were never saved on a product.

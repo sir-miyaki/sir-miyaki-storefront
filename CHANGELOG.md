@@ -6,6 +6,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Fix (review): saving the edit form no longer undoes stock that orders took
+  while it was open. The form sends each size's stock as it loaded (hidden
+  fields); the save locks the product and its sizes and, in one transaction,
+  applies only the owner's changes: untouched sizes keep their live stock, a
+  sold-out size the owner didn't edit stays sold out, a changed number is
+  the owner's. Same for a product without sizes. No visual change.
+- Tests: an order taking stock while the form is open, then a save; the
+  low-only stock email's subject, heading and footer.
 - Approved 28 Dec (design file 3): FD-saved-hidden (the Hidden tag and its
   note), FD-edit-hidden ("Hidden from your store · 24 in stock"),
   FD-form-sizes (the Sizes box opens to a tick and a stock for each size;

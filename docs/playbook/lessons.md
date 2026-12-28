@@ -344,3 +344,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: a test changed a label element instead of its file input
 - **What went wrong:** the new photo test fired a change on getByLabelText("Add more photos"), which returns the <label> carrying the aria-label, not the hidden file input inside it, so nothing was chosen and the refused-photo line never showed.
 - **Rule:** when a control's aria-label sits on a wrapping <label>, reach the input with `.querySelector("input")` (or label the input itself) before firing change.
+
+### 28 Dec: the edit form's save wrote back stock that orders had taken
+- **What went wrong:** the per-size stock came straight from the form and the save deleted and recreated the sizes, so an order paid while the form was open was undone and the size could oversell.
+- **Rule:** a form that edits a counter other code changes sends the value as it loaded; the save locks the row and applies only what the owner changed, in one transaction. Test an order between load and save.

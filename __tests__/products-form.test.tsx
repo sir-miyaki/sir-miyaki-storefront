@@ -210,6 +210,19 @@ describe("ProductForm", () => {
     expect(screen.getByLabelText("Stock")).toHaveAttribute("readonly");
   });
 
+  it("sends each size's stock as it was when the form opened, whatever the owner changes", async () => {
+    const action = vi.fn(async (): Promise<FormState> => ({}));
+    render(<ProductForm slug="shop" action={action} initial={{ ...EMPTY_PRODUCT, name: "Tee", price: "R380", stock: "7", sizes: "S: 2\nM: 5" }} submitLabel="Save changes" cancelHref="/back" />);
+    fireEvent.click(screen.getByRole("button", { name: "Sizes S, M" }));
+    fireEvent.change(screen.getByLabelText("Stock in size M"), { target: { value: "9" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(sent(action).sizes).toBe("S: 2\nM: 9");
+    expect(sent(action).sizesBase).toBe("S: 2\nM: 5");
+    expect(sent(action).stockBase).toBe("7");
+  });
+
   it("reads and writes the size rows", () => {
     const rows = sizeRows("M: 4\n42: 2\nbad line");
     expect(rows.map((r) => [r.label, r.on, r.stock])).toEqual([
