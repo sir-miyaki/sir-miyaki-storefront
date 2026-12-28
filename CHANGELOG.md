@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Store home loads its first picture sooner (fix/store-home-lcp)
+
+- The phone speed check's LCP on the demo store home sat at 3008-3108 ms
+  against a 3000 ms budget. Nothing looks different; the budget and checks
+  are unchanged.
+- The store layout now preloads the hero photo in the first `<head>` on the
+  store's home page only (same src, srcset and sizes as the hero, high
+  priority). Before, the photo was found only once the page streamed in
+  after the loading skeleton.
+- `activeProducts` is cached for the request, so the store layout and the
+  page share one product read: one database round trip less before the
+  hero streams.
+- The hero `<img>` states `loading="eager"` next to `fetchPriority="high"`;
+  tests pin both, plus the preload matching the picture.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,
