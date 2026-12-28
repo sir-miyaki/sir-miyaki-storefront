@@ -18,7 +18,9 @@ export function payfastView(store: Pick<Store, "payfastMerchantId" | "payfastLin
   return { merchantId: store.payfastMerchantId ?? "", linkedAt: store.payfastLinkedAt };
 }
 
-export type PayfastLinkResult = { ok: true } | { ok: false; reason: PayfastProblem };
+/** `switched` is false when the store's checkout stays on a linked Paystack:
+ *  then the details are saved and the owner confirms the switch (PS-switch). */
+export type PayfastLinkResult = { ok: true; switched: boolean } | { ok: false; reason: PayfastProblem };
 
 const MERCHANT_ID = /^\d{8,20}$/;
 const MERCHANT_KEY = /^[A-Za-z0-9]{1,40}$/;
@@ -26,7 +28,7 @@ const MERCHANT_KEY = /^[A-Za-z0-9]{1,40}$/;
 /** Checks the details with PayFast and, only if they pass, saves them and
  *  moves the store's checkout to PayFast. Nothing is saved when a check fails. */
 export async function linkPayfast(
-  storeId: string,
+  store: Pick<Store, "id" | "paymentProvider" | "paystackSecretKey" | "paystackLinkedAt">,
   input: { merchantId: string; merchantKey: string; passphrase: string },
   opts: { fetcher?: StatusFetcher; now?: Date } = {},
 ): Promise<PayfastLinkResult> {
@@ -41,15 +43,18 @@ export async function linkPayfast(
   if (!passphrase || passphrase.length > 100 || /[\r\n]/.test(passphrase)) return { ok: false, reason: "bad_passphrase" };
   const check = await pingPayfast({ merchantId, passphrase, mode, fetcher: opts.fetcher, now: opts.now });
   if (!check.ok) return check;
+  // Only a store with no linked company moves to PayFast here. A store on a
+  // linked Paystack keeps it until the owner says yes on the switch screen.
+  const onPaystack = store.paymentProvider === "paystack" && Boolean(store.paystackSecretKey && store.paystackLinkedAt);
   await prisma.store.update({
-    where: { id: storeId },
+    where: { id: store.id },
     data: {
       payfastMerchantId: merchantId,
       payfastMerchantKey: merchantKey,
       payfastPassphrase: encryptSecret(passphrase),
       payfastLinkedAt: opts.now ?? new Date(),
-      paymentProvider: "payfast",
+      ...(onPaystack ? {} : { paymentProvider: "payfast" }),
     },
   });
-  return { ok: true };
+  return { ok: true, switched: !onPaystack };
 }

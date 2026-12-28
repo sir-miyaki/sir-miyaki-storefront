@@ -109,7 +109,7 @@ afterAll(async () => {
 });
 
 describe("which Payments screen shows", () => {
-  const base = { slug: "s", paymentProvider: "payfast", payfastMerchantId: null, payfastMerchantKey: null, paystackSecretKey: null, paystackPublicKey: null, paystackLinkedAt: null, paystackWebhookAt: null };
+  const base = { slug: "s", paymentProvider: "payfast", payfastMerchantId: null, payfastMerchantKey: null, paystackSecretKey: null, paystackPublicKey: null, paystackLinkedAt: null, paystackWebhookAt: null, payfastPassphrase: null, usePlatformSandbox: false };
   const store = (extra: Record<string, unknown> = {}) => ({ ...base, ...extra }) as unknown as Parameters<typeof paymentsScreen>[0];
   const onPaystack = { paymentProvider: "paystack", paystackSecretKey: "x", paystackPublicKey: PK, paystackLinkedAt: new Date() };
 
@@ -141,6 +141,19 @@ describe("which Payments screen shows", () => {
     expect(paymentsScreen(both, "switch")).toEqual({ kind: "payfast-switch", paystackLinked: true });
     expect(paymentsScreen(store(), "payfast").kind).toBe("payfast-start");
     expect(paymentsScreen(store(), "payfast-details").kind).toBe("payfast-form");
+  });
+
+  it("says PayFast is linked only when checkout really uses the owner's own PayFast", () => {
+    const pf = { payfastMerchantId: "10012345", payfastMerchantKey: "k", payfastLinkedAt: null };
+    // Kgosi's own sandbox account takes the payments on staging.
+    expect(paymentsScreen(store({ ...pf, usePlatformSandbox: true }), null).kind).toBe("choose");
+    // Checkout is set to Paystack, which isn't linked: nothing is linked in use.
+    expect(paymentsScreen(store({ ...pf, paymentProvider: "paystack" }), null).kind).toBe("choose");
+    expect(paymentsScreen(store({ ...pf, paymentProvider: "paystack" }), "switch").kind).toBe("choose");
+    process.env.PAYFAST_MODE = "off";
+    expect(paymentsScreen(store(pf), null).kind).toBe("choose");
+    process.env.PAYFAST_MODE = "sandbox";
+    expect(paymentsScreen(store(pf), null).kind).toBe("payfast-linked");
   });
 
   it("reads only the known steps", () => {

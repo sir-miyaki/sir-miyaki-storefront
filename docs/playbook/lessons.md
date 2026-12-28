@@ -274,3 +274,12 @@ lesson changes how work is done, also update the matching playbook file.
   the merchant key. Rules: send API timestamps with an explicit offset; check
   each drawn error against what the outside API can actually answer before
   building it, and raise the ones it can't.
+
+- 28 Dec, PayFast review: linkPayfast moved shoppers to PayFast even when a
+  linked Paystack was in use, the tab judged "linked" from saved fields, not
+  what checkout uses, and "Switch to Paystack" trusted a secret it couldn't
+  open. The first design pass also missed the brass spinner and the hidden key
+  hint on FC-error-pass. Rules: a link never changes the active provider of a
+  store already on a linked one; base screens and switches on the same
+  helpers checkout uses (storeMerchant, storePaystack); read every drawn state
+  of every screen, phone and computer, value by value.

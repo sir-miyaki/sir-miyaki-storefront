@@ -37,6 +37,8 @@ describe("Your PayFast details", () => {
     const wait = screen.getByRole("button", { name: "Continue when done" }) as HTMLButtonElement;
     expect(wait.disabled).toBe(true);
     expect(wait.className).toContain("btnQuiet");
+    // The drawn brass spinner.
+    expect((screen.getByRole("status").querySelector(".material-symbols-outlined") as HTMLElement).style.color).toBe("rgb(168, 135, 74)");
     // FC-checking draws no lead line and no merchant key hint.
     expect(screen.queryByText(/Find these on PayFast/)).toBeNull();
     expect(screen.queryByText(/PayFast only checks this key/)).toBeNull();
@@ -49,6 +51,8 @@ describe("Your PayFast details", () => {
     expect(pass.value).toBe("");
     expect((screen.getByLabelText(/Merchant ID/) as HTMLInputElement).value).toBe("10012345");
     expect(screen.getByRole("button", { name: "Check again" })).toBeTruthy();
+    // FC-error-pass draws no merchant key hint.
+    expect(screen.queryByText(/PayFast only checks this key/)).toBeNull();
     expect(container.innerHTML).not.toContain(PASS);
   });
 

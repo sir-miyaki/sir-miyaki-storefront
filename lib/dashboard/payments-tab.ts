@@ -8,6 +8,7 @@
 // Dec) are here too.
 import type { Store } from "@prisma/client";
 import { storeProvider } from "@/lib/store-payments";
+import { storeMerchant } from "@/lib/store-pay";
 import { paystackView, type PaystackView } from "@/lib/dashboard/paystack";
 import { payfastView, type PayfastView } from "@/lib/dashboard/payfast";
 
@@ -43,7 +44,8 @@ export function parseStep(value: string | string[] | undefined): PaymentsStep | 
 export function paymentsScreen(store: PaymentsStore, step: PaymentsStep | null): PaymentsScreen {
   const paystack = paystackView(store);
   const onPaystack = storeProvider(store) === "paystack" && paystack.linked;
-  const onPayfast = !onPaystack && payfastLinked(store);
+  // "Linked" only when checkout really uses the owner's own PayFast account.
+  const onPayfast = storeProvider(store) === "payfast" && storeMerchant(store).source === "own";
   if (step === "paystack") return { kind: "paystack-start" };
   if (step === "paystack-details") return { kind: "paystack-form" };
   if (step === "payfast") return { kind: "payfast-start" };

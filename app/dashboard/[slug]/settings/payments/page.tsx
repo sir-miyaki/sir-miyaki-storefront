@@ -289,8 +289,12 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
             <dl className={styles.facts}>
               <dt>Merchant ID</dt>
               <dd className={`${styles.fact} ${styles.factMono}`}>{view.merchantId}</dd>
-              <dt>Linked on</dt>
-              <dd className={styles.fact}>{view.linkedAt ? linkedOn(view.linkedAt) : ""}</dd>
+              {view.linkedAt ? (
+                <>
+                  <dt>Linked on</dt>
+                  <dd className={styles.fact}>{linkedOn(view.linkedAt)}</dd>
+                </>
+              ) : null}
             </dl>
             <div className={styles.actions}>
               <a href={links.overview} className={main}>

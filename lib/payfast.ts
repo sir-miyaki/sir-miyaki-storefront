@@ -241,6 +241,8 @@ export async function pingPayfast(opts: {
   fetcher?: StatusFetcher;
   now?: Date;
 }): Promise<PingResult> {
+  // Nothing that isn't a plain merchant ID ever goes into a header.
+  if (!/^\d{8,20}$/.test(opts.merchantId)) return { ok: false, reason: "unknown_merchant" };
   const fetcher = opts.fetcher ?? (fetch as unknown as StatusFetcher);
   const url = opts.mode === "sandbox" ? `${PING_URL}?testing=true` : PING_URL;
   try {
@@ -256,6 +258,10 @@ export async function pingPayfast(opts: {
       const body = (await res.text()).slice(0, 2000).toLowerCase();
       if (body.includes("merchant not found")) return { ok: false, reason: "unknown_merchant" };
       if (body.includes("authorisation failed") || body.includes("authorization failed")) return { ok: false, reason: "bad_passphrase" };
+      // Only a short code is logged, never PayFast's body: it can echo what was sent.
+      console.warn("payfast ping: refused, code ping_401_unrecognised");
+    } else if (res.status === 400) {
+      console.warn("payfast ping: refused, code ping_400");
     }
     return { ok: false, reason: "unavailable" };
   } catch {

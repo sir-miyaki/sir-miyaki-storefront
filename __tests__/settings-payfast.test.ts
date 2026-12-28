@@ -24,7 +24,8 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { decryptSecret } from "@/lib/crypto";
+import { decryptSecret, encryptSecret } from "@/lib/crypto";
+import { fakeKey } from "./support/fake-keys";
 import PaymentsPage from "@/app/dashboard/[slug]/settings/payments/page";
 import { linkPayfastAction, switchToPaystackAction } from "@/app/dashboard/actions";
 import { payfastProblemText } from "@/lib/dashboard/payments-tab";
@@ -122,6 +123,42 @@ describe("PayFast's API ping", () => {
     expect(apiSignature({ "merchant-id": MID, version: "v1", timestamp: h.timestamp }, PASS)).toBe(h.signature);
   });
 
+  it("encodes +, & and ~ in the passphrase as PHP's urlencode does", () => {
+    const now = new Date("2026-12-28T10:00:00Z");
+    const odd = "a+b&c~d e";
+    const h = apiHeaders(MID, odd, now);
+    const base = `merchant-id=${MID}&passphrase=a%2Bb%26c%7Ed+e&timestamp=2026-12-28T10%3A00%3A00%2B00%3A00&version=v1`;
+    expect(h.signature).toBe(createHash("md5").update(base).digest("hex"));
+  });
+
+  it("refuses a merchant ID with a line break or over 20 digits before it goes in a header", async () => {
+    payfastAnswers(200);
+    for (const merchantId of ["10012345\r\nx-evil: 1", "1".repeat(21)]) {
+      expect(await pingPayfast({ merchantId, passphrase: PASS, mode: "sandbox" })).toEqual({ ok: false, reason: "unknown_merchant" });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("logs only a short code for an answer it doesn't know, never PayFast's body or the passphrase", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => {}));
+    try {
+      const ping = () => pingPayfast({ merchantId: MID, passphrase: PASS, mode: "sandbox" });
+      payfastAnswers(401, `secret-body-text ${PASS}`);
+      expect(await ping()).toEqual({ ok: false, reason: "unavailable" });
+      payfastAnswers(400, `secret-body-text ${PASS}`);
+      expect(await ping()).toEqual({ ok: false, reason: "unavailable" });
+      payfastAnswers(401, "Merchant authorisation failed");
+      await ping();
+      const logged = spies.flatMap((s) => s.mock.calls).map((c) => JSON.stringify(c)).join("\n");
+      expect(logged).toContain("ping_401_unrecognised");
+      expect(logged).toContain("ping_400");
+      expect(logged).not.toContain("secret-body-text");
+      expect(logged).not.toContain(PASS);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+  });
+
   it("calls the fixed host, with ?testing=true in sandbox, a time limit and no redirects", async () => {
     payfastAnswers(200, '"API V1"');
     expect(await pingPayfast({ merchantId: MID, passphrase: PASS, mode: "sandbox" })).toEqual({ ok: true });
@@ -213,6 +250,11 @@ describe("the PayFast screens", () => {
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments?step=switch"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments?step=payfast-details"`);
     expect(text(await html(page(store.slug, undefined, "payfast")))).toContain("check_circle PayFast linked");
+    // Linked before the date was kept: no empty "Linked on" row.
+    const older = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY });
+    const o = text(await html(page(older.slug)));
+    expect(o).toContain("Merchant ID 10012345 Back to overview");
+    expect(o).not.toContain("Linked on");
   });
 
   it("FC-switch, and FC-switch-linked once Paystack is linked", async () => {
@@ -246,6 +288,36 @@ describe("linking PayFast", () => {
     expect(after.payfastLinkedAt).toBeInstanceOf(Date);
   });
 
+  it("keeps a store on its linked Paystack: saves the details and opens the switch screen", async () => {
+    const u = await makeUser("onps");
+    const store = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: fakeKey("pk", "test", "onps"), paystackSecretKey: encryptSecret(fakeKey("sk", "test", "onps")), paystackLinkedAt: new Date() });
+    signIn(u);
+    payfastAnswers(200, '"API V1"');
+    expect(await outcome(() => linkPayfastAction(store.slug, empty, details()))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=switch`);
+    const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+    expect([after.paymentProvider, after.payfastMerchantId, after.payfastMerchantKey]).toEqual(["paystack", MID, MKEY]);
+    // The drawn PS-switch-linked screen asks before shoppers move.
+    expect(text(await html(page(store.slug, "switch")))).toContain("Switch shoppers to PayFast? PayFast is already linked");
+  });
+
+  it("never logs the passphrase while linking", async () => {
+    const spies = (["log", "info", "warn", "error", "debug"] as const).map((k) => vi.spyOn(console, k).mockImplementation(() => {}));
+    try {
+      const u = await makeUser("nolog");
+      const store = await makeStore(u.id);
+      signIn(u);
+      for (const [status, body] of [[200, ""], [401, "Merchant authorisation failed"], [401, "odd"], [400, ""], [500, ""]] as const) {
+        payfastAnswers(status, body);
+        await outcome(() => linkPayfastAction(store.slug, empty, details()));
+      }
+      vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new Error(`boom ${PASS}`))));
+      await outcome(() => linkPayfastAction(store.slug, empty, details()));
+      expect(spies.flatMap((s) => s.mock.calls).map((c) => JSON.stringify(c)).join("\n")).not.toContain(PASS);
+    } finally {
+      for (const s of spies) s.mockRestore();
+    }
+  });
+
   it("saves nothing when a check fails, and never gives the passphrase back", async () => {
     const u = await makeUser("fail");
     const store = await makeStore(u.id);
@@ -263,6 +335,8 @@ describe("linking PayFast", () => {
     payfastAnswers(200);
     expect((await tryWith(details({ merchantId: "1234567" }))).problem).toBe("bad_merchant_id");
     expect((await tryWith(details({ merchantId: "1001234x" }))).problem).toBe("bad_merchant_id");
+    expect((await tryWith(details({ merchantId: "10012345\r\nx-evil: 1" }))).problem).toBe("bad_merchant_id");
+    expect((await tryWith(details({ merchantId: "1".repeat(21) }))).problem).toBe("bad_merchant_id");
     expect((await tryWith(details({ merchantKey: "" }))).problem).toBe("missing_key");
     expect((await tryWith(details({ merchantKey: "has space" }))).problem).toBe("missing_key");
     expect((await tryWith(details({ passphrase: "  " }))).problem).toBe("bad_passphrase");
@@ -282,6 +356,21 @@ describe("linking PayFast", () => {
     signIn(u);
     payfastAnswers(401, "Merchant authorisation failed");
     for (let i = 0; i < 10; i += 1) expect((await linkPayfastAction(store.slug, empty, details())).problem).toBe("bad_passphrase");
+    expect((await linkPayfastAction(store.slug, empty, details())).problem).toBe("unavailable");
+    expect(fetch).toHaveBeenCalledTimes(10);
+  });
+
+  it("lets one store be checked 10 times in 15 minutes, whoever its owners are", async () => {
+    process.env.RATE_LIMIT = "on";
+    const a = await makeUser("rls1");
+    const b = await makeUser("rls2");
+    const store = await makeStore(a.id);
+    await prisma.storeMember.create({ data: { storeId: store.id, userId: b.id, role: "owner" } });
+    payfastAnswers(401, "Merchant authorisation failed");
+    signIn(a);
+    for (let i = 0; i < 6; i += 1) expect((await linkPayfastAction(store.slug, empty, details())).problem).toBe("bad_passphrase");
+    signIn(b);
+    for (let i = 0; i < 4; i += 1) expect((await linkPayfastAction(store.slug, empty, details())).problem).toBe("bad_passphrase");
     expect((await linkPayfastAction(store.slug, empty, details())).problem).toBe("unavailable");
     expect(fetch).toHaveBeenCalledTimes(10);
   });
@@ -314,9 +403,22 @@ describe("switching to Paystack", () => {
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
   });
 
+  it("fails safely when the saved Paystack secret can't be opened: nothing changes", async () => {
+    const u = await makeUser("sp3");
+    const store = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "sp3"), paystackSecretKey: "sealed-but-unreadable", paystackLinkedAt: new Date() });
+    signIn(u);
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await outcome(() => switchToPaystackAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=paystack`);
+    } finally {
+      quiet.mockRestore();
+    }
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
+  });
+
   it("moves shoppers to Paystack when it is linked, keeping PayFast's details", async () => {
     const u = await makeUser("sp2");
-    const store = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: "pk_test_8f3c21a9d04e6b7f5c1e", paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
+    const store = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "sp2"), paystackSecretKey: encryptSecret(fakeKey("sk", "test", "sp2")), paystackLinkedAt: new Date() });
     signIn(u);
     expect(await outcome(() => switchToPaystackAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments`);
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });

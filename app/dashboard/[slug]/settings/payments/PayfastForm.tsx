@@ -51,7 +51,7 @@ export function PayfastForm({
             placeholder="e.g. 46f0cd694581a"
             defaultValue={state.merchantKey}
             error={errorOn("merchantKey")}
-            hint={pending ? undefined : "PayFast only checks this key when a shopper pays, so copy it exactly."}
+            hint={pending || problem ? undefined : "PayFast only checks this key when a shopper pays, so copy it exactly."}
           />
           <Field
             label="Passphrase"
@@ -63,7 +63,7 @@ export function PayfastForm({
           {pending ? (
             <>
               <div role="status" className={styles.checking}>
-                <SMIcon name="progress_activity" />
+                <SMIcon name="progress_activity" color="#A8874A" />
                 Checking with PayFast. This takes a few seconds.
               </div>
               <div className={styles.actions}>

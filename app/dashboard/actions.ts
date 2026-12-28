@@ -17,6 +17,7 @@ import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/pays
 import { linkPayfast } from "@/lib/dashboard/payfast";
 import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
 import { storeMerchant } from "@/lib/store-pay";
+import { storePaystack } from "@/lib/store-paystack";
 import { payfastLinked, paymentsLinks } from "@/lib/dashboard/payments-tab";
 import type { LinkFormState, PayfastFormState } from "@/lib/dashboard/payments-form";
 
@@ -150,10 +151,16 @@ export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState
   };
   const merchantId = field("merchantId").trim();
   const merchantKey = field("merchantKey").trim();
-  if (rateLimitEnabled() && !hit(`payfast-link:${viewer.id}`, LIMITS.payfastLink).ok) return { merchantId, merchantKey, problem: "unavailable" };
-  const res = await linkPayfast(store.id, { merchantId, merchantKey, passphrase: field("passphrase") });
+  if (
+    rateLimitEnabled() &&
+    (!hit(`payfast-link:${viewer.id}`, LIMITS.payfastLink).ok || !hit(`payfast-link:${store.id}`, LIMITS.payfastLink).ok)
+  )
+    return { merchantId, merchantKey, problem: "unavailable" };
+  const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
   if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
   revalidatePath(`/dashboard/${slug}`, "layout");
+  // Still on Paystack: the drawn switch screen asks before shoppers move.
+  if (!res.switched) redirect(paymentsLinks(slug).switch);
   redirect(`/dashboard/${slug}/settings/payments?linked=payfast`);
 }
 
@@ -164,7 +171,10 @@ export async function switchToPaystackAction(slugArg: string): Promise<void> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   const links = paymentsLinks(slug);
-  if (!paystackView(store).linked) redirect(links.paystackStart);
+  // Paystack must be able to take a payment: a saved secret that can't be
+  // opened keeps shoppers where they are and opens the linking steps.
+  const paystack = storePaystack(store);
+  if (!paystackView(store).linked || paystack.source !== "own" || !paystack.creds) redirect(links.paystackStart);
   await switchProvider(store, "paystack");
   revalidatePath(`/dashboard/${slug}`, "layout");
   redirect(links.tab);

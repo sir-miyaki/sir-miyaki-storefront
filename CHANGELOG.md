@@ -16,7 +16,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   anything is saved; the passphrase is stored encrypted and never sent back.
   The approved error lines show for a short merchant ID, an ID PayFast
   doesn't know, a missing merchant key and when PayFast can't be reached.
-- Checks are limited to 10 per person in 15 minutes (payfastLink).
+- Checks are limited to 10 per person and 10 per store in 15 minutes (payfastLink).
+- Review fixes: linking PayFast on a store that pays with a linked Paystack
+  saves the details and opens the switch screen instead of moving shoppers;
+  the Payments tab says "linked" only for what checkout really uses; "Switch
+  to Paystack" changes nothing when the saved Paystack secret can't be opened;
+  an unknown PayFast 401 or a 400 logs a short code, never the body; a
+  merchant ID that isn't 8 to 20 digits never reaches a header; "Linked on"
+  is hidden for stores linked before the date was kept.
+- Design pass: the FC-checking spinner is brass (#A8874A), and the merchant
+  key hint is hidden on FC-error-pass, as drawn.
 - New column Store.payfastLinkedAt for FC-linked's "Linked on".
 
 ### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
