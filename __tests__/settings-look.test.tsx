@@ -7,6 +7,8 @@ import path from "node:path";
 import { LookForm } from "@/app/dashboard/[slug]/settings/look/LookForm";
 import { previewItems, savedLook, swatches } from "@/lib/dashboard/look";
 
+const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 afterEach(cleanup);
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
@@ -29,7 +31,8 @@ function renderLook() {
       justSaved={false}
       action={action}
       switchAction={vi.fn(async () => {})}
-      logoAction={vi.fn(async () => ({ error: null }))}
+      logoUploadUrl="/dashboard/grocery/settings/look/logo"
+      lookPath="/dashboard/grocery/settings/look"
       removeLogoAction={vi.fn(async () => {})}
     />,
   );
@@ -76,7 +79,7 @@ describe("the Look tab's styles", () => {
   it("draws the panels and the Your dashboard panel as TH-look", () => {
     expect(rule(css, ".lead")).toBe("margin: 0; font-size: 14px; line-height: 1.5;");
     expect(rule(css, ".panel")).toBe(
-      "background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px;",
+      "background: var(--look-panel, var(--frame-text)); border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px;",
     );
     expect(rule(css, ".dashboard")).toBe("gap: 14px;");
     expect(rule(css, ".panelHead")).toBe("display: flex; flex-direction: column; gap: 6px;");
@@ -104,7 +107,7 @@ describe("the Look tab's styles", () => {
     expect(rule(css, ".swatchInput:checked + .swatchDot")).toBe("border: 3px solid #1E2A24;");
     expect(rule(css, ".field")).toBe("display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24;");
     expect(rule(css, ".select")).toContain(
-      "min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--frame-text); font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%;",
+      "min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--look-panel, var(--frame-text)); font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%;",
     );
     expect(rule(css, ".drop")).toBe(
       "border: 1px dashed; border-radius: 2px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; background: #ECE5D8;",

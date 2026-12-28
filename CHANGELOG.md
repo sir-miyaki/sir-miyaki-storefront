@@ -21,7 +21,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   file. Kept in Postgres (new StoreLogo table) and served from
   /api/logos/<store> to images only, with nosniff and, for SVG, a policy that
   loads nothing and sandboxes the file. Owner only; uploads are rate limited
-  per store. Server actions now take up to 2 MB so a logo near 1 MB fits.
+  per store.
+- Review fixes: the SVG check now refuses namespaced tags (svg:script,
+  x:use), image, feImage, animate, set, handler and listener, any prefixed
+  href that isn't #, backslashes (CSS escapes), character references, CDATA,
+  image-set() and NULs (UTF-16); a PNG must have its IHDR chunk. The logo
+  route serves only the current ?v, only for stores whose pages show (not on
+  hold), and sends Vary: Sec-Fetch-Dest. The logo goes to its own POST route
+  (/dashboard/<slug>/settings/look/logo: owner only, same-origin, size
+  checked and read with a 1 MB cap, rate limited), so server actions keep
+  Next's default body limit. Settings accepts only this store's own logo
+  path, and its Logo address field no longer refuses that path.
+- Design pass: the Colour and Preview panels take the store's background,
+  and "Your dashboard" stays Kgosi bone while it is off (TH-look-off); with
+  custom colours every panel follows the background being typed.
 - New Store field dashboardStoreColours (default on). Migration
   20261228120000_look_states.
 - The preview's samples are now "Seasonal fruit box R189" and "Strawberries

@@ -9,6 +9,8 @@ import path from "node:path";
 import { LookForm, type LookFormProps } from "@/app/dashboard/[slug]/settings/look/LookForm";
 import { previewItems, savedLook, swatches } from "@/lib/dashboard/look-shared";
 
+const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 afterEach(cleanup);
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
@@ -29,7 +31,8 @@ function renderLook(over: Partial<LookFormProps> = {}) {
     justSaved: false,
     action: vi.fn(async () => ({ error: null })),
     switchAction: vi.fn(async () => {}),
-    logoAction: vi.fn(async () => ({ error: null })),
+    logoUploadUrl: "/dashboard/grocery/settings/look/logo",
+    lookPath: "/dashboard/grocery/settings/look",
     removeLogoAction: vi.fn(async () => {}),
     ...over,
   };
@@ -146,17 +149,46 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     fireEvent.change(input, { target: { files: [new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })] } });
     expect(screen.queryByRole("alert")).toBeNull();
     expect(submit).toHaveBeenCalled();
+    submit.mockClear();
     fireEvent.change(input, { target: { files: [] } });
-    expect(props.logoAction).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(props.lookPath).toBe("/dashboard/grocery/settings/look");
   });
 
-  it("shows the server's refusal too", async () => {
-    renderLook({ logo, logoAction: vi.fn(async () => ({ error: "logo" as const })) });
+  it("sends the file to the logo route and opens Look again once it's kept", async () => {
+    const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderLook();
+    const input = screen.getByLabelText("Logo file") as HTMLInputElement;
+    const f = new File(["<svg/>"], "my logo.svg", { type: "image/svg+xml" });
+    fireEvent.change(input, { target: { files: [f] } });
     await act(async () => {
       fireEvent.submit(document.getElementById("look-logo") as HTMLFormElement);
     });
-    expect(screen.getByRole("alert").textContent).toContain("That file can’t be used.");
-    expect(screen.queryByText("grocery-logo.svg")).toBeNull();
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/dashboard/grocery/settings/look/logo");
+    expect(init.method).toBe("POST");
+    // jsdom keeps no file in the input, so only the headers are checked here.
+    expect(typeof (init.headers as Record<string, string>)["X-Logo-Name"]).toBe("string");
+    expect(init.credentials).toBe("same-origin");
+    expect(router.replace).toHaveBeenCalledWith("/dashboard/grocery/settings/look");
+    expect(router.refresh).toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the server's refusal too, and a failed send", async () => {
+    for (const fetchMock of [vi.fn(async () => new Response('{"error":"logo"}', { status: 400 })), vi.fn(async () => Promise.reject(new Error("offline")))]) {
+      vi.stubGlobal("fetch", fetchMock);
+      renderLook({ logo });
+      await act(async () => {
+        fireEvent.submit(document.getElementById("look-logo") as HTMLFormElement);
+      });
+      expect(screen.getByRole("alert").textContent).toContain("That file can’t be used.");
+      expect(screen.queryByText("grocery-logo.svg")).toBeNull();
+      cleanup();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -204,12 +236,12 @@ describe("the states' styles", () => {
     expect(rule(css, ".codeRow")).toBe("display: flex; flex-wrap: wrap; gap: 12px;");
     expect(rule(css, ".codeField")).toBe("flex: 1 1 120px; min-width: 0;");
     expect(rule(css, ".codeBox")).toBe(
-      "display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--frame-text); box-sizing: border-box;",
+      "display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--look-panel, var(--frame-text)); box-sizing: border-box;",
     );
     expect(rule(css, ".codeDot")).toBe("width: 20px; height: 20px; border-radius: 50%; border: 1px solid #CBBC9E; flex: none;");
     expect(rule(css, ".codeInput")).toBe("flex: 1; min-width: 0; border: none; background: transparent; font: 14px var(--font-mono); color: #1E2A24; outline: none;");
     expect(rule(css, ".options")).toBe(
-      "list-style: none; margin: 0; padding: 0; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--frame-text); box-shadow: 0 8px 24px rgba(30,42,36,.12);",
+      "list-style: none; margin: 0; padding: 0; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--look-panel, var(--frame-text)); box-shadow: 0 8px 24px rgba(30,42,36,.12);",
     );
     expect(rule(css, ".option")).toBe("display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-top: 1px solid #DDD2BE; color: #1E2A24; cursor: pointer;");
     expect(rule(css, ".optionOn")).toBe("background: #ECE5D8;");
@@ -224,5 +256,21 @@ describe("the states' styles", () => {
     expect(rule(css, ".logoSize")).toBe("font: 12px var(--font-mono); color: #3A4740;");
     expect(rule(css, ".logoButtons")).toBe("display: flex; gap: 8px; flex-wrap: wrap;");
     expect(rule(css, ".swatchInput:focus-visible + .swatchDot")).toBe("outline: 2px solid #1E2A24; outline-offset: 2px;");
+  });
+});
+
+describe("the panels' background, value by value with TH-look-off and TH-look-custom", () => {
+  it("off, Your dashboard is Kgosi's bone and Colour and Preview keep the store's background", () => {
+    const { container } = renderLook({ dashboardOn: false });
+    const [dash, colour, preview] = [...container.querySelectorAll("section")];
+    expect(dash.style.getPropertyValue("--look-panel")).toBe("");
+    expect(colour.style.getPropertyValue("--look-panel")).toBe("#F5F2E8");
+    expect(preview.style.getPropertyValue("--look-panel")).toBe("#F5F2E8");
+    expect(rule(css, ".panel")).toContain("background: var(--look-panel, var(--frame-text));");
+  });
+
+  it("on, every panel follows the background being picked", () => {
+    const { container } = renderLook({ saved: { ...grocery, primary: "custom", accent: "#D9A441", background: "#FBF6EE" } as typeof grocery });
+    for (const s of [...container.querySelectorAll("section")]) expect(s.style.getPropertyValue("--look-panel")).toBe("#FBF6EE");
   });
 });

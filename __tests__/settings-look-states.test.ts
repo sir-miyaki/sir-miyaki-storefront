@@ -26,7 +26,9 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/db";
 import LookPage from "@/app/dashboard/[slug]/settings/look/page";
-import { removeLogoAction, saveLogoAction, saveLookAction, setDashboardColoursAction } from "@/app/dashboard/[slug]/settings/look/actions";
+import { removeLogoAction, saveLookAction, setDashboardColoursAction } from "@/app/dashboard/[slug]/settings/look/actions";
+import { POST as postLogo } from "@/app/dashboard/[slug]/settings/look/logo/route";
+import { publicUrl } from "@/lib/secret";
 import { GET as getLogo } from "@/app/api/logos/[id]/route";
 import { colourCode, dashboardPanel, isOwnLogoPath, logoPath, savedLook, saveLook } from "@/lib/dashboard/look";
 import { cleanLogoName, isPng, LOGO_ERROR, LOGO_MAX_BYTES, LOGO_PATH_RE, logoSizeLabel, logoType, safeSvg, SVG_POLICY } from "@/lib/dashboard/logo-check";
@@ -41,7 +43,9 @@ const storeIds: string[] = [];
 const NONE = { error: null };
 const GROCERY = { colorPrimary: "#3E5A1E", colorAccent: "#E0892B", colorBackground: "#F5F2E8" };
 const SUNFLOWER = { colorPrimary: "#E7B83A", colorAccent: "#E7B83A", colorBackground: "#FFFDF5" };
-const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82]);
+// PNG's signature, then its IHDR chunk: length 13, "IHDR", 1 x 1, 8-bit RGBA, and its CRC.
+const PNG_HEAD = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89];
+const PNG = new Uint8Array(PNG_HEAD);
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><defs><linearGradient id="g"/></defs><circle cx="5" cy="5" r="5" fill="url(#g)"/></svg>';
 const bytes = (s: string) => new TextEncoder().encode(s);
 
@@ -88,9 +92,24 @@ const form = (values: Record<string, string | Blob>) => {
   for (const [k, v] of Object.entries(values)) f.set(k, v);
   return f;
 };
-const file = (data: Uint8Array | string, name: string, type: string) => new File([(typeof data === "string" ? bytes(data) : data) as BlobPart], name, { type });
-const logoRequest = (id: string, dest?: string) =>
-  getLogo(new Request(`http://localhost/api/logos/${id}`, { headers: dest ? { "sec-fetch-dest": dest } : {} }), { params: Promise.resolve({ id }) });
+/** GET the logo; v is the store's current version unless given. */
+async function logoRequest(id: string, dest?: string, v?: string) {
+  const store = await prisma.store.findUnique({ where: { id }, select: { logoUrl: true } });
+  const version = v ?? store?.logoUrl?.split("?v=")[1] ?? "0";
+  return getLogo(new Request(`http://localhost/api/logos/${id}?v=${version}`, { headers: dest ? { "sec-fetch-dest": dest } : {} }), { params: Promise.resolve({ id }) });
+}
+/** POST a file to the logo route, as the Look form does. */
+function upload(slug: string, body: Uint8Array | string | null, opts: { name?: string; origin?: string | null; site?: string; length?: string } = {}) {
+  const headers: Record<string, string> = { "content-type": "application/octet-stream", "x-logo-name": encodeURIComponent(opts.name ?? "logo.svg") };
+  const origin = opts.origin === undefined ? publicUrl() : opts.origin;
+  if (origin) headers.origin = origin;
+  if (opts.site) headers["sec-fetch-site"] = opts.site;
+  if (opts.length) headers["content-length"] = opts.length;
+  const data = typeof body === "string" ? bytes(body) : body;
+  return postLogo(new Request(`http://localhost/dashboard/${slug}/settings/look/logo`, { method: "POST", headers, body: data as BodyInit | null }), {
+    params: Promise.resolve({ slug }),
+  });
+}
 
 beforeEach(() => signIn(null));
 afterEach(() => {
@@ -219,9 +238,12 @@ describe("the logo's checks", () => {
     expect(logoType(bytes(SVG))).toBe("image/svg+xml");
     expect(logoType(bytes(`<?xml version="1.0"?>\n<!-- Kgosi -->\n${SVG}`))).toBe("image/svg+xml");
     expect(logoType(new Uint8Array(0))).toBeNull();
+    // Exactly 1,048,576 bytes is not under 1 MB; one byte less is.
     const big = new Uint8Array(LOGO_MAX_BYTES);
     big.set(PNG);
+    expect(big.length).toBe(1_048_576);
     expect(logoType(big)).toBeNull();
+    expect(logoType(big.subarray(0, LOGO_MAX_BYTES - 1))).toBe("image/png");
     expect(logoType(bytes("GIF89a"))).toBeNull();
     expect(logoType(new Uint8Array([0xff, 0xfe, 0xfd]))).toBeNull();
     expect(logoType(bytes("<html><svg></svg></html>"))).toBeNull();
@@ -247,6 +269,48 @@ describe("the logo's checks", () => {
     expect(safeSvg('<svg><a href="#top"><text>ok</text></a></svg>')).toBe(true);
   });
 
+  it("refuses prefixed tags and hrefs, CSS escapes, entities, CDATA and uppercase tags", () => {
+    const bad = [
+      '<svg xmlns:svg="http://www.w3.org/2000/svg"><svg:script>alert(1)</svg:script></svg>',
+      '<svg><x:use href="#a"/></svg>',
+      '<svg><a x:href="https://evil.example/"><text>x</text></a></svg>',
+      '<svg><a foo:href="//evil.example/"><text>x</text></a></svg>',
+      '<svg><image href="https://evil.example/x.png"/></svg>',
+      '<svg><feImage href="#a"/></svg>',
+      '<svg><animate attributeName="href" to="javascript:x"/></svg>',
+      '<svg><set attributeName="href" to="x"/></svg>',
+      '<svg><handler/></svg>',
+      '<svg><listener/></svg>',
+      '<svg><rect style="fill:u\\72l(https://evil.example/x)"/></svg>',
+      '<svg><style>@\\69mport "https://evil.example/x.css";</style></svg>',
+      '<svg><style>rect{fill:image-set("https://evil.example/x.png" 1x)}</style></svg>',
+      '<svg><style><![CDATA[ rect { fill: red } ]]></style></svg>',
+      '<svg><rect style="fill:&#117;rl(https://evil.example/x)"/></svg>',
+      '<svg><SCRIPT>alert(1)</SCRIPT></svg>',
+      '<svg>\0<script/></svg>',
+    ];
+    for (const b of bad) expect(safeSvg(b), b).toBe(false);
+    expect(safeSvg('<svg><a x:href="#top"><text>ok</text></a></svg>')).toBe(true);
+  });
+
+  it("checks a PNG's IHDR chunk, so HTML behind a bare signature is refused", () => {
+    const html = new Uint8Array([...PNG_HEAD.slice(0, 8), ...bytes("<html><script>alert(1)</script></html>")]);
+    expect(isPng(html)).toBe(false);
+    expect(logoType(html)).toBeNull();
+    const noSize = new Uint8Array(PNG_HEAD);
+    noSize.fill(0, 16, 20);
+    expect(isPng(noSize)).toBe(false);
+  });
+
+  it("refuses a UTF-16 SVG", () => {
+    const text = `\uFEFF${SVG}`;
+    const le = new Uint8Array(text.length * 2);
+    for (let i = 0; i < text.length; i += 1) le[i * 2] = text.charCodeAt(i) & 0xff;
+    expect(logoType(le)).toBeNull();
+    // Without its byte-order mark, every other byte is a NUL.
+    expect(logoType(le.subarray(2))).toBeNull();
+  });
+
   it("cleans the name and words the size as TH-look-logo", () => {
     expect(cleanLogoName("C:\\logos\\grocery-logo.svg", "image/svg+xml")).toBe("grocery-logo.svg");
     expect(cleanLogoName("<b>.png", "image/png")).toBe("b.png");
@@ -267,8 +331,10 @@ describe("the logo's checks", () => {
     expect(isOwnLogoPath("store_1", null)).toBe(false);
     expect(safeImageSrc(path)).toBe(path);
     const raw = { name: "Grocery", colorPrimary: "#3E5A1E", colorAccent: "#E0892B", colorBackground: "#F5F2E8", fontPairing: "classic", logoUrl: path };
-    expect(parseSettings(raw, false).errors?.logoUrl).toBeUndefined();
-    expect(parseSettings({ ...raw, logoUrl: "/api/logos/x?v=1;alert" }, false).errors?.logoUrl).toBeDefined();
+    expect(parseSettings(raw, false, "store_1").errors?.logoUrl).toBeUndefined();
+    expect(parseSettings({ ...raw, logoUrl: "/api/logos/x?v=1;alert" }, false, "store_1").errors?.logoUrl).toBeDefined();
+    // Another store's logo is never accepted.
+    expect(parseSettings({ ...raw, logoUrl: logoPath("store_2", new Date(1)) }, false, "store_1").errors?.logoUrl).toBeDefined();
   });
 });
 
@@ -277,9 +343,9 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     const u = await makeUser("logo");
     const store = await makeStore(u.id);
     signIn(u);
-    expect(await outcome(() => saveLogoAction(store.slug, NONE, form({ logo: file(SVG, "grocery-logo.svg", "image/svg+xml") })))).toBe(
-      `REDIRECT /dashboard/${store.slug}/settings/look`,
-    );
+    const sent = await upload(store.slug, SVG, { name: "grocery-logo.svg" });
+    expect(sent.status).toBe(200);
+    expect(await sent.json()).toEqual({ ok: true });
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after.logoUrl).toMatch(new RegExp(`^/api/logos/${store.id}\\?v=\\d+$`));
 
@@ -302,6 +368,9 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     expect((await logoRequest(store.id, "empty")).status).toBe(404);
     expect((await logoRequest("../etc")).status).toBe(404);
     expect((await logoRequest("nobody")).status).toBe(404);
+    // Each answer depends on Sec-Fetch-Dest, so caches keep them apart.
+    expect(res.headers.get("vary")).toBe("Sec-Fetch-Dest");
+    expect((await logoRequest(store.id, "document")).headers.get("vary")).toBe("Sec-Fetch-Dest");
 
     expect(await outcome(() => removeLogoAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/look`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).logoUrl).toBeNull();
@@ -313,7 +382,7 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     const u = await makeUser("png");
     const store = await makeStore(u.id);
     signIn(u);
-    await outcome(() => saveLogoAction(store.slug, NONE, form({ logo: file(PNG, "mark.png", "image/png") })));
+    expect((await upload(store.slug, PNG, { name: "mark.png" })).status).toBe(200);
     const res = await logoRequest(store.id);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("content-security-policy")).toBeNull();
@@ -323,23 +392,56 @@ describe("TH-look-logo and TH-look-logo-error", () => {
   it("refuses a file that can't be used, keeps nothing, and is the owner's", async () => {
     const u = await makeUser("badlogo");
     const staff = await makeUser("badlogo-staff");
+    const stranger = await makeUser("badlogo-other");
     const store = await makeStore(u.id);
     await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
     signIn(u);
-    for (const f of [
-      file("<svg onload=alert(1)></svg>", "x.svg", "image/svg+xml"),
-      file("GIF89a....", "x.png", "image/png"),
-      file(new Uint8Array(0), "x.png", "image/png"),
-      file(new Uint8Array(LOGO_MAX_BYTES), "x.png", "image/png"),
-    ]) {
-      expect(await saveLogoAction(store.slug, NONE, form({ logo: f }))).toEqual({ error: "logo" });
+    for (const f of ["<svg onload=alert(1)></svg>", "GIF89a....", new Uint8Array(0), null]) {
+      const res = await upload(store.slug, f);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "logo" });
     }
-    expect(await saveLogoAction(store.slug, NONE, form({ logo: "text" }))).toEqual({ error: "logo" });
-    expect(await saveLogoAction(store.slug, NONE, new FormData())).toEqual({ error: "logo" });
+    // Exactly 1 MB: refused by its declared size, and by the bytes read when the header says less.
+    const big = new Uint8Array(LOGO_MAX_BYTES);
+    big.set(PNG);
+    expect((await upload(store.slug, big)).status).toBe(413);
+    expect((await upload(store.slug, PNG, { length: String(LOGO_MAX_BYTES) })).status).toBe(413);
     expect(await prisma.storeLogo.count({ where: { storeId: store.id } })).toBe(0);
-    signIn(staff);
-    expect(await outcome(() => saveLogoAction(store.slug, NONE, form({ logo: file(SVG, "a.svg", "image/svg+xml") })))).toBe("NOT_FOUND");
-    expect(await outcome(() => removeLogoAction(store.slug))).toBe("NOT_FOUND");
+    // From another site, or with no Origin: refused.
+    expect((await upload(store.slug, SVG, { origin: "https://evil.example" })).status).toBe(403);
+    expect((await upload(store.slug, SVG, { origin: null })).status).toBe(403);
+    expect((await upload(store.slug, SVG, { site: "cross-site" })).status).toBe(403);
+    expect((await upload("../x", SVG)).status).toBe(404);
+    expect((await upload("no-such-store", SVG)).status).toBe(404);
+    expect(await prisma.storeLogo.count({ where: { storeId: store.id } })).toBe(0);
+    // A non-owner calling each action and the logo route: staff, someone else, signed out.
+    for (const who of [staff, stranger, null]) {
+      signIn(who);
+      expect((await upload(store.slug, SVG)).status).toBe(404);
+      expect(await outcome(() => removeLogoAction(store.slug))).toMatch(/^(NOT_FOUND|REDIRECT \/signin)/);
+      expect(await outcome(() => setDashboardColoursAction(store.slug, false))).toMatch(/^(NOT_FOUND|REDIRECT \/signin)/);
+      expect(await outcome(() => saveLookAction(store.slug, NONE, form({ primary: "#3E5A1E", font: "classic" })))).toMatch(/^(NOT_FOUND|REDIRECT \/signin)/);
+    }
+    expect(await prisma.storeLogo.count({ where: { storeId: store.id } })).toBe(0);
+  });
+
+  it("serves only the current version, and nothing for a store on hold", async () => {
+    const u = await makeUser("stale");
+    const store = await makeStore(u.id);
+    signIn(u);
+    expect((await upload(store.slug, SVG)).status).toBe(200);
+    const first = (await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).logoUrl ?? "";
+    const oldV = first.split("?v=")[1];
+    expect((await logoRequest(store.id, "image", oldV)).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 5));
+    expect((await upload(store.slug, PNG, { name: "new.png" })).status).toBe(200);
+    // The replaced logo's address no longer answers; a made-up or missing v doesn't either.
+    expect((await logoRequest(store.id, "image", oldV)).status).toBe(404);
+    expect((await logoRequest(store.id, "image", "1")).status).toBe(404);
+    expect((await getLogo(new Request(`http://localhost/api/logos/${store.id}`), { params: Promise.resolve({ id: store.id }) })).status).toBe(404);
+    expect((await logoRequest(store.id, "image")).status).toBe(200);
+    await prisma.store.update({ where: { id: store.id }, data: { status: "on_hold" } });
+    expect((await logoRequest(store.id, "image")).status).toBe(404);
   });
 
   it("slows a store choosing logo after logo", async () => {
@@ -348,8 +450,10 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     signIn(u);
     process.env.RATE_LIMIT = "on";
     for (let i = 0; i < LIMITS.logoUpload.limit; i += 1) {
-      expect(await outcome(() => saveLogoAction(store.slug, NONE, form({ logo: file(SVG, "a.svg", "image/svg+xml") })))).toMatch(/^REDIRECT/);
+      expect((await upload(store.slug, SVG)).status).toBe(200);
     }
-    expect(await saveLogoAction(store.slug, NONE, form({ logo: file(SVG, "a.svg", "image/svg+xml") }))).toEqual({ error: "logo" });
+    const res = await upload(store.slug, SVG);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ error: "logo" });
   });
 });

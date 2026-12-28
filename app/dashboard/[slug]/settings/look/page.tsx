@@ -11,7 +11,7 @@ import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { isOwnLogoPath, logoInfo, lookPreviewProducts, previewItems, savedLook, swatches } from "@/lib/dashboard/look";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { PageHead } from "../plan/ui";
-import { removeLogoAction, saveLogoAction, saveLookAction, setDashboardColoursAction } from "./actions";
+import { removeLogoAction, saveLookAction, setDashboardColoursAction } from "./actions";
 import { LookForm } from "./LookForm";
 
 export const metadata: Metadata = { title: "Look · Kgosi", robots: { index: false, follow: false } };
@@ -51,7 +51,8 @@ export default async function LookPage({
         justSaved={query.saved === "1"}
         action={saveLookAction.bind(null, store.slug)}
         switchAction={setDashboardColoursAction.bind(null, store.slug)}
-        logoAction={saveLogoAction.bind(null, store.slug)}
+        logoUploadUrl={`/dashboard/${store.slug}/settings/look/logo`}
+        lookPath={`/dashboard/${store.slug}/settings/look`}
         removeLogoAction={removeLogoAction.bind(null, store.slug)}
       />
     </AppFrame>

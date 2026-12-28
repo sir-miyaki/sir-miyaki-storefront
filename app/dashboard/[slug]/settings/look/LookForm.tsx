@@ -10,6 +10,7 @@
 // Only pure helpers are imported here (look-shared, logo-check): nothing that
 // pulls server code into the browser.
 import { startTransition, useActionState, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import { colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
@@ -40,11 +41,36 @@ export interface LookFormProps {
   justSaved: boolean;
   action: FormAction;
   switchAction: (on: boolean) => Promise<void>;
-  logoAction: FormAction;
+  /** Where Choose logo sends the file (./logo/route.ts). */
+  logoUploadUrl: string;
+  /** The Look page, opened again once a logo is kept. */
+  lookPath: string;
   removeLogoAction: () => Promise<void>;
 }
 
 const NO_ERROR: LookActionState = { error: null };
+
+/** Sends the chosen file to the logo route. Kept: the Look page opens again
+ *  showing it (TH-look-logo); refused: the logo error shows (TH-look-logo-error). */
+function sendLogo(url: string, done: () => void): FormAction {
+  return async (_prev, form) => {
+    const file = form.get("logo");
+    if (!(file instanceof Blob)) return { error: "logo" };
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        body: file,
+        credentials: "same-origin",
+        headers: { "Content-Type": file.type || "application/octet-stream", "X-Logo-Name": encodeURIComponent("name" in file ? String(file.name) : "") },
+      });
+      if (!res.ok) return { error: "logo" };
+    } catch {
+      return { error: "logo" };
+    }
+    done();
+    return NO_ERROR;
+  };
+}
 const FIELDS = [
   { key: "primary", name: "customPrimary", label: "Main colour" },
   { key: "accent", name: "customAccent", label: "Accent" },
@@ -59,7 +85,14 @@ export function LookForm(props: LookFormProps) {
   const [fontsOpen, setFontsOpen] = useState(false);
   const [badFile, setBadFile] = useState(false);
   const [saveState, saveAction] = useActionState(props.action, NO_ERROR);
-  const [logoState, logoAction] = useActionState(props.logoAction, NO_ERROR);
+  const router = useRouter();
+  const [logoState, logoAction] = useActionState(
+    sendLogo(props.logoUploadUrl, () => {
+      router.replace(props.lookPath);
+      router.refresh();
+    }),
+    NO_ERROR,
+  );
   const fileRef = useRef<HTMLInputElement>(null);
   const logoForm = useRef<HTMLFormElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
@@ -77,6 +110,10 @@ export function LookForm(props: LookFormProps) {
   const picked = LOOK_FONTS.find((f) => f.id === font) ?? LOOK_FONTS[0];
   const look = { "--look-shade": panel.shade, "--look-text": panel.text } as CSSProperties;
   const logoError = badFile || logoState.error === "logo";
+  // The panels take the background being picked (TH-look-custom); "Your
+  // dashboard" does too while it's on, and is Kgosi's bone while it's off (TH-look-off).
+  const pagePanel = { "--look-panel": colours.background } as CSSProperties;
+  const panelBg = panel.on ? pagePanel : undefined;
   const customDot = `conic-gradient(${colours.primary} 0 50%, ${colours.accent} 0 75%, ${colours.background} 0)`;
 
   const pickFont = (id: FontPairing) => {
@@ -109,7 +146,7 @@ export function LookForm(props: LookFormProps) {
         </div>
       )}
       <p className={styles.lead}>Every Kgosi store uses the same layout. You choose its colours, fonts and logo.</p>
-      <section className={`${styles.panel} ${styles.dashboard}`} aria-labelledby="look-dashboard">
+      <section className={`${styles.panel} ${styles.dashboard}`} aria-labelledby="look-dashboard" style={panelBg}>
         <div className={styles.dashboardHead}>
           <div className={styles.panelHead}>
             <h2 id="look-dashboard" className={styles.h2}>
@@ -160,7 +197,7 @@ export function LookForm(props: LookFormProps) {
         )}
       </section>
       <div className={styles.grid}>
-        <section className={styles.panel} aria-labelledby="look-colour">
+        <section className={styles.panel} aria-labelledby="look-colour" style={pagePanel}>
           <form
             action={saveAction}
             style={{ display: "contents" }}
@@ -328,7 +365,7 @@ export function LookForm(props: LookFormProps) {
           </form>
           <form id="look-logo-remove" action={props.removeLogoAction} hidden />
         </section>
-        <section className={styles.panel} aria-labelledby="look-preview">
+        <section className={styles.panel} aria-labelledby="look-preview" style={pagePanel}>
           <div className={styles.panelHead}>
             <h2 id="look-preview" className={styles.h2}>
               Preview

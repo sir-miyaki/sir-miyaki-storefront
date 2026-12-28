@@ -1,13 +1,12 @@
 "use server";
 // Settings, Look's server actions: Save look (TH-look-saved, TH-look-save-error),
-// the "Your dashboard" switch (TH-look-off) and the logo (TH-look-logo,
-// TH-look-logo-error). Owner only, every value checked again here.
+// the "Your dashboard" switch (TH-look-off) and Remove (TH-look-logo). The
+// logo itself is sent to its own route (./logo/route.ts). Owner only, every
+// value checked again here.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStoreAccess } from "@/lib/platform";
-import { removeLogo, saveLogo, saveLook, setDashboardColours } from "@/lib/dashboard/look";
-import { LOGO_MAX_BYTES } from "@/lib/dashboard/logo-check";
-import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
+import { removeLogo, saveLook, setDashboardColours } from "@/lib/dashboard/look";
 
 export type LookActionState = { error: null | "save" | "logo" };
 
@@ -49,20 +48,6 @@ export async function setDashboardColoursAction(slugArg: string, on: boolean): P
   const { store } = await requireStoreAccess(slug, ["owner"]);
   await setDashboardColours(store.id, on === true);
   revalidatePath(`/dashboard/${slug}`, "layout");
-  redirect(`/dashboard/${slug}/settings/look`);
-}
-
-/** Choose logo or Change logo: keep the file, or say it can't be used. */
-export async function saveLogoAction(slugArg: string, _prev: LookActionState, form: FormData): Promise<LookActionState> {
-  const slug = cleanSlug(slugArg);
-  const { store } = await requireStoreAccess(slug, ["owner"]);
-  if (rateLimitEnabled() && !hit(`logo-upload:${store.id}`, LIMITS.logoUpload).ok) return { error: "logo" };
-  const file = form.get("logo");
-  if (!(file instanceof Blob) || file.size === 0 || file.size >= LOGO_MAX_BYTES) return { error: "logo" };
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const res = await saveLogo(store.id, { name: "name" in file ? file.name : null, bytes });
-  if (!res.ok) return { error: "logo" };
-  refresh(slug);
   redirect(`/dashboard/${slug}/settings/look`);
 }
 

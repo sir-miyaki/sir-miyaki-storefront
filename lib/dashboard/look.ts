@@ -3,8 +3,9 @@
 // the browser are in look-shared.ts and logo-check.ts, re-exported here.
 import type { Store } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { storefrontShows } from "@/lib/shop/store";
 import { allowedPrimary, colourCode, CUSTOM, LOOK_FONTS, savedLook, type LookStore } from "./look-shared";
-import { cleanLogoName, LOGO_PATH_RE, logoType } from "./logo-check";
+import { cleanLogoName, logoType } from "./logo-check";
 
 export * from "./look-shared";
 
@@ -56,10 +57,7 @@ export function logoPath(storeId: string, updatedAt: Date): string {
   return `/api/logos/${storeId}?v=${updatedAt.getTime()}`;
 }
 
-/** Whether a logoUrl is the store's own chosen logo. */
-export function isOwnLogoPath(storeId: string, url: string | null | undefined): boolean {
-  return typeof url === "string" && url.startsWith(`/api/logos/${storeId}?v=`) && LOGO_PATH_RE.test(url);
-}
+export { isOwnLogoPath } from "./logo-check";
 
 /** The chosen logo's name and size for TH-look-logo, without its bytes. */
 export async function logoInfo(storeId: string) {
@@ -82,7 +80,13 @@ export async function removeLogo(storeId: string): Promise<void> {
   await prisma.store.update({ where: { id: storeId }, data: { logoUrl: null } });
 }
 
-/** The logo's bytes for /api/logos/<storeId>. */
+/** The logo's bytes for /api/logos/<storeId>, with its version and whether
+ *  its store can show its storefront (the store pages' rule). */
 export async function readLogo(storeId: string) {
-  return prisma.storeLogo.findUnique({ where: { storeId }, select: { bytes: true, mime: true } });
+  const logo = await prisma.storeLogo.findUnique({
+    where: { storeId },
+    select: { bytes: true, mime: true, updatedAt: true, store: { include: { subscription: true } } },
+  });
+  if (!logo) return null;
+  return { bytes: logo.bytes, mime: logo.mime, updatedAt: logo.updatedAt, open: storefrontShows(logo.store) };
 }

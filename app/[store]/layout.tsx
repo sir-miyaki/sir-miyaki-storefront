@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { formatRand } from "@/lib/plans";
-import { activeProducts, loadStore, type StorefrontStore } from "@/lib/shop/store";
+import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
 import { hasAboutBand, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
@@ -43,7 +43,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
   if (ended) await holdEndedPlans(store.id);
-  const open = store.status !== "on_hold" && !ended;
+  const open = !ended && storefrontShows(store);
   const products = open ? await activeProducts(store.id) : [];
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")

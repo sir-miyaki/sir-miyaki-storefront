@@ -282,4 +282,11 @@ describe("a store's logo", () => {
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     expect(res.status).toBe(200);
   });
+
+  it("gives an address that only starts like the logos route a page's policy", () => {
+    for (const path of ["/api/logosX", "/api/logosX/store_1", "/api/logos"]) {
+      const res = middleware(new NextRequest(`${BASE}${path}`));
+      expect(res.headers.get("content-security-policy")).not.toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    }
+  });
 });

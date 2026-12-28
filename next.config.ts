@@ -17,9 +17,6 @@ const nextConfig: NextConfig = {
   compress: false,
   // The PDF maker reads its own data files from its folder at run time, so it
   // runs from node_modules rather than from Next's bundle.
-  // A logo on Settings, Look may be just under 1 MB; with the form around it
-  // that is more than Next's 1 MB default for a server action.
-  experimental: { serverActions: { bodySizeLimit: "2mb" } },
   serverExternalPackages: ["pdfkit", "fontkit"],
   // The fonts and the seal the PDF invoices and receipts embed
   // (lib/documents/pdf.ts) are read from disk, so the server bundle must carry

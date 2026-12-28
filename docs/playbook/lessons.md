@@ -159,3 +159,15 @@ lesson changes how work is done, also update the matching playbook file.
   preventDefault) when a failure must keep them. And a drawing's ratio for
   the highlighted menu item can differ from the colour engine's; follow the
   engine as the earlier Look tests do, and say so.
+
+- 28 Dec, Look states review: the SVG logo check used plain tag and
+  attribute names, so prefixed names (svg:script, foo:href), CSS escapes
+  (u\72l) and entities got through; another store's /api/logos path was
+  accepted; the logo's long cache ignored ?v; and the server-action body
+  limit was raised for every action. Rules: deny-list checks on markup must
+  allow any namespace prefix and refuse escapes outright; a path that names
+  an owner's record must be checked against that owner; a cached-forever
+  address must check its version; give a big upload its own route instead of
+  loosening a global limit. Also: TH-look-off drew the Colour and Preview
+  panels in the store's background, not the frame's; compare every state's
+  panel backgrounds, not only the saved one.
