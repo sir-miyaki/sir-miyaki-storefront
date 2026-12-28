@@ -7,6 +7,7 @@ import path from "node:path";
 import { PaystackForm } from "@/app/dashboard/[slug]/settings/payments/PaystackForm";
 import { CopyLink } from "@/app/dashboard/[slug]/settings/payments/CopyLink";
 import type { LinkFormState } from "@/lib/dashboard/payments-form";
+import { fakeKey } from "./support/fake-keys";
 
 afterEach(cleanup);
 
@@ -26,7 +27,7 @@ describe("Your Paystack details", () => {
     const action = vi.fn(() => new Promise<LinkFormState>((resolve) => (finish = resolve)));
     const { container } = renderForm(action);
     fireEvent.change(screen.getByLabelText(/Public key/), { target: { value: "pk_test_8f3c21a9d04e6b7f5c1e" } });
-    fireEvent.change(screen.getByLabelText(/Secret key/), { target: { value: "sk_test_0123456789abcdef0123" } });
+    fireEvent.change(screen.getByLabelText(/Secret key/), { target: { value: fakeKey("sk", "test", "form") } });
     await act(async () => {
       fireEvent.submit(container.querySelector("form") as HTMLFormElement);
     });

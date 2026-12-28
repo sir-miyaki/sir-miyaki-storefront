@@ -5,3 +5,7 @@ b73480741eeda8972b3e52d959f3172d73a67b1d:__tests__/payfast-itn.test.ts:generic-a
 # A made-up PayFast subscription token in the cancel test (merge of PR 20);
 # the next commit swaps it for an obviously fake value.
 a02c439ff4476ecde80aba26ab601a7757914932:__tests__/dashboard-more.test.ts:generic-api-key:313
+# Made-up Paystack secret keys in the Payments tests (PR 104). The next commit
+# builds them with __tests__/support/fake-keys.ts instead.
+5d64840d5493719df26037dc305907cc58e6572e:__tests__/settings-payments.test.tsx:stripe-access-token:29
+5d64840d5493719df26037dc305907cc58e6572e:__tests__/settings-payments.test.ts:stripe-access-token:39

@@ -31,12 +31,13 @@ import { linkedOn, parseStep, paymentsScreen, problemText } from "@/lib/dashboar
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { moreSections } from "@/lib/dashboard/more";
 import { todoSteps } from "@/lib/dashboard/overview";
+import { fakeKey } from "./support/fake-keys";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
 const storeIds: string[] = [];
 const PK = "pk_test_8f3c21a9d04e6b7f5c1e";
-const SK = "sk_test_0123456789abcdef0123";
+const SK = fakeKey("sk", "test", "linkpaystack");
 
 async function makeUser(tag: string) {
   const id = `pay-${tag}-${SUFFIX}`;
