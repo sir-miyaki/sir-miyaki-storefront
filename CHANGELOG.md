@@ -7,6 +7,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
 
+- End-to-end test: after Save look it now waits until the browser is on the saved page (`?saved=1`) and checks "Look saved" there, before the reload. It used to reload as soon as the POST's headers came back, which could stop the redirect to the saved page, so the toast never showed.
+
 - Build plan step 3, the Look tab's states approved on 28 Dec, phone and
   computer: TH-look-off (the "Your dashboard" switch now works; off, the
   dashboard uses Kgosi's colours and the store keeps its own; "Use Kgosi

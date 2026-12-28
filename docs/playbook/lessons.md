@@ -178,3 +178,5 @@ lesson changes how work is done, also update the matching playbook file.
   store's saved colours. Rule: when a drawn state shows a value while another
   value is being edited, find where that value comes from in the drawing
   (last good input, saved record) before reusing the nearest state.
+
+- Dec 28, Look e2e: the test reloaded as soon as `waitForResponse` saw the Save look POST, but a server action's redirect only moves the browser once the whole response is read, so the reload stopped it and "Look saved" (shown on `?saved=1`) never appeared. Rule: after a server action that redirects, wait for the redirected URL (`waitForURL`) before reloading or checking what the redirected page shows.

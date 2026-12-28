@@ -105,14 +105,17 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   const lookSaved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/dashboard/${slug}/settings/look`);
   await page.getByRole("button", { name: "Save look" }).click();
   await lookSaved;
-  // Back from Save look, the panel and the picked swatch still show Clay.
+  // The POST's headers come before the page it sends back, so wait until the
+  // browser is on the saved page before going on (a reload sooner stops it).
+  await page.waitForURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
+  // TH-look-saved: back from Save look, "Look saved" shows, and the panel and
+  // the picked swatch still show Clay.
+  await expect(page.getByRole("status").filter({ hasText: "Look saved" })).toBeVisible();
   await expect(page.getByText("#8C5A3C", { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await page.reload();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);
-  // TH-look-saved: back from Save look, "Look saved" shows.
-  await expect(page.getByRole("status").filter({ hasText: "Look saved" })).toBeVisible();
 
   // TH-look-custom and TH-look-fonts: three colour codes and the fonts list;
   // the readability lines follow the codes, and Save look keeps them.
