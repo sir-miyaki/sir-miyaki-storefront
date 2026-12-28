@@ -41,6 +41,12 @@ export { expect };
  */
 export async function waitForHydration(page: Page) {
   await page.locator("html[data-hydrated='1']").waitFor({ state: "attached" });
+  // Owner pages (AppFrame) carry data-page-ready-mark from the server; their
+  // own boundary sets <html data-page-ready> to the path once it has
+  // hydrated (PageReadyMark). Wait for that too, for this path.
+  await page.waitForFunction(
+    () => !document.querySelector("[data-page-ready-mark]") || document.documentElement.dataset.pageReady === location.pathname,
+  );
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll("form, button")).every((el) =>
       Object.keys(el).some((key) => key.startsWith("__reactFiber$")),

@@ -102,7 +102,11 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByRole("heading", { name: "Your dashboard" })).toBeVisible();
   await page.getByRole("radio", { name: "Clay" }).check();
   await expect(page.getByText("#8C5A3C", { exact: true })).toBeVisible();
-  const lookSaved = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/dashboard/${slug}/settings/look`);
+  // Every Look press sends one POST to the page; wait for its answer before
+  // checking the page it leads to.
+  const lookPost = () =>
+    page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/dashboard/${slug}/settings/look`);
+  const lookSaved = lookPost();
   await page.getByRole("button", { name: "Save look" }).click();
   await lookSaved;
   // The POST's headers come before the page it sends back, so wait until the
@@ -133,7 +137,9 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByRole("option")).toHaveText(["Instrument Serif and Archivocheck", "Archivo", "JetBrains Mono and Archivo"]);
   await page.getByRole("option", { name: "Archivo", exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
+  const customSaved = lookPost();
   await page.getByRole("button", { name: "Save look" }).click();
+  await customSaved;
   // Wait for the saved page (TH-look-saved) before checking the swatch: until
   // then the old form, with Custom colours picked, is still on screen.
   await expect(page).toHaveURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
@@ -171,15 +177,23 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   // TH-look-off: the switch puts the dashboard in Kgosi's colours; on again.
   await page.goto(`/dashboard/${slug}/settings/look`);
   await waitForHydration(page);
+  await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  const switchedOff = lookPost();
   await page.getByRole("switch").click();
+  await switchedOff;
   await expect(page.getByText("Your store keeps its own colours. Only your dashboard uses Kgosi’s.")).toBeVisible();
   await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "false");
   await waitForHydration(page);
+  const switchedOn = lookPost();
   await page.getByRole("switch").click();
+  await switchedOn;
   await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByText("Your store keeps its own colours. Only your dashboard uses Kgosi’s.")).toHaveCount(0);
   // Remove takes the logo away again.
   await waitForHydration(page);
+  const removed = lookPost();
   await page.getByRole("button", { name: "Remove" }).click();
+  await removed;
   await expect(page.getByRole("button", { name: "Choose logo" })).toBeVisible();
 
   // Cancel before any card went on: needs the box ticked, nothing is charged
