@@ -7,10 +7,13 @@ import { Prisma, type Store } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isGroupIcon, iconChoices } from "./aisle-words";
 import type { FormState } from "./forms";
+import { getPlan } from "@/lib/plans";
 
 export const MAX_GROUPS = 60;
 export const MAX_SUBS = 20;
 export const MAX_GROUP_NAME = 40;
+/** The most product ids one save of CT-edit takes, before the plan's own limit. */
+export const MAX_GROUP_PRODUCTS = 500;
 const NAME_RE = /^[\p{L}\p{N} .,'&()/+-]+$/u;
 
 type StoreRef = Pick<Store, "id">;
@@ -118,14 +121,21 @@ export type GroupResult = { ok: true; id: string } | ({ ok: false } & FormState)
 
 /** Saves a group (a new one when id is null): its name, icon, place in the
  *  bar, sub-groups and which products sit in it. */
-export async function saveGroup(store: StoreRef, id: string | null, form: FormData, what: string): Promise<GroupResult> {
+export async function saveGroup(store: StoreRef & { subscription?: { plan: string } | null }, id: string | null, form: FormData, what: string): Promise<GroupResult> {
   const parsed = parseGroup(form, what);
   const values = { name: String(form.get("name") ?? "").slice(0, 200), subs: String(form.get("subs") ?? "").slice(0, 2000) };
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
   const d = parsed.data;
+  // A store can't hold more products than its plan allows, so no save needs more ids.
+  const limit = Math.min(getPlan(store.subscription?.plan).productLimit ?? MAX_GROUP_PRODUCTS, MAX_GROUP_PRODUCTS);
+  d.productIds = d.productIds.slice(0, limit);
+  const taken = () => ({ ok: false as const, errors: { name: `You already have one called ${d.name}.` }, values, message: "Please fix the marked fields." });
   try {
     const savedId = await prisma.$transaction(async (tx) => {
       let groupId: string;
+      // Names are one per store whatever their case ("Tops" and "tops").
+      const clash = await tx.storeCategory.findFirst({ where: { storeId: store.id, name: { equals: d.name, mode: "insensitive" }, ...(id === null ? {} : { NOT: { id } }) }, select: { id: true } });
+      if (clash) return "taken";
       if (id === null) {
         const count = await tx.storeCategory.count({ where: { storeId: store.id } });
         if (count >= MAX_GROUPS) return "limit";
@@ -155,13 +165,12 @@ export async function saveGroup(store: StoreRef, id: string | null, form: FormDa
       await tx.storeProduct.updateMany({ where: { storeId: store.id, categoryId: groupId }, data: { category: d.name } });
       return groupId;
     });
+    if (savedId === "taken") return taken();
     if (savedId === "limit") return { ok: false, values, message: `A store can have up to ${MAX_GROUPS}.` };
     if (savedId === null) return { ok: false, values, message: "That isn't in this store." };
     return { ok: true, id: savedId };
   } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      return { ok: false, errors: { name: `You already have one called ${d.name}.` }, values, message: "Please fix the marked fields." };
-    }
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return taken();
     throw err;
   }
 }
@@ -203,19 +212,31 @@ export async function saveProductPlace(store: StoreRef, id: string, form: FormDa
 }
 
 /** Links a product saved through the product form to the group its category
- *  text names, making the group if the store has none by that name. Keeps
- *  the product's sub-group while its group stays the same. */
+ *  text names (in any case), making the group if the store has none by that
+ *  name. A text CT-edit couldn't save as a name (too long, or other
+ *  characters) makes no group: the product goes under the group of that name
+ *  if one exists, or under none. Keeps the product's sub-group while its
+ *  group stays the same. */
 export async function linkProductGroup(tx: Prisma.TransactionClient, storeId: string, productId: string, category: string): Promise<void> {
-  const name = category.trim();
+  const name = category.trim().replace(/\s+/g, " ");
   const product = await tx.storeProduct.findFirst({ where: { id: productId, storeId }, select: { categoryId: true } });
   if (!product) return;
+  const none = { categoryId: null, subCategoryId: null };
   if (!name) {
-    await tx.storeProduct.updateMany({ where: { id: productId, storeId }, data: { categoryId: null, subCategoryId: null } });
+    await tx.storeProduct.updateMany({ where: { id: productId, storeId }, data: none });
     return;
   }
-  const found = await tx.storeCategory.findFirst({ where: { storeId, name: { equals: name, mode: "insensitive" } }, select: { id: true, name: true } });
-  let group = found;
+  // The unique index makes one match at most; the order keeps it certain.
+  let group = await tx.storeCategory.findFirst({
+    where: { storeId, name: { equals: name, mode: "insensitive" } },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    select: { id: true, name: true },
+  });
   if (!group) {
+    if (name.length > MAX_GROUP_NAME || !NAME_RE.test(name)) {
+      await tx.storeProduct.updateMany({ where: { id: productId, storeId }, data: none });
+      return;
+    }
     const last = await tx.storeCategory.aggregate({ where: { storeId }, _max: { sortOrder: true } });
     group = await tx.storeCategory.create({ data: { storeId, name, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true, name: true } });
   }

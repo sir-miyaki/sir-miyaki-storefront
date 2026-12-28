@@ -775,7 +775,8 @@ describe("products helpers", () => {
     const store = await makeStore("clash", owner);
     const ref = { id: store.id, subscription: { plan: "starter" } };
     let calls = 0;
-    const res = await withPatched(prisma.storeProduct, "create", async () => {
+    // The create and its aisle link run in one transaction (feature/aisles), so the clash comes from there.
+    const res = await withPatched(prisma, "$transaction", async () => {
       calls++;
       throw p2002();
     }, () => createProduct(ref, good));
@@ -784,7 +785,7 @@ describe("products helpers", () => {
     if (!res.ok) expect(res.message).toMatch(/Something went wrong/);
     // Any other error is passed on.
     await expect(
-      withPatched(prisma.storeProduct, "create", async () => {
+      withPatched(prisma, "$transaction", async () => {
         throw new Error("disk full");
       }, () => createProduct(ref, good)),
     ).rejects.toThrow("disk full");

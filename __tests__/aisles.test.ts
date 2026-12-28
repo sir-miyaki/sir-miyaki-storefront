@@ -357,13 +357,15 @@ describe("Categories in every other store (CT-list-categories)", () => {
 });
 
 describe("access", () => {
-  it("staff can open and save; the frame names them Staff", async () => {
+  it("staff are refused, as on other owner-only pages, and see no link to it", async () => {
     signIn(staff);
-    const t = text(await html(AislesPage({ params: Promise.resolve({ slug: grocery.slug }) })));
-    expect(t).toContain("Staff");
-    expect(t).not.toContain("Search products, orders and customers");
-    const res = await outcome(() => saveGroupAction(grocery.slug, null, {}, form({ name: "Bakery", icon: "bakery_dining" })));
-    expect(res).toMatch(/REDIRECT .*saved=/);
+    expect(await outcome(() => AislesPage({ params: Promise.resolve({ slug: grocery.slug }) }))).toBe("NOT_FOUND");
+    expect(await outcome(() => NewAislePage({ params: Promise.resolve({ slug: grocery.slug }) }))).toBe("NOT_FOUND");
+    expect(await outcome(() => saveGroupAction(grocery.slug, null, {}, form({ name: "Bakery", icon: "bakery_dining" })))).toBe("NOT_FOUND");
+    expect(await outcome(() => reorderAction(grocery.slug, []))).toBe("NOT_FOUND");
+    expect(await outcome(() => saveProductPlaceAction(grocery.slug, "x", {}, form({})))).toBe("NOT_FOUND");
+    expect(await prisma.storeCategory.count({ where: { storeId: grocery.id, name: "Bakery" } })).toBe(0);
+    expect(await html(ProductsPage({ params: Promise.resolve({ slug: grocery.slug }), searchParams: Promise.resolve({}) }))).not.toContain("/products/aisles");
   });
 
   it("the owner gets the bell and the search box", async () => {
@@ -425,6 +427,74 @@ describe("the product form files products under their category", () => {
   });
 });
 
+describe("names are one per store whatever their case", () => {
+  it("refuses a new name or a rename that matches another group in another case", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const tops = await saveGroup(store, null, form({ name: "Tops" }), "category");
+    const pants = await saveGroup(store, null, form({ name: "Pants" }), "category");
+    expect(tops.ok && pants.ok).toBe(true);
+    const taken = { ok: false, errors: { name: "You already have one called tops." }, message: "Please fix the marked fields." };
+    expect(await saveGroup(store, null, form({ name: "tops" }), "category")).toMatchObject(taken);
+    expect(await saveGroup(store, (pants as { id: string }).id, form({ name: "tops" }), "category")).toMatchObject(taken);
+    // Its own name in another case is fine.
+    expect(await saveGroup(store, (tops as { id: string }).id, form({ name: "TOPS" }), "category")).toMatchObject({ ok: true });
+    // The database refuses it too.
+    await expect(prisma.storeCategory.create({ data: { storeId: store.id, name: "pants" } })).rejects.toThrow();
+  });
+
+  it("takes no more product ids than the plan allows, and never more than 500", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const ps = await Promise.all([0, 1, 2].map((i) => makeProduct(store.id, `Item ${i}`)));
+    const res = await saveGroup({ id: store.id, subscription: { plan: "starter" } }, null, form({ name: "Many", product: [...ps.map((p) => p.id), ...Array.from({ length: 700 }, (_, i) => `x${i}`)] }), "category");
+    expect(res.ok).toBe(true);
+    expect(await prisma.storeProduct.count({ where: { storeId: store.id, categoryRef: { name: "Many" } } })).toBe(3);
+    const { MAX_GROUP_PRODUCTS } = await import("@/lib/dashboard/aisles");
+    expect(MAX_GROUP_PRODUCTS).toBe(500);
+    // A store whose plan has no limit still stops at 500: the 501st id is dropped.
+    const big = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const last = await makeProduct(big.id, "Last");
+    const ids = [...Array.from({ length: 500 }, (_, i) => `y${i}`), last.id];
+    await saveGroup({ id: big.id, subscription: { plan: "pro" } }, null, form({ name: "Capped", product: ids }), "category");
+    expect((await prisma.storeProduct.findUnique({ where: { id: last.id } }))?.categoryId).toBeNull();
+    // A starter store (150) drops the 151st.
+    const small = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const late = await makeProduct(small.id, "Late");
+    await saveGroup({ id: small.id, subscription: { plan: "starter" } }, null, form({ name: "Small", product: [...Array.from({ length: 150 }, (_, i) => `z${i}`), late.id] }), "category");
+    expect((await prisma.storeProduct.findUnique({ where: { id: late.id } }))?.categoryId).toBeNull();
+  });
+});
+
+describe("the product form never makes a group CT-edit can't save", () => {
+  it("files a too-long or odd category under the matching group, or under none", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const p = await makeProduct(store.id, "Cap");
+    const long = "A".repeat(41);
+    await prisma.$transaction((tx) => linkProductGroup(tx, store.id, p.id, long));
+    expect(await prisma.storeCategory.count({ where: { storeId: store.id } })).toBe(0);
+    expect(await prisma.storeProduct.findUnique({ where: { id: p.id } })).toMatchObject({ categoryId: null });
+    await prisma.$transaction((tx) => linkProductGroup(tx, store.id, p.id, "Hats <b>"));
+    expect(await prisma.storeCategory.count({ where: { storeId: store.id } })).toBe(0);
+    // An existing group of that name (any case) still takes it, by the group's spelling.
+    const odd = await prisma.storeCategory.create({ data: { storeId: store.id, name: "Hats!" } });
+    await prisma.$transaction((tx) => linkProductGroup(tx, store.id, p.id, "hats!"));
+    expect(await prisma.storeProduct.findUnique({ where: { id: p.id } })).toMatchObject({ categoryId: odd.id, category: "Hats!" });
+    // Exactly 40 good characters makes a group.
+    await prisma.$transaction((tx) => linkProductGroup(tx, store.id, p.id, "B".repeat(40)));
+    expect(await prisma.storeCategory.count({ where: { storeId: store.id, name: "B".repeat(40) } })).toBe(1);
+  });
+
+  it("creates the product and files it in one transaction", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const spy = vi.spyOn(prisma.storeCategory, "create");
+    const made = await createProduct({ id: store.id, subscription: { plan: "middle" } }, { name: "Beanie", price: "150", stock: "2", category: "Knits", active: "on" });
+    expect(made.ok).toBe(true);
+    // The group is made through the transaction client, never the plain client.
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+    expect(await prisma.storeCategory.count({ where: { storeId: store.id, name: "Knits" } })).toBe(1);
+  });
+});
+
 describe("migration 20261228150000_aisles_and_categories", () => {
   it("keeps every store's current categories, in the order shoppers meet them", async () => {
     const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
@@ -453,5 +523,44 @@ describe("migration 20261228150000_aisles_and_categories", () => {
     // Running it again changes nothing.
     for (const stmt of backfill.split(/;\s*\n/).map((s) => s.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
     expect(await prisma.storeCategory.count({ where: { storeId: store.id } })).toBe(2);
+  });
+
+  const runBackfill = async (storeId: string) => {
+    const sql = readFileSync("prisma/migrations/20261228150000_aisles_and_categories/migration.sql", "utf8");
+    const backfill = sql
+      .slice(sql.indexOf("INSERT INTO \"StoreCategory\""))
+      .replace("WHERE btrim(p.category) <> ''", `WHERE p."storeId" = '${storeId}' AND btrim(p.category) <> ''`)
+      .replace('WHERE p."categoryId" IS NULL', `WHERE p."storeId" = '${storeId}' AND p."categoryId" IS NULL`);
+    for (const stmt of backfill.split(/;\s*\n/).map((s) => s.trim()).filter(Boolean)) await prisma.$executeRawUnsafe(stmt);
+    return prisma.storeCategory.findMany({ where: { storeId }, orderBy: { sortOrder: "asc" } });
+  };
+
+  it("breaks equal sortOrder by createdAt to the millisecond, as the storefront does", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const t = new Date("2026-12-01T10:00:00.000Z").getTime();
+    await makeProduct(store.id, "Later", { category: "Bottoms", sortOrder: 0, createdAt: new Date(t + 900) });
+    await makeProduct(store.id, "Sooner", { category: "Tops", sortOrder: 0, createdAt: new Date(t + 100) });
+    const groups = await runBackfill(store.id);
+    expect(groups.map((g) => g.name)).toEqual(["Tops", "Bottoms"]);
+  });
+
+  it("places a category used only by hidden products after the shown ones", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const hidden = await makeProduct(store.id, "Old", { category: "Archive", sortOrder: 0, active: false });
+    await makeProduct(store.id, "New", { category: "Tops", sortOrder: 5 });
+    await makeProduct(store.id, "Hid", { category: "Tops", sortOrder: 0, active: false });
+    const groups = await runBackfill(store.id);
+    expect(groups.map((g) => g.name)).toEqual(["Tops", "Archive"]);
+    expect((await prisma.storeProduct.findUnique({ where: { id: hidden.id } }))?.categoryId).toBe(groups[1].id);
+  });
+
+  it("merges names that differ only in case into one group", async () => {
+    const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
+    const a = await makeProduct(store.id, "Hoodie", { category: "Tops", sortOrder: 1 });
+    const b = await makeProduct(store.id, "Tee", { category: "tops ", sortOrder: 2 });
+    const groups = await runBackfill(store.id);
+    expect(groups.map((g) => g.name)).toEqual(["Tops"]);
+    expect(await prisma.storeProduct.findUnique({ where: { id: a.id } })).toMatchObject({ categoryId: groups[0].id, category: "Tops" });
+    expect(await prisma.storeProduct.findUnique({ where: { id: b.id } })).toMatchObject({ categoryId: groups[0].id, category: "Tops" });
   });
 });

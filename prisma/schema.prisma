@@ -557,7 +557,9 @@ model StoreCategory {
   subs       StoreSubCategory[]
   products   StoreProduct[]
 
-  @@unique([storeId, name])
+  // One per name per store whatever its case: the unique index on
+  // ("storeId", lower("name")) is in migration 20261228150000 (Prisma can't
+  // describe an index on lower()).
   @@index([storeId, sortOrder])
 }
 

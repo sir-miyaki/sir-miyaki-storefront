@@ -23,8 +23,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   and works exactly as before.
 - The product form files a product under the aisle or category its category
   names, making one if the store has none by that name.
-- Every action checks owner or staff access to the store named in the
-  address, and every save is scoped to that store.
+- Every action checks owner access to the store named in the address (staff
+  get "not found", as on other owner-only pages, and don't see the temporary
+  links), and every save is scoped to that store.
+- Review fixes: names are one per store whatever their case (a unique index
+  on the lower-cased name; the migration merges "Tops" and "tops"); the
+  migration orders by shown products and createdAt to the millisecond, as
+  the storefront does, and can run twice; the product form never makes a
+  group CT-edit couldn't save and files a new product in the same
+  transaction; one save takes at most the plan's product limit, or 500.
 - Temporary links (build list): Aisles / Categories on today's Products page,
   "Where it shows" on today's product page, and "See it in your store" to the
   store's home page until All aisles (step 6) is built.

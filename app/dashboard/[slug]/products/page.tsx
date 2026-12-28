@@ -31,9 +31,11 @@ export default async function ProductsPage({
         <div className={ui.between}>
           <h1 className={ui.h1}>Products</h1>
           {/* Temporary link (build list): Aisles / Categories (CT-list) until the new products screens (FD-saved) link it. */}
-          <a href={`/dashboard/${store.slug}/products/aisles`} className={ui.btn}>
-            {groupWords(store.kind).plural}
-          </a>
+          {role === "owner" ? (
+            <a href={`/dashboard/${store.slug}/products/aisles`} className={ui.btn}>
+              {groupWords(store.kind).plural}
+            </a>
+          ) : null}
           {!atLimit ? (
             <a href={`/dashboard/${store.slug}/products/new`} className={`${ui.btn} ${ui.btnPrimary}`}>
               Add a product

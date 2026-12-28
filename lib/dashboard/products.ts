@@ -234,11 +234,14 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
     const slug = await uniqueProductSlug(store.id, parsed.data.name);
     try {
       const { sizes, ...fields } = parsed.data;
-      const created = await prisma.storeProduct.create({
-        data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
+      // The product and its aisle or category (CT-list) are saved together.
+      const created = await prisma.$transaction(async (tx) => {
+        const made = await tx.storeProduct.create({
+          data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
+        });
+        await linkProductGroup(tx, store.id, made.id, fields.category);
+        return made;
       });
-      // Its category text files it under the store's aisle or category of that name (CT-list).
-      await prisma.$transaction((tx) => linkProductGroup(tx, store.id, created.id, fields.category));
       return { ok: true, id: created.id };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;

@@ -8,13 +8,14 @@ import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import styles from "./Aisles.module.css";
 
-/** Owners and staff both look after products. Checks the person against the
- *  store named in the address, then draws the owner frame on Products. */
+/** Aisles are the owner's alone (staff get "not found", as on other
+ *  owner-only pages). Checks the person against the store named in the
+ *  address, then draws the owner frame on Products. */
 export async function aislePage(slug: string, path: string) {
-  const access = await requireStoreAccess(slug, ["owner", "staff"], path);
+  const access = await requireStoreAccess(slug, ["owner"], path);
   const { viewer, role, store } = access;
-  const person = { name: viewer.name || viewer.email, role: role === "owner" ? ownerRole(store.subscription?.plan) : "Staff" };
-  const newAlerts = role === "owner" ? await newAlertCount(store) : 0;
+  const person = { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) };
+  const newAlerts = await newAlertCount(store);
   const frame = storeFrame(store, person, `/dashboard/${store.slug}/products`, "Products", { role, newAlerts });
   return { ...access, frame };
 }

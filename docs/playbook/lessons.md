@@ -335,3 +335,5 @@ lesson changes how work is done, also update the matching playbook file.
 
 - 28 Dec (feature/aisles): don't make a plural by adding "s" to a word list entry ("Sub-categorys"); write each plural out and test both store kinds' words.
 - 28 Dec (feature/aisles): moving a create inside prisma.$transaction hid it from tests that patch prisma.storeProduct.create; keep the patched call where it was and do the extra work after it.
+
+- 28 Dec (aisles review): I let staff into an owner-only section, ordered the migration's backfill by whole seconds and by hidden products (the storefront sorts shown products by createdAt to the millisecond), treated names as case-sensitive, let the product form create names CT-edit refuses, and linked a new product outside its create transaction. Check the access list in agent-rules.md first, copy the storefront's exact sort, compare names in lower case with a lower() unique index, run one validator for every path that makes a row, guard migrations so they can run twice, and cap every id list a form sends. When a review then asks for the transaction, move the test's patch to prisma.$transaction instead of keeping the create outside.

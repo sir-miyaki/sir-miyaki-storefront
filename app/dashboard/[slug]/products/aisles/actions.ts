@@ -1,6 +1,6 @@
 "use server";
 // Server actions for Aisles / Categories (CT-list, CT-edit, CT-product).
-// Each checks that the signed-in person is the store's owner or staff (the
+// Each checks that the signed-in person is the store's owner (the
 // store looked up from the slug, never from the browser) before saving, and
 // every save is scoped to that store's id.
 import { revalidatePath } from "next/cache";
@@ -24,7 +24,7 @@ function refresh(slug: string) {
 /** Drag to change the order (CT-list): the ids in their new order. */
 export async function reorderAction(slugArg: string, ids: string[]): Promise<boolean> {
   const slug = cleanSlug(slugArg);
-  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
   const ok = await reorderGroups(store, ids);
   if (ok) refresh(slug);
   return ok;
@@ -33,7 +33,7 @@ export async function reorderAction(slugArg: string, ids: string[]): Promise<boo
 /** Save aisle (CT-edit); a good save opens CT-saved. idArg is null for a new one. */
 export async function saveGroupAction(slugArg: string, idArg: string | null, _prev: FormState, form: FormData): Promise<FormState> {
   const slug = cleanSlug(slugArg);
-  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
   const res = await saveGroup(store, idArg === null ? null : cleanId(idArg), form, groupWords(store.kind).one);
   if (!res.ok) return res;
   refresh(slug);
@@ -43,7 +43,7 @@ export async function saveGroupAction(slugArg: string, idArg: string | null, _pr
 /** Save product (CT-product); the drawing goes on to the list of aisles. */
 export async function saveProductPlaceAction(slugArg: string, idArg: string, _prev: FormState, form: FormData): Promise<FormState> {
   const slug = cleanSlug(slugArg);
-  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
   const res = await saveProductPlace(store, cleanId(idArg), form);
   if (res.ok === false) return res;
   refresh(slug);

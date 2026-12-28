@@ -42,9 +42,11 @@ export default async function EditProductPage({
           /{store.slug}/p/{product.slug}
         </p>
         {/* Temporary link (build list): CT-product until the new product screens (FD-edit) link it. */}
-        <p>
-          <a href={`/dashboard/${store.slug}/products/${product.id}/aisle`}>Where it shows</a>
-        </p>
+        {role === "owner" ? (
+          <p>
+            <a href={`/dashboard/${store.slug}/products/${product.id}/aisle`}>Where it shows</a>
+          </p>
+        ) : null}
 
         <section className={ui.card}>
           <ProductForm
