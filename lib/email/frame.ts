@@ -38,7 +38,9 @@ export type EmailBrand = { kind: "kgosi" } | { kind: "store"; name: string };
 export type EmailPart =
   | { type: "paragraph"; text: string; size?: 13 | 14 | 15 }
   | { type: "button"; label: string; href: string }
-  | { type: "attachments"; files: string[] };
+  | { type: "attachments"; files: string[] }
+  /** A plain list of rows, a name on the left and a figure on the right (EM-owner-stock). */
+  | { type: "rows"; rows: Array<{ label: string; value: string }> };
 
 export interface EmailSpec {
   /** The subject line. */
@@ -110,6 +112,16 @@ function partHtml(part: EmailPart, base: string): string {
     }
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
+    case "rows": {
+      const cell = `padding:10px 0;border-bottom:1px solid ${EMAIL_COLOURS.line}`;
+      const rows = part.rows
+        .map(
+          (r) =>
+            `<tr><td style="${cell};font-family:${SANS};font-size:14px;color:${EMAIL_COLOURS.heading}">${escapeHtml(r.label)}</td><td align="right" style="${cell};text-align:right;font:500 13px ${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(r.value)}</td></tr>`,
+        )
+        .join("");
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}</table>`;
+    }
   }
 }
 
@@ -121,6 +133,8 @@ function partText(part: EmailPart): string {
       return `${part.label}: ${safeHref(part.href)}`;
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
+    case "rows":
+      return part.rows.map((r) => `${r.label}: ${r.value}`).join("\n");
   }
 }
 

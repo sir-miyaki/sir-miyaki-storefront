@@ -5,6 +5,13 @@ import { prisma } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
 import { checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
+import { photoIdOf } from "./photo-check";
+
+/** A photo address: an https one, or a photo uploaded to this site
+ *  (/api/product-photos/<id>; the save checks it is this store's). */
+function photoProblem(url: string): string | null {
+  return photoIdOf(url) ? null : httpsProblem(url);
+}
 
 type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "plan"> | null };
 
@@ -103,14 +110,14 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
   const imageText = str(raw, "imageUrl");
   const imageUrl = imageText || null;
   if (imageUrl) {
-    const problem = httpsProblem(imageUrl);
+    const problem = photoProblem(imageUrl);
     if (problem) errors.imageUrl = problem;
   }
 
   const hoverText = str(raw, "hoverImageUrl");
   const hoverImageUrl = hoverText || null;
   if (hoverImageUrl) {
-    const problem = httpsProblem(hoverImageUrl);
+    const problem = photoProblem(hoverImageUrl);
     if (problem) errors.hoverImageUrl = problem;
   }
 
@@ -121,7 +128,7 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
   if (galleryUrls.length > MAX_GALLERY) errors.galleryUrls = `Add up to ${MAX_GALLERY} more photos.`;
   else {
     for (const url of galleryUrls) {
-      const problem = httpsProblem(url);
+      const problem = photoProblem(url);
       if (problem) {
         errors.galleryUrls = `Each photo needs its own line. ${problem}`;
         break;

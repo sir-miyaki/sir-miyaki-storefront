@@ -5,6 +5,30 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+
+- Build plan step 5, part 1. The owner's Products screens, phone and
+  computer, inside the owner frame (with the bell's new alerts): FD-empty (no
+  products yet), FD-saved (the table and its "saved and showing" note),
+  FD-form and FD-uploading (Add product, photos going up with their bars),
+  FD-missing (what to fix, in the drawn words; "Make this shorter." for a
+  field that is too long), FD-edit ("Was R380." under a changed price),
+  FD-edited (the new price note) and FD-delete (the dialog, with Hide it
+  instead). They replace the older products pages at the same addresses, so
+  the Overview's "Add your first product", Search and Alerts open them.
+- Product photos are uploaded files now: JPG, PNG or WebP under 5 MB, checked
+  by their bytes, owner and staff only, same-origin, rate limited per store,
+  kept in StoreProductPhoto and served to <img> only from
+  /api/product-photos/<id> (hidden while the store is on hold). A save keeps
+  only this store's photos.
+- What the drawn form doesn't show stays as it was (category, hover photo,
+  label); a price at or above the was-price ends the sale. Sizes are a list
+  ("S, M, L, XL") with one Stock, shared out across the sizes when either
+  changes.
+- EM-owner-stock: after a paid order sells a size out, each owner gets the
+  drawn email (running-low rows, 3 or fewer left, under the sold-out ones),
+  queued at most once a day.
+
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 
 - Build plan step 4, approved 28 Dec. The owner's new Security tab in

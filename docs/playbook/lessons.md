@@ -332,3 +332,7 @@ lesson changes how work is done, also update the matching playbook file.
   - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+### 28 Dec: a field's error inside its <label> changed the field's name
+- **What went wrong:** the Products form first wrapped each input, its hint and its error in one <label>, as the drawing nests them. Once an error showed, the field's accessible name became "Name Add a name so shoppers know what this is.", so screen readers and the tests lost the field.
+- **Rule:** keep the drawn nesting with a <div> for the field and a <label htmlFor> around the field's name only; the error is tied by aria-describedby.

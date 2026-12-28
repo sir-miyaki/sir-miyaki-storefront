@@ -1,14 +1,18 @@
-// /dashboard/<slug>/products/<id>: edit, hide/show or delete a product.
+// /dashboard/<slug>/products/<id>: Edit product (FD-edit; "Was R380." under
+// a changed price), and FD-delete's dialog at ?delete=1. Owner and staff.
+// The product is looked up within this store only.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppShell, ui } from "@/components/platform/AppShell";
+import { AppFrame } from "@/components/platform/AppFrame";
+import { PageHead, ownerStyles } from "@/components/owner/OwnerPage";
+import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
-import { centsToInput } from "@/lib/dashboard/forms";
-import { storeNav } from "@/lib/dashboard/nav";
-import { getProduct, sizesToText } from "@/lib/dashboard/products";
+import { getProduct } from "@/lib/dashboard/products";
+import { deleteTitle, priceInput, PRODUCT_WORDS as W, showingLine } from "@/lib/dashboard/product-words";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "../../../actions";
-import { ProductForm } from "../../../_components/ProductForm";
-import { ActionForm } from "@/components/platform/serverForm";
+import { productsFrame } from "../frame";
+import { ProductForm } from "../ProductForm";
+import styles from "../Products.module.css";
 
 export const metadata: Metadata = { title: "Edit product · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -22,74 +26,69 @@ export default async function EditProductPage({
 }) {
   const { slug, id } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products/${encodeURIComponent(id)}`);
+  const access = await requireStoreAccess(slug, ["owner", "staff"], `/dashboard/${slug}/products/${encodeURIComponent(id)}`);
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(id)) notFound();
-  const product = await getProduct(store.id, id);
+  const product = await getProduct(access.store.id, id);
   if (!product) notFound();
-
-  const save = saveProductAction.bind(null, store.slug, product.id);
-  const toggle = setProductActiveAction.bind(null, store.slug, product.id, !product.active);
-  const remove = deleteProductAction.bind(null, store.slug, product.id);
+  const base = `/dashboard/${access.store.slug}/products`;
+  const here = `${base}/${product.id}`;
+  const photos = [product.imageUrl, ...product.galleryUrls].filter((u): u is string => Boolean(u));
 
   return (
-    <AppShell area={store.name} nav={storeNav(store.slug, role)} who={viewer.email}>
-      <div className={ui.stack}>
-        <p>
-          <a href={`/dashboard/${store.slug}/products`}>Back to products</a>
-        </p>
-        <h1 className={ui.h1}>{product.name}</h1>
-        <p className={`${ui.small} ${ui.mono}`}>
-          /{store.slug}/p/{product.slug}
-        </p>
-
-        <section className={ui.card}>
-          <ProductForm
-            action={save}
-            submitLabel="Save changes"
-            initial={{
-              name: product.name,
-              description: product.description,
-              category: product.category,
-              price: centsToInput(product.priceCents),
-              compareAt: centsToInput(product.compareAtCents),
-              imageUrl: product.imageUrl ?? "",
-              hoverImageUrl: product.hoverImageUrl ?? "",
-              galleryUrls: product.galleryUrls.join("\n"),
-              tag: product.tag,
-              sizes: sizesToText(product.sizes),
-              stock: String(product.stock),
-              active: product.active,
-            }}
-          />
-        </section>
-
-        <section className={ui.card} aria-labelledby="more-h">
-          <h2 id="more-h" className={ui.h2}>
-            More
-          </h2>
-          <div className={ui.stack}>
-            <ActionForm action={toggle}>
-              <button type="submit" className={ui.btn}>
-                {product.active ? "Hide from store" : "Show in store"}
-              </button>
-            </ActionForm>
-            <ActionForm action={remove} className={ui.form}>
-              {sp.delete === "confirm" ? (
-                <p className={`${ui.notice} ${ui.noticeDanger}`} role="alert">
-                  Tick the box to confirm.
-                </p>
-              ) : null}
-              <label className={ui.check}>
-                <input type="checkbox" name="confirm" required />
-                <span>Yes, delete this product for good. Past orders keep their details.</span>
-              </label>
-              <button type="submit" className={`${ui.btn} ${ui.btnDanger}`}>
-                Delete product
-              </button>
-            </ActionForm>
+    <AppFrame {...await productsFrame(access)}>
+      <a href={base} className={styles.back}>
+        <SMIcon name="arrow_back" />
+        {W.back}
+      </a>
+      <PageHead kick={W.formKick} title={product.name} lead={product.active ? showingLine(product.stock) : undefined} />
+      <ProductForm
+        slug={access.store.slug}
+        action={saveProductAction.bind(null, access.store.slug, product.id)}
+        initial={{
+          name: product.name,
+          description: product.description,
+          price: priceInput(product.priceCents),
+          stock: String(product.stock),
+          sizes: product.sizes.map((z) => z.label).join(", "),
+          active: product.active,
+          photos,
+        }}
+        savedPriceText={priceInput(product.priceCents)}
+        submitLabel={W.saveChanges}
+        cancelHref={base}
+        deleteHref={`${here}?delete=1`}
+      />
+      {sp.delete === "1" ? (
+        <div className={styles.scrim}>
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-h" className={styles.dialog}>
+            <div className={styles.dialogHead}>
+              <h2 id="delete-h" className={styles.h2}>
+                {deleteTitle(product.name)}
+              </h2>
+              <a href={here} aria-label={W.close} className={styles.close}>
+                <SMIcon name="close" />
+              </a>
+            </div>
+            <p className={styles.dialogLine}>{W.deleteLine}</p>
+            <div className={styles.row}>
+              <form action={deleteProductAction.bind(null, access.store.slug, product.id)} className={styles.inline}>
+                <input type="hidden" name="confirm" value="on" />
+                <button type="submit" className={`${ownerStyles.btn} ${styles.btnDanger}`}>
+                  {W.delete}
+                </button>
+              </form>
+              <form action={setProductActiveAction.bind(null, access.store.slug, product.id, false)} className={styles.inline}>
+                <button type="submit" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
+                  {W.hideInstead}
+                </button>
+              </form>
+              <a href={here} className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
+                {W.cancel}
+              </a>
+            </div>
           </div>
-        </section>
-      </div>
-    </AppShell>
+        </div>
+      ) : null}
+    </AppFrame>
   );
 }
