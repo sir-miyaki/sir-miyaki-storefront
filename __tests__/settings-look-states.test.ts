@@ -11,7 +11,9 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// fetched: the call came from scripts, so Next set its next-action header.
+const call = { fetched: false };
+vi.mock("next/headers", () => ({ headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -455,5 +457,28 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     const res = await upload(store.slug, SVG);
     expect(res.status).toBe(429);
     expect(await res.json()).toEqual({ error: "logo" });
+  });
+});
+
+describe("each Look press names its next page", () => {
+  it("fetched by scripts: the address comes back; a native form post: the 303 redirect", async () => {
+    const u = await makeUser("goto");
+    const store = await makeStore(u.id, SUNFLOWER);
+    signIn(u);
+    const look = `/dashboard/${store.slug}/settings/look`;
+    try {
+      call.fetched = true;
+      expect(await saveLookAction(store.slug, NONE, form({ primary: "#E7B83A", font: "classic" }))).toEqual({ error: null, target: `${look}?saved=1` });
+      expect(await setDashboardColoursAction(store.slug, false)).toEqual({ error: null, target: look });
+      expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).dashboardStoreColours).toBe(false);
+      expect(await removeLogoAction(store.slug)).toEqual({ error: null, target: look });
+      // TH-look-save-error: a failed save names no page, so the picks stay.
+      expect(await saveLookAction(store.slug, NONE, form({ primary: "#FFFFFF", font: "classic" }))).toEqual({ error: "save" });
+    } finally {
+      call.fetched = false;
+    }
+    expect(await outcome(() => saveLookAction(store.slug, NONE, form({ primary: "#E7B83A", font: "classic" })))).toBe(`REDIRECT ${look}?saved=1`);
+    expect(await outcome(() => setDashboardColoursAction(store.slug, true))).toBe(`REDIRECT ${look}`);
+    expect(await outcome(() => removeLogoAction(store.slug))).toBe(`REDIRECT ${look}`);
   });
 });

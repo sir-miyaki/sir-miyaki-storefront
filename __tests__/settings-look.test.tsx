@@ -30,10 +30,10 @@ function renderLook() {
       logo={null}
       justSaved={false}
       action={action}
-      switchAction={vi.fn(async () => {})}
+      switchAction={vi.fn(async () => ({ error: null }))}
       logoUploadUrl="/dashboard/grocery/settings/look/logo"
       lookPath="/dashboard/grocery/settings/look"
-      removeLogoAction={vi.fn(async () => {})}
+      removeLogoAction={vi.fn(async () => ({ error: null }))}
     />,
   );
   return { ...utils, action };

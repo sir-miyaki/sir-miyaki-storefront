@@ -40,10 +40,10 @@ function renderLook(over: Partial<LookFormProps> = {}) {
     logo: null,
     justSaved: false,
     action: vi.fn(async () => ({ error: null })),
-    switchAction: vi.fn(async () => {}),
+    switchAction: vi.fn(async () => ({ error: null })),
     logoUploadUrl: "/dashboard/grocery/settings/look/logo",
     lookPath: "/dashboard/grocery/settings/look",
-    removeLogoAction: vi.fn(async () => {}),
+    removeLogoAction: vi.fn(async () => ({ error: null })),
     ...over,
   };
   return { ...render(<LookForm {...props} />), props };
@@ -449,5 +449,42 @@ describe("the panels' background, value by value with TH-look-off and TH-look-cu
   it("on, every panel follows the background being picked", () => {
     const { container } = renderLook({ saved: { ...grocery, primary: "custom", accent: "#D9A441", background: "#FBF6EE" } as typeof grocery });
     for (const s of [...container.querySelectorAll("section")]) expect(s.style.getPropertyValue("--look-panel")).toBe("#FBF6EE");
+  });
+});
+
+describe("each Look press opens its next page as a whole page", () => {
+  it("Save look, the switch, Use Kgosi colours instead and Remove load the address they get back; Saving… stays", async () => {
+    const look = "/dashboard/grocery/settings/look";
+    const sun = savedLook({ colorPrimary: "#E7B83A", colorAccent: "#E7B83A", colorBackground: "#FFFDF5", fontPairing: "classic" });
+    const logo = { src: "/api/logos/s?v=1", name: "candle-logo.svg", size: 200, mime: "image/svg+xml" };
+    const { props } = renderLook({
+      saved: sun,
+      swatches: swatches(sun),
+      logo,
+      action: vi.fn(async () => ({ error: null, target: `${look}?saved=1` })),
+      switchAction: vi.fn(async () => ({ error: null, target: look })),
+      removeLogoAction: vi.fn(async () => ({ error: null, target: look })),
+    });
+    assign.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
+    expect(assign).toHaveBeenLastCalledWith(`${look}?saved=1`);
+    expect(screen.getByRole("button", { name: /Saving…/ }).getAttribute("aria-disabled")).toBe("true");
+    await act(async () => fireEvent.click(screen.getByRole("switch")));
+    expect(props.switchAction).toHaveBeenCalledWith(false, expect.anything(), expect.any(FormData));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Use Kgosi colours instead" })));
+    expect(props.switchAction).toHaveBeenCalledTimes(2);
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove" })));
+    expect(props.removeLogoAction).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(look);
+  });
+
+  it("TH-look-save-error: a failed save names no page, so nothing loads and the picks stay", async () => {
+    renderLook({ action: vi.fn(async () => ({ error: "save" as const })) });
+    assign.mockClear();
+    fireEvent.click(screen.getByRole("radio", { name: "Clay" }));
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Your look wasn’t saved");
+    expect((screen.getByRole("radio", { name: "Clay" }) as HTMLInputElement).checked).toBe(true);
   });
 });

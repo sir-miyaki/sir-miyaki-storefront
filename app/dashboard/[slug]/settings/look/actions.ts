@@ -4,11 +4,23 @@
 // logo itself is sent to its own route (./logo/route.ts). Owner only, every
 // value checked again here.
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireStoreAccess } from "@/lib/platform";
 import { removeLogo, saveLook, setDashboardColours } from "@/lib/dashboard/look";
 
-export type LookActionState = { error: null | "save" | "logo" };
+/** target: where the page goes next, for a press made with scripts. */
+export type LookActionState = { error: null | "save" | "logo"; target?: string };
+
+/** Sends the page on to target. A call fetched by scripts carries Next's
+ *  next-action header: the address comes back in the result, and LookForm
+ *  loads it as a whole page, as the client router doesn't always apply a
+ *  server-action redirect here. A native form post (no scripts) gets the 303. */
+async function goTo(target: string): Promise<LookActionState> {
+  const fetched = (await headers()).get("next-action");
+  if (fetched) return { error: null, target };
+  redirect(target);
+}
 
 function cleanSlug(slug: unknown): string {
   return typeof slug === "string" && /^[a-z0-9-]{1,40}$/.test(slug) ? slug : "-";
@@ -39,23 +51,23 @@ export async function saveLookAction(slugArg: string, _prev: LookActionState, fo
   }
   if (!ok) return { error: "save" };
   refresh(slug);
-  redirect(`/dashboard/${slug}/settings/look?saved=1`);
+  return goTo(`/dashboard/${slug}/settings/look?saved=1`);
 }
 
 /** The "Your dashboard" switch, and "Use Kgosi colours instead". */
-export async function setDashboardColoursAction(slugArg: string, on: boolean): Promise<void> {
+export async function setDashboardColoursAction(slugArg: string, on: boolean, _prev?: LookActionState, _form?: FormData): Promise<LookActionState> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   await setDashboardColours(store.id, on === true);
   revalidatePath(`/dashboard/${slug}`, "layout");
-  redirect(`/dashboard/${slug}/settings/look`);
+  return goTo(`/dashboard/${slug}/settings/look`);
 }
 
 /** Remove the chosen logo. */
-export async function removeLogoAction(slugArg: string): Promise<void> {
+export async function removeLogoAction(slugArg: string, _prev?: LookActionState, _form?: FormData): Promise<LookActionState> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   await removeLogo(store.id);
   refresh(slug);
-  redirect(`/dashboard/${slug}/settings/look`);
+  return goTo(`/dashboard/${slug}/settings/look`);
 }

@@ -200,3 +200,5 @@ lesson changes how work is done, also update the matching playbook file.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
 
 - 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
+
+- 28 Dec (feature/look-states): Look's server-action redirects returned 303 with x-action-redirect every time, but the client router sometimes didn't move, failing e2e at a different step each run. When a press must land on a page, have a fetched action return the address and load it with window.location.assign; keep redirect() only for native posts.

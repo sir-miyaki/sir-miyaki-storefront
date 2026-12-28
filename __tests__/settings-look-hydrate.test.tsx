@@ -30,10 +30,10 @@ function props(over: Partial<LookFormProps> = {}): LookFormProps {
     logo: { src: logoUrl, name: info.name, size: info.size, mime: info.mime },
     justSaved: false,
     action: vi.fn(async () => ({ error: null })),
-    switchAction: vi.fn(async () => {}),
+    switchAction: vi.fn(async () => ({ error: null })),
     logoUploadUrl: "/dashboard/s/settings/look/logo",
     lookPath: "/dashboard/s/settings/look",
-    removeLogoAction: vi.fn(async () => {}),
+    removeLogoAction: vi.fn(async () => ({ error: null })),
     ...over,
   };
 }

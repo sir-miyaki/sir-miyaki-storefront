@@ -125,8 +125,8 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await lookSaved;
   // The POST's headers come before the page it sends back, so wait until the
   // browser is on the saved page before going on (a reload sooner stops it).
-  // A server action's redirect is a client-router move, so no "load" fires:
-  // poll the address instead.
+  // With scripts, the action answers with the next address and the page
+  // loads it whole (window.location.assign): poll the address.
   await expect(page).toHaveURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
   // TH-look-saved: back from Save look, "Look saved" shows, and the panel and
   // the picked swatch still show Clay.

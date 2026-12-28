@@ -12,7 +12,7 @@
 //
 // Only pure helpers are imported here (look-shared, logo-check): nothing that
 // pulls server code into the browser.
-import { useActionState, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useActionState, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import { COLOUR_CODE_ERROR, colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
@@ -20,7 +20,7 @@ import { LOGO_ERROR, LOGO_ERROR_KEPT, LOGO_MAX_BYTES, LOGO_TYPES, logoSizeLabel 
 import type { FontPairing } from "@/lib/shop/theme";
 import styles from "./Look.module.css";
 
-export type LookActionState = { error: null | "save" | "logo" };
+export type LookActionState = { error: null | "save" | "logo"; target?: string };
 type FormAction = (prev: LookActionState, form: FormData) => Promise<LookActionState>;
 
 export interface ChosenLogo {
@@ -42,12 +42,12 @@ export interface LookFormProps {
   /** Show "Look saved" (TH-look-saved): the page came back from Save look. */
   justSaved: boolean;
   action: FormAction;
-  switchAction: (on: boolean) => Promise<void>;
+  switchAction: (on: boolean, prev: LookActionState, form: FormData) => Promise<LookActionState>;
   /** Where Choose logo sends the file (./logo/route.ts). */
   logoUploadUrl: string;
   /** The Look page, opened again once a logo is kept. */
   lookPath: string;
-  removeLogoAction: () => Promise<void>;
+  removeLogoAction: FormAction;
 }
 
 const NO_ERROR: LookActionState = { error: null };
@@ -92,10 +92,27 @@ export function LookForm(props: LookFormProps) {
   const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
   const [badFile, setBadFile] = useState(false);
   const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
-  const [saveState, formAction, saving] = useActionState(props.action, NO_ERROR);
+  const [saveState, formAction, savePending] = useActionState(props.action, NO_ERROR);
+  const [switchState, switchAction] = useActionState(props.switchAction.bind(null, !dashboardOn), NO_ERROR);
+  const [kgosiState, kgosiAction] = useActionState(props.switchAction.bind(null, false), NO_ERROR);
+  const [removeState, removeAction] = useActionState(props.removeLogoAction, NO_ERROR);
+  // A press that worked names the page to open next: it loads as a whole page
+  // (as a kept logo does), and Saving… stays until it arrives.
+  // Each answer is a new object, so a press that names the same page as
+  // before still loads it.
+  useEffect(() => {
+    for (const state of [saveState, switchState, kgosiState, removeState]) {
+      if (state.target && !seen.current.has(state)) {
+        seen.current.add(state);
+        window.location.assign(state.target);
+      }
+    }
+  }, [saveState, switchState, kgosiState, removeState]);
+  const saving = savePending || saveState.target !== undefined;
   // Set as Save look sends, so the reset React does after a form action
   // leaves the picks on the page (TH-look-save-error); Reset still resets.
   const sentSave = useRef(false);
+  const seen = useRef(new WeakSet<LookActionState>());
   const fileRef = useRef<HTMLInputElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
 
@@ -174,7 +191,7 @@ export function LookForm(props: LookFormProps) {
                 : "Your Kgosi dashboard uses Kgosi’s own colours. Turn this on to use your store’s colours instead."}
             </p>
           </div>
-          <form action={props.switchAction.bind(null, !dashboardOn)} className={styles.switchForm}>
+          <form action={switchAction} className={styles.switchForm}>
             <button
               type="submit"
               role="switch"
@@ -205,7 +222,7 @@ export function LookForm(props: LookFormProps) {
           </div>
         ))}
         {panel.adjusted && (
-          <form action={props.switchAction.bind(null, false)} className={styles.actions}>
+          <form action={kgosiAction} className={styles.actions}>
             <button type="submit" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
               Use Kgosi colours instead
             </button>
@@ -453,7 +470,7 @@ export function LookForm(props: LookFormProps) {
               if (file) void chooseLogo(file);
             }}
           />
-          <form id="look-logo-remove" action={props.removeLogoAction} hidden />
+          <form id="look-logo-remove" action={removeAction} hidden />
         </section>
         <section className={styles.panel} aria-labelledby="look-preview" style={pagePanel}>
           <div className={styles.panelHead}>
