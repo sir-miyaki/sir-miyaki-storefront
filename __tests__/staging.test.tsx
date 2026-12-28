@@ -10,6 +10,7 @@ import path from "node:path";
 import { getAppEnv, isStaging, isPrivateSite, searchRobots } from "@/lib/env";
 import { StagingBanner, STAGING_BANNER_TEXT } from "@/components/shell/StagingBanner";
 import { HydrationMark } from "@/components/shell/HydrationMark";
+import { PageReadyMark } from "@/components/shell/PageReadyMark";
 import robots from "@/app/robots";
 
 afterEach(() => {
@@ -64,6 +65,31 @@ describe("hydration mark", () => {
   it("is mounted once in the root layout", () => {
     const layout = fs.readFileSync(path.join(root, "app/layout.tsx"), "utf8");
     expect(layout.match(/<HydrationMark \/>/g)).toHaveLength(1);
+  });
+});
+
+describe("page-ready mark", () => {
+  it("marks the page's own path once its content has hydrated, renders nothing, and clears on leaving", () => {
+    delete document.documentElement.dataset.pageReady;
+    const { container, unmount } = render(<PageReadyMark />);
+    expect(container.innerHTML).toBe("");
+    expect(document.documentElement.dataset.pageReady).toBe(window.location.pathname);
+    unmount();
+    expect(document.documentElement.dataset.pageReady).toBeUndefined();
+  });
+
+  it("leaves a newer page's mark alone when an older page goes", () => {
+    const { unmount } = render(<PageReadyMark />);
+    document.documentElement.dataset.pageReady = "/next/page";
+    unmount();
+    expect(document.documentElement.dataset.pageReady).toBe("/next/page");
+    delete document.documentElement.dataset.pageReady;
+  });
+
+  it("is mounted in the owner frame, which tells tests to wait for it", () => {
+    const frame = fs.readFileSync(path.join(root, "components/platform/AppFrame.tsx"), "utf8");
+    expect(frame.match(/<PageReadyMark \/>/g)).toHaveLength(1);
+    expect(frame).toContain('data-page-ready-mark=""');
   });
 });
 

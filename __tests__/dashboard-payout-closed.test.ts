@@ -124,6 +124,7 @@ describe("payoutSummary for a store with its own PayFast details", () => {
         payfastPassphrase: "my phrase",
       },
       false,
+      "store_1",
     );
     expect(parsed.ok).toBe(true);
     const resealed = parsed.ok ? (parsed.data.payfastPassphrase as string) : null;

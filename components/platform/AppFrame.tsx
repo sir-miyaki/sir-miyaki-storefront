@@ -17,6 +17,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import { KgosiSeal } from "@/components/brand/KgosiSeal";
 import { SMIcon } from "@/components/ui/SMIcon";
+import { PageReadyMark } from "@/components/shell/PageReadyMark";
 import { KGOSI_FRAME_COLOURS, type FrameColours } from "@/lib/platform/frame-colours";
 import { safeHex } from "@/lib/shop/theme";
 import type { ICON_NAMES } from "@/app/fonts";
@@ -144,7 +145,8 @@ export function AppFrame({
   const first = search ? "search" : sampleData ? "tag" : "bell";
   const right = (item: string) => (item === first ? ` ${styles.pushRight}` : "");
   return (
-    <div className={styles.frame} style={vars}>
+    <div className={styles.frame} style={vars} data-page-ready-mark="">
+      <PageReadyMark />
       <aside className={styles.side}>
         <div className={styles.brand}>
           <KgosiSeal className={styles.seal} metal={colours.metal} centre={colours.primary} uniqueIds />

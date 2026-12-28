@@ -400,6 +400,7 @@ describe("settings", () => {
         payfastMerchantKey: "key with space",
       },
       false,
+      "store_1",
     );
     expect(res.ok).toBe(false);
     if (!res.ok) {
@@ -407,7 +408,7 @@ describe("settings", () => {
         ["colorPrimary", "contactEmail", "delivery", "facebook", "fontPairing", "instagram", "kind", "logoUrl", "name", "payfastMerchantId", "payfastMerchantKey", "tagline", "whatsapp"].sort(),
       );
     }
-    const half = parseSettings({ ...base, payfastMerchantKey: "" }, false);
+    const half = parseSettings({ ...base, payfastMerchantKey: "" }, false, "store_1");
     expect(half.ok).toBe(false);
   });
 
@@ -440,8 +441,8 @@ describe("settings", () => {
   });
 
   it("only lets a sandbox site turn on Kgosi's test account", () => {
-    const live = parseSettings({ ...base, usePlatformSandbox: "on" }, false);
-    const test = parseSettings({ ...base, usePlatformSandbox: "on" }, true);
+    const live = parseSettings({ ...base, usePlatformSandbox: "on" }, false, "store_1");
+    const test = parseSettings({ ...base, usePlatformSandbox: "on" }, true, "store_1");
     expect(live.ok && live.data.usePlatformSandbox).toBe(false);
     expect(test.ok && test.data.usePlatformSandbox).toBe(true);
   });
