@@ -5,6 +5,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Owner frame: search and alerts (feature/owner-search-alerts)
+
+- Build plan step 3, as TH-overview-search and TH-overview-alerts (phone and
+  computer) draw them. The owner frame's search box and bell now show on
+  every owner page that uses the frame (not the Kgosi CRM).
+- Search (/dashboard/<slug>/search): a plain GET form; results for the
+  owner's own products, orders and customers, with All / Products / Orders /
+  Customers filter links. Words are trimmed and capped at 80 characters;
+  every query is scoped to the store and parameterised.
+- Alerts (/dashboard/<slug>/alerts): real alerts from the store's data:
+  orders waiting for PayFast or Paystack, paid orders to send, low stock,
+  payments not linked, a trial ending within 7 days. "Mark all as read" is a
+  plain form that keeps the read time in a per-store, http-only cookie; the
+  bell's dot and count show the new ones.
+- Temporary links (build plan): orders open today's order page, products
+  today's edit page, customers their newest order, PayFast today's settings.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

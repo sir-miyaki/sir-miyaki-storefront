@@ -152,8 +152,9 @@ describe("the store's frame until each section's screen is built", () => {
       ["Orders", "/dashboard/streetwear/orders", "receipt_long"],
       ["More", "/dashboard/streetwear/more", "menu"],
     ]);
-    expect(f.search).toBeUndefined();
-    expect(f.alerts).toBeUndefined();
+    // Step 3 (TH-overview-search, TH-overview-alerts): the search box and bell are built.
+    expect(f.search?.action).toBe("/dashboard/streetwear/search");
+    expect(f.alerts).toEqual({ href: "/dashboard/streetwear/alerts", count: 0, current: undefined });
     expect(f.colours).toEqual(KGOSI_FRAME_COLOURS);
     expect(f.person).toEqual({ name: "Amahle", role: "Store owner · Middle plan" });
     expect(f.sampleData).toBe(false);

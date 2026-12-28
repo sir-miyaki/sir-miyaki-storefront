@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { lookPreviewProducts, previewItems, savedLook, swatches } from "@/lib/dashboard/look";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
@@ -28,7 +29,7 @@ export default async function LookPage({ params }: { params: Promise<{ slug: str
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead title="Look" />

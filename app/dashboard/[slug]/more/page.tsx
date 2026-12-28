@@ -10,6 +10,7 @@ import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { PageHead } from "@/components/owner/OwnerPage";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { moreSections } from "@/lib/dashboard/more";
 import { MoreList } from "./MoreList";
@@ -22,7 +23,7 @@ export default async function MorePage({ params }: { params: Promise<{ slug: str
   const page = `/dashboard/${slug}/more`;
   const { viewer, store } = await requireStoreAccess(slug, ["owner"], page);
   return (
-    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, page, "More")}>
+    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, page, "More", { newAlerts: await newAlertCount(store) })}>
       <PageHead kick="Your store" title="More" lead="Everything that isn't on the tabs below." />
       <MoreList sections={moreSections(store.slug)} />
     </AppFrame>

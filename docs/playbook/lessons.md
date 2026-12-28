@@ -149,3 +149,10 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec, search and alerts: once the frame's pages read a cookie (the
+  alerts' read time), every test that mocks `next/headers` with `headers`
+  alone broke, and a frame test still expected no search or bell. Rule: when
+  a shared frame starts reading cookies, give every page test's
+  `next/headers` mock a `cookies()` too, and update the frame's "not built
+  yet" tests in the same change.

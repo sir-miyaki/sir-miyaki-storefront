@@ -1,0 +1,97 @@
+// The parts of the owner's search results and alerts pages (TH-overview-search,
+// TH-overview-alerts and their phone versions): the page head, a panel with
+// its count and rows, the filter links. No server code here.
+import type { ReactNode } from "react";
+import { SMIcon } from "@/components/ui/SMIcon";
+import type { ICON_NAMES } from "@/app/fonts";
+import styles from "./ResultList.module.css";
+
+export function ListHead({ kick, title, lead }: { kick: string; title: string; lead: string }) {
+  return (
+    <div className={styles.head}>
+      <span className={styles.kick}>{kick}</span>
+      <h1 className={styles.title}>{title}</h1>
+      <p className={styles.lead}>{lead}</p>
+    </div>
+  );
+}
+
+export interface ListRow {
+  key: string;
+  icon: (typeof ICON_NAMES)[number];
+  title: string;
+  detail: string;
+  href: string;
+  tag?: { label: string; paid: boolean };
+  isNew?: boolean;
+}
+
+export function ListPanel({ id, title, rows, empty }: { id: string; title: string; rows: ListRow[]; empty?: string }) {
+  return (
+    <section className={styles.panel} aria-labelledby={id}>
+      <div className={styles.panelHead}>
+        <h2 id={id} className={styles.h2}>
+          {title}
+        </h2>
+        <span className={styles.count}>{rows.length}</span>
+      </div>
+      {rows.length === 0 && empty ? (
+        <p className={styles.empty}>{empty}</p>
+      ) : (
+        <ul className={styles.list}>
+          {rows.map((row) => (
+            <li key={row.key} className={styles.row}>
+              <span className={styles.icon}>
+                <SMIcon name={row.icon} />
+              </span>
+              <span className={styles.text}>
+                <a href={row.href} className={styles.link}>
+                  {row.title}
+                </a>
+                <span className={styles.detail}>{row.detail}</span>
+              </span>
+              {row.tag ? (
+                <span className={row.tag.paid ? `${styles.tag} ${styles.tagPaid}` : styles.tag}>
+                  {row.tag.paid ? <SMIcon name="payments" size={14} /> : null}
+                  {row.tag.label}
+                </span>
+              ) : null}
+              {row.isNew ? <span role="img" aria-label="New" className={styles.newDot} /> : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function FilterLinks({ label, links }: { label: string; links: { href: string; text: string; on: boolean }[] }) {
+  return (
+    <div role="group" aria-label={label} className={styles.filters}>
+      {links.map((l) => (
+        <a key={l.href} href={l.href} aria-current={l.on ? "true" : undefined} className={l.on ? `${styles.filter} ${styles.filterOn}` : styles.filter}>
+          {l.text}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+export function Actions({ children }: { children: ReactNode }) {
+  return <div className={styles.actions}>{children}</div>;
+}
+
+/** The search box on the page itself, for a phone, whose top bar has only a
+ *  search button (an empty search). */
+export function PageSearch({ action, label, maxLength }: { action: string; label: string; maxLength: number }) {
+  return (
+    <form role="search" action={action} method="get" className={`${styles.searchForm} ${styles.phoneOnly}`}>
+      <label className={styles.search}>
+        <SMIcon name="search" />
+        <input type="search" name="q" aria-label={label} placeholder={label} maxLength={maxLength} className={styles.searchInput} />
+      </label>
+    </form>
+  );
+}
+
+export { styles as resultStyles };

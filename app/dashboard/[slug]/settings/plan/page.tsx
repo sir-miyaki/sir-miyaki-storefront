@@ -14,6 +14,7 @@ import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { DocumentPage } from "@/components/documents/DocumentPage";
 import { trialEndsAt } from "@/lib/billing";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { changePlanHref, dayMonth, drawerText, parseDocParam, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
 import { loadPlanDocument, planInvoiceSpec, planReceiptSpec } from "@/lib/plan-documents";
@@ -43,7 +44,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(sub.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(sub.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead title="Plan" />

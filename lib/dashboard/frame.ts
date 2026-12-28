@@ -6,12 +6,15 @@
 // 23 Dec 2026; every such link is listed under "Temporary links" in the build
 // plan, and switches to the approved screen when that step lands):
 //   - Customers (step 14): no page yet, left out.
-//   - Search and alerts: no owner design yet, left out.
+// The search box and the bell (TH-overview-search, TH-overview-alerts) open
+// /dashboard/<slug>/search and /dashboard/<slug>/alerts; the page passes the
+// bell's count of new alerts (newAlertCount in lib/dashboard/alerts-seen.ts).
 // Share store (OS-share) and the phone's More tab (OS-more) are built.
 import type { Store } from "@prisma/client";
 import type { AppFrameProps, FrameLink } from "@/components/platform/AppFrame";
 import { frameColours, type FrameColourSource } from "@/lib/platform/frame-colours";
 import { getPlan } from "@/lib/plans";
+import { MAX_QUERY } from "@/lib/dashboard/search-limits";
 
 type FrameStore = Pick<Store, "slug" | "name" | "isDemo"> & FrameColourSource;
 
@@ -20,6 +23,7 @@ export function storeFrame(
   person: { name: string; role: string },
   current: string,
   title: string,
+  extra: { newAlerts?: number; query?: string; onAlerts?: boolean } = {},
 ): Omit<AppFrameProps, "children"> {
   const base = `/dashboard/${store.slug}`;
   const nav: FrameLink[] = [
@@ -43,6 +47,8 @@ export function storeFrame(
     person,
     title,
     sampleData: store.isDemo,
+    search: { action: `${base}/search`, label: "Search products, orders and customers", value: extra.query, maxLength: MAX_QUERY },
+    alerts: { href: `${base}/alerts`, count: extra.newAlerts ?? 0, current: extra.onAlerts },
   };
 }
 
