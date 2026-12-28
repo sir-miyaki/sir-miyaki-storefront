@@ -167,3 +167,16 @@ lesson changes how work is done, also update the matching playbook file.
   Rules: keep words and pure helpers a browser component needs in a file with
   no server imports; run `npx next build` before every push that adds a
   client component; build fake keys with __tests__/support/fake-keys.ts.
+
+- 28 Dec, store home LCP: the demo store home passed the 3000 ms phone LCP
+  budget only by a hair, so a 0.5 KB icon-font change elsewhere tipped it
+  over. Cause: the hero photo was only found once the page streamed in after
+  the loading skeleton, and the page re-read the products the layout had
+  already read. Rules: a page's LCP picture must be discoverable in the first
+  flushed `<head>` (preload with the same srcset and sizes), and every
+  loader shared by a layout and its page goes through React `cache()`.
+
+## 28 Dec: measure speed on what a phone really downloads
+- The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
+- Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
+- Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
