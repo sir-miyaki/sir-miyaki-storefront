@@ -48,6 +48,68 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   search box now also sits under the heading on the results pages, holding
   the words, and matches the drawing: #F5F2E8 fill, #CBBC9E border, 15px
   text. Refunded waits until refunds exist.
+### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
+
+- TH-look-uploading-first (phone and computer), built from design file 3: while a store's first logo uploads, the row shows the accent circle, the file name, "Uploading… N%" and the bar, with no Change logo or Remove button (the stand-in showed Change logo); the text column uses the drawing's 6px gap and 160px basis.
+- Merge of develop: `store-home-lcp` test now takes the real `storefrontShows` in its store mock.
+- Readiness mark for owner pages: `PageReadyMark` (renders nothing) sits inside AppFrame, so inside the page's own loading boundary, and sets `<html data-page-ready>` to the path once that boundary has hydrated; AppFrame carries an invisible `data-page-ready-mark` attribute so the e2e `waitForHydration` knows to wait for it. The root `data-hydrated` mark can be set while the page boundary is still plain HTML. The Look e2e steps now wait for each press's POST answer (both saves, both switch presses, Remove) and the state it leads to. Checked: the extra "Invalid Server Actions request" lines are Next logging the security spec's attacker.example post twice per request, not a Look request; native multipart posts of the Save look, switch and Remove forms (the hidden `$ACTION_*` fields) all answer 303 to the right page in a production build, so Look works before scripts load.
+- End-to-end test: after Save look it now waits until the browser is on the saved page (`?saved=1`) and checks "Look saved" there, before the reload. It used to reload as soon as the POST's headers came back, which could stop the redirect to the saved page, so the toast never showed.
+- End-to-end test, three fixes: the saved-page wait polls the address (`toHaveURL`), since a server action's redirect is a client-router move with no "load" event; after the Custom colours save it waits for `?saved=1` and "Look saved" before checking the "<Hue>, your colour" swatch (the page is opened again without `?saved=1` first, so that wait means something); the logo error is found by its text, as Next's route announcer is a second alert. A new unit test saves three codes (one in lower case) and renders the saved page with the your-colour swatch picked.
+- Every Look press now lands on a definite page. CI showed the server answering each Save look, switch and Remove with the right 303, yet Next 15.5's client router sometimes didn't apply it, so a press seemed to do nothing. With scripts (the `next-action` header is set), each action returns its next address and LookForm loads it whole with `window.location.assign`, as a kept logo does; Saving… stays until it arrives. A native form post still gets the 303. A failed save returns only the error, so the banner shows and the picks stay. The switch, Use Kgosi colours instead and Remove now use useActionState too.
+- Every Look press now really loads its next page. The cause: each press revalidates the page, the new saved look changed the key page.tsx put on LookForm, so React remounted it in the same render as the action's answer and the answer (with its address) was dropped before the effect could load it. The four presses' answers now live in LookForm above a keyed inner form (the key moved inside), so the address survives the remount; Saving… stays too. The forms still get the server actions themselves, so the no-script posts keep their 303. A new unit test re-renders with the new saved look during the press and checks the address loads (it fails on the old code).
+- Look presses no longer pass their answer through React state. CI still sometimes dropped it (Save look never reached ?saved=1; the switch didn't move on), as the revalidated page re-rendered while the answer sat in useActionState. Each form's onSubmit now stops the native post, builds the FormData (with the pressed button's name and value), awaits the server action and calls window.location.assign on the answer's address right there; an error shows the TH-look error lines as before. Saving… and the pending looks hold from the press until the new page loads. useActionState stays only to give each form's action the shape a no-script post needs, so those still get their 303. Unit tests pin the address loading through re-renders and a remount, the submitter's value, and the errors.
+- Look made reliable: Save look is now a plain React form action (`<form action>` from `useActionState`, "Saving…" from its pending flag); only a wrong colour code (TH-look-code-error) or a second press stops the submit. The swatches are controlled and React's reset after the action is cancelled, so a failed save keeps every pick; Reset still puts the saved look back. A kept logo now loads the Look page afresh (`window.location.assign`), with the TH-look-uploading row showing until it does, instead of a client-router replace and refresh. End-to-end helper: `page.goto` only waits for React on an HTML page, so opening the logo's plain-text 404 no longer hangs. New jsdom tests render the saved-logo, custom-colour, Archivo state on the server and hydrate it with no error or mismatch, and cover the submit path.
+
+- Build plan step 3, the Look tab's states approved on 28 Dec, phone and
+  computer: TH-look-off (the "Your dashboard" switch now works; off, the
+  dashboard uses Kgosi's colours and the store keeps its own; "Use Kgosi
+  colours instead" on TH-look-fallback turns it off), TH-look-saved ("Look
+  saved"), TH-look-custom (a sixth Custom colours swatch with three #RRGGBB
+  codes, saved upper case, and the readability lines follow them),
+  TH-look-fonts (the fonts list in each choice's own fonts), TH-look-logo and
+  TH-look-logo-error, TH-look-save-error (red banner, picks kept, no reload)
+  and TH-look-focus.
+- Logos: a PNG (checked by its signature) or an SVG under 1 MB with no
+  script, foreignObject, on* attributes, javascript: or links outside the
+  file. Kept in Postgres (new StoreLogo table) and served from
+  /api/logos/<store> to images only, with nosniff and, for SVG, a policy that
+  loads nothing and sandboxes the file. Owner only; uploads are rate limited
+  per store.
+- Review fixes: the SVG check now refuses namespaced tags (svg:script,
+  x:use), image, feImage, animate, set, handler and listener, any prefixed
+  href that isn't #, backslashes (CSS escapes), character references, CDATA,
+  image-set() and NULs (UTF-16); a PNG must have its IHDR chunk. The logo
+  route serves only the current ?v, only for stores whose pages show (not on
+  hold), and sends Vary: Sec-Fetch-Dest. The logo goes to its own POST route
+  (/dashboard/<slug>/settings/look/logo: owner only, same-origin, size
+  checked and read with a 1 MB cap, rate limited), so server actions keep
+  Next's default body limit. Settings accepts only this store's own logo
+  path, and its Logo address field no longer refuses that path.
+- Design pass: the Colour and Preview panels take the store's background,
+  and "Your dashboard" stays Kgosi bone while it is off (TH-look-off); with
+  custom colours every panel follows the background being typed.
+- New Store field dashboardStoreColours (default on). Migration
+  20261228120000_look_states.
+- The preview's samples are now "Seasonal fruit box R189" and "Strawberries
+  R45", as the approved screens show.
+- Stand-ins replaced with the states approved on 28 Dec (design file 3),
+  phone and computer: TH-look-code-error (a code that isn't # and 6 letters
+  or numbers turns its field red with "Use # and 6 letters or numbers, like
+  #7A2E4A." once the field is left or Save look is pressed; the panels keep
+  the last right code and nothing is sent), TH-look-logo-error-shown (a file
+  that can't be used while a logo shows keeps the old logo, with "That file
+  can’t be used. Choose a PNG or SVG under 1 MB. Your current logo stays."
+  under it), TH-look-uploading (the file name, "Uploading… N%" and a 4px bar,
+  Change logo paused; sent with XMLHttpRequest for its progress, same route
+  and checks as before) and TH-look-saving (Save look reads "Saving…" with
+  the progress icon at 70% until done, and a second press sends nothing).
+- Canvas 2 fixes: the unpicked Custom colours swatch is split into the
+  store's saved colours on every Look screen; TH-look-custom's 8.6 to 1 now
+  matches the colour engine. Reset puts back colours and fonts and the logo
+  stays, as the review page's choice says.
+- The pure parts of lib/dashboard/look.ts moved to look-shared.ts, so the
+  Look form no longer pulls Prisma into the browser. Look's actions moved to
+  their own file.
 ### Overview with figures, and store visits counted without cookies (feature/overview-figures)
 
 - Build plan step 3. The owner of a store with paid orders now gets the
@@ -107,10 +169,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   thread. The product page has 15 or more such links (header nav strip,
   category bar, related products, footer).
 - The long link lists now render with `prefetch={false}`: product cards, the
-  category bar, the header's nav strip and the footer's site links. The logo,
-  the header icons and "Back to shop" (the same shop page as the nav's Shop)
-  keep Next's prefetch. Links still go to the same pages, and hovering or
-  tapping one works as before; nothing a shopper sees changes. Tests in
+  category bar, the header's nav strip and the footer's site and legal links.
+  The logo, the header icons and "Back to shop" (the same shop page as the
+  nav's Shop) keep Next's prefetch. Pressing a link opens the same page as
+  before; hovering one no longer fetches it ahead. Nothing a shopper sees
+  changes. Tests in
   `__tests__/link-prefetch.test.tsx`.
 
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)

@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import { preload } from "react-dom";
 import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
-import { activeProducts, loadStore, type StorefrontStore } from "@/lib/shop/store";
+import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
 import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
@@ -52,7 +52,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
   if (ended) await holdEndedPlans(store.id);
-  const open = store.status !== "on_hold" && !ended;
+  const open = !ended && storefrontShows(store);
   const products = open ? await activeProducts(store.id) : [];
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")

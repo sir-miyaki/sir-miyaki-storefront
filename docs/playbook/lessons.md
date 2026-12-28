@@ -171,6 +171,42 @@ lesson changes how work is done, also update the matching playbook file.
   the shop's figure (5) instead of the owner's own approved one. Rule: read
   each tag's colour from the drawing, not from a neighbouring style, and
   keep owner-side figures in their own constant when the shop has another.
+- 28 Dec, Look states: the Look form, a client component, imported
+  lib/dashboard/look.ts, which imports Prisma, so the browser bundle carried
+  server code. Rule: keep a feature's pure helpers in their own file with no
+  server imports, and have client components import only that file. Also: a
+  React form with an action resets itself after the action, so a save that
+  fails would lose the owner's picks; send the form by hand (onSubmit with
+  preventDefault) when a failure must keep them. And a drawing's ratio for
+  the highlighted menu item can differ from the colour engine's; follow the
+  engine as the earlier Look tests do, and say so.
+
+- 28 Dec, Look states review: the SVG logo check used plain tag and
+  attribute names, so prefixed names (svg:script, foo:href), CSS escapes
+  (u\72l) and entities got through; another store's /api/logos path was
+  accepted; the logo's long cache ignored ?v; and the server-action body
+  limit was raised for every action. Rules: deny-list checks on markup must
+  allow any namespace prefix and refuse escapes outright; a path that names
+  an owner's record must be checked against that owner; a cached-forever
+  address must check its version; give a big upload its own route instead of
+  loosening a global limit. Also: TH-look-off drew the Colour and Preview
+  panels in the store's background, not the frame's; compare every state's
+  panel backgrounds, not only the saved one.
+
+- 28 Dec, Look stand-ins: the panel fell back to the saved colour while a
+  code was half typed, but TH-look-code-error keeps the last right code; and
+  the unpicked Custom swatch followed the picked swatch instead of the
+  store's saved colours. Rule: when a drawn state shows a value while another
+  value is being edited, find where that value comes from in the drawing
+  (last good input, saved record) before reusing the nearest state.
+
+- Dec 28, Look e2e: the test reloaded as soon as `waitForResponse` saw the Save look POST, but a server action's redirect only moves the browser once the whole response is read, so the reload stopped it and "Look saved" (shown on `?saved=1`) never appeared. Rule: after a server action that redirects, wait for the redirected URL (`waitForURL`) before reloading or checking what the redirected page shows.
+
+- Dec 28, Look e2e again: `waitForURL` waits for "load", which a server action's redirect (a soft navigation) never fires; the custom-save check ran before the redirect landed; and `getByRole("alert")` also matched Next's empty route announcer. Rules: after a server-action redirect use `expect(page).toHaveURL(...)` (or `waitUntil: "commit"`); wait for a URL that is new, not one the page already had; scope alert locators by text.
+
+- Dec 28, Look e2e line 169: the `page.goto` wrapper in e2e/helpers.ts waited for `data-hydrated` after every goto, including the logo's plain-text 404, which has no React, so it timed out and looked like a Look hydration bug. Rule: a goto helper that waits for hydration must skip non-HTML answers; read the helper before blaming the page.
+
+- Dec 28, Look e2e flakes: the root hydration mark (root layout effect) doesn't mean a page behind `loading.tsx` has hydrated, since React hydrates that Suspense boundary on its own; and after a server-action press the old marks are still set, so `waitForHydration` proves nothing there. Rules: mark readiness from inside the page segment (PageReadyMark in AppFrame); after each action press wait for its POST answer and the state it leads to before the next press. Also count Next's log lines per request before calling one "extra": Next prints `Invalid Server Actions request` twice for one refused post.
 - 28 Dec, Overview figures build: the chart's curve was first written as the
   textbook monotone curve (slope held to half the mean), but the drawings hold
   it to three times the smaller slope, and draw 7 days and 12 months flat at
@@ -204,6 +240,12 @@ lesson changes how work is done, also update the matching playbook file.
 - Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
 
+- 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
+
+- 28 Dec (feature/look-states): Look's server-action redirects returned 303 with x-action-redirect every time, but the client router sometimes didn't move, failing e2e at a different step each run. When a press must land on a page, have a fetched action return the address and load it with window.location.assign; keep redirect() only for native posts.
+
+- 28 Dec (feature/look-states): a `key` that depends on data a server action revalidates remounts the component in the same render as the action's answer, so useActionState's result is lost and its effect never runs. Keep action state above any key the action's own revalidation can change, and test with a re-render during the press.
 ## 28 Dec: a late long task on a page with many links is Next's prefetch
 - The product page's blocking time failed in one run of three, from one 301 ms task in Next's app-router chunk at 4.8 s, after load. Next prefetches every `<Link>` near the screen, and each prefetch of a dynamic route is a fetch plus a router-data parse on the main thread; under phone throttling they bunch into one long task.
 - Lesson: long link lists (cards, category bars, nav strips, footers) get `prefetch={false}`; keep prefetch only on the one or two links a shopper most likely presses next. When a long task comes after load, read which chunk owns it before guessing.
+- 28 Dec (feature/look-states): moving useActionState above the key wasn't enough; a revalidation re-render could still drop the answer. When a press's answer decides navigation, call the server action from onSubmit (preventDefault, FormData with the submitter), await it and act on the result in that same call; keep `<form action>` only for the no-script post.
