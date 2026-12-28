@@ -368,17 +368,8 @@ model Store {
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   logo                  StoreLogo?
-  sharedAt           DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  members            StoreMember[]
-  subscription       StoreSubscription?
-  planPayments       PlanPayment[]
-  products           StoreProduct[]
-  orders             StoreOrder[]
-  subscribers        StoreSubscriber[]
-  visitDays          StoreVisitDay[]
-  visitTags          StoreVisitTag[]
+  visitDays             StoreVisitDay[]
+  visitTags             StoreVisitTag[]
 
   @@index([pendingOwnerEmail])
 }
@@ -657,4 +648,3 @@ model StoreVisitTag {
   @@index([day])
   @@index([storeId, day])
 }
-
