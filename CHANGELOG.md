@@ -5,6 +5,25 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Step 2 owner emails: confirm, welcome, trial, failed payment, cancel, refund request (feature/step2-emails)
+
+- Seven emails approved 28 Dec, word for word in the approved frame (Kgosi
+  seal PNG, plain-text copy too): EM-owner-confirm, EM-owner-welcome,
+  EM-trial-start, EM-trial-reminder, EM-plan-failed, EM-plan-cancelled and
+  EM-refund-asked (lib/email/owner-emails.ts). The old plain trial terms and
+  reminder are replaced; no "Kgosi · Johannesburg." footer.
+- Confirm: Better Auth's email verification, a signed link that runs out
+  after 24 hours and lands on the store list. It doesn't block sign-up.
+- Welcome when the store step opens the store, once per owner; the waiting
+  trial reminder is written again with the store's name then.
+- Trial terms and the reminder (7 days before the charge day) when PayFast
+  confirms the card; the reminder still waits in EmailOutbox by sendAfter.
+- A verified PayFast FAILED notice for a plan with a card queues EM-plan-failed
+  once per PayFast payment.
+- The owner's own cancel with a paid month left queues EM-plan-cancelled.
+- queueRefundAsked is ready for the refund request; nothing calls it yet.
+- All of these are queued only; nothing is sent from the app yet.
+
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
 
 - The cancel request sent its time in UTC without saying so, and PayFast

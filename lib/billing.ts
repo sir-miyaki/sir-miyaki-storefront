@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
+import { queuePlanCancelled, storeOwners, trialReminderEmail, trialStartEmail, type TrialFacts } from "@/lib/email/owner-emails";
 import {
   buildForm,
   cancelSubscription as payfastCancel,
@@ -253,9 +254,26 @@ export async function restartTrialIfStale(sub: StoreSubscription, now = new Date
   return (await prisma.storeSubscription.findUnique({ where: { storeId: sub.storeId } })) ?? sub;
 }
 
-async function ownerEmails(storeId: string): Promise<string[]> {
-  const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, include: { user: true } });
-  return owners.map((o) => o.user.email);
+/** What the trial emails say, for one owner. */
+function trialFacts(sub: StoreSubscription, name: string, storeName: string, planHref: string): TrialFacts {
+  return { name, storeName, planHref, plan: sub.plan, amountCents: sub.amountCents, end: trialEndsAt(sub) };
+}
+
+/** The store step named a store whose trial reminder is still waiting: the
+ *  reminder was written while the store was "your store", so it is written
+ *  again with the store's name and its own Plan tab. */
+export async function refreshTrialReminder(storeId: string): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
+  if (!sub || sub.store.status !== "open" || !sub.store.name) return;
+  const site = publicUrl();
+  const href = `${site}/dashboard/${sub.store.slug}/settings/plan`;
+  for (const owner of await storeOwners(storeId)) {
+    const email = trialReminderEmail(trialFacts(sub, owner.name, sub.store.name, href), site, REMINDER_DAYS_BEFORE);
+    await prisma.emailOutbox.updateMany({
+      where: { storeId, to: owner.email, kind: "trial_reminder", sentAt: null },
+      data: { subject: email.subject, body: email.text, html: email.html },
+    });
+  }
 }
 
 /** PayFast confirmed the card (verified ITN). Moves the plan into its trial
@@ -297,36 +315,23 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
   }
   const updated = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
   const end = trialEndsAt(updated);
-  const terms = trialTerms(updated);
   // A store still in sign-up has no name or address of its own yet (it gets
   // them on the next step), so these emails name it "your store" and link
   // the owner's list of stores, which always works.
   const signingUp = sub.store.status === "setup";
   const storeName = signingUp || !sub.store.name ? "your store" : sub.store.name;
-  const cancelLink = signingUp ? `${publicUrl()}/dashboard` : `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
-  for (const to of await ownerEmails(storeId)) {
+  const cancelLink = signingUp ? `${publicUrl()}/dashboard` : `${publicUrl()}/dashboard/${sub.store.slug}/settings/plan`;
+  const site = publicUrl();
+  const remindAt = new Date(Math.max(now.getTime(), end.getTime() - REMINDER_DAYS_BEFORE * DAY));
+  for (const owner of await storeOwners(storeId)) {
+    const facts = trialFacts(updated, owner.name, storeName, cancelLink);
+    const start = trialStartEmail(facts, site, REMINDER_DAYS_BEFORE);
+    // Always 7 for a real 14-day trial; a shorter one counts what is left.
+    const reminder = trialReminderEmail(facts, site, Math.max(1, Math.round((end.getTime() - remindAt.getTime()) / DAY)));
     await prisma.emailOutbox.createMany({
       data: [
-        {
-          to,
-          storeId,
-          kind: "trial_terms",
-          subject: `Your Kgosi free trial for ${storeName}`,
-          body: [...terms, `Cancel here: ${cancelLink}`].join("\n\n"),
-          sendAfter: now,
-        },
-        {
-          to,
-          storeId,
-          kind: "trial_reminder",
-          subject: `Your Kgosi trial ends on ${formatDay(end)}`,
-          body: [
-            `Your free trial for ${storeName} ends on ${formatDay(end)}.`,
-            `On that day your card is charged ${formatRand(updated.amountCents)}, then monthly.`,
-            `To cancel before then: ${cancelLink}`,
-          ].join("\n\n"),
-          sendAfter: new Date(Math.max(now.getTime(), end.getTime() - REMINDER_DAYS_BEFORE * DAY)),
-        },
+        { to: owner.email, storeId, kind: "trial_terms", subject: start.subject, body: start.text, html: start.html, sendAfter: now },
+        { to: owner.email, storeId, kind: "trial_reminder", subject: reminder.subject, body: reminder.text, html: reminder.html, sendAfter: remindAt },
       ],
     });
   }
@@ -471,12 +476,23 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
     const creds = platformMerchant();
     payfastCancelled = creds ? await payfastCancel(creds, sub.payfastToken) : false;
   }
-  await prisma.storeSubscription.update({
+  const cancelledAt = new Date();
+  const updated = await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: by },
+    data: { status: "cancelled", cancelledAt, cancelledBy: by },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
+  // EM-plan-cancelled is drawn for an owner's own cancel with a paid month
+  // still running. A cancel in the trial, or by the Kgosi team, has no design.
+  const until = openUntil(updated, cancelledAt);
+  if (!by.startsWith("kgosi:") && until && updated.paidUntil && until.getTime() === updated.paidUntil.getTime()) {
+    try {
+      await queuePlanCancelled(storeId, cancelledAt, until);
+    } catch {
+      console.error(`billing: couldn't queue the cancel email for store ${storeId}`);
+    }
+  }
   return { ok: true, payfastCancelled };
 }
 

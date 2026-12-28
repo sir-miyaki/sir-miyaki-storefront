@@ -300,6 +300,16 @@ describe("subscription ITN", () => {
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({ plan: "starter", amountCents: 57500, pfPaymentId: pfPayment, refundDue: false });
 
+    // A failed charge (EM-plan-failed) goes to the owner once per PayFast payment.
+    expect(await handleItn(subPairs("575.00", "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_failed" });
+    expect(await handleItn(subPairs("575.00", "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_failed" });
+    const failed = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "plan_failed" } });
+    expect(failed).toHaveLength(1);
+    expect(failed[0]).toMatchObject({ to: user.email, subject: "Your R575 plan payment didn’t go through" });
+    expect(failed[0].body).toContain("PayFast couldn’t take R575 for your Starter plan on ");
+    // A failed notice that isn't signed right queues nothing.
+    expect(await handleItn(subPairs("575.00", "FAILED", "not-the-passphrase"), { fetcher: valid })).toMatchObject({ valid: false });
+
     const cancelled = await handleItn(subPairs("575.00", "CANCELLED"), { fetcher: valid });
     expect(cancelled).toMatchObject({ valid: true, applied: "subscription_cancelled" });
     const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });

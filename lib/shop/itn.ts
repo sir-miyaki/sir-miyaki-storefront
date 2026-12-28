@@ -4,6 +4,7 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { cardAdded, chargeSucceeded } from "@/lib/billing";
+import { queuePlanFailed } from "@/lib/email/owner-emails";
 import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
@@ -155,6 +156,13 @@ async function handleSubscription(
     }
     await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: sub.plan, amountCents: expectedCents });
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
+  }
+  if (status === "FAILED" && sub.cardAddedAt) {
+    // EM-plan-failed, once per PayFast payment (or per day without its id).
+    const pfId = get("pf_payment_id").trim();
+    const notice = /^\d{1,20}$/.test(pfId) ? pfId : new Date().toISOString().slice(0, 10);
+    await queuePlanFailed(storeId, notice);
+    return { ...base, valid: true, reason: "ok", applied: "charge_failed" };
   }
   if (status === "CANCELLED") {
     const cancelled = await prisma.storeSubscription.updateMany({

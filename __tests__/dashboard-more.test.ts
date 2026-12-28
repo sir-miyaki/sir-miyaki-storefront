@@ -479,8 +479,9 @@ describe("cardAdded", () => {
     );
     const terms = mails.find((m) => m.kind === "trial_terms")!;
     expect(terms.subject).toBe(`Your Kgosi free trial for ${store.name}`);
-    expect(terms.body).toContain(`Cancel here: `);
-    expect(terms.body).toContain(`/dashboard/${store.slug}/billing`);
+    expect(terms.body).toContain(`See your plan: `);
+    expect(terms.body).toContain(`/dashboard/${store.slug}/settings/plan`);
+    expect(terms.html).toContain("Your free trial has started");
     const reminder = mails.find((m) => m.kind === "trial_reminder")!;
     expect(reminder.subject).toBe(`Your Kgosi trial ends on ${formatDay(end)}`);
     expect(Math.abs(reminder.sendAfter.getTime() - (end.getTime() - REMINDER_DAYS_BEFORE * DAY))).toBeLessThan(1000);
