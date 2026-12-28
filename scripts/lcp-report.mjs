@@ -28,4 +28,18 @@ for (const f of files.sort()) {
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }
+  // Lighthouse 12 moved these into "insight" audits; print what they hold.
+  for (const id of ["lcp-breakdown-insight", "lcp-phases-insight", "render-blocking-insight", "lcp-discovery-insight", "font-display-insight"]) {
+    const d = a[id]?.details;
+    if (!d) continue;
+    console.log(`  ${id}: ${a[id].displayValue ?? ""}`);
+    const walk = (x, depth) => {
+      if (!x || depth > 3) return;
+      for (const it of (x.items ?? []).slice(0, 8)) {
+        if (it.items || it.type) walk(it, depth + 1);
+        else console.log(`    ${JSON.stringify(it).slice(0, 220)}`);
+      }
+    };
+    walk(d, 0);
+  }
 }
