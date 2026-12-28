@@ -340,3 +340,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: the unpaid-plan hold had gaps a review found
 - **What went wrong:** an admin reopen didn't let the store take orders, a second failed notice dated the hold from itself, holds ran only when the Resend key was set, a payment could reopen a store an admin held, and a tried email row could be rewritten under its old idempotency key.
 - **Rule:** a scheduled job never rides on another feature's switch; every hold records why, and only that reason undoes it; derived dates come from the stored first event, never the latest notice; a row sent to a provider with an idempotency key is never rewritten, only replaced.
+
+### 28 Dec: the Look redirect fix wasn't carried to the other owner forms
+- **What went wrong:** Look was fixed for the server-action redirect that the client router sometimes drops after a revalidation remounts a keyed form, but Store details and Delivery used the same pattern (redirect to ?saved=1, revalidatePath on the layout, form keyed on updatedAt) and failed the same way on mobile e2e on develop.
+- **Rule:** when a fix is for a pattern, grep for every other use of the pattern and fix them in the same change. Owner forms whose action revalidates and redirects return `goTo(...)` (lib/dashboard/go-to.ts) and are sent with useServerForm or ActionForm (components/platform/serverForm.tsx), which follow `{ target }` from the answer itself; test each with a remount during the save.

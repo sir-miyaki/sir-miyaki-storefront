@@ -3,7 +3,7 @@
 // details and FC-error-pass (and the approved error lines) when it doesn't
 // accept them. The passphrase is never sent back to the browser: after a
 // failed check its box is empty again.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
 import type { PayfastFormState } from "@/lib/dashboard/payments-form";
@@ -23,7 +23,7 @@ export function PayfastForm({
   merchantId: string;
   merchantKey: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, { merchantId, merchantKey });
+  const { state, pending, formProps } = useServerForm(action, { merchantId, merchantKey });
   // While a new check runs (FC-checking), the last error is gone.
   const problem = !pending && state.problem ? payfastProblemText(state.problem) : null;
   const errorOn = (name: FieldName) => (problem?.field?.name === name ? problem.field.text : null);
@@ -40,7 +40,7 @@ export function PayfastForm({
         </div>
       ) : null}
       <Panel title="Your PayFast details" labelledBy="payfast-details">
-        <form action={formAction} style={{ display: "contents" }}>
+        <form {...formProps} style={{ display: "contents" }}>
           {pending ? null : <p className={styles.lead}>Find these on PayFast under Settings, then Integration. Keep them private.</p>}
           <Field label="Merchant ID" name="merchantId" type="text" mono placeholder="e.g. 10012345" defaultValue={state.merchantId} error={errorOn("merchantId")} />
           <Field

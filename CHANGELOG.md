@@ -7,6 +7,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
+- Owner forms land on the saved page every time: Store details and Delivery
+  (the red mobile e2e at Save), products, Paystack and PayFast linking, the
+  switch-provider buttons, Change password, two-step password and turn-off,
+  remove subscriber, product show/hide and delete, fulfil order and cancel
+  plan. With scripts the server action answers the next address
+  (lib/dashboard/go-to.ts) and the form loads it as a full page, read from the
+  answer itself so a revalidated page remounting a keyed form can't drop it;
+  a post made before scripts load still gets the 303. No look or wording
+  changes.
 - Approved 28 Dec (21:02): OS-plan-failed's Last try reads "Didn’t go
   through"; EM-plan-failed drops "Your bank declined the card." and its button
   reads "Pay now" (to the Plan tab); new EM-plan-cancelled-trial (the owner
