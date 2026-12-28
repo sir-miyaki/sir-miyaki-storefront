@@ -17,6 +17,7 @@ import { getPlan } from "@/lib/plans";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { storeCounts } from "@/lib/dashboard/orders";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { shareLinks } from "@/lib/dashboard/share";
 import { subscriptionBadge } from "@/lib/dashboard/stores";
 import { badgeClass } from "../_components/ui";
@@ -41,7 +42,7 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   const sub = store.subscription;
   const counts = await storeCounts(store.id);
   if (showsFirstVisit(role, store, counts.paidOrders)) {
-    return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} search={sp} />;
+    return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} newAlerts={await newAlertCount(store)} search={sp} />;
   }
   const share = shareLinks(store.name, store.slug);
   const badge = subscriptionBadge(sub);

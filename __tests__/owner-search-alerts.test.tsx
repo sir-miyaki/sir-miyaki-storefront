@@ -39,8 +39,10 @@ import SearchPage from "@/app/dashboard/[slug]/search/page";
 import AlertsPage from "@/app/dashboard/[slug]/alerts/page";
 import { markAllReadAction } from "@/app/dashboard/[slug]/alerts/actions";
 import { ALERTS_COOKIE, alertWhen, groupAlerts, monthStart, parseSeen, providerName, shortName, storeAlerts } from "@/lib/dashboard/alerts";
-import { MAX_QUERY, cleanKind, cleanQuery, linesText, searchStore, stockText } from "@/lib/dashboard/search";
+import { MAX_QUERY, RAW_QUERY_CAP, likeText, cleanKind, cleanQuery, linesText, searchStore, stockText } from "@/lib/dashboard/search";
 import { storeFrame } from "@/lib/dashboard/frame";
+import { readdirSync, statSync } from "node:fs";
+import { TRIAL_ALERT_DAYS } from "@/lib/dashboard/alerts";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
@@ -90,8 +92,8 @@ async function fill(storeId: string, tag: string) {
       name: "Lerato Mokoena",
       subtotalCents: 78000,
       totalCents: 78000,
-      paidAt: new Date(Date.now() - 3 * DAY),
-      createdAt: new Date(Date.now() - 3 * DAY),
+      paidAt: new Date(Date.now() - 60_000),
+      createdAt: new Date(Date.now() - 60_000),
       lines: {
         create: [
           { name: "Seasonal fruit box", unitCents: 28000, qty: 1 },
@@ -150,10 +152,10 @@ afterAll(async () => {
 
 describe("the frame's search box and bell", () => {
   it("open the search and alerts pages on every owner page (TH-overview)", () => {
-    const frame = storeFrame({ slug: "grocery", name: "Kgosi demo: Grocery", isDemo: true, colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4" }, { name: "Amahle", role: "Store owner" }, "/dashboard/grocery", "Overview");
+    const frame = storeFrame({ slug: "grocery", name: "Kgosi demo: Grocery", isDemo: true, colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4" }, { name: "Amahle", role: "Store owner" }, "/dashboard/grocery", "Overview", { role: "owner" });
     expect(frame.search).toEqual({ action: "/dashboard/grocery/search", label: "Search products, orders and customers", value: undefined, maxLength: MAX_QUERY });
     expect(frame.alerts).toEqual({ href: "/dashboard/grocery/alerts", count: 0, current: undefined });
-    const on = storeFrame({ slug: "grocery", name: "G", isDemo: false, colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4" }, { name: "A", role: "r" }, "", "Alerts", { newAlerts: 3, onAlerts: true, query: "fruit" });
+    const on = storeFrame({ slug: "grocery", name: "G", isDemo: false, colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4" }, { name: "A", role: "r" }, "", "Alerts", { role: "owner", newAlerts: 3, onAlerts: true, query: "fruit" });
     expect(on.alerts).toEqual({ href: "/dashboard/grocery/alerts", count: 3, current: true });
     expect(on.search?.value).toBe("fruit");
   });
@@ -338,5 +340,191 @@ describe("the lists' styles (TH-overview-search, TH-overview-alerts)", () => {
   it("keeps classed links from the site-wide hover underline, with the drawn hover colour", () => {
     expect(css).toContain(".link:hover { color: #163A2B; text-decoration: none; }");
     expect(css).toContain(".filter:hover { text-decoration: none; }");
+  });
+});
+
+// ------------------------------------------------ the review's items (fixes) --
+
+const colours = { colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4" };
+
+describe("the bell on every owner page", () => {
+  const pages: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (/\.tsx?$/.test(name)) pages.push(full);
+    }
+  };
+  walk(path.join(process.cwd(), "app/dashboard/[slug]"));
+  it("every page using storeFrame passes the owner's role and the new-alert count", () => {
+    const users = pages.filter((f) => readFileSync(f, "utf8").includes("storeFrame("));
+    expect(users.length).toBeGreaterThanOrEqual(7);
+    for (const f of users) {
+      const src = readFileSync(f, "utf8");
+      const calls = src.split("storeFrame(").slice(1);
+      for (const call of calls) {
+        const head = call.slice(0, 400);
+        expect(head, f).toMatch(/\brole\b[,:]/);
+        expect(head, f).toMatch(/newAlerts/);
+      }
+    }
+    const overview = readFileSync(path.join(process.cwd(), "app/dashboard/[slug]/page.tsx"), "utf8");
+    expect(overview).toContain("newAlerts={await newAlertCount(store)}");
+  });
+
+  it("shows the search and bell to owners only", () => {
+    const s = { slug: "g", name: "G", isDemo: false, ...colours };
+    for (const role of ["staff", undefined] as const) {
+      const f = storeFrame(s, { name: "A", role: "r" }, "", "Overview", { role, newAlerts: 2 });
+      expect(f.search).toBeUndefined();
+      expect(f.alerts).toBeUndefined();
+    }
+    expect(storeFrame(s, { name: "A", role: "r" }, "", "Overview", { role: "owner" }).alerts).toBeDefined();
+  });
+});
+
+describe("search, as the review asked", () => {
+  it("escapes LIKE's own characters so _ and % match only themselves", async () => {
+    expect(likeText("a_b%c\\d")).toBe("a\\_b\\%c\\\\d");
+    const u = await makeUser("like");
+    const store = await makeStore(u.id, { linked: true });
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: `ab-${SUFFIX}`, name: "Box ab", priceCents: 100, stock: 9 } });
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: `us-${SUFFIX}`, name: "Box a_b", priceCents: 100, stock: 9 } });
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: `pc-${SUFFIX}`, name: "Half 50% off", priceCents: 100, stock: 9 } });
+    expect((await searchStore(store, "a_b")).products.map((p) => p.title)).toEqual(["Box a_b"]);
+    expect((await searchStore(store, "_")).products.map((p) => p.title)).toEqual(["Box a_b"]);
+    expect((await searchStore(store, "%")).products.map((p) => p.title)).toEqual(["Half 50% off"]);
+    expect((await searchStore(store, "\\")).products).toEqual([]);
+  });
+
+  it("groups customers by email without case", async () => {
+    const u = await makeUser("case");
+    const store = await makeStore(u.id, { linked: true });
+    for (const [i, email] of [`Thandi-${SUFFIX}@Example.test`, `thandi-${SUFFIX}@example.test`].entries()) {
+      await prisma.storeOrder.create({
+        data: { reference: `KC-${i}-${SUFFIX}`, storeId: store.id, status: "paid", email, name: "Thandi Zulu", subtotalCents: 100, totalCents: 100 },
+      });
+    }
+    expect((await searchStore(store, "thandi")).customers).toHaveLength(1);
+  });
+
+  it("cuts the raw words to 1000 characters before anything else", () => {
+    expect(RAW_QUERY_CAP).toBe(1000);
+    // Spaces past the cap would join "a" and "b" if the raw text weren't cut first.
+    expect(cleanQuery(`a${" ".repeat(RAW_QUERY_CAP)}b`)).toBe("a");
+  });
+
+  it("never returns another store's names, emails, references or lines", async () => {
+    const a = await makeUser("xa");
+    const b = await makeUser("xb");
+    const mine = await makeStore(a.id, { linked: true });
+    const theirs = await makeStore(b.id, { linked: true });
+    const tag = `x${SUFFIX}`;
+    for (const [store, who] of [[mine, "mine"], [theirs, "theirs"]] as const) {
+      await prisma.storeProduct.create({ data: { storeId: store.id, slug: `p-${who}-${tag}`, name: `Shared item ${tag}`, priceCents: 100, stock: 9 } });
+      await prisma.storeOrder.create({
+        data: {
+          reference: `KX-${who}-${tag}`,
+          storeId: store.id,
+          status: "paid",
+          email: `same-${tag}@example.test`,
+          name: `Same Person ${tag}`,
+          subtotalCents: 100,
+          totalCents: 100,
+          lines: { create: [{ name: `Shared line ${tag}`, unitCents: 100, qty: 1 }] },
+        },
+      });
+    }
+    for (const q of [`Shared item ${tag}`, `Same Person ${tag}`, `same-${tag}@example.test`, `KX-`, `Shared line ${tag}`]) {
+      const r = await searchStore(mine, q);
+      const all = JSON.stringify(r);
+      expect(all, q).not.toContain("theirs");
+      expect(all, q).not.toContain(theirs.slug);
+    }
+    expect((await searchStore(mine, `Shared item ${tag}`)).products).toHaveLength(1);
+    expect((await searchStore(mine, `KX-`)).orders.map((o) => o.key)).toEqual([`KX-mine-${tag}`]);
+    expect((await searchStore(mine, `Shared line ${tag}`)).orders).toHaveLength(1);
+    expect((await searchStore(mine, `Same Person ${tag}`)).customers).toHaveLength(1);
+    expect((await searchStore(mine, `same-${tag}@example.test`)).customers).toHaveLength(1);
+  });
+});
+
+describe("alerts, as the review asked", () => {
+  it("keeps last month's paid order out of Earlier this month", async () => {
+    const u = await makeUser("month");
+    const store = await makeStore(u.id, { linked: true, trialDays: 30 });
+    const start = monthStart(new Date());
+    await prisma.storeOrder.create({
+      data: { reference: `KL-old-${SUFFIX}`, storeId: store.id, status: "paid", email: "o@example.test", name: "Old Order", subtotalCents: 100, totalCents: 100, paidAt: new Date(start.getTime() - DAY), createdAt: new Date(start.getTime() - 2 * DAY) },
+    });
+    await prisma.storeOrder.create({
+      data: { reference: `KL-new-${SUFFIX}`, storeId: store.id, status: "paid", email: "n@example.test", name: "New Order", subtotalCents: 100, totalCents: 100, paidAt: new Date(), createdAt: new Date(start.getTime() - DAY) },
+    });
+    const keys = (await storeAlerts(store)).map((a) => a.key);
+    expect(keys).toContain(`paid:KL-new-${SUFFIX}`);
+    expect(keys).not.toContain(`paid:KL-old-${SUFFIX}`);
+    signIn(u);
+    await markAllReadAction(store.slug).catch(() => undefined);
+    const t = text(await html(AlertsPage(args(store.slug))));
+    expect(t).not.toContain(`KL-old-${SUFFIX}`);
+    expect(t).toContain(`Earlier this month 1 payments KL-new-${SUFFIX} is paid`);
+  });
+
+  it("never puts anything from before this month under Earlier this month", () => {
+    const now = new Date("2026-12-17T10:00:00Z");
+    const old = new Date("2026-11-20T10:00:00Z");
+    const seen = new Date("2026-12-16T10:00:00Z");
+    const standing = { key: "low", icon: "inventory" as const, title: "t", detail: "d", href: "/", at: old, standing: true };
+    const happened = { key: "paid", icon: "payments" as const, title: "t", detail: "d", href: "/", at: old };
+    const g = groupAlerts([standing, happened], seen, now);
+    expect(g.earlier).toEqual([]);
+    expect(g.fresh.map((r) => r.alert.key)).toEqual(["low"]);
+    expect(g.unread).toBe(0);
+    expect(groupAlerts([standing], null, now).unread).toBe(1);
+  });
+
+  it("ignores a cookie time later than a day from now, and one of 16 digits", () => {
+    const now = new Date("2026-12-17T10:00:00Z");
+    expect(parseSeen(String(now.getTime() + DAY), now)?.getTime()).toBe(now.getTime() + DAY);
+    expect(parseSeen(String(now.getTime() + DAY + 1), now)).toBeNull();
+    expect(parseSeen("1".repeat(16), now)).toBeNull();
+  });
+
+  it("writes the read cookie with its full options, for the owner only", async () => {
+    const owner = await makeUser("cookie");
+    const staff = await makeUser("cookie-staff");
+    const stranger = await makeUser("cookie-x");
+    const store = await makeStore(owner.id, { linked: true });
+    await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
+    for (const who of [staff, stranger]) {
+      signIn(who);
+      expect(await outcome(() => markAllReadAction(store.slug))).toBe("NOT_FOUND");
+      expect(jar.size).toBe(0);
+    }
+    signIn(owner);
+    await outcome(() => markAllReadAction(store.slug));
+    expect(jar.get(ALERTS_COOKIE)!.opts).toEqual({
+      path: `/dashboard/${store.slug}`,
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 365 * 86_400,
+    });
+  });
+
+  it("shows the trial alert only from 7 days out until it ends, with a card and no cover", async () => {
+    const u = await makeUser("trial");
+    const store = await makeStore(u.id, { linked: true });
+    const sub = (await prisma.storeSubscription.findUnique({ where: { storeId: store.id } }))!;
+    const now = new Date();
+    const at = (ms: number, extra: Partial<typeof sub> = {}) =>
+      storeAlerts({ ...store, subscription: { ...sub, trialEndsAt: new Date(now.getTime() + ms), ...extra } }, now).then((list) => list.map((a) => a.key));
+    expect(await at(8 * DAY)).toEqual([]);
+    expect(await at(TRIAL_ALERT_DAYS * DAY)).toEqual(["trial"]);
+    expect(await at(DAY)).toEqual(["trial"]);
+    expect(await at(-60_000)).toEqual([]);
+    expect(await at(3 * DAY, { complimentary: true })).toEqual([]);
+    expect(await at(3 * DAY, { cardAddedAt: null })).toEqual([]);
   });
 });

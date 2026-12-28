@@ -18,6 +18,10 @@ import { MAX_QUERY } from "./search-limits";
 
 export { MAX_QUERY };
 const TAKE = 20;
+/** The longest raw search looked at before any other cleaning. */
+export const RAW_QUERY_CAP = 1000;
+/** Orders read to find TAKE customers once emails are grouped without case. */
+const PEOPLE_SCAN = 200;
 
 export type SearchKind = "products" | "orders" | "customers";
 export const SEARCH_KINDS: SearchKind[] = ["products", "orders", "customers"];
@@ -42,8 +46,9 @@ export interface SearchResults {
 export function cleanQuery(value: string | string[] | undefined): string {
   const v = Array.isArray(value) ? value[0] : value;
   if (typeof v !== "string") return "";
+  const raw = v.slice(0, RAW_QUERY_CAP);
   // eslint-disable-next-line no-control-regex
-  return Array.from(v.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
+  return Array.from(raw.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim())
     .slice(0, MAX_QUERY)
     .join("")
     .trim();
@@ -64,10 +69,29 @@ export function linesText(lines: { name: string }[]): string {
   return lines.length === 1 ? lines[0].name : `${lines[0].name} and ${lines.length - 1} more`;
 }
 
+/** The words with LIKE's own characters (\\, % and _) escaped, so they match only themselves. */
+export function likeText(query: string): string {
+  return query.replace(/[\\%_]/g, "\\$&");
+}
+
+/** One row per customer: emails grouped without case, newest order first. */
+function byEmail<T extends { email: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const r of rows) {
+    const key = r.email.trim().toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+    if (out.length === TAKE) break;
+  }
+  return out;
+}
+
 export async function searchStore(store: { id: string; slug: string }, query: string): Promise<SearchResults> {
   const base = `/dashboard/${store.slug}`;
   if (!query) return { query, products: [], orders: [], customers: [] };
-  const has = { contains: query, mode: "insensitive" as const };
+  const has = { contains: likeText(query), mode: "insensitive" as const };
   const [products, orders, people] = await Promise.all([
     prisma.storeProduct.findMany({
       where: { storeId: store.id, OR: [{ name: has }, { category: has }] },
@@ -84,8 +108,7 @@ export async function searchStore(store: { id: string; slug: string }, query: st
     prisma.storeOrder.findMany({
       where: { storeId: store.id, OR: [{ name: has }, { email: has }] },
       orderBy: { createdAt: "desc" },
-      distinct: ["email"],
-      take: TAKE,
+      take: PEOPLE_SCAN,
       select: { reference: true, name: true, email: true },
     }),
   ]);
@@ -104,7 +127,7 @@ export async function searchStore(store: { id: string; slug: string }, query: st
       href: `${base}/orders/${encodeURIComponent(o.reference)}`,
       tag: { label: o.status === "paid" ? "Paid" : orderBadge(o.status).label, paid: o.status === "paid" },
     })),
-    customers: people.map((c) => ({
+    customers: byEmail(people).map((c) => ({
       key: c.email,
       title: c.name,
       detail: c.email,

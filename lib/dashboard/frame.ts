@@ -15,6 +15,7 @@ import type { AppFrameProps, FrameLink } from "@/components/platform/AppFrame";
 import { frameColours, type FrameColourSource } from "@/lib/platform/frame-colours";
 import { getPlan } from "@/lib/plans";
 import { MAX_QUERY } from "@/lib/dashboard/search-limits";
+import type { StoreRole } from "@/lib/platform";
 
 type FrameStore = Pick<Store, "slug" | "name" | "isDemo"> & FrameColourSource;
 
@@ -23,9 +24,11 @@ export function storeFrame(
   person: { name: string; role: string },
   current: string,
   title: string,
-  extra: { newAlerts?: number; query?: string; onAlerts?: boolean } = {},
+  extra: { role?: StoreRole; newAlerts?: number; query?: string; onAlerts?: boolean } = {},
 ): Omit<AppFrameProps, "children"> {
   const base = `/dashboard/${store.slug}`;
+  // The search box and the bell are the owner's only (staff and anyone else never see them).
+  const owner = extra.role === "owner";
   const nav: FrameLink[] = [
     { href: base, label: "Overview", icon: "dashboard" },
     { href: `${base}/products`, label: "Products", icon: "inventory_2" },
@@ -47,8 +50,8 @@ export function storeFrame(
     person,
     title,
     sampleData: store.isDemo,
-    search: { action: `${base}/search`, label: "Search products, orders and customers", value: extra.query, maxLength: MAX_QUERY },
-    alerts: { href: `${base}/alerts`, count: extra.newAlerts ?? 0, current: extra.onAlerts },
+    search: owner ? { action: `${base}/search`, label: "Search products, orders and customers", value: extra.query, maxLength: MAX_QUERY } : undefined,
+    alerts: owner ? { href: `${base}/alerts`, count: extra.newAlerts ?? 0, current: extra.onAlerts } : undefined,
   };
 }
 

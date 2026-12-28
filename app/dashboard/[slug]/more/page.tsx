@@ -21,9 +21,9 @@ export const dynamic = "force-dynamic";
 export default async function MorePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const page = `/dashboard/${slug}/more`;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], page);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], page);
   return (
-    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, page, "More", { newAlerts: await newAlertCount(store) })}>
+    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, page, "More", { role, newAlerts: await newAlertCount(store) })}>
       <PageHead kick="Your store" title="More" lead="Everything that isn't on the tabs below." />
       <MoreList sections={moreSections(store.slug)} />
     </AppFrame>

@@ -23,13 +23,13 @@ export const dynamic = "force-dynamic";
 
 export default async function LookPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/look`);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/look`);
   const saved = savedLook(store);
   const items = previewItems(await lookPreviewProducts(store.id));
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { newAlerts: await newAlertCount(store) })}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead title="Look" />

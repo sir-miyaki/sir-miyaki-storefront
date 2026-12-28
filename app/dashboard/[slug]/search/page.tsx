@@ -31,11 +31,12 @@ export default async function SearchPage({
   const { slug } = await params;
   const sp = await searchParams;
   const page = `/dashboard/${slug}/search`;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], page);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], page);
   const query = cleanQuery(sp.q);
   const show = cleanKind(sp.show);
   const [results, newAlerts] = await Promise.all([searchStore(store, query), newAlertCount(store)]);
-  const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, "", "Search", {
+  const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}`, "Search", {
+    role,
     newAlerts,
     query,
   });

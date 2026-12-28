@@ -9,9 +9,9 @@ export function alertsCookiePath(slug: string): string {
   return `/dashboard/${slug}`;
 }
 
-export async function readSeen(): Promise<Date | null> {
+export async function readSeen(now = new Date()): Promise<Date | null> {
   const jar = await cookies();
-  return parseSeen(jar.get(ALERTS_COOKIE)?.value);
+  return parseSeen(jar.get(ALERTS_COOKIE)?.value, now);
 }
 
 export async function markAllRead(slug: string, now = new Date()): Promise<void> {
@@ -27,6 +27,6 @@ export async function markAllRead(slug: string, now = new Date()): Promise<void>
 
 /** How many new alerts the bell shows. */
 export async function newAlertCount(store: Store, now = new Date()): Promise<number> {
-  const [alerts, seen] = await Promise.all([storeAlerts(store, now), readSeen()]);
-  return groupAlerts(alerts, seen, now).fresh.length;
+  const [alerts, seen] = await Promise.all([storeAlerts(store, now), readSeen(now)]);
+  return groupAlerts(alerts, seen, now).unread;
 }

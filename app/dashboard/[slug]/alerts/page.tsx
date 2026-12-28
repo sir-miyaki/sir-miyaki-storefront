@@ -21,12 +21,13 @@ const rows = (list: AlertGroups["fresh"], isNew: boolean) =>
 export default async function AlertsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const page = `/dashboard/${slug}/alerts`;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], page);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], page);
   const now = new Date();
-  const [alerts, seen] = await Promise.all([storeAlerts(store, now), readSeen()]);
+  const [alerts, seen] = await Promise.all([storeAlerts(store, now), readSeen(now)]);
   const groups = groupAlerts(alerts, seen, now);
-  const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, "", "Alerts", {
-    newAlerts: groups.fresh.length,
+  const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}`, "Alerts", {
+    role,
+    newAlerts: groups.unread,
     onAlerts: true,
   });
 

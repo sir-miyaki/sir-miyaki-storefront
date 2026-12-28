@@ -21,6 +21,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   bell's dot and count show the new ones.
 - Temporary links (build plan): orders open today's order page, products
   today's edit page, customers their newest order, PayFast today's settings.
+- Review fixes: the first-visit Overview's bell now gets its new-alert
+  count; search and bell show for owners only; "Earlier this month" holds
+  only this month's alerts (paid orders limited to this month; still-true
+  alerts from before stay under "New"); LIKE wildcards in search are
+  escaped; customers group by email without case; the raw words are cut to
+  1000 characters first; a read time more than a day ahead is ignored; the
+  search and alerts pages mark Overview as current, as the drawings do.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

@@ -40,11 +40,15 @@ export interface StoreAlert {
   detail: string;
   href: string;
   at: Date;
+  /** Still true now (low stock, not linked, trial ending), not a thing that happened. */
+  standing?: boolean;
 }
 
 export interface AlertGroups {
   fresh: { alert: StoreAlert; when: string }[];
   earlier: { alert: StoreAlert; when: string }[];
+  /** How many happened after the last "Mark all as read": the bell's count. */
+  unread: number;
 }
 
 type AlertStore = Pick<
@@ -102,7 +106,11 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
       select: { reference: true, createdAt: true, paymentProvider: true },
     }),
     prisma.storeOrder.findMany({
-      where: { storeId: store.id, status: "paid" },
+      where: {
+        storeId: store.id,
+        status: "paid",
+        OR: [{ paidAt: { gte: monthStart(now) } }, { paidAt: null, createdAt: { gte: monthStart(now) } }],
+      },
       orderBy: { createdAt: "desc" },
       take: PER_KIND,
       select: { reference: true, name: true, totalCents: true, paidAt: true, createdAt: true },
@@ -143,6 +151,7 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
       detail: `${p.stock} left`,
       href: `${base}/products/${encodeURIComponent(p.id)}`,
       at: p.updatedAt,
+      standing: true,
     });
   }
   if (!paymentsLinked(store)) {
@@ -153,6 +162,7 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
       detail: "Shoppers can’t pay you until it is",
       href: `${base}/settings`,
       at: store.createdAt,
+      standing: true,
     });
   }
   const sub = store.subscription;
@@ -167,27 +177,40 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
         detail: `Your card is charged ${formatRand(sub.amountCents)} unless you cancel`,
         href: `${base}/settings/plan`,
         at: from,
+        standing: true,
       });
     }
   }
   return alerts.sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
-/** The time in the cookie, or none. Anything that isn't a plain number is ignored. */
-export function parseSeen(value: string | undefined): Date | null {
+/** The time in the cookie, or none. Anything that isn't a plain number, or
+ *  is later than a day from now, is ignored. */
+export function parseSeen(value: string | undefined, now = new Date()): Date | null {
   if (!value || !/^\d{1,15}$/.test(value)) return null;
-  return new Date(Number(value));
+  const at = Number(value);
+  if (at > now.getTime() + DAY) return null;
+  return new Date(at);
 }
 
-/** New: after the last "Mark all as read". Earlier: the rest (orders
- *  waiting for payment are this month's only; the others are still true). */
+/** New: after the last "Mark all as read". Earlier this month: the rest of
+ *  this month's. An alert that happened before this month is never shown
+ *  under "Earlier this month": one that is still true (standing) stays under
+ *  "New", the only other drawn heading, and counts on the bell only while
+ *  unread; anything else from before this month is left out. */
 export function groupAlerts(alerts: StoreAlert[], seen: Date | null, now = new Date()): AlertGroups {
   const fresh: AlertGroups["fresh"] = [];
   const earlier: AlertGroups["earlier"] = [];
+  const start = monthStart(now).getTime();
+  let unread = 0;
   for (const alert of alerts) {
     const row = { alert, when: alertWhen(alert.at, now) };
-    if (!seen || alert.at.getTime() > seen.getTime()) fresh.push(row);
+    const isUnread = !seen || alert.at.getTime() > seen.getTime();
+    const thisMonth = alert.at.getTime() >= start;
+    if (!thisMonth && !alert.standing) continue;
+    if (isUnread) unread += 1;
+    if (isUnread || !thisMonth) fresh.push(row);
     else earlier.push(row);
   }
-  return { fresh, earlier };
+  return { fresh, earlier, unread };
 }

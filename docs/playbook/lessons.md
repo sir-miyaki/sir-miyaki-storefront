@@ -156,3 +156,12 @@ lesson changes how work is done, also update the matching playbook file.
   a shared frame starts reading cookies, give every page test's
   `next/headers` mock a `cookies()` too, and update the frame's "not built
   yet" tests in the same change.
+
+- Owner search and alerts review (28 Dec): the first-visit Overview built its
+  frame without the bell's count, "Earlier this month" took paid orders of
+  any month, LIKE wildcards in search weren't escaped, and the search and
+  alerts pages left the drawn current menu item (Overview) unmarked. Rule:
+  test that every storeFrame caller passes role and count, bound every
+  "this month" list by date in the query, escape `\`, `%` and `_` before a
+  `contains`, and check the side menu and tab current state against each
+  drawing, not only the page body.
