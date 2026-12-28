@@ -287,7 +287,7 @@ describe("the Payments page", () => {
     const payfast = await makeStore(u.id, { payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     const both = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     signIn(u);
-    expect(text(await html(page(payfast.slug)))).toContain("PayFast is linked");
+    expect(text(await html(page(payfast.slug)))).toContain("PayFast Merchant ID 10012345 Back to overview Change details Switch to Paystack");
     const t = text(await html(page(both.slug, "switch")));
     // PS-switch-linked.
     expect(t).toContain("Switch shoppers to PayFast? PayFast is already linked, so shoppers pay there as soon as you switch. From now on, shoppers pay on PayFast’s page.");

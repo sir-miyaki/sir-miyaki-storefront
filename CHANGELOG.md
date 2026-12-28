@@ -17,6 +17,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   The approved error lines show for a short merchant ID, an ID PayFast
   doesn't know, a missing merchant key and when PayFast can't be reached.
 - Checks are limited to 10 per person and 10 per store in 15 minutes (payfastLink).
+- Approved 28 Dec: the "PayFast is linked" note now shows only right after
+  linking, not every time the linked screen opens. A missing passphrase keeps
+  the approved passphrase error ("PayFast says this merchant ID and passphrase
+  don’t match."). The PayFast sign-up link stays https://payfast.io/ for now.
 - Review fixes: linking PayFast on a store that pays with a linked Paystack
   saves the details and opens the switch screen instead of moving shoppers;
   the Payments tab says "linked" only for what checkout really uses; "Switch

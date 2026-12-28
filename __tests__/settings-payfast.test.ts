@@ -242,14 +242,20 @@ describe("the PayFast screens", () => {
     const markup = await html(page(store.slug));
     const t = text(markup);
     expect(t).toContain(
-      "check_circle PayFast is linked Shoppers can now pay you by card on PayFast’s page. You keep all of it. PayFast Merchant ID 10012345 Linked on 17 December 2026 Back to overview Change details Switch to Paystack",
+      "PayFast Merchant ID 10012345 Linked on 17 December 2026 Back to overview Change details Switch to Paystack",
     );
+    // Approved 28 Dec: the "PayFast is linked" note shows only right after linking.
+    expect(t).not.toContain("PayFast is linked");
     // No test payment row (approved 28 Dec), and no note unless just linked.
     expect(t).not.toContain("Test payment");
     expect(t).not.toContain("PayFast linked check");
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments?step=switch"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments?step=payfast-details"`);
-    expect(text(await html(page(store.slug, undefined, "payfast")))).toContain("check_circle PayFast linked");
+    const just = text(await html(page(store.slug, undefined, "payfast")));
+    expect(just).toContain(
+      "check_circle PayFast is linked Shoppers can now pay you by card on PayFast’s page. You keep all of it. PayFast Merchant ID 10012345",
+    );
+    expect(just).toContain("check_circle PayFast linked");
     // Linked before the date was kept: no empty "Linked on" row.
     const older = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY });
     const o = text(await html(page(older.slug)));

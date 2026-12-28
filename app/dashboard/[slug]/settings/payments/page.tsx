@@ -282,9 +282,12 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
       const { view } = screen;
       body = (
         <>
-          <Notice tone="good" icon="check_circle" title="PayFast is linked">
-            Shoppers can now pay you by card on PayFast’s page. You keep all of it.
-          </Notice>
+          {/* Approved 28 Dec: the note shows only right after linking. */}
+          {sp.linked === "payfast" ? (
+            <Notice tone="good" icon="check_circle" title="PayFast is linked">
+              Shoppers can now pay you by card on PayFast’s page. You keep all of it.
+            </Notice>
+          ) : null}
           <Panel title="PayFast" labelledBy="payfast-linked">
             <dl className={styles.facts}>
               <dt>Merchant ID</dt>
