@@ -26,12 +26,13 @@ export type SearchKind = "products" | "orders" | "customers";
 export const SEARCH_KINDS: SearchKind[] = ["products", "orders", "customers"];
 
 /** A row's tag, as TH-overview-search and TH-overview-search-more draw it:
- *  "solid" in the store's colour, "soft" on #E5DCCB, "line" with a border
- *  (the same shape as RowTag in components/owner/ResultList). */
+ *  "solid" in the store's colour, "soft" on #E5DCCB, "line" with a border,
+ *  "danger" on #8C2F23 (TH-overview-search-tags; the same shape as RowTag in
+ *  components/owner/ResultList). */
 export interface SearchTag {
   label: string;
-  icon?: "payments" | "local_shipping" | "schedule" | "block";
-  tone: "solid" | "soft" | "line";
+  icon?: "payments" | "local_shipping" | "schedule" | "block" | "error" | "cancel";
+  tone: "solid" | "soft" | "line" | "danger";
 }
 
 export interface SearchRow {
@@ -75,21 +76,27 @@ export function stockText(stock: number): string {
 
 export const SOLD_OUT_TAG: SearchTag = { label: "Sold out", icon: "block", tone: "soft" };
 
-/** The order's tag. Drawn: Paid, Sent (fulfilled) and Waiting for payment.
- *  Payment failed and Cancelled have no drawing yet, so they keep the plain
- *  tag with no icon. */
-export function orderTag(status: string): SearchTag {
+/** An order still waiting for payment this long after it was placed shows
+ *  "Not paid" (approved 28 Dec). */
+export const NOT_PAID_AFTER_MS = 48 * 60 * 60 * 1000;
+
+/** The order's tag, as TH-overview-search-more and TH-overview-search-tags
+ *  draw them. Refunded waits until refunds exist. */
+export function orderTag(status: string, createdAt?: Date, now = new Date()): SearchTag {
   switch (status) {
     case "paid":
       return { label: "Paid", icon: "payments", tone: "solid" };
     case "fulfilled":
       return { label: "Sent", icon: "local_shipping", tone: "solid" };
     case "pending_payment":
+      if (createdAt && now.getTime() - createdAt.getTime() >= NOT_PAID_AFTER_MS) {
+        return { label: "Not paid", icon: "schedule", tone: "soft" };
+      }
       return { label: "Waiting for payment", icon: "schedule", tone: "soft" };
     case "failed":
-      return { label: "Payment failed", tone: "soft" };
+      return { label: "Payment failed", icon: "error", tone: "danger" };
     case "cancelled":
-      return { label: "Cancelled", tone: "soft" };
+      return { label: "Cancelled", icon: "cancel", tone: "line" };
     default:
       return { label: status, tone: "soft" };
   }
@@ -119,7 +126,7 @@ function byEmail<T extends { email: string }>(rows: T[]): T[] {
   return out;
 }
 
-export async function searchStore(store: { id: string; slug: string }, query: string): Promise<SearchResults> {
+export async function searchStore(store: { id: string; slug: string }, query: string, now = new Date()): Promise<SearchResults> {
   const base = `/dashboard/${store.slug}`;
   if (!query) return { query, products: [], orders: [], customers: [] };
   const has = { contains: likeText(query), mode: "insensitive" as const };
@@ -134,7 +141,7 @@ export async function searchStore(store: { id: string; slug: string }, query: st
       where: { storeId: store.id, OR: [{ reference: has }, { name: has }, { email: has }, { lines: { some: { name: has } } }] },
       orderBy: { createdAt: "desc" },
       take: TAKE,
-      select: { reference: true, name: true, totalCents: true, status: true, lines: { orderBy: { id: "asc" }, select: { name: true } } },
+      select: { reference: true, name: true, totalCents: true, status: true, createdAt: true, lines: { orderBy: { id: "asc" }, select: { name: true } } },
     }),
     prisma.storeOrder.findMany({
       where: { storeId: store.id, OR: [{ name: has }, { email: has }] },
@@ -157,7 +164,7 @@ export async function searchStore(store: { id: string; slug: string }, query: st
       title: `${o.reference} · ${shortName(o.name)}`,
       detail: [linesText(o.lines), formatRand(o.totalCents)].filter(Boolean).join(" · "),
       href: `${base}/orders/${encodeURIComponent(o.reference)}`,
-      tag: orderTag(o.status),
+      tag: orderTag(o.status, o.createdAt, now),
     })),
     customers: byEmail(people).map((c) => ({
       key: c.email,

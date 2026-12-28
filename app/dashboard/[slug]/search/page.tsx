@@ -51,6 +51,7 @@ export default async function SearchPage({
       {query ? (
         <>
           <ListHead kick="Search" title={`Results for “${query}”`} lead={total === 0 ? `No results in ${store.name}.` : `${total} ${total === 1 ? "result" : "results"} in ${store.name}.`} />
+          <PageSearch action={page} label={LABEL} maxLength={MAX_QUERY} value={query} />
           <FilterLinks
             label="Show"
             links={[

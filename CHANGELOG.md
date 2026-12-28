@@ -41,6 +41,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   3 days before the trial ends; low stock on the owner's pages means 3 or
   fewer left (the shop's own "Only N left" is unchanged). Plain tags now use
   the drawn text colour #1E2A24.
+- Approved 28 Dec second batch, replacing the stand-ins: order tags Payment
+  failed (error icon, #8C2F23 with #F3EEE4 text), Cancelled (cancel icon,
+  outlined) and Not paid (TH-overview-search-tags); an order still waiting
+  for payment 48 hours after it was placed shows "Not paid". The phone
+  search box now also sits under the heading on the results pages, holding
+  the words, and matches the drawing: #F5F2E8 fill, #CBBC9E border, 15px
+  text. Refunded waits until refunds exist.
 
 ### Store home loads its first picture sooner (fix/store-home-lcp)
 

@@ -86,6 +86,7 @@
 .tagSolid { background: var(--frame-primary); color: var(--frame-text); }
 .tagSoft { background: #E5DCCB; }
 .tagLine { background: transparent; border: 1px solid #CBBC9E; }
+.tagDanger { background: #8C2F23; color: #F3EEE4; }
 .notice { display: flex; gap: 12px; align-items: center; }
 .noticeText { font-size: 15px; color: #1E2A24; }
 .hint { margin: 0; font-size: 14px; line-height: 1.5; }
@@ -99,13 +100,13 @@
   min-height: 44px;
   padding: 0 12px;
   box-sizing: border-box;
-  background: #ECE5D8;
-  border: 1px solid #DDD2BE;
+  background: #F5F2E8;
+  border: 1px solid #CBBC9E;
   border-radius: 2px;
   color: #3A4740;
 }
 .search:focus-within { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
-.searchInput { flex: 1; min-width: 0; border: none; background: transparent; font: 14px var(--font-sans); color: #1E2A24; outline: none; }
+.searchInput { flex: 1; min-width: 0; border: none; background: transparent; font: 15px var(--font-sans); color: #1E2A24; outline: none; }
 
 @media (min-width: 800px) {
   .head { gap: 8px; }

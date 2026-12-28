@@ -16,15 +16,15 @@ export function ListHead({ kick, title, lead }: { kick: string; title: string; l
   );
 }
 
-/** A row's tag (TH-overview-search, TH-overview-search-more): "solid" in the
- *  store's colour, "soft" on #E5DCCB, "line" with a border. */
+/** A row's tag (TH-overview-search, TH-overview-search-more, TH-overview-search-tags): "solid" in the
+ *  store's colour, "soft" on #E5DCCB, "line" with a border, "danger" on #8C2F23. */
 export interface RowTag {
   label: string;
   icon?: (typeof ICON_NAMES)[number];
-  tone: "solid" | "soft" | "line";
+  tone: "solid" | "soft" | "line" | "danger";
 }
 
-const TAG_TONE: Record<RowTag["tone"], string> = { solid: styles.tagSolid, soft: styles.tagSoft, line: styles.tagLine };
+const TAG_TONE: Record<RowTag["tone"], string> = { solid: styles.tagSolid, soft: styles.tagSoft, line: styles.tagLine, danger: styles.tagDanger };
 
 export interface ListRow {
   key: string;
@@ -113,12 +113,12 @@ export function NoticePanel({ icon, text }: { icon?: (typeof ICON_NAMES)[number]
 
 /** The search box on the page itself, for a phone, whose top bar has only a
  *  search button (an empty search). */
-export function PageSearch({ action, label, maxLength }: { action: string; label: string; maxLength: number }) {
+export function PageSearch({ action, label, maxLength, value }: { action: string; label: string; maxLength: number; value?: string }) {
   return (
     <form role="search" action={action} method="get" className={`${styles.searchForm} ${styles.phoneOnly}`}>
       <label className={styles.search}>
         <SMIcon name="search" />
-        <input type="search" name="q" aria-label={label} placeholder={label} maxLength={maxLength} className={styles.searchInput} />
+        <input type="search" name="q" aria-label={label} placeholder={label} maxLength={maxLength} defaultValue={value} className={styles.searchInput} />
       </label>
     </form>
   );

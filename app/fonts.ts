@@ -61,6 +61,7 @@ export const ICON_NAMES = [
   "block",
   "bolt",
   "call",
+  "cancel",
   "chat",
   "check",
   "check_box",

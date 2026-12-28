@@ -187,8 +187,13 @@ describe("search words", () => {
     expect(orderTag("paid")).toEqual({ label: "Paid", icon: "payments", tone: "solid" });
     expect(orderTag("fulfilled")).toEqual({ label: "Sent", icon: "local_shipping", tone: "solid" });
     expect(orderTag("pending_payment")).toEqual({ label: "Waiting for payment", icon: "schedule", tone: "soft" });
-    expect(orderTag("failed")).toEqual({ label: "Payment failed", tone: "soft" });
-    expect(orderTag("cancelled")).toEqual({ label: "Cancelled", tone: "soft" });
+    expect(orderTag("failed")).toEqual({ label: "Payment failed", icon: "error", tone: "danger" });
+    expect(orderTag("cancelled")).toEqual({ label: "Cancelled", icon: "cancel", tone: "line" });
+    const now = new Date("2026-12-28T12:00:00Z");
+    const hours = (h: number) => new Date(now.getTime() - h * 3600_000);
+    expect(orderTag("pending_payment", hours(47.9), now).label).toBe("Waiting for payment");
+    expect(orderTag("pending_payment", hours(48), now)).toEqual({ label: "Not paid", icon: "schedule", tone: "soft" });
+    expect(orderTag("failed", hours(72), now).label).toBe("Payment failed");
     expect(orderTag("odd")).toEqual({ label: "odd", tone: "soft" });
     expect(linesText([])).toBe("");
     expect(linesText([{ name: "Milk" }])).toBe("Milk");
@@ -243,6 +248,20 @@ describe("Search results (TH-overview-search)", () => {
     await prisma.storeOrder.update({ where: { id: paid.id }, data: { status: "fulfilled" } });
     const sentMarkup = await html(SearchPage(args(store.slug, { q: "fruit", show: "orders" })));
     expect(text(sentMarkup)).toContain("R780 local_shipping Sent");
+
+    // TH-overview-search-tags: Payment failed, Cancelled and Not paid.
+    await prisma.storeOrder.update({ where: { id: paid.id }, data: { status: "failed" } });
+    const failed = await html(SearchPage(args(store.slug, { q: "fruit", show: "orders" })));
+    expect(text(failed)).toContain("R780 error Payment failed");
+    expect(failed).toMatch(/class="[^"]*tagDanger[^"]*"/);
+    await prisma.storeOrder.update({ where: { id: paid.id }, data: { status: "cancelled" } });
+    const cancelled = await html(SearchPage(args(store.slug, { q: "fruit", show: "orders" })));
+    expect(text(cancelled)).toContain("R780 cancel Cancelled");
+    expect(cancelled).toMatch(/class="[^"]*tagLine[^"]*"/);
+    await prisma.storeOrder.update({ where: { id: paid.id }, data: { status: "pending_payment", createdAt: new Date(Date.now() - 49 * 3600_000) } });
+    expect(text(await html(SearchPage(args(store.slug, { q: "fruit", show: "orders" }))))).toContain("R780 schedule Not paid");
+    // The phone page box sits under the heading, holding the words.
+    expect(text(sentMarkup)).toContain("Results for “fruit” 3 results in Kgosi demo: Grocery. search All 3");
 
     const one = text(await html(SearchPage(args(store.slug, { q: "dried" }))));
     expect(one).toContain("1 result in Kgosi demo: Grocery.");
