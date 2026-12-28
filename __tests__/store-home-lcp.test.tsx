@@ -11,7 +11,8 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("react-dom", async (orig) => ({ ...(await orig<typeof import("react-dom")>()), preload: h.preload }));
 const db = vi.hoisted(() => ({ store: null as null | Record<string, unknown> }));
-vi.mock("@/lib/shop/store", () => ({
+vi.mock("@/lib/shop/store", async (orig) => ({
+  storefrontShows: (await orig<typeof import("@/lib/shop/store")>()).storefrontShows,
   loadStore: async (slug: string) => (db.store && db.store.slug === slug ? db.store : null),
   activeProducts: async () => [],
 }));

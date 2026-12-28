@@ -11,6 +11,7 @@ import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { paystackWebhookUrl } from "@/lib/dashboard/paystack";
 import { linkedOn, parseStep, paymentsLinks, paymentsScreen } from "@/lib/dashboard/payments-tab";
@@ -45,7 +46,7 @@ function Notice({ tone, icon, title, children }: { tone: "warn" | "bad" | "good"
 export default async function PaymentsPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/payments`);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/payments`);
   const links = paymentsLinks(store.slug);
   const screen = paymentsScreen(store, parseStep(sp.step));
   if (screen.kind === "payfast-older") redirect(links.payfast);
@@ -241,7 +242,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead title="Payments" />

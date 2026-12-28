@@ -6,6 +6,7 @@ import { encryptSecret } from "@/lib/crypto";
 import { payfastMode } from "@/lib/payfast";
 import { storeMerchant, type PaySource } from "@/lib/store-pay";
 import { STORE_KINDS } from "./stores";
+import { isOwnLogoPath } from "./logo-check";
 import { centsToInput, checked, echo, HEX_RE, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
 
 export const FONT_PAIRINGS = [
@@ -90,7 +91,7 @@ function optional(v: string): string | null {
 
 export type SettingsResult = { ok: true } | ({ ok: false } & FormState);
 
-export function parseSettings(raw: Raw, sandbox: boolean) {
+export function parseSettings(raw: Raw, sandbox: boolean, storeId: string) {
   const errors: Record<string, string> = {};
   const name = str(raw, "name");
   if (!name) errors.name = "Give your store a name.";
@@ -117,7 +118,9 @@ export function parseSettings(raw: Raw, sandbox: boolean) {
   if (!FONT_PAIRINGS.some((f) => f.id === fontPairing)) errors.fontPairing = "Pick a font pairing.";
 
   const logoUrl = str(raw, "logoUrl");
-  if (logoUrl) {
+  // A logo chosen on Settings, Look is served from this site: only this
+  // store's own path is kept, never another store's.
+  if (logoUrl && !isOwnLogoPath(storeId, logoUrl)) {
     const p = httpsProblem(logoUrl);
     if (p) errors.logoUrl = p;
   }
@@ -195,7 +198,7 @@ export function parseSettings(raw: Raw, sandbox: boolean) {
 
 export async function updateSettings(store: Pick<Store, "id">, raw: Raw): Promise<SettingsResult> {
   const values = echo(raw, ["payfastPassphrase"]);
-  const parsed = parseSettings(raw, payfastMode() === "sandbox");
+  const parsed = parseSettings(raw, payfastMode() === "sandbox", store.id);
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
   await prisma.store.update({ where: { id: store.id }, data: parsed.data });
   return { ok: true };
