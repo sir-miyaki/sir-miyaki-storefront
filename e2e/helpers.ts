@@ -23,7 +23,9 @@ export const test = base.extend({
     const goto = page.goto.bind(page);
     page.goto = async (url, options) => {
       const response = await goto(url, options);
-      await waitForHydration(page);
+      // Only an HTML page has React to wait for: a plain answer, like the
+      // logo's 404 when it's opened as a page, never sets data-hydrated.
+      if ((response?.headers()["content-type"] ?? "text/html").includes("text/html")) await waitForHydration(page);
       return response;
     };
     await use(page);
@@ -39,6 +41,12 @@ export { expect };
  */
 export async function waitForHydration(page: Page) {
   await page.locator("html[data-hydrated='1']").waitFor({ state: "attached" });
+  // Owner pages (AppFrame) carry data-page-ready-mark from the server; their
+  // own boundary sets <html data-page-ready> to the path once it has
+  // hydrated (PageReadyMark). Wait for that too, for this path.
+  await page.waitForFunction(
+    () => !document.querySelector("[data-page-ready-mark]") || document.documentElement.dataset.pageReady === location.pathname,
+  );
   await page.waitForFunction(() =>
     Array.from(document.querySelectorAll("form, button")).every((el) =>
       Object.keys(el).some((key) => key.startsWith("__reactFiber$")),

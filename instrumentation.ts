@@ -28,5 +28,12 @@ export async function register(): Promise<void> {
     } catch (err) {
       console.error("email sender: not started:", err instanceof Error ? err.name : "error");
     }
+    try {
+      // Yesterday's visit tags go even if nobody visits a store today.
+      const { pruneVisitTagsDaily } = await import("./lib/visits");
+      await pruneVisitTagsDaily();
+    } catch (err) {
+      console.error("store visits: clearing old tags skipped:", err instanceof Error ? err.name : "error");
+    }
   }
 }

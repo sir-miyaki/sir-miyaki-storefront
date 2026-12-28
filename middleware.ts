@@ -2,12 +2,14 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isLegacyApi, isLegacyPage, LEGACY_LEGAL_PAGES, STREETWEAR_DEMO_SLUG } from "@/lib/routes";
 import { publicUrl } from "@/lib/secret";
 import { contentSecurityPolicy, makeNonce } from "@/lib/security-headers";
+import { SVG_POLICY } from "@/lib/dashboard/logo-check";
 
 // 1. Tells the root layout which path it is rendering (x-kgosi-path).
 // 2. Sends the old shop's privacy and terms addresses to Kgosi's own pages,
 //    and the other old single-store pages to the streetwear demo store.
 // 3. Closes the old single-store APIs, which confirmed orders without payment.
-// 4. Gives each page a fresh script nonce and the content security policy
+// 4. Gives a store logo its own sandboxing policy (app/api/logos).
+// 5. Gives each page a fresh script nonce and the content security policy
 //    that carries it (lib/security-headers.ts). Next.js reads the nonce from
 //    the request's policy header and puts it on its own scripts.
 export function middleware(request: NextRequest) {
@@ -25,6 +27,14 @@ export function middleware(request: NextRequest) {
     // Traefik the request's own address is localhost, and a header-built one
     // could be forged. (Next's middleware runtime rejects a relative Location.)
     return NextResponse.redirect(new URL(`/${STREETWEAR_DEMO_SLUG}`, publicUrl()), 308);
+  }
+
+  // A store's logo (app/api/logos) keeps its own policy: it loads nothing and
+  // is sandboxed, whatever the file holds. A page's policy would loosen it.
+  if (path.startsWith("/api/logos/")) {
+    const response = NextResponse.next();
+    response.headers.set("Content-Security-Policy", SVG_POLICY);
+    return response;
   }
 
   const csp = contentSecurityPolicy(process.env.NODE_ENV === "production", makeNonce());

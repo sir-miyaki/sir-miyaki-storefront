@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
   // public/ makes the build copy part of public/ into the bundle.
   outputFileTracingIncludes: {
     "/dashboard/[slug]/plan/[file]": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
+    // The Instagram story picture's fonts (lib/dashboard/story.ts).
+    "/dashboard/[slug]/share/story": ["./lib/documents/fonts/InstrumentSerif-Regular.ttf", "./lib/documents/fonts/JetBrainsMono-Medium.ttf"],
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders(isProd) }];

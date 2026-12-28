@@ -39,7 +39,7 @@ import {
   draftSlug,
   DRAFT_PREFIX,
   findDraft,
-  KIND_LABELS,
+  SIGNUP_KINDS,
   longDay,
   nameStore,
   planKicker,
@@ -149,7 +149,8 @@ describe("the sign-up's small parts", () => {
     const day = new Date("2026-12-30T22:30:00Z"); // 31 December in South Africa
     expect(longDay(day)).toBe("31 December");
     expect(shortDay(day)).toBe("31 Dec");
-    expect(KIND_LABELS.Clothing).toBe("Clothes and shoes");
+    // Sign-up uses the same 7 kinds as Store details (approved 28 Dec).
+    expect([...SIGNUP_KINDS]).toEqual(["Clothes and shoes", "Groceries", "Bakery and food", "Beauty", "Home and décor", "Gifts", "Something else"]);
   });
 
   it("names the site's host from its address, or kgosi.shop when that can't be read", () => {
@@ -327,7 +328,7 @@ describe("the draft store", () => {
     const row = storeCsvRow({
       name: "",
       slug: `${DRAFT_PREFIX}abcdefghij`,
-      kind: "Other",
+      kind: "Something else",
       isDemo: false,
       status: "setup",
       members: [],
@@ -381,23 +382,30 @@ describe("naming the store", () => {
     if (bad.ok) throw new Error("named");
     expect(Object.keys(bad.errors ?? {}).sort()).toEqual(["address", "kind", "name"]);
     expect(bad.values).toMatchObject({ address: "kgosi.shop/A B" });
-    const draftAddress = await nameStore(u, { name: "Mine", address: `kgosi.shop/${DRAFT_PREFIX}mine`, kind: "Food" }, "kgosi.shop");
+    const draftAddress = await nameStore(u, { name: "Mine", address: `kgosi.shop/${DRAFT_PREFIX}mine`, kind: "Bakery and food" }, "kgosi.shop");
     expect(draftAddress.ok ? "" : draftAddress.errors?.address).toBe("Pick an address of your own.");
 
     const slug = `nm-${SUFFIX}`;
     for (const page of ["new", "claim", "dashboard", "crm"]) {
-      const res = await nameStore(u, { name: "Mine", address: `kgosi.shop/${page}`, kind: "Food" }, "kgosi.shop");
+      const res = await nameStore(u, { name: "Mine", address: `kgosi.shop/${page}`, kind: "Bakery and food" }, "kgosi.shop");
       expect(res.ok ? "" : res.errors?.address, page).toBe("That address is taken by a Kgosi page. Try another.");
     }
-    expect(await nameStore(u, { name: "Streetwear by Amahle", address: `kgosi.shop/${slug}`, kind: "Clothing" }, "kgosi.shop")).toEqual({ ok: true, slug });
+    expect(await nameStore(u, { name: "Streetwear by Amahle", address: `kgosi.shop/${slug}`, kind: "Clothes and shoes" }, "kgosi.shop")).toEqual({ ok: true, slug });
     const store = await prisma.store.findUniqueOrThrow({ where: { id: d.store.id } });
-    expect(store).toMatchObject({ name: "Streetwear by Amahle", slug, kind: "Clothing", status: "open" });
+    expect(store).toMatchObject({ name: "Streetwear by Amahle", slug, kind: "Clothes and shoes", status: "open" });
     expect(await findDraft(u.id)).toBeNull();
     // The draft is gone, so a second try starts again.
-    expect(await nameStore(u, { name: "Again", address: `kgosi.shop/${slug}-x`, kind: "Food" }, "kgosi.shop")).toMatchObject({
+    expect(await nameStore(u, { name: "Again", address: `kgosi.shop/${slug}-x`, kind: "Bakery and food" }, "kgosi.shop")).toMatchObject({
       ok: false,
       message: "Your sign-up has moved on. Start again from the plan.",
     });
+  });
+
+  it("takes only the 7 kinds Store details uses; an older kind is refused", async () => {
+    const u = await makeUser("kinds");
+    await startDraft(u.id, getPlan("starter"));
+    const res = await nameStore(u, { name: "Old", address: `kgosi.shop/old-${SUFFIX}`, kind: "Clothing" }, "kgosi.shop");
+    expect(res).toMatchObject({ ok: false, errors: { kind: "Pick what your store sells." } });
   });
 
   it("says when another store uses the address, with one to try", async () => {
@@ -407,7 +415,7 @@ describe("naming the store", () => {
     const u = await makeUser("taker", { name: "Amahle Dube" });
     const d = await startDraft(u.id, getPlan("middle"));
     if (!d.ok) throw new Error("no draft");
-    const res = await nameStore(u, { name: "Streetwear", address: `kgosi.shop/${slug}`, kind: "Clothing" }, "kgosi.shop");
+    const res = await nameStore(u, { name: "Streetwear", address: `kgosi.shop/${slug}`, kind: "Clothes and shoes" }, "kgosi.shop");
     expect(res.ok ? "" : res.errors?.address).toBe(`Another store already uses this address. Try kgosi.shop/${slug}-amahle.`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: d.store.id } })).status).toBe("setup");
   });
@@ -417,10 +425,10 @@ describe("naming the store", () => {
     await startDraft(u.id, getPlan("starter"));
     signIn(u);
     const slug = `ac-${SUFFIX}`;
-    expect(await outcome(() => nameStoreAction({}, form({ name: "Act", address: `kgosi.shop/${slug}`, kind: "Home" })))).toBe(
+    expect(await outcome(() => nameStoreAction({}, form({ name: "Act", address: `kgosi.shop/${slug}`, kind: "Home and décor" })))).toBe(
       `REDIRECT /signup/setup?store=${slug}`,
     );
-    const fail = await nameStoreAction({}, form({ name: "", address: "x", kind: "Home" }));
+    const fail = await nameStoreAction({}, form({ name: "", address: "x", kind: "Home and décor" }));
     expect(fail.ok).toBe(false);
   });
 });
@@ -524,7 +532,7 @@ describe("the step pages", () => {
     const d = await startDraft(u.id, getPlan("middle"));
     if (!d.ok) throw new Error("no draft");
     const slug = `p5-${SUFFIX}`;
-    await nameStore(u, { name: "Five", address: slug, kind: "Food" }, "kgosi.shop");
+    await nameStore(u, { name: "Five", address: slug, kind: "Bakery and food" }, "kgosi.shop");
     signIn(u);
     const markup = await html(SetupStep({ searchParams: sp({ store: slug }) }));
     const t = text(markup);
@@ -623,7 +631,7 @@ describe("the review's fixes", () => {
       // Still hidden from shoppers until it has a name.
       expect(await loadStore(d.store.slug)).toBeNull();
       signIn(u);
-      const named = await nameStore(u, { name: "Lerato Goods", address: `kgosi.shop/lerato-${SUFFIX}`, kind: "Clothing" }, "kgosi.shop");
+      const named = await nameStore(u, { name: "Lerato Goods", address: `kgosi.shop/lerato-${SUFFIX}`, kind: "Clothes and shoes" }, "kgosi.shop");
       expect(named).toMatchObject({ ok: true });
       expect(await loadStore(`lerato-${SUFFIX}`)).not.toBeNull();
       // Day 15: the R1,035 charge is kept once; a Starter-sized charge is refused.
@@ -670,7 +678,7 @@ describe("the review's fixes", () => {
   it("going back to the card step after naming a store doesn't open another draft", async () => {
     const u = await makeUser("backtrack");
     await startDraft(u.id, getPlan("starter"));
-    await nameStore(u, { name: "Back", address: `bk-${SUFFIX}`, kind: "Food" }, "kgosi.shop");
+    await nameStore(u, { name: "Back", address: `bk-${SUFFIX}`, kind: "Bakery and food" }, "kgosi.shop");
     signIn(u);
     expect(await outcome(() => CardStep({ searchParams: sp({ plan: "starter" }) }))).toBe("REDIRECT /signup?plan=starter");
     expect(await findDraft(u.id)).toBeNull();
@@ -733,7 +741,7 @@ describe("the review's fixes", () => {
     const orig = prisma.store.updateMany.bind(prisma.store);
     (prisma.store as unknown as { updateMany: unknown }).updateMany = async () => ({ count: 0 });
     try {
-      expect(await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop")).toMatchObject({
+      expect(await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Bakery and food" }, "kgosi.shop")).toMatchObject({
         ok: false,
         message: "Your sign-up has moved on. Start again from the plan.",
       });
@@ -741,12 +749,12 @@ describe("the review's fixes", () => {
         const { Prisma } = await import("@prisma/client");
         throw new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "test" });
       };
-      const raced = await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop");
+      const raced = await nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Bakery and food" }, "kgosi.shop");
       expect(raced.ok ? "" : raced.errors?.address).toMatch(/^Another store already uses this address\. Try kgosi\.shop\/tt-/);
       (prisma.store as unknown as { updateMany: unknown }).updateMany = async () => {
         throw new Error("db down");
       };
-      await expect(nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Food" }, "kgosi.shop")).rejects.toThrow("db down");
+      await expect(nameStore(u, { name: "Two", address: `tt-${SUFFIX}`, kind: "Bakery and food" }, "kgosi.shop")).rejects.toThrow("db down");
     } finally {
       (prisma.store as unknown as { updateMany: unknown }).updateMany = orig;
     }

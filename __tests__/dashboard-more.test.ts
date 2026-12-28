@@ -809,7 +809,7 @@ describe("settings helpers", () => {
     fontPairing: "mono",
   };
   const errs = (raw: Record<string, string>) => {
-    const r = parseSettings({ ...base, ...raw }, false);
+    const r = parseSettings({ ...base, ...raw }, false, "store_1");
     return r.ok ? {} : r.errors;
   };
 
@@ -832,7 +832,7 @@ describe("settings helpers", () => {
 
   it("saves blanks as empty and shows them as empty", async () => {
     const store = await makeStore("sv", owner);
-    const r = parseSettings({ ...base, delivery: "" }, false);
+    const r = parseSettings({ ...base, delivery: "" }, false, "store_1");
     expect(r.ok && r.data).toMatchObject({ deliveryCents: 0, logoUrl: null, contactEmail: null, payfastMerchantId: null });
     expect(r.ok && "payfastPassphrase" in r.data).toBe(false);
     expect((await updateSettings(store, { ...base, logoUrl: "https://img.example.test/logo.png" })).ok).toBe(true);

@@ -193,7 +193,7 @@ export function CheckoutForm({
   action: (state: CheckoutState, formData: FormData) => Promise<CheckoutState>;
 }) {
   const { state, pending, formProps } = useServerForm<CheckoutState>(action, {});
-  const { cart, loading } = useCart();
+  const { cart, loading, meta } = useCart();
   const [step, setStep] = useState(1);
   const [contact, setContact] = useState<Contact>({ email: "", phone: "" });
   const [ship, setShip] = useState<Ship>({ name: "", street: "", city: "", code: "", province: "" });
@@ -440,6 +440,7 @@ export function CheckoutForm({
               subtotalCents={cart.subtotal}
               deliveryCents={cart.shipping}
               totalCents={cart.total}
+              freeDeliveryLine={meta?.freeDeliveryLine}
             />
             <a
               href={`/${slug}/cart`}

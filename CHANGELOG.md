@@ -42,6 +42,399 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - queueRefundAsked is ready for the refund request; nothing calls it yet.
 - All of these are queued only; nothing is sent from the app yet.
 
+### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
+
+- Build plan step 4, approved 28 Dec. The owner's new Security tab in
+  Settings, phone and computer, as OS-security-pw, OS-security-pwwrong,
+  OS-security-pwdone, OS-2fa-setup, OS-2fa-codes, OS-2fa-on, OS-2fa-off,
+  OS-session-out and OS-session-out-all draw it (see the 28 Dec rebuild
+  below). The Settings tabs and the
+  phone's More list now open it.
+- Change password needs the current password, shows the approved error lines
+  under their fields, keeps this device signed in and signs every other
+  device out. "Last changed" is the day the password was last set.
+- Two-step sign-in with an authenticator app (Better Auth's two-factor
+  plugin): a QR code and key, a right 6-digit code to turn it on, then eight
+  backup codes shown once (Download, Copy). The key and codes are stored
+  encrypted with the auth secret. New backup codes replace the old ones;
+  turning it off needs the password.
+- Sign-in asks for the code once two-step sign-in is on (KW-2fa,
+  /signin/two-step), taking the app's code or a backup code, five tries per
+  sign-in.
+- Where you're signed in: each device by browser and system and a day, never
+  a town or an address. Sign out one device or every other one; only the
+  owner's own sessions are touched.
+- Better Auth's own change-password and two-step management endpoints answer
+  only the server; every Security action is limited per person.
+- New table kgosi_two_factor and kgosi_user.twoFactorEnabled (migration
+  20261228120000_two_step_sign_in). New icons: laptop, tablet.
+- Review fixes: an authenticator code works once (ASVS 2.8.4). Its 30-second
+  step is stored (kgosi_two_factor.lastTotpStep) and claimed in one
+  conditional update, at sign-in and when turning on, so a code used, or the
+  same code sent twice at once, can't pass again. Listing and signing out
+  sessions through Better Auth's own endpoints is server-only too. The
+  turn-off password check counts against the sign-in account lock (ten wrong
+  in 15 minutes). A test keeps the session cookie cache off. Backup codes stay
+  encrypted, not hashed, because "codes left" reads the list back.
+- "Use a backup code instead" on KW-2fa now puts the cursor in the one Code
+  field, which takes backup codes, instead of reloading the page.
+- Design pass: KW-2fa is drawn as two even columns with no photo (64px
+  heading, 44px on a phone, 15px line); it no longer uses the sign-in page's
+  photo frame.
+- Rebuilt on 28 Dec to the screens Tshepo approved ("Approve all"): the 18 Dec
+  main-canvas OS-security, OS-security-pw, -pwwrong, -pwdone, OS-2fa-setup,
+  OS-2fa-codes, OS-2fa-on and OS-session-out; canvas 2's OS-2fa-off and
+  OS-session-out-all; design file 3's OS-2fa-password, OS-2fa-setup-wrong,
+  OS-2fa-off-wrong, KW-2fa-wrong and KW-2fa-backup. Phone and computer.
+- Turning two-step sign-in on asks for the password first (OS-2fa-password),
+  with the same sign-in account lock and per-person limit as turning it off.
+  The key it starts is good for 15 minutes; after that, setup asks for the
+  password again (kgosi_two_factor.startedAt, migration
+  20261228140000_two_step_password_first).
+- Setup shows the three steps (Scan, Enter code, Backup codes; on a phone
+  only the current step's name), the QR code with the 32-character key beside
+  it, and "Check code". A wrong code reads "That code didn’t work. Type the
+  code your app shows now. It changes every 30 seconds."
+- Backup codes are now eight codes of 8 letters and digits, shown as
+  "7KQ2-M4PX" on "3. Keep your backup codes", with Download codes, Copy, the
+  "I've saved my backup codes" tick and Finish, which waits for the tick.
+  "New backup codes" opens the same screen. Codes typed at sign-in can be in
+  any case, with or without the dash.
+- Two-step on: the card holds the green "Two-step sign-in is on" note and
+  New backup codes; Finish brings the "Two-step sign-in is on" toast.
+  Signing out one device now shows the "Signed out of …" toast and the device
+  is gone from the list.
+- Turning off with a wrong password reads "That password isn’t right.
+  Two-step sign-in is still on."
+- The sign-in step: a wrong code shows a red field and the drawn line under
+  it (KW-2fa-wrong); "Use a backup code instead" goes to the backup code step
+  (KW-2fa-backup, `&use=backup`), which has "Use your authenticator app
+  instead".
+- Device times read "Now", "Today, 09:14", "Yesterday" and "2 days ago", in
+  South African time, with no town. The cards use the main canvas's words
+  ("Where you're signed in").
+- Kept: one use per authenticator code, Better Auth's endpoints server-only,
+  the session cookie cache off, the account lock.
+- Second batch, approved 28 Dec ("I approve all screens"), phone and computer:
+  - OS-2fa-on and OS-session-out: a "Turn off" button beside New backup
+    codes opens OS-2fa-off; the "See the sign-in step" link is gone.
+  - OS-2fa-codes-unticked: while the box isn't ticked, Finish waits and
+    "Tick the box once your codes are saved." shows beside it; the empty box
+    is grey.
+  - OS-2fa-codes-new: New backup codes now shows the "New backup codes made"
+    note ("Your old backup codes no longer work. Two-step sign-in is still
+    on."), "Your new backup codes" and Done, under the page's own head, with
+    no steps.
+  - KW-2fa-backup-wrong: a wrong backup code reads "That backup code didn’t
+    work. Check it, or try another of your codes."
+  - OS-2fa-password-wrong: checked against the drawing ("That isn't your
+    current password. Try again." under the field).
+  - "Make this shorter." under a Security password field over its 128
+    character limit (current and new password, turning two-step on or off).
+### Settings, Store details and Delivery tabs (feature/settings-details)
+
+- Build plan step 4. The owner's Store details tab (OS-details-full, with
+  OS-details-saved and OS-details-error) and Delivery tab (OS-delivery),
+  phone and computer, at /dashboard/<store>/settings/details and /delivery.
+  Store details has the store name, the web address (read-only), tagline,
+  what you sell, about, contact email (now required, as drawn), WhatsApp
+  number, Instagram and Facebook page (typed with or without https://).
+- New "Free delivery from" (Store.freeDeliveryFromCents, migration
+  20261228120000_free_delivery_from): the cart and checkout charge no
+  delivery once the order reaches it.
+- The Settings tabs and the phone's More rows for Store details and Delivery
+  now go to the new tabs. Payments still goes to the older settings page.
+- 28 Dec, after Tshepo's "Approve all": Delivery now follows the approved
+  18 Dec main-canvas OS-delivery and OS-delivery-saved (the canvas-2 copy is
+  gone): "How your orders reach shoppers.", Delivery fee (rand) and Free
+  delivery from (rand) side by side on the computer (typed as 95 and 1,500),
+  Delivery time shown to shoppers, a Collection panel (Shoppers can collect
+  their order, Where, When), "What shoppers see at checkout", Save delivery
+  with no Cancel, and "Delivery saved. Checkout shows the new fee now."
+  New Store columns deliveryTime, collectionOn, collectionWhere and
+  collectionWhen (migration 20261228130000_delivery_time_collection).
+  Set up collection and its disabled stand-in are gone.
+- OS-delivery-error (design file 3): free delivery at or below the fee isn't
+  saved, with "Delivery wasn’t saved" above the panels and "Set this above
+  your delivery fee of R95, or leave it empty." OS-details-error-name: an
+  empty store name gives "Add your store’s name." and "Add your store’s name,
+  then press Save again."
+- What you sell uses the approved list: Clothes and shoes, Groceries, Bakery
+  and food, Beauty, Home and décor, Gifts, Something else. A store with an
+  older kind shows the nearest one; today's older settings page still saves
+  either list.
+- The cart's summary (under Shipping) and checkout's summary (under Delivery)
+  show "Free delivery · On orders of R1,500 or more" when the store sets Free
+  delivery from, worded as OS-delivery's checkout lines.
+- Free delivery from still refuses amounts above R9,999,999.99 with the fee's
+  "too high" line until the new wording gets its yes.
+- New tests: Paystack is sent 38000 then 60000 for the two orders, a sent
+  deliveryCents of 0 is ignored, the cart at R599.99 and R600, and Facebook
+  look-alike hosts are refused.
+- Fix: after a save, the Store details and Delivery pages no longer remount
+  their forms on the new saved values, which threw away the "Store details
+  saved" and "Delivery saved" notes (the e2e owner journey failed on it).
+- Fix: a good save on Store details or Delivery now goes back to the same
+  page with `?saved=1`, which shows the drawn note (OS-details-saved,
+  OS-delivery-saved) with or without scripts, as Settings > Look does. Errors
+  still come back on the form with what was typed. The form starts fresh after
+  a good save (keyed on the store's updatedAt), so no old error stays.
+
+- "Free delivery from" over R9,999,999.99 now says the approved line "That amount is too high. Use R9,999,999.99 or less." (approved 28 Dec).
+- 28 Dec, after "I approve all screens" (second batch):
+  - OS-delivery-collect-error: collection ticked with Where or When empty
+    gives "Add the address shoppers collect from." and "Add the days and times
+    shoppers can collect.", with "Add where and when shoppers can collect, then
+    press Save delivery again." in the banner.
+  - OS-delivery-nocollect: with collection unticked, Where, When and the
+    address note hide (CSS only), the empty box is drawn in #3A4740, and
+    checkout's preview drops the Collect line.
+  - GR-cart-free: the cart and checkout put "Free on orders of R1,500 or more"
+    under Delivery (Shipping in the cart) in 12px muted text, and the row reads
+    Free once the order reaches it. The separate Free delivery row is gone.
+  - "Make this shorter." under a Store details or Delivery field past its
+    limit (store name 80, tagline 140, about 2,000, delivery time 80, where
+    200, when 120 characters).
+  - The store's delivery line (product page rows and Shipping & returns) reads
+    "Delivery is R95, free on orders of R1,500 or more." with the store's own
+    amounts when Free delivery from is set; otherwise today's line.
+  - Sign-up's "What do you sell?" offers the same 7 kinds as Store details and
+    stores them as shown. Stores made with the older kinds keep them, and
+    Store details shows the nearest new one.
+### Settings, Payments: linking PayFast (feature/settings-payfast)
+
+- PayFast's own Payments screens, as approved on 28 Dec: FC-start, FC-form
+  (with the merchant key hint), FC-checking, FC-linked (no test payment row,
+  with "Switch to Paystack"), FC-error-pass, FC-switch and FC-switch-linked.
+  "Link PayFast", switching to an unlinked PayFast and a store paid with
+  PayFast no longer go to the older settings page.
+- The merchant ID and passphrase are checked with PayFast's API ping before
+  anything is saved; the passphrase is stored encrypted and never sent back.
+  The approved error lines show for a short merchant ID, an ID PayFast
+  doesn't know, a missing merchant key and when PayFast can't be reached.
+- Checks are limited to 10 per person and 10 per store in 15 minutes (payfastLink).
+- Approved 28 Dec: the "PayFast is linked" note now shows only right after
+  linking, not every time the linked screen opens. A missing passphrase keeps
+  the approved passphrase error ("PayFast says this merchant ID and passphrase
+  don’t match."). The PayFast sign-up link stays https://payfast.io/ for now.
+- Review fixes: linking PayFast on a store that pays with a linked Paystack
+  saves the details and opens the switch screen instead of moving shoppers;
+  the Payments tab says "linked" only for what checkout really uses; "Switch
+  to Paystack" changes nothing when the saved Paystack secret can't be opened;
+  an unknown PayFast 401 or a 400 logs a short code, never the body; a
+  merchant ID that isn't 8 to 20 digits never reaches a header; "Linked on"
+  is hidden for stores linked before the date was kept.
+- PS-form-reenter, approved 28 Dec: when "Switch to Paystack" finds a saved
+  Paystack secret that can't be opened, it opens "Your Paystack details" with
+  the amber "Paste your Paystack keys again" banner and both key boxes empty
+  (the old keys are never shown or filled in). Shoppers stay on PayFast and
+  nothing is saved until the new keys pass Paystack's check; a passing check
+  saves them sealed and moves shoppers to Paystack.
+- Design pass: the FC-checking spinner is brass (#A8874A), and the merchant
+  key hint is hidden on FC-error-pass, as drawn.
+- New column Store.payfastLinkedAt for FC-linked's "Linked on".
+
+### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
+
+- Build plan step 4. The owner's new Payments tab in Settings, phone and
+  computer, as PS-choose, PS-start, PS-form, PS-checking, PS-error,
+  PS-linked-test, PS-linked and PS-switch draw it: the choice between PayFast
+  and Paystack, Paystack's linking steps with the store's own webhook link
+  and a Copy button, the keys form with "Checking with Paystack" while it
+  checks, the error when Paystack doesn't accept the keys, Paystack linked
+  in test or live mode, and switching shoppers to PayFast.
+- The keys are checked with Paystack before anything is saved; the secret
+  key is stored encrypted and never sent back to the browser. A store's
+  shoppers use one company at a time, and the other's details stay saved.
+- The Settings tabs, the phone's More list and the Overview's "Link PayFast
+  so shoppers can pay you" now open Payments. "Link PayFast", and a store
+  whose shoppers pay with PayFast, go to today's settings page until
+  PayFast's own screens (FC-*) are built.
+- Approved by the owner on 28 Dec and built: the other ways a check can fail,
+  word for word (each shows like the drawn error: the banner, and the line
+  under the field); the Webhook row while Kgosi waits for Paystack's first
+  notice (PS-linked-test-waiting); the switch screen when PayFast is already
+  linked (PS-switch-linked); no "Test payment" row; "I don't have Paystack
+  yet" opens Paystack's own sign-up page in a new tab; test keys on staging
+  only, live keys only on the real site.
+- Review fixes: the last error no longer shows while a new check runs; one
+  person can check keys at most 10 times in 15 minutes; switching to PayFast
+  needs PayFast able to take payments (its saved passphrase readable); the
+  secret key's box asks browsers not to fill or keep it as a password; keys
+  that don't match how Kgosi runs (test or live) get their own line.
+- The way back from PayFast to Paystack (FC-linked-switch) comes with
+  PayFast's own screens.
+### Owner frame: search and alerts (feature/owner-search-alerts)
+
+- Build plan step 3, as TH-overview-search and TH-overview-alerts (phone and
+  computer) draw them. The owner frame's search box and bell now show on
+  every owner page that uses the frame (not the Kgosi CRM).
+- Search (/dashboard/<slug>/search): a plain GET form; results for the
+  owner's own products, orders and customers, with All / Products / Orders /
+  Customers filter links. Words are trimmed and capped at 80 characters;
+  every query is scoped to the store and parameterised.
+- Alerts (/dashboard/<slug>/alerts): real alerts from the store's data:
+  orders waiting for PayFast or Paystack, paid orders to send, low stock,
+  payments not linked, a trial ending within 7 days. "Mark all as read" is a
+  plain form that keeps the read time in a per-store, http-only cookie; the
+  bell's dot and count show the new ones.
+- Temporary links (build plan): orders open today's order page, products
+  today's edit page, customers their newest order, PayFast today's settings.
+- Review fixes: the first-visit Overview's bell now gets its new-alert
+  count; search and bell show for owners only; "Earlier this month" holds
+  only this month's alerts (paid orders limited to this month; still-true
+  alerts from before stay under "New"); LIKE wildcards in search are
+  escaped; customers group by email without case; the raw words are cut to
+  1000 characters first; a read time more than a day ahead is ignored; the
+  search and alerts pages mark Overview as current, as the drawings do.
+- Approved 28 Dec gaps, replacing the stand-ins: search before typing
+  (TH-overview-search-empty: "Find products, orders and customers in …" and
+  the hint line; the phone keeps its page search box), nothing matches
+  (TH-overview-search-none: "No results in …", "No products match …",
+  "No orders match …", customers keep "Search by name or email."), customers
+  with the person icon, Sold out as a tag beside the price, and the order
+  tags Paid, Sent, Waiting for payment (TH-overview-search-more); alerts with
+  nothing new (TH-overview-alerts-none: "Nothing new." with the bell, no Mark
+  all as read); the not-linked alert reads "Payments aren’t linked yet" /
+  "Link Paystack or PayFast so shoppers can pay you"; the trial alert starts
+  3 days before the trial ends; low stock on the owner's pages means 3 or
+  fewer left (the shop's own "Only N left" is unchanged). Plain tags now use
+  the drawn text colour #1E2A24.
+- Approved 28 Dec second batch, replacing the stand-ins: order tags Payment
+  failed (error icon, #8C2F23 with #F3EEE4 text), Cancelled (cancel icon,
+  outlined) and Not paid (TH-overview-search-tags); an order still waiting
+  for payment 48 hours after it was placed shows "Not paid". The phone
+  search box now also sits under the heading on the results pages, holding
+  the words, and matches the drawing: #F5F2E8 fill, #CBBC9E border, 15px
+  text. Refunded waits until refunds exist.
+### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
+
+- TH-look-uploading-first (phone and computer), built from design file 3: while a store's first logo uploads, the row shows the accent circle, the file name, "Uploading… N%" and the bar, with no Change logo or Remove button (the stand-in showed Change logo); the text column uses the drawing's 6px gap and 160px basis.
+- Merge of develop: `store-home-lcp` test now takes the real `storefrontShows` in its store mock.
+- Readiness mark for owner pages: `PageReadyMark` (renders nothing) sits inside AppFrame, so inside the page's own loading boundary, and sets `<html data-page-ready>` to the path once that boundary has hydrated; AppFrame carries an invisible `data-page-ready-mark` attribute so the e2e `waitForHydration` knows to wait for it. The root `data-hydrated` mark can be set while the page boundary is still plain HTML. The Look e2e steps now wait for each press's POST answer (both saves, both switch presses, Remove) and the state it leads to. Checked: the extra "Invalid Server Actions request" lines are Next logging the security spec's attacker.example post twice per request, not a Look request; native multipart posts of the Save look, switch and Remove forms (the hidden `$ACTION_*` fields) all answer 303 to the right page in a production build, so Look works before scripts load.
+- End-to-end test: after Save look it now waits until the browser is on the saved page (`?saved=1`) and checks "Look saved" there, before the reload. It used to reload as soon as the POST's headers came back, which could stop the redirect to the saved page, so the toast never showed.
+- End-to-end test, three fixes: the saved-page wait polls the address (`toHaveURL`), since a server action's redirect is a client-router move with no "load" event; after the Custom colours save it waits for `?saved=1` and "Look saved" before checking the "<Hue>, your colour" swatch (the page is opened again without `?saved=1` first, so that wait means something); the logo error is found by its text, as Next's route announcer is a second alert. A new unit test saves three codes (one in lower case) and renders the saved page with the your-colour swatch picked.
+- Every Look press now lands on a definite page. CI showed the server answering each Save look, switch and Remove with the right 303, yet Next 15.5's client router sometimes didn't apply it, so a press seemed to do nothing. With scripts (the `next-action` header is set), each action returns its next address and LookForm loads it whole with `window.location.assign`, as a kept logo does; Saving… stays until it arrives. A native form post still gets the 303. A failed save returns only the error, so the banner shows and the picks stay. The switch, Use Kgosi colours instead and Remove now use useActionState too.
+- Every Look press now really loads its next page. The cause: each press revalidates the page, the new saved look changed the key page.tsx put on LookForm, so React remounted it in the same render as the action's answer and the answer (with its address) was dropped before the effect could load it. The four presses' answers now live in LookForm above a keyed inner form (the key moved inside), so the address survives the remount; Saving… stays too. The forms still get the server actions themselves, so the no-script posts keep their 303. A new unit test re-renders with the new saved look during the press and checks the address loads (it fails on the old code).
+- Look presses no longer pass their answer through React state. CI still sometimes dropped it (Save look never reached ?saved=1; the switch didn't move on), as the revalidated page re-rendered while the answer sat in useActionState. Each form's onSubmit now stops the native post, builds the FormData (with the pressed button's name and value), awaits the server action and calls window.location.assign on the answer's address right there; an error shows the TH-look error lines as before. Saving… and the pending looks hold from the press until the new page loads. useActionState stays only to give each form's action the shape a no-script post needs, so those still get their 303. Unit tests pin the address loading through re-renders and a remount, the submitter's value, and the errors.
+- Look made reliable: Save look is now a plain React form action (`<form action>` from `useActionState`, "Saving…" from its pending flag); only a wrong colour code (TH-look-code-error) or a second press stops the submit. The swatches are controlled and React's reset after the action is cancelled, so a failed save keeps every pick; Reset still puts the saved look back. A kept logo now loads the Look page afresh (`window.location.assign`), with the TH-look-uploading row showing until it does, instead of a client-router replace and refresh. End-to-end helper: `page.goto` only waits for React on an HTML page, so opening the logo's plain-text 404 no longer hangs. New jsdom tests render the saved-logo, custom-colour, Archivo state on the server and hydrate it with no error or mismatch, and cover the submit path.
+
+- Build plan step 3, the Look tab's states approved on 28 Dec, phone and
+  computer: TH-look-off (the "Your dashboard" switch now works; off, the
+  dashboard uses Kgosi's colours and the store keeps its own; "Use Kgosi
+  colours instead" on TH-look-fallback turns it off), TH-look-saved ("Look
+  saved"), TH-look-custom (a sixth Custom colours swatch with three #RRGGBB
+  codes, saved upper case, and the readability lines follow them),
+  TH-look-fonts (the fonts list in each choice's own fonts), TH-look-logo and
+  TH-look-logo-error, TH-look-save-error (red banner, picks kept, no reload)
+  and TH-look-focus.
+- Logos: a PNG (checked by its signature) or an SVG under 1 MB with no
+  script, foreignObject, on* attributes, javascript: or links outside the
+  file. Kept in Postgres (new StoreLogo table) and served from
+  /api/logos/<store> to images only, with nosniff and, for SVG, a policy that
+  loads nothing and sandboxes the file. Owner only; uploads are rate limited
+  per store.
+- Review fixes: the SVG check now refuses namespaced tags (svg:script,
+  x:use), image, feImage, animate, set, handler and listener, any prefixed
+  href that isn't #, backslashes (CSS escapes), character references, CDATA,
+  image-set() and NULs (UTF-16); a PNG must have its IHDR chunk. The logo
+  route serves only the current ?v, only for stores whose pages show (not on
+  hold), and sends Vary: Sec-Fetch-Dest. The logo goes to its own POST route
+  (/dashboard/<slug>/settings/look/logo: owner only, same-origin, size
+  checked and read with a 1 MB cap, rate limited), so server actions keep
+  Next's default body limit. Settings accepts only this store's own logo
+  path, and its Logo address field no longer refuses that path.
+- Design pass: the Colour and Preview panels take the store's background,
+  and "Your dashboard" stays Kgosi bone while it is off (TH-look-off); with
+  custom colours every panel follows the background being typed.
+- New Store field dashboardStoreColours (default on). Migration
+  20261228120000_look_states.
+- The preview's samples are now "Seasonal fruit box R189" and "Strawberries
+  R45", as the approved screens show.
+- Stand-ins replaced with the states approved on 28 Dec (design file 3),
+  phone and computer: TH-look-code-error (a code that isn't # and 6 letters
+  or numbers turns its field red with "Use # and 6 letters or numbers, like
+  #7A2E4A." once the field is left or Save look is pressed; the panels keep
+  the last right code and nothing is sent), TH-look-logo-error-shown (a file
+  that can't be used while a logo shows keeps the old logo, with "That file
+  can’t be used. Choose a PNG or SVG under 1 MB. Your current logo stays."
+  under it), TH-look-uploading (the file name, "Uploading… N%" and a 4px bar,
+  Change logo paused; sent with XMLHttpRequest for its progress, same route
+  and checks as before) and TH-look-saving (Save look reads "Saving…" with
+  the progress icon at 70% until done, and a second press sends nothing).
+- Canvas 2 fixes: the unpicked Custom colours swatch is split into the
+  store's saved colours on every Look screen; TH-look-custom's 8.6 to 1 now
+  matches the colour engine. Reset puts back colours and fonts and the logo
+  stays, as the review page's choice says.
+- The pure parts of lib/dashboard/look.ts moved to look-shared.ts, so the
+  Look form no longer pulls Prisma into the browser. Look's actions moved to
+  their own file.
+### Overview with figures, and store visits counted without cookies (feature/overview-figures)
+
+- Build plan step 3. The owner of a store with paid orders now gets the
+  Overview with figures, phone and computer, as TH-overview and its Beauty,
+  fallback, 7-day, 12-month, table, first-month, down, no-sales, all-clear
+  and every-kind versions draw it: sales, orders, visits and what needs
+  attention this month, the sales chart with hover dots (the headline is the
+  sum of its points), 7 days / 30 days / 12 months and Table as links
+  (?range=, ?view=table; the phone stays 30 days), and "Needs you today"
+  from the store's real orders, payments, stock and trial, each row linking to
+  its page.
+- Approved 28 Dec (second batch): on the computer, Need attention reads
+  "Nothing to send, and 1 more thing" or "Nothing to send, and N more things"
+  when no order waits to be sent, in place of the stand-in. An order still
+  unpaid after 48 hours leaves Needs you today (covered by a test). The
+  privacy page's "Who else handles it" gets the approved Paystack line under
+  PayFast's.
+- Store visits: one person opening a store on one day. Each page view gets a
+  scrambled tag (HMAC-SHA256 of a random daily secret over the store, IP
+  address and browser); only today's tags and secret are kept and both are
+  deleted once the day is over; only a daily total per store is stored. No
+  cookie, nothing in the browser, the IP address never stored. Bots, link
+  prefetches and the store's own owner and staff aren't counted, and counting
+  runs after the page is sent. New tables StoreVisitDay and StoreVisitTag
+  (migration 20261228120000_store_visits).
+- Review fixes: the day's secret lives only in the server's memory, never in
+  the database; yesterday's tags are also deleted when an owner loads the
+  Overview and when the app starts, at most once a day. One address can add
+  at most 30 visits an hour and a store at most 50,000 tags a day; tags carry
+  the store, indexed. The tag and the day's total are written in one
+  transaction. "Send N paid orders" counts every paid order, not the first 50.
+  After a restart a repeat visit that day may count twice (accepted).
+- The privacy notice's "Cookies and your browser" says how visits are counted.
+- Approved 28 Dec, stand-ins replaced: "Nothing to send" when no paid order
+  waits ("Nothing to send, free trial ending"); visits with no last month say
+  "First month, nothing to compare yet"; a trial's last day says "Your card is
+  charged R1,035 tomorrow unless you cancel today."; low stock is 3 or fewer
+  left, sold out included. Unchanged and checked: "1 order to send",
+  "3 orders to send", "Same as November", the 12-month table's "Month"
+  column, hover on every date, the 48-hour unpaid window, the trial row from
+  3 days before, the privacy line word for word, no Need-attention sparkline.
+### Overview all done, Instagram story picture, phone product share, QR print file (feature/share-extras)
+
+- Overview (OO-first-done, OO-first-done-p): with all five to-do steps done before the first order, the line under the welcome reads "Your store is made. Your store is ready for shoppers. Your first order shows here."
+- Share your store, Instagram (SH-story-grocery, SH-story-kgosi): the tile now saves a 1080 x 1920 PNG story picture in the store's own colours (new owner-only route /dashboard/<slug>/share/story) and copies the link. JetBrains Mono 500 added to lib/documents/fonts for it.
+- Share one product on a phone (SH-product-share-p): opens the phone's own share sheet; the computer still copies the link.
+- QR code file (SH-qr-print): 1200 x 1200, the code 940 wide in the middle (130 white each side, as redrawn 28 Dec), never less than the four-square white edge a code needs.
+- Story picture for a light main colour (SH-story-light, approved 28 Dec): when the cream text on the band would read below 4.5 to 1 on the store's main colour (the colour engine's check in lib/shop/readable.ts), the band's text turns dark #1E2A24.
+- Review fixes: the phone share ticks "Share your store" only after the sheet says it was shared (Cancel ticks nothing); any other share failure copies the link instead. The story picture is drawn in full before answering, so a drawing failure is a 500, not a broken picture, and only [a-z0-9-] of the slug goes in its file name. The address keeps word-break: break-all, since the picture drawer has no overflow-wrap.
+### Product page: less router work after load (fix/pdp-blocking-time)
+
+- The phone speed check sometimes failed total blocking time on the demo
+  product page (321 ms against 300 ms). The one long task behind it was 301 ms
+  in Next's app-router chunk at about 4.8 s, after load: Next prefetches every
+  `<Link>` that comes within 200 px of the screen, and for these dynamic store
+  routes each prefetch fetches and parses that page's router data on the main
+  thread. The product page has 15 or more such links (header nav strip,
+  category bar, related products, footer).
+- The long link lists now render with `prefetch={false}`: product cards, the
+  category bar, the header's nav strip and the footer's site and legal links.
+  The logo, the header icons and "Back to shop" (the same shop page as the
+  nav's Shop) keep Next's prefetch. Pressing a link opens the same page as
+  before; hovering one no longer fetches it ahead. Nothing a shopper sees
+  changes. Tests in
+  `__tests__/link-prefetch.test.tsx`.
+
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
 
 - The cancel request sent its time in UTC without saying so, and PayFast

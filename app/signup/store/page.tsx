@@ -5,9 +5,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { SignupFrame, StepHead, Ms, signupStyles as su } from "@/components/signup/SignupFrame";
 import { StoreForm } from "@/components/signup/StoreForm";
-import { STORE_KINDS } from "@/lib/dashboard/stores";
 import { requireViewer } from "@/lib/platform";
-import { findDraft, firstChargeDay, KIND_LABELS, longDay, siteHost, stepHref, waitForCard } from "@/lib/signup";
+import { findDraft, firstChargeDay, longDay, SIGNUP_KINDS, siteHost, stepHref, waitForCard } from "@/lib/signup";
 import { nameStoreAction } from "../actions";
 
 export const metadata: Metadata = { title: "Name your store · Kgosi", robots: { index: false, follow: false } };
@@ -34,7 +33,7 @@ export default async function StoreStep() {
         </div>
       ) : null}
       <StepHead kick="Almost there" title="Name your store" lead="Shoppers see this name and web address." />
-      <StoreForm action={nameStoreAction} host={siteHost()} kinds={STORE_KINDS.map((k) => ({ value: k, label: KIND_LABELS[k] }))} />
+      <StoreForm action={nameStoreAction} host={siteHost()} kinds={SIGNUP_KINDS.map((k) => ({ value: k, label: k }))} />
     </SignupFrame>
   );
 }

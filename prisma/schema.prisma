@@ -219,21 +219,25 @@ model Newsletter {
 
 // Better Auth: one row per Kgosi account (team member, store owner or staff).
 model User {
-  id              String        @id
-  name            String
-  email           String        @unique
-  emailVerified   Boolean       @default(false)
-  image           String?
+  id               String        @id
+  name             String
+  email            String        @unique
+  emailVerified    Boolean       @default(false)
+  image            String?
   /// "member" or "kgosi_admin" (Kgosi team: full Kgosi CRM access).
-  role            String        @default("member")
+  role             String        @default("member")
   /// When this person ticked "I agree to the Kgosi terms and privacy policy"
   /// on sign-up (design FA-details). A store can't be started without it.
-  termsAcceptedAt DateTime?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  sessions        Session[]
-  accounts        Account[]
-  memberships     StoreMember[]
+  termsAcceptedAt  DateTime?
+  /// Two-step sign-in (Better Auth's two-factor plugin): true once the owner
+  /// has scanned the code and typed a right one (Settings, Security).
+  twoFactorEnabled Boolean?      @default(false)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  memberships      StoreMember[]
+  twoFactors       TwoFactor[]
 
   @@map("kgosi_user")
 }
@@ -285,6 +289,33 @@ model Verification {
   @@map("kgosi_verification")
 }
 
+// Two-step sign-in for one person (Better Auth's two-factor plugin). The
+// authenticator secret and the backup codes are kept encrypted with the auth
+// secret, as Better Auth does; they are never logged or shown again after
+// setup. verified stays false until the owner types a right code.
+model TwoFactor {
+  id                      String    @id
+  secret                  String
+  backupCodes             String
+  userId                  String
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verified                Boolean?  @default(true)
+  failedVerificationCount Int?      @default(0)
+  lockedUntil             DateTime?
+  /// When a right code turned it on ("Turned on 26 December").
+  enabledAt               DateTime?
+  /// The 30-second step of the last authenticator code used, so a code
+  /// works once (lib/totp-step.ts, ASVS 2.8.4).
+  lastTotpStep            Int?
+  /// When a right password started turning it on (OS-2fa-password). An
+  /// unconfirmed key older than 15 minutes needs the password again.
+  startedAt               DateTime?
+
+  @@index([userId])
+  @@index([secret])
+  @@map("kgosi_two_factor")
+}
+
 // Better Auth's sign-in rate limits, kept in Postgres so they hold across
 // restarts and every app container (rateLimit.storage = "database").
 model RateLimit {
@@ -310,62 +341,94 @@ model LoginFailure {
 
 // A store on Kgosi, served at kgosi.shop/<slug>.
 model Store {
-  id                 String             @id @default(cuid())
-  slug               String             @unique
-  name               String
-  kind               String             @default("Other")
-  tagline            String             @default("")
-  about              String             @default("")
-  isDemo             Boolean            @default(false)
+  id                    String             @id @default(cuid())
+  slug                  String             @unique
+  name                  String
+  kind                  String             @default("Other")
+  tagline               String             @default("")
+  about                 String             @default("")
+  isDemo                Boolean            @default(false)
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
-  status             String             @default("open")
+  status                String             @default("open")
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
-  pendingOwnerEmail  String?
-  colorPrimary       String             @default("#1F4D3A")
-  colorAccent        String             @default("#B8954F")
-  colorBackground    String             @default("#F3EEE4")
+  pendingOwnerEmail     String?
+  colorPrimary          String             @default("#1F4D3A")
+  colorAccent           String             @default("#B8954F")
+  colorBackground       String             @default("#F3EEE4")
   /// "classic" | "modern" | "mono"
-  fontPairing        String             @default("classic")
-  logoUrl            String?
+  fontPairing           String             @default("classic")
+  logoUrl               String?
+  /// Settings, Look's "Your dashboard" switch: the owner dashboard uses the
+  /// store's colours (on) or Kgosi's own (off). The store keeps its colours.
+  dashboardStoreColours Boolean            @default(true)
   /// Wide photo behind the store's home page hero.
-  heroImageUrl       String?
-  contactEmail       String?
-  whatsapp           String?
-  instagram          String?
-  facebook           String?
-  deliveryCents      Int                @default(0)
-  payfastMerchantId  String?
-  payfastMerchantKey String?
+  heroImageUrl          String?
+  contactEmail          String?
+  whatsapp              String?
+  instagram             String?
+  facebook              String?
+  deliveryCents         Int                @default(0)
+  /// Orders worth this much or more get free delivery (Settings > Delivery); null = always charge.
+  freeDeliveryFromCents Int?
+  /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
+  deliveryTime          String             @default("")
+  /// Shoppers may collect for free (Settings > Delivery, Collection).
+  collectionOn          Boolean            @default(false)
+  /// Where shoppers collect; shown to them only after they pay.
+  collectionWhere       String             @default("")
+  /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
+  collectionWhen        String             @default("")
+  payfastMerchantId     String?
+  payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
-  payfastPassphrase  String?
+  payfastPassphrase     String?
+  /// When the owner last linked PayFast on the Payments tab (FC-linked).
+  payfastLinkedAt       DateTime?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
-  usePlatformSandbox Boolean            @default(false)
+  usePlatformSandbox    Boolean            @default(false)
   /// Which payment company the store's checkout uses: "payfast" | "paystack".
-  paymentProvider    String             @default("payfast")
+  paymentProvider       String             @default("payfast")
   /// The store's own Paystack secret key, encrypted with lib/crypto
   /// (never stored or shown in plain text).
-  paystackSecretKey  String?
+  paystackSecretKey     String?
   /// The store's Paystack public key (pk_test_… or pk_live_…), shown to the owner.
-  paystackPublicKey  String?
+  paystackPublicKey     String?
   /// When the owner linked Paystack (keys checked with Paystack and saved).
-  paystackLinkedAt   DateTime?
+  paystackLinkedAt      DateTime?
   /// When a notice signed with the store's own key last reached its Kgosi
   /// webhook link, so the owner can see Paystack reached Kgosi.
-  paystackWebhookAt  DateTime?
+  paystackWebhookAt     DateTime?
   /// When the owner first used a share tool (Share your store, OS-share):
   /// ticks "Share your store" on the dashboard's to-do list.
-  sharedAt           DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  members            StoreMember[]
-  subscription       StoreSubscription?
-  planPayments       PlanPayment[]
-  products           StoreProduct[]
-  orders             StoreOrder[]
-  subscribers        StoreSubscriber[]
+  sharedAt              DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  members               StoreMember[]
+  subscription          StoreSubscription?
+  planPayments          PlanPayment[]
+  products              StoreProduct[]
+  orders                StoreOrder[]
+  subscribers           StoreSubscriber[]
+  logo                  StoreLogo?
+  visitDays             StoreVisitDay[]
+  visitTags             StoreVisitTag[]
 
   @@index([pendingOwnerEmail])
+}
+
+/// A logo the owner chose on Settings, Look: a PNG or a checked SVG under
+/// 1 MB, served from /api/logos/<storeId> to <img> only.
+model StoreLogo {
+  storeId   String   @id
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "image/png" | "image/svg+xml"
+  mime      String
+  /// The file's name as the owner chose it (cleaned), shown on Settings, Look.
+  name      String
+  size      Int
+  bytes     Bytes
+  updatedAt DateTime @updatedAt
 }
 
 model StoreMember {
@@ -579,32 +642,61 @@ model PaymentEvent {
 // Emails Kgosi would send (trial terms, trial reminders). On staging nothing
 // leaves the server: the Kgosi CRM lists them instead.
 model EmailOutbox {
-  id          String    @id @default(cuid())
-  to          String
-  subject     String
-  body        String
-  kind        String
-  storeId     String?
+  id           String    @id @default(cuid())
+  to           String
+  subject      String
+  body         String
+  kind         String
+  storeId      String?
   /// The designed email (lib/email/frame.ts); body is its plain-text copy.
-  html        String?
+  html         String?
   /// Documents to attach, by reference ({ kind, storeId, number }), made into
   /// PDFs when the email is sent; never the files themselves.
-  attachments Json?
+  attachments  Json?
   /// Set on an email that must go once only (e.g. a plan receipt to one
   /// owner), so a repeated payment notice can't queue it twice.
-  dedupeKey   String?   @unique
-  sendAfter   DateTime  @default(now())
-  sentAt      DateTime?
-  createdAt   DateTime  @default(now())
+  dedupeKey    String?   @unique
+  sendAfter    DateTime  @default(now())
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
   /// The sender (lib/email/send.ts): how often it tried, until when one
   /// server process holds the row, the provider's id once sent, and when it
   /// gave up. lastError is a short code (http_500, network), never a body.
-  sendAttempts  Int       @default(0)
-  sendingUntil  DateTime?
-  providerId    String?
-  failedAt      DateTime?
-  lastError     String?
+  sendAttempts Int       @default(0)
+  sendingUntil DateTime?
+  providerId   String?
+  failedAt     DateTime?
+  lastError    String?
 
   @@index([storeId])
   @@index([sentAt, failedAt, sendAfter])
+}
+
+// ─────────────────────────── Store visits ───────────────────────────
+// A visit is one person opening a store on one day (FO-visits). Counted
+// without cookies: each page view gets a tag, HMAC-SHA256 of the day's
+// random secret over the store, IP address and browser. Only the day's tags
+// and secret are kept, to tell repeat visits apart, and both are deleted once
+// the day is over. The IP address is never stored; owners see a daily total.
+
+/// How many people opened one store on one day (a South African day).
+model StoreVisitDay {
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  count   Int      @default(0)
+
+  @@id([storeId, day])
+}
+
+/// Today's scrambled visit tags. Deleted once their day is over.
+model StoreVisitTag {
+  /// HMAC-SHA256 (hex) of the day's secret over store, IP and browser.
+  tag     String   @id
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+
+  @@index([day])
+  @@index([storeId, day])
 }

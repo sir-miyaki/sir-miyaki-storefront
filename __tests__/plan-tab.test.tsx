@@ -135,7 +135,7 @@ describe("the store's frame until each section's screen is built", () => {
   const store = { slug: "streetwear", name: "Kgosi demo: Streetwear", isDemo: false, colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4", colorPrimaryHover: null };
 
   it("links to today's pages where there are some, and leaves out the rest", () => {
-    const f = storeFrame(store, { name: "Amahle", role: ownerRole("middle") }, "/dashboard/streetwear/settings", "Settings");
+    const f = storeFrame(store, { name: "Amahle", role: ownerRole("middle") }, "/dashboard/streetwear/settings", "Settings", { role: "owner" });
     expect(f.nav.map((l) => [l.label, l.href])).toEqual([
       ["Overview", "/dashboard/streetwear"],
       ["Products", "/dashboard/streetwear/products"],
@@ -152,8 +152,9 @@ describe("the store's frame until each section's screen is built", () => {
       ["Orders", "/dashboard/streetwear/orders", "receipt_long"],
       ["More", "/dashboard/streetwear/more", "menu"],
     ]);
-    expect(f.search).toBeUndefined();
-    expect(f.alerts).toBeUndefined();
+    // Step 3 (TH-overview-search, TH-overview-alerts): the search box and bell are built.
+    expect(f.search?.action).toBe("/dashboard/streetwear/search");
+    expect(f.alerts).toEqual({ href: "/dashboard/streetwear/alerts", count: 0, current: undefined });
     expect(f.colours).toEqual(KGOSI_FRAME_COLOURS);
     expect(f.person).toEqual({ name: "Amahle", role: "Store owner · Middle plan" });
     expect(f.sampleData).toBe(false);
@@ -164,11 +165,12 @@ describe("the store's frame until each section's screen is built", () => {
   it("shows the Settings tabs today's settings page covers, the Plan tab current", () => {
     const tabs = settingsTabs("streetwear");
     expect(tabs).toEqual([
-      { label: "Store details", href: "/dashboard/streetwear/settings" },
+      { label: "Store details", href: "/dashboard/streetwear/settings/details" },
       { label: "Look", href: "/dashboard/streetwear/settings/look" },
-      { label: "Payments", href: "/dashboard/streetwear/settings" },
-      { label: "Delivery", href: "/dashboard/streetwear/settings" },
+      { label: "Payments", href: "/dashboard/streetwear/settings/payments" },
+      { label: "Delivery", href: "/dashboard/streetwear/settings/delivery" },
       { label: "Plan", href: "/dashboard/streetwear/settings/plan" },
+      { label: "Security", href: "/dashboard/streetwear/settings/security" },
     ]);
     render(<SettingsTabs tabs={tabs} current="Plan" />);
     const nav = screen.getByRole("navigation", { name: "Settings" });

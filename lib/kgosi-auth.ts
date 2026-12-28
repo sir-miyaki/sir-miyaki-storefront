@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
@@ -13,6 +14,7 @@ export function confirmLink(url: string): string {
   u.searchParams.set("callbackURL", "/dashboard");
   return u.toString();
 }
+import { spendTotpCode } from "@/lib/totp-step";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -21,6 +23,78 @@ const base = publicUrl();
 const secure = base.startsWith("https://");
 
 const SIGN_IN = "/sign-in/email";
+
+// Settings, Security changes the password and turns two-step sign-in on and
+// off through its own server actions (app/dashboard/[slug]/settings/security),
+// which apply the owner's rules: the current password to change it, every
+// other sign-in ended, the password again to turn two-step off, and backup
+// codes shown once. So these Better Auth endpoints answer only calls from the
+// server itself, never a request from a browser. The sign-in step that asks
+// for the code (/two-factor/verify-totp, /two-factor/verify-backup-code)
+// stays open.
+export const SERVER_ONLY_PATHS = new Set([
+  "/change-password",
+  "/two-factor/enable",
+  "/two-factor/disable",
+  "/two-factor/get-totp-uri",
+  "/two-factor/generate-backup-codes",
+  "/two-factor/view-backup-codes",
+  "/two-factor/send-otp",
+  "/two-factor/verify-otp",
+  // Devices are listed and signed out only through Settings, Security's own
+  // actions, which touch nothing but the owner's own other sessions.
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
+]);
+
+const VERIFY_TOTP = "/two-factor/verify-totp";
+
+/** Whose code this is: the sign-in waiting for its code (the plugin's signed
+ *  two_factor cookie), or else the signed-in person. */
+async function totpUserId(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]): Promise<string | null> {
+  const name = ctx.context.createAuthCookie("two_factor").name;
+  const waiting = await ctx.getSignedCookie(name, ctx.context.secret);
+  if (waiting) {
+    const row = await ctx.context.internalAdapter.findVerificationValue(waiting);
+    return row && new Date(row.expiresAt) > new Date() ? row.value : null;
+  }
+  const session = await getSessionFromCtx(ctx).catch(() => null);
+  return session?.user.id ?? null;
+}
+
+/** ASVS 2.8.4: a right code whose time step was already used is refused, as
+ *  a wrong code is. A right, new code claims its step here, before the plugin
+ *  checks it again and signs in (lib/totp-step.ts). A wrong code goes on to
+ *  the plugin, which counts it against the five tries. */
+async function refuseUsedTotp(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]): Promise<void> {
+  const body: unknown = ctx.body;
+  const code = body && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
+  const userId = await totpUserId(ctx);
+  if (!userId || !code) return;
+  const row = await prisma.twoFactor.findFirst({ where: { userId }, select: { id: true, secret: true } });
+  if (!row) return;
+  if ((await spendTotpCode(ctx.context.secretConfig, row, code)) === "used") {
+    throw new APIError("UNAUTHORIZED", { message: "Invalid code", code: "INVALID_CODE" });
+  }
+}
+
+/** The letters and digits a backup code is made of: no I, O, 0 or 1, which
+ *  read alike. 32 of them, so each one is 5 random bits with no bias. */
+export const BACKUP_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** Eight backup codes of 8 letters and digits (40 random bits each), as
+ *  OS-2fa-codes draws them ("7KQ2-M4PX"), kept without the dash. */
+export function backupCodes(): string[] {
+  const out = new Set<string>();
+  while (out.size < 8) {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    out.add(Array.from(bytes, (b) => BACKUP_ALPHABET[b % 32]).join(""));
+  }
+  return [...out];
+}
 const LOCKED = "ACCOUNT_LOCKED";
 
 function signInEmailKey(body: unknown): string | null {
@@ -76,6 +150,8 @@ export const auth = betterAuth({
     },
   },
   session: {
+    // No cookieCache: every request checks the session row, so a device signed
+    // out from Settings, Security is out at once (a test keeps it off).
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
   },
@@ -94,6 +170,8 @@ export const auth = betterAuth({
   // Per-account lock on top of the per-IP limits above (lib/login-guard.ts).
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      if (SERVER_ONLY_PATHS.has(ctx.path) && ctx.request) throw new APIError("NOT_FOUND");
+      if (ctx.path === VERIFY_TOTP) return refuseUsedTotp(ctx);
       if (ctx.path !== SIGN_IN) return;
       const key = signInEmailKey(ctx.body);
       if (!key) return;
@@ -126,7 +204,20 @@ export const auth = betterAuth({
     // would let anyone pick a fresh address for every try.
     ipAddress: { ipAddressHeaders: ["x-real-ip"] },
   },
-  plugins: [nextCookies()],
+  plugins: [
+    // Two-step sign-in (OS-2fa-*, KW-2fa): an authenticator app's 6-digit
+    // code, or one of eight backup codes, after the password. The secret and
+    // the codes are stored encrypted with the auth secret. No "trust this
+    // device" (not drawn), so every new sign-in asks. Backup codes are
+    // encrypted, not hashed, on purpose: OS-2fa-on shows how many are left,
+    // which needs the list read back. They are random 8-digit codes, used
+    // once, behind the password and the five-tries limit.
+    twoFactor({
+      issuer: "Kgosi",
+      backupCodeOptions: { storeBackupCodes: "encrypted", customBackupCodesGenerate: backupCodes },
+    }),
+    nextCookies(),
+  ],
 });
 
 export type KgosiSession = typeof auth.$Infer.Session;
