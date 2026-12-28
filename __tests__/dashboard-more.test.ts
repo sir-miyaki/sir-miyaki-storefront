@@ -406,6 +406,9 @@ describe("cardForm", () => {
     complimentary: false,
     paidUntil: null,
     planEndHeldAt: null,
+    nextPlan: null,
+    nextPlanFrom: null,
+    planChangedAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

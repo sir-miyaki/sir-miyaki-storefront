@@ -12,6 +12,7 @@ import { fulfilOrder } from "@/lib/dashboard/orders";
 import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
+import { ownerChangePlan } from "@/lib/plan-change";
 import { markShared } from "@/lib/dashboard/share";
 import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/paystack";
 import { linkPayfast } from "@/lib/dashboard/payfast";
@@ -104,6 +105,25 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
   // The note shows with the drawer closed, as FP-sent does, so it can be seen.
   if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
   redirect(tab);
+}
+
+/** "Move to Starter" on FG-confirm (owner only). PayFast is told the new
+ *  amount first; the plan changes from the next payment, and becomes the
+ *  store's plan when PayFast's verified notice for it arrives. */
+export async function changeOwnerPlanAction(slugArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const raw = form.get("plan");
+  const plan = typeof raw === "string" ? raw.slice(0, 20) : "";
+  const res = await ownerChangePlan(store.id, plan, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) {
+    revalidatePath(`/dashboard/${slug}`, "layout");
+    redirect(`${base}/done`);
+  }
+  // The rate limit uses the site's own words on FG-plan. Any other refusal
+  // has no approved screen yet, so it goes back to FG-plan with nothing changed.
+  redirect(res.reason === "too_many" ? `${base}?limit=1` : base);
 }
 
 /** "Check and link" on Your Paystack details (PS-form): the keys are checked

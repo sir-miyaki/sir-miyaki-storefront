@@ -43,6 +43,9 @@ export const LIMITS = {
   logoUpload: { limit: 20, windowMs: 10 * 60_000 },
   // An owner's PayFast checks (Settings, Payments), per person, for the same reason.
   payfastLink: { limit: 10, windowMs: 15 * 60_000 },
+  /** Plan changes (Settings, Plan), per person and per store: each one asks
+   *  PayFast to change the subscription. */
+  planChange: { limit: 5, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

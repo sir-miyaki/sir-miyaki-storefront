@@ -16,7 +16,7 @@ import { trialEndsAt } from "@/lib/billing";
 import { requireStoreAccess } from "@/lib/platform";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
-import { changePlanHref, dayMonth, drawerText, parseDocParam, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
+import { billingHref, changePlanHref, dayMonth, drawerText, parseDocParam, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
 import { loadPlanDocument, planInvoiceSpec, planReceiptSpec } from "@/lib/plan-documents";
 import { emailPlanReceiptAction } from "../../../actions";
 import { PlanDrawer } from "./PlanDrawer";
@@ -35,7 +35,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   const tab = `/dashboard/${slug}/settings/plan`;
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], tab);
   const sub = store.subscription;
-  if (!planTabShows(sub)) redirect(changePlanHref(store.slug));
+  if (!planTabShows(sub)) redirect(billingHref(store.slug));
 
   const summary = planSummary(sub);
   const doc = parseDocParam(sp.doc);

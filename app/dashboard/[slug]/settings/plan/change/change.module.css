@@ -1,0 +1,23 @@
+/* FG-pick's radio cards (designs FG-pick and FG-pick-p): a 1px #CBBC9E
+   border, or 2px in the frame's main colour with the filled icon when ticked.
+   The native radio stays in the page for keyboards and screen readers, drawn
+   over by the icon. */
+.pick {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  cursor: pointer;
+}
+.pick:has(.radio:checked) { border: 2px solid var(--frame-primary); }
+.pick:has(.radio:focus-visible) { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+.off { cursor: not-allowed; opacity: 0.6; }
+.radio { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.on { display: none; }
+.offIcon { display: inline-flex; }
+.pick:has(.radio:checked) .on { display: inline-flex; }
+.pick:has(.radio:checked) .offIcon { display: none; }

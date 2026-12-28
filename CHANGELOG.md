@@ -5,6 +5,29 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Plan: change plan (feature/change-plan)
+
+- Approved 28 Dec 21:02. The owner's plan change, phone and computer, as
+  FG-plan, FG-pick, FG-confirm and FG-done draw it. The Plan tab's "Change
+  plan" now opens FG-plan instead of today's billing page; FG-plan's "Cancel
+  plan" still opens the billing page until the FH-* cancel screens are built.
+- The new plan starts on the day of the next payment ("from 31 December when
+  your trial ends"; "You keep Middle until then"). PayFast is told the new
+  amount first (its subscription update call, sandbox with ?testing=true); if
+  it refuses, nothing changes. The store's plan only becomes the new one when
+  PayFast's verified notice for that payment arrives; nothing is marked paid
+  before. A late notice at the old price is kept as the old plan.
+- EM-plan-changed goes to every owner after FG-confirm (a new rows part in the
+  email frame draws its two-line table).
+- Owner only (requireStoreAccess), five tries per person and per store in
+  ten minutes ("Too many tries. Wait a minute, then try again." on FG-plan).
+  Pro (coming soon), the store's own plan and Pay yearly can't be picked.
+- The product limit follows the plan in force: from the new plan's first day
+  Add product stops at its limit, and the store shows only the first products
+  in shelf order up to it (hidden, not deleted), checkout included.
+- A cancel drops a waiting change. New columns: StoreSubscription.nextPlan,
+  nextPlanFrom, planChangedAt. New icon: info.
+
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 
 - Build plan step 4, approved 28 Dec. The owner's new Security tab in

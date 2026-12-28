@@ -10,7 +10,7 @@ import { storeCanTakePayments, storeProvider } from "@/lib/store-payments";
 import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
 import { deliveryCharge } from "./delivery";
-import { loadStore } from "./store";
+import { loadStore, shownProductIds } from "./store";
 
 const lineSchema = z.object({
   productId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -91,7 +91,9 @@ export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutRe
     where: { id: { in: [...perProduct.keys()] }, storeId: store.id, active: true },
     include: { sizes: { select: { label: true, stock: true } } },
   });
-  if (products.length !== perProduct.size) {
+  // Products the plan's limit hides (after a move to a smaller plan) can't be bought.
+  const shown = await shownProductIds(store.id);
+  if (products.length !== perProduct.size || (shown && products.some((p) => !shown.has(p.id)))) {
     return { ok: false, error: "Some items in your cart are no longer available. Please check your cart." };
   }
   const byId = new Map(products.map((p) => [p.id, p]));

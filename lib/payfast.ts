@@ -210,6 +210,40 @@ export async function cancelSubscription(
   }
 }
 
+/** Sets the amount PayFast charges on a subscription's next payments, in
+ *  cents, leaving its run date and frequency as they are (PayFast's
+ *  "Update subscription" call: PATCH /subscriptions/:token/update with an
+ *  amount in cents; ?testing=true on the sandbox). The amount is part of the
+ *  signature, as every body value is. */
+export async function updateSubscriptionAmount(
+  creds: MerchantCreds,
+  token: string,
+  amountCents: number,
+  fetcher: Fetcher = fetch,
+): Promise<boolean> {
+  if (!/^[A-Za-z0-9-]{8,64}$/.test(token)) return false;
+  if (!Number.isSafeInteger(amountCents) || amountCents < 100 || amountCents > 10_000_000) return false;
+  const headers: Record<string, string> = {
+    "merchant-id": creds.merchantId,
+    version: "v1",
+    timestamp: `${new Date().toISOString().slice(0, 19)}+00:00`,
+  };
+  const body = { amount: String(amountCents) };
+  const signature = apiSignature({ ...headers, ...body }, creds.passphrase);
+  const testing = creds.mode === "sandbox" ? "?testing=true" : "";
+  try {
+    const res = await fetcher(`https://api.payfast.co.za/subscriptions/${token}/update${testing}`, {
+      method: "PATCH",
+      headers: { ...headers, signature, "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams(body).toString(),
+      signal: AbortSignal.timeout(10_000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 // ------------------------------------------------------- linking check --
 
 export type PingProblem = "unknown_merchant" | "bad_passphrase" | "unavailable";

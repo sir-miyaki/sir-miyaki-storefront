@@ -363,11 +363,21 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
   });
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
-  } else if (paid) {
-    await prisma.storeSubscription.updateMany({
-      where: { storeId, OR: [{ paidUntil: null }, { paidUntil: { lt: paid } }] },
-      data: { paidUntil: paid },
-    });
+  } else {
+    if (paid) {
+      await prisma.storeSubscription.updateMany({
+        where: { storeId, OR: [{ paidUntil: null }, { paidUntil: { lt: paid } }] },
+        data: { paidUntil: paid },
+      });
+    }
+    // The owner moved plan (FG-confirm) and PayFast has now charged the new
+    // plan's price: from this verified payment on, it is the store's plan.
+    if (charge && isPlanId(charge.plan) && charge.plan === sub?.nextPlan) {
+      await prisma.storeSubscription.updateMany({
+        where: { storeId, nextPlan: charge.plan },
+        data: { plan: charge.plan, amountCents: charge.amountCents, nextPlan: null, nextPlanFrom: null },
+      });
+    }
   }
   // The receipt comes last, so nothing about the email can stop the plan
   // being marked paid. It is queued once per owner however often PayFast
@@ -473,7 +483,7 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   }
   await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: by },
+    data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: by, nextPlan: null, nextPlanFrom: null },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });

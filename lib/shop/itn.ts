@@ -4,7 +4,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { cardAdded, chargeSucceeded } from "@/lib/billing";
-import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
+import { amountToCents, platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
+import { getPlan, isPlanId } from "@/lib/plans";
 import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
 import { markOrderFailed, markOrderPaid } from "./paid";
@@ -143,7 +144,13 @@ async function handleSubscription(
   const creds = platformMerchant();
   if (!creds) return { ...base, valid: false, reason: "no_merchant", applied: "none" };
 
-  const expectedCents = sub.cardAddedAt ? sub.amountCents : 0;
+  // After the owner changed plan (FG-confirm), PayFast charges the new plan's
+  // price from the next payment on; a notice for an earlier payment still
+  // carries the old one. The amount only picks which of the two to check
+  // against: the signature and PayFast's own confirmation still decide.
+  const pending = sub.cardAddedAt && sub.nextPlan && isPlanId(sub.nextPlan) ? getPlan(sub.nextPlan) : null;
+  const chargedPlan = pending && amountToCents(get("amount_gross")) === pending.priceCents ? pending.id : sub.plan;
+  const expectedCents = !sub.cardAddedAt ? 0 : chargedPlan === sub.plan ? sub.amountCents : getPlan(chargedPlan).priceCents;
   const check = await verifyItn({ pairs, creds, expectedCents, fetcher });
   if (!check.ok) return { ...base, valid: false, reason: check.reason, applied: "none" };
 
@@ -153,7 +160,7 @@ async function handleSubscription(
       await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
-    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: sub.plan, amountCents: expectedCents });
+    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: chargedPlan, amountCents: expectedCents });
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
   if (status === "CANCELLED") {

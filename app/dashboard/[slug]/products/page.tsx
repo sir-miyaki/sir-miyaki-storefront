@@ -1,7 +1,8 @@
 // /dashboard/<slug>/products: the store's products.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { formatRand, getPlan } from "@/lib/plans";
+import { formatRand } from "@/lib/plans";
+import { planInForce } from "@/lib/plan-change-words";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { listProducts } from "@/lib/dashboard/products";
@@ -21,7 +22,7 @@ export default async function ProductsPage({
   const sp = await searchParams;
   const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products`);
   const products = await listProducts(store.id);
-  const plan = getPlan(store.subscription?.plan);
+  const plan = planInForce(store.subscription);
   const atLimit = plan.productLimit !== null && products.length >= plan.productLimit;
 
   return (

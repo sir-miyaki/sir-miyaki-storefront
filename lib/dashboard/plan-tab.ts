@@ -32,9 +32,14 @@ export function settingsTabs(slug: string): SettingsTab[] {
   ];
 }
 
-/** Where "Change plan" goes until the plan can be changed on an approved
- *  screen: today's billing page, where the plan is shown and cancelled. */
-export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
+/** Today's billing page, where the plan is shown and cancelled, for plans
+ *  the Plan tab has no approved screen for, and FG-plan's "Cancel plan" until
+ *  the FH-* cancel screens are built. */
+export const billingHref = (slug: string) => `/dashboard/${slug}/billing`;
+
+/** Where the Plan tab's "Change plan" goes: FG-plan, the start of the
+ *  approved change flow (FG-plan, FG-pick, FG-confirm, FG-done). */
+export const changePlanHref = (slug: string) => `/dashboard/${slug}/settings/plan/change`;
 
 export type PlanSub = Pick<StoreSubscription, "plan" | "status" | "amountCents" | "trialEndsAt" | "createdAt" | "paidUntil" | "cardAddedAt" | "complimentary">;
 

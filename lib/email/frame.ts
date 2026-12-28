@@ -38,6 +38,8 @@ export type EmailBrand = { kind: "kgosi" } | { kind: "store"; name: string };
 export type EmailPart =
   | { type: "paragraph"; text: string; size?: 13 | 14 | 15 }
   | { type: "button"; label: string; href: string }
+  /** Label and amount rows with a line under each (EM-plan-changed). */
+  | { type: "rows"; rows: { label: string; value: string }[] }
   | { type: "attachments"; files: string[] };
 
 export interface EmailSpec {
@@ -108,6 +110,16 @@ function partHtml(part: EmailPart, base: string): string {
       if (!href) throw new Error(`email button "${part.label}" needs an https link`);
       return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${EMAIL_COLOURS.button};border-radius:2px"><a href="${escapeHtml(href)}" style="display:inline-block;height:48px;padding:0 24px;color:${EMAIL_COLOURS.onButton};text-decoration:none;font:700 12px/48px ${SANS};letter-spacing:.04em;text-transform:uppercase;border-radius:2px">${escapeHtml(part.label)}</a></td></tr></table>`;
     }
+    case "rows": {
+      const cell = `padding:10px 0;border-bottom:1px solid ${EMAIL_COLOURS.line};color:${EMAIL_COLOURS.heading}`;
+      const rows = part.rows
+        .map(
+          (r) =>
+            `<tr><td style="${cell};font-family:${SANS};font-size:14px">${escapeHtml(r.label)}</td><td align="right" style="${cell};text-align:right;font:500 13px ${MONO}">${escapeHtml(r.value)}</td></tr>`,
+        )
+        .join("");
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}</table>`;
+    }
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
   }
@@ -119,6 +131,8 @@ function partText(part: EmailPart): string {
       return part.text;
     case "button":
       return `${part.label}: ${safeHref(part.href)}`;
+    case "rows":
+      return part.rows.map((r) => `${r.label}: ${r.value}`).join("\n");
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
   }
