@@ -143,7 +143,7 @@ describe("words (CT-list and CT-list-categories)", () => {
     expect(w.delete).toBe("Delete aisle");
     expect(w.deleteTitle("Fruit & veg")).toBe("Delete Fruit & veg?");
     expect(w.deleteLead(5)).toBe("It comes off your aisle bar straight away. Its 5 products stay in your store without an aisle, until you put them in another one. You can hide it from the bar instead.");
-    expect(w.deleteLead(1)).toContain("Its 1 product stays in your store without an aisle,");
+    expect(w.deleteLead(1)).toBe("It comes off your aisle bar straight away. Its 1 product stays in your store without an aisle, until you put it in another one. You can hide it from the bar instead.");
     expect(w.none).toBe("No aisle");
   });
 

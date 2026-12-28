@@ -6,6 +6,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Aisles and categories: order and sub-aisles (feature/aisles)
+- Fix (review): deleting an aisle with one product reads "…until you put it
+  in another one" (it, not them). Test added.
 
 - Build plan step 5, part 2. New owner screens in the owner frame, phone and
   computer, word for word from CT-list, CT-edit, CT-saved, CT-product and

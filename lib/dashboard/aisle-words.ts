@@ -103,7 +103,7 @@ export function aisleWords(kind: string | null | undefined): AisleWords {
     delete: `Delete ${w.one}`,
     deleteTitle: (name) => `Delete ${name}?`,
     deleteLead: (n) =>
-      `It comes off your ${w.one} bar straight away. Its ${productCount(n)} ${n === 1 ? "stays" : "stay"} in your store without ${isAisles ? "an" : "a"} ${w.one}, until you put them in another one. You can hide it from the bar instead.`,
+      `It comes off your ${w.one} bar straight away. Its ${productCount(n)} ${n === 1 ? "stays" : "stay"} in your store without ${isAisles ? "an" : "a"} ${w.one}, until you put ${n === 1 ? "it" : "them"} in another one. You can hide it from the bar instead.`,
     none: `No ${w.one}`,
   };
 }

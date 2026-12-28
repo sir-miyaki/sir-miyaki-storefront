@@ -339,3 +339,7 @@ lesson changes how work is done, also update the matching playbook file.
 - 28 Dec (aisles review): I let staff into an owner-only section, ordered the migration's backfill by whole seconds and by hidden products (the storefront sorts shown products by createdAt to the millisecond), treated names as case-sensitive, let the product form create names CT-edit refuses, and linked a new product outside its create transaction. Check the access list in agent-rules.md first, copy the storefront's exact sort, compare names in lower case with a lower() unique index, run one validator for every path that makes a row, guard migrations so they can run twice, and cap every id list a form sends. When a review then asks for the transaction, move the test's patch to prisma.$transaction instead of keeping the create outside.
 
 - 28 Dec (aisles, approved points): style:check read `(["up", "down"] as const).map(...)` as a list of icon names and failed on "up". Put a row's icons in an object list (`{ dir, label, icon }`) so only real icon names sit in a string array. Also: a list that keeps its rows in state needs a key built from the row order, or a plain form post (Move up / Move down) redraws the old order.
+
+### 28 Dec: a singular count kept a plural pronoun
+- **What went wrong:** deleteLead made "1 product stays" singular but left "put them in another one".
+- **Rule:** when a line counts something, test the count of 1 against the whole sentence, not a fragment, so every word that follows the count agrees.
