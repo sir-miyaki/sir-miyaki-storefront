@@ -157,3 +157,8 @@ lesson changes how work is done, also update the matching playbook file.
   already read. Rules: a page's LCP picture must be discoverable in the first
   flushed `<head>` (preload with the same srcset and sizes), and every
   loader shared by a layout and its page goes through React `cache()`.
+
+## 28 Dec: measure speed on what a phone really downloads
+- The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
+- Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
+- Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.

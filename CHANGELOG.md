@@ -20,6 +20,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The hero `<img>` states `loading="eager"` next to `fetchPriority="high"`;
   tests pin both, plus the preload matching the picture.
 
+- The phone speed check now measures through a small gzip stand-in
+  (scripts/gzip-proxy.mjs) for the production reverse proxy, because the app
+  itself runs with compression off (next.config.ts). Uncompressed, the main
+  stylesheet alone was 69 KB on a throttled phone line, so every page's first
+  paint came late (2.3 to 2.8 s). The budget and its limits are unchanged.
+- The speed check's log now says, for each page, when it first drew and what
+  it downloaded before that (scripts/lcp-report.mjs).
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,
