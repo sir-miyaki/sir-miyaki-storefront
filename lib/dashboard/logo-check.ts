@@ -15,6 +15,8 @@ export type LogoType = (typeof LOGO_TYPES)[number];
 
 /** TH-look-logo-error's words, for every file that can't be used. */
 export const LOGO_ERROR = "That file can’t be used. Choose a PNG or SVG under 1 MB.";
+/** TH-look-logo-error-shown: the same, while a logo is showing, which stays. */
+export const LOGO_ERROR_KEPT = `${LOGO_ERROR} Your current logo stays.`;
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const IHDR = [0x49, 0x48, 0x44, 0x52];

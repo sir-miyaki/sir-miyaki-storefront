@@ -1,7 +1,9 @@
 "use client";
 // Settings, Look (TH-look, TH-look-fallback, TH-look-off, TH-look-saved,
 // TH-look-custom, TH-look-logo, TH-look-logo-error, TH-look-fonts,
-// TH-look-save-error, TH-look-focus and their phone versions). The main
+// TH-look-save-error, TH-look-focus, TH-look-code-error,
+// TH-look-logo-error-shown, TH-look-uploading, TH-look-saving and their phone
+// versions). The main
 // colour and the font are picked in a form that posts before scripts load
 // (Save look; Reset puts back what's saved). With scripts, the "Your
 // dashboard" panel and the preview follow each pick as it's made, and a save
@@ -13,8 +15,8 @@ import { startTransition, useActionState, useRef, useState, type CSSProperties, 
 import { useRouter } from "next/navigation";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
-import { colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
-import { LOGO_ERROR, LOGO_MAX_BYTES, LOGO_TYPES, logoSizeLabel } from "@/lib/dashboard/logo-check";
+import { COLOUR_CODE_ERROR, colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
+import { LOGO_ERROR, LOGO_ERROR_KEPT, LOGO_MAX_BYTES, LOGO_TYPES, logoSizeLabel } from "@/lib/dashboard/logo-check";
 import type { FontPairing } from "@/lib/shop/theme";
 import styles from "./Look.module.css";
 
@@ -50,27 +52,27 @@ export interface LookFormProps {
 
 const NO_ERROR: LookActionState = { error: null };
 
-/** Sends the chosen file to the logo route. Kept: the Look page opens again
- *  showing it (TH-look-logo); refused: the logo error shows (TH-look-logo-error). */
-function sendLogo(url: string, done: () => void): FormAction {
-  return async (_prev, form) => {
-    const file = form.get("logo");
-    if (!(file instanceof Blob)) return { error: "logo" };
-    try {
-      const res = await fetch(url, {
-        method: "POST",
-        body: file,
-        credentials: "same-origin",
-        headers: { "Content-Type": file.type || "application/octet-stream", "X-Logo-Name": encodeURIComponent("name" in file ? String(file.name) : "") },
-      });
-      if (!res.ok) return { error: "logo" };
-    } catch {
-      return { error: "logo" };
-    }
-    done();
-    return NO_ERROR;
-  };
+/** Sends the chosen file to the logo route, reporting how far it has got
+ *  (TH-look-uploading; fetch can't tell upload progress, so XMLHttpRequest).
+ *  Kept: the Look page opens again showing it (TH-look-logo); refused: the
+ *  logo error shows (TH-look-logo-error, TH-look-logo-error-shown). */
+export function sendLogoFile(url: string, file: File, onProgress: (percent: number) => void): Promise<boolean> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("X-Logo-Name", encodeURIComponent(file.name));
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+    };
+    xhr.onload = () => resolve(xhr.status >= 200 && xhr.status < 300);
+    xhr.onerror = () => resolve(false);
+    xhr.onabort = () => resolve(false);
+    xhr.send(file);
+  });
 }
+
 const FIELDS = [
   { key: "primary", name: "customPrimary", label: "Main colour" },
   { key: "accent", name: "customAccent", label: "Accent" },
@@ -83,38 +85,49 @@ export function LookForm(props: LookFormProps) {
   const [codes, setCodes] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
   const [font, setFont] = useState<FontPairing>(saved.font);
   const [fontsOpen, setFontsOpen] = useState(false);
+  // The last right code in each field, which the panels keep showing while
+  // the field reads wrong (TH-look-code-error).
+  const [good, setGood] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
+  // Fields whose wrong code shows its error: after leaving the field, or Save look.
+  const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
   const [badFile, setBadFile] = useState(false);
-  const [saveState, saveAction] = useActionState(props.action, NO_ERROR);
+  const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
+  const [saveState, saveAction, saving] = useActionState(props.action, NO_ERROR);
   const router = useRouter();
-  const [logoState, logoAction] = useActionState(
-    sendLogo(props.logoUploadUrl, () => {
-      router.replace(props.lookPath);
-      router.refresh();
-    }),
-    NO_ERROR,
-  );
   const fileRef = useRef<HTMLInputElement>(null);
-  const logoForm = useRef<HTMLFormElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
 
   const custom = primary === CUSTOM;
   // A code that isn't #RRGGBB yet leaves the saved colour in the panel.
-  const colours: LookColours = custom
-    ? {
-        primary: colourCode(codes.primary) ?? saved.primary,
-        accent: colourCode(codes.accent) ?? saved.accent,
-        background: colourCode(codes.background) ?? saved.background,
-      }
-    : { primary, accent: saved.accent, background: saved.background };
+  const colours: LookColours = custom ? good : { primary, accent: saved.accent, background: saved.background };
+  const wrong = (key: keyof LookColours) => colourCode(codes[key]) === null;
   const panel = dashboardPanel(colours, dashboardOn);
   const picked = LOOK_FONTS.find((f) => f.id === font) ?? LOOK_FONTS[0];
   const look = { "--look-shade": panel.shade, "--look-text": panel.text } as CSSProperties;
-  const logoError = badFile || logoState.error === "logo";
+  const logoError = badFile;
   // The panels take the background being picked (TH-look-custom); "Your
   // dashboard" does too while it's on, and is Kgosi's bone while it's off (TH-look-off).
   const pagePanel = { "--look-panel": colours.background } as CSSProperties;
   const panelBg = panel.on ? pagePanel : undefined;
-  const customDot = `conic-gradient(${colours.primary} 0 50%, ${colours.accent} 0 75%, ${colours.background} 0)`;
+  // Unpicked, the Custom swatch is split into the store's saved colours; picked,
+  // into the codes being typed.
+  const dotColours = custom ? colours : saved;
+  const customDot = `conic-gradient(${dotColours.primary} 0 50%, ${dotColours.accent} 0 75%, ${dotColours.background} 0)`;
+
+  const chooseLogo = async (file: File) => {
+    const ok = (LOGO_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size < LOGO_MAX_BYTES;
+    setBadFile(!ok);
+    if (!ok) return;
+    setUpload({ name: file.name, percent: 0 });
+    const kept = await sendLogoFile(props.logoUploadUrl, file, (percent) => setUpload({ name: file.name, percent }));
+    setUpload(null);
+    if (!kept) {
+      setBadFile(true);
+      return;
+    }
+    router.replace(props.lookPath);
+    router.refresh();
+  };
 
   const pickFont = (id: FontPairing) => {
     setFont(id);
@@ -200,17 +213,27 @@ export function LookForm(props: LookFormProps) {
         <section className={styles.panel} aria-labelledby="look-colour" style={pagePanel}>
           <form
             action={saveAction}
+            noValidate
             style={{ display: "contents" }}
             onSubmit={(e) => {
               // Sent by hand so a failed save keeps every pick on the page
               // (a form action would reset the form).
               e.preventDefault();
+              if (saving) return;
+              const first = custom ? FIELDS.find((f) => wrong(f.key)) : undefined;
+              if (first) {
+                setShown({ primary: true, accent: true, background: true });
+                e.currentTarget.querySelector<HTMLInputElement>(`input[name="${first.name}"]`)?.focus();
+                return;
+              }
               const data = new FormData(e.currentTarget);
               startTransition(() => saveAction(data));
             }}
             onReset={() => {
               setPrimary(saved.primary);
               setCodes({ primary: saved.primary, accent: saved.accent, background: saved.background });
+              setGood({ primary: saved.primary, accent: saved.accent, background: saved.background });
+              setShown({});
               setFont(saved.font);
               setFontsOpen(false);
             }}
@@ -244,27 +267,44 @@ export function LookForm(props: LookFormProps) {
               <div className={styles.codes}>
                 <span className={styles.codesLead}>Type a colour code, like the ones in your brand guide.</span>
                 <div className={styles.codeRow}>
-                  {FIELDS.map((f) => (
-                    <label key={f.key} className={`${styles.field} ${styles.codeField}`}>
-                      {f.label}
-                      <span className={styles.codeBox}>
-                        <span aria-hidden="true" className={styles.codeDot} style={{ background: colours[f.key] }} />
-                        <input
-                          type="text"
-                          name={f.name}
-                          value={codes[f.key]}
-                          required
-                          maxLength={7}
-                          pattern="#[0-9A-Fa-f]{6}"
-                          spellCheck={false}
-                          autoComplete="off"
-                          aria-label={`${f.label}, colour code`}
-                          className={styles.codeInput}
-                          onChange={(e) => setCodes((c) => ({ ...c, [f.key]: e.target.value }))}
-                        />
-                      </span>
-                    </label>
-                  ))}
+                  {FIELDS.map((f) => {
+                    const bad = shown[f.key] === true && wrong(f.key);
+                    return (
+                      <label key={f.key} className={`${styles.field} ${styles.codeField}`}>
+                        {f.label}
+                        <span className={bad ? `${styles.codeBox} ${styles.codeBoxError}` : styles.codeBox}>
+                          <span aria-hidden="true" className={styles.codeDot} style={{ background: colours[f.key] }} />
+                          <input
+                            type="text"
+                            name={f.name}
+                            value={codes[f.key]}
+                            required
+                            maxLength={7}
+                            pattern="#[0-9A-Fa-f]{6}"
+                            spellCheck={false}
+                            autoComplete="off"
+                            aria-label={`${f.label}, colour code`}
+                            aria-invalid={bad || undefined}
+                            aria-describedby={bad ? `look-code-${f.key}` : undefined}
+                            className={styles.codeInput}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setCodes((c) => ({ ...c, [f.key]: value }));
+                              const code = colourCode(value);
+                              if (code) setGood((g) => ({ ...g, [f.key]: code }));
+                            }}
+                            onBlur={() => setShown((v) => ({ ...v, [f.key]: true }))}
+                          />
+                        </span>
+                        {bad && (
+                          <span id={`look-code-${f.key}`} role="alert" className={styles.dropAlert}>
+                            <SMIcon name="error" size={16} />
+                            {COLOUR_CODE_ERROR}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -305,23 +345,55 @@ export function LookForm(props: LookFormProps) {
             <div className={styles.panelHead}>
               <h2 className={styles.h2}>Logo</h2>
             </div>
-            {logo && !logoError ? (
-              <div className={styles.logoRow}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- the store's own logo, served from this site */}
-                <img src={logo.src} alt="Your logo" width={64} height={64} className={styles.logoImage} />
-                <span className={styles.logoText}>
-                  <span className={styles.logoName}>{logo.name}</span>
-                  <span className={styles.logoSize}>{logoSizeLabel(logo.mime, logo.size)}</span>
-                </span>
-                <span className={styles.logoButtons}>
-                  <button type="button" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`} onClick={() => fileRef.current?.click()}>
-                    Change logo
-                  </button>
-                  <button type="submit" form="look-logo-remove" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet} ${styles.remove}`}>
-                    Remove
-                  </button>
-                </span>
-              </div>
+            {logo || upload ? (
+              <>
+                <div className={styles.logoRow}>
+                  {logo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- the store's own logo, served from this site
+                    <img src={logo.src} alt="Your logo" width={64} height={64} className={styles.logoImage} />
+                  ) : (
+                    <span aria-hidden="true" className={styles.logoImage} style={{ background: colours.accent }} />
+                  )}
+                  <span className={styles.logoText}>
+                    <span className={styles.logoName}>{upload ? upload.name : logo?.name}</span>
+                    {upload ? (
+                      <>
+                        <span role="status" className={styles.logoSize}>
+                          Uploading… {upload.percent}%
+                        </span>
+                        <span role="progressbar" aria-label="Uploading your logo" aria-valuenow={upload.percent} aria-valuemin={0} aria-valuemax={100} className={styles.progress}>
+                          <span className={styles.progressFill} style={{ width: `${upload.percent}%`, background: panel.shade }} />
+                        </span>
+                      </>
+                    ) : (
+                      logo && <span className={styles.logoSize}>{logoSizeLabel(logo.mime, logo.size)}</span>
+                    )}
+                  </span>
+                  <span className={styles.logoButtons}>
+                    <button
+                      type="button"
+                      aria-disabled={upload ? true : undefined}
+                      className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}
+                      onClick={() => {
+                        if (!upload) fileRef.current?.click();
+                      }}
+                    >
+                      Change logo
+                    </button>
+                    {logo && (
+                      <button type="submit" form="look-logo-remove" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet} ${styles.remove}`}>
+                        Remove
+                      </button>
+                    )}
+                  </span>
+                </div>
+                {logoError && logo && !upload && (
+                  <span role="alert" className={styles.dropAlert}>
+                    <SMIcon name="error" size={16} />
+                    {LOGO_ERROR_KEPT}
+                  </span>
+                )}
+              </>
             ) : (
               <div className={logoError ? `${styles.drop} ${styles.dropError}` : styles.drop} style={logoError ? undefined : { borderColor: colours.accent }}>
                 <SMIcon name="image" size={32} color={colours.accent} />
@@ -338,31 +410,35 @@ export function LookForm(props: LookFormProps) {
               </div>
             )}
             <div className={styles.actions} style={look}>
-              <button type="submit" className={`${ownerStyles.btn} ${styles.save}`}>
-                Save look
+              <button type="submit" aria-disabled={saving || undefined} className={saving ? `${ownerStyles.btn} ${styles.save} ${styles.saving}` : `${ownerStyles.btn} ${styles.save}`}>
+                {saving ? (
+                  <>
+                    <SMIcon name="progress_activity" />
+                    Saving…
+                  </>
+                ) : (
+                  "Save look"
+                )}
               </button>
               <button type="reset" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
                 Reset
               </button>
             </div>
           </form>
-          <form ref={logoForm} id="look-logo" action={logoAction} hidden>
-            <input
-              ref={fileRef}
-              type="file"
-              name="logo"
-              accept={LOGO_TYPES.join(",")}
-              tabIndex={-1}
-              aria-label="Logo file"
-              onChange={(e) => {
-                const file = e.currentTarget.files?.[0];
-                if (!file) return;
-                const ok = (LOGO_TYPES as readonly string[]).includes(file.type) && file.size > 0 && file.size < LOGO_MAX_BYTES;
-                setBadFile(!ok);
-                if (ok) logoForm.current?.requestSubmit();
-              }}
-            />
-          </form>
+          <input
+            ref={fileRef}
+            type="file"
+            name="logo"
+            hidden
+            accept={LOGO_TYPES.join(",")}
+            tabIndex={-1}
+            aria-label="Logo file"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              if (file) void chooseLogo(file);
+            }}
+          />
           <form id="look-logo-remove" action={props.removeLogoAction} hidden />
         </section>
         <section className={styles.panel} aria-labelledby="look-preview" style={pagePanel}>

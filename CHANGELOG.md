@@ -39,6 +39,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   20261228120000_look_states.
 - The preview's samples are now "Seasonal fruit box R189" and "Strawberries
   R45", as the approved screens show.
+- Stand-ins replaced with the states approved on 28 Dec (design file 3),
+  phone and computer: TH-look-code-error (a code that isn't # and 6 letters
+  or numbers turns its field red with "Use # and 6 letters or numbers, like
+  #7A2E4A." once the field is left or Save look is pressed; the panels keep
+  the last right code and nothing is sent), TH-look-logo-error-shown (a file
+  that can't be used while a logo shows keeps the old logo, with "That file
+  can’t be used. Choose a PNG or SVG under 1 MB. Your current logo stays."
+  under it), TH-look-uploading (the file name, "Uploading… N%" and a 4px bar,
+  Change logo paused; sent with XMLHttpRequest for its progress, same route
+  and checks as before) and TH-look-saving (Save look reads "Saving…" with
+  the progress icon at 70% until done, and a second press sends nothing).
+- Canvas 2 fixes: the unpicked Custom colours swatch is split into the
+  store's saved colours on every Look screen; TH-look-custom's 8.6 to 1 now
+  matches the colour engine. Reset puts back colours and fonts and the logo
+  stays, as the review page's choice says.
 - The pure parts of lib/dashboard/look.ts moved to look-shared.ts, so the
   Look form no longer pulls Prisma into the browser. Look's actions moved to
   their own file.

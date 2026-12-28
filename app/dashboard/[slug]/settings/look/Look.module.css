@@ -232,3 +232,13 @@
 @media (min-width: 800px) {
   .toast { left: auto; right: 32px; bottom: 32px; transform: none; }
 }
+
+/* TH-look-code-error: a code that isn't # and 6 letters or numbers. */
+.codeBoxError { border: 2px solid #8C2F23; }
+
+/* TH-look-uploading */
+.progress { display: block; height: 4px; background: #DDD2BE; border-radius: 2px; }
+.progressFill { display: block; height: 4px; border-radius: 2px; }
+
+/* TH-look-saving */
+.saving { opacity: .7; }

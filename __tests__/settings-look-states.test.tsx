@@ -1,7 +1,8 @@
 // Build plan step 3, Settings, Look's extra states in the browser, and their
 // styles value by value against TH-look-off, TH-look-saved, TH-look-custom,
 // TH-look-logo, TH-look-logo-error, TH-look-fonts, TH-look-save-error and
-// TH-look-focus, phone and computer.
+// TH-look-focus, TH-look-code-error, TH-look-logo-error-shown,
+// TH-look-uploading and TH-look-saving, phone and computer.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -37,6 +38,45 @@ function renderLook(over: Partial<LookFormProps> = {}) {
     ...over,
   };
   return { ...render(<LookForm {...props} />), props };
+}
+interface FakeXhr {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  progress: (loaded: number, total: number) => void;
+  finish: () => void;
+  fail: (how: "error" | "abort") => void;
+}
+/** Stands in for XMLHttpRequest, which the logo upload uses for its progress. */
+function fakeXhr(status: number): FakeXhr[] {
+  const sent: FakeXhr[] = [];
+  class X {
+    status = 0;
+    withCredentials = false;
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    onabort: (() => void) | null = null;
+    rec: FakeXhr = { url: "", method: "", headers: {}, progress: () => {}, finish: () => {}, fail: () => {} };
+    open(method: string, url: string) {
+      this.rec.method = method;
+      this.rec.url = url;
+    }
+    setRequestHeader(k: string, v: string) {
+      this.rec.headers[k] = v;
+    }
+    send() {
+      this.rec.progress = (loaded, total) => this.upload.onprogress?.({ lengthComputable: true, loaded, total });
+      this.rec.finish = () => {
+        this.status = status;
+        this.onload?.();
+      };
+      this.rec.fail = (how) => (how === "error" ? this.onerror?.() : this.onabort?.());
+      sent.push(this.rec);
+    }
+  }
+  vi.stubGlobal("XMLHttpRequest", X);
+  return sent;
 }
 const panelText = (c: HTMLElement) => [...c.querySelectorAll("section")][0].textContent;
 const previewBar = () => screen.getByText("Kgosi demo: Grocery").parentElement as HTMLElement;
@@ -80,9 +120,9 @@ describe("TH-look-custom", () => {
     expect(panelText(container)).toContain("Main colour#7A2E4AAccent#D9A441Background#FBF6EE");
     expect(panelText(container)).toContain("Light text on your main colour reads at 8.4 to 1.");
     expect(previewBar().style.background).toBe("rgb(122, 46, 74)");
-    // A code that isn't finished leaves the saved colour in place.
+    // A code that isn't finished keeps the last right code in place (TH-look-code-error).
     fireEvent.change(main, { target: { value: "#7A2" } });
-    expect(panelText(container)).toContain("Main colour#3E5A1E");
+    expect(panelText(container)).toContain("Main colour#7A2E4A");
   });
 });
 
@@ -136,8 +176,9 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     expect(previewBar().querySelector("img")?.getAttribute("src")).toBe(logo.src);
   });
 
-  it("says a file can't be used before sending it, and sends one that can", () => {
-    const { props } = renderLook();
+  it("says a file can't be used before sending it", () => {
+    const sent = fakeXhr(200);
+    renderLook();
     const input = screen.getByLabelText("Logo file") as HTMLInputElement;
     const click = vi.spyOn(input, "click").mockImplementation(() => {});
     fireEvent.click(screen.getByRole("button", { name: "Choose logo" }));
@@ -145,50 +186,157 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     fireEvent.change(input, { target: { files: [new File(["GIF"], "a.gif", { type: "image/gif" })] } });
     expect(screen.getByRole("alert").textContent).toBe("errorThat file can’t be used. Choose a PNG or SVG under 1 MB.");
     expect(screen.getByRole("alert").parentElement?.className).toContain("dropError");
-    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
-    fireEvent.change(input, { target: { files: [new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })] } });
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(submit).toHaveBeenCalled();
-    submit.mockClear();
     fireEvent.change(input, { target: { files: [] } });
-    expect(submit).not.toHaveBeenCalled();
-    expect(props.lookPath).toBe("/dashboard/grocery/settings/look");
+    expect(sent).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 
-  it("sends the file to the logo route and opens Look again once it's kept", async () => {
-    const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }));
-    vi.stubGlobal("fetch", fetchMock);
-    renderLook();
+  it("TH-look-uploading: the file name, how far it has got, Change logo paused; then Look opens again", async () => {
+    const sent = fakeXhr(200);
+    renderLook({ logo });
     const input = screen.getByLabelText("Logo file") as HTMLInputElement;
-    const f = new File(["<svg/>"], "my logo.svg", { type: "image/svg+xml" });
-    fireEvent.change(input, { target: { files: [f] } });
+    const click = vi.spyOn(input, "click").mockImplementation(() => {});
     await act(async () => {
-      fireEvent.submit(document.getElementById("look-logo") as HTMLFormElement);
+      fireEvent.change(input, { target: { files: [new File(["<svg/>"], "my logo.svg", { type: "image/svg+xml" })] } });
     });
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("/dashboard/grocery/settings/look/logo");
-    expect(init.method).toBe("POST");
-    // jsdom keeps no file in the input, so only the headers are checked here.
-    expect(typeof (init.headers as Record<string, string>)["X-Logo-Name"]).toBe("string");
-    expect(init.credentials).toBe("same-origin");
+    const xhr = sent[0];
+    expect(xhr.url).toBe("/dashboard/grocery/settings/look/logo");
+    expect(xhr.method).toBe("POST");
+    expect(xhr.headers["X-Logo-Name"]).toBe("my%20logo.svg");
+    expect(xhr.headers["Content-Type"]).toBe("image/svg+xml");
+    expect(screen.getByRole("status").textContent).toBe("Uploading… 0%");
+    act(() => xhr.progress(60, 100));
+    expect(screen.getByText("my logo.svg")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Uploading… 60%");
+    const bar = screen.getByRole("progressbar", { name: "Uploading your logo" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("60");
+    expect((bar.firstElementChild as HTMLElement).style.width).toBe("60%");
+    expect((bar.firstElementChild as HTMLElement).style.background).toBe("rgb(62, 90, 30)");
+    const change = screen.getByRole("button", { name: "Change logo" });
+    expect(change.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(change);
+    expect(click).not.toHaveBeenCalled();
+    act(() => xhr.progress(5, 0));
+    expect(screen.getByRole("status").textContent).toBe("Uploading… 60%");
+    await act(async () => xhr.finish());
     expect(router.replace).toHaveBeenCalledWith("/dashboard/grocery/settings/look");
     expect(router.refresh).toHaveBeenCalled();
     expect(screen.queryByRole("alert")).toBeNull();
     vi.unstubAllGlobals();
   });
 
-  it("shows the server's refusal too, and a failed send", async () => {
-    for (const fetchMock of [vi.fn(async () => new Response('{"error":"logo"}', { status: 400 })), vi.fn(async () => Promise.reject(new Error("offline")))]) {
-      vi.stubGlobal("fetch", fetchMock);
+  it("a first logo uploading shows the row too", async () => {
+    const sent = fakeXhr(200);
+    renderLook();
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Logo file"), { target: { files: [new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })] } });
+    });
+    expect(screen.getByText("a.svg")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    await act(async () => sent[0].finish());
+    vi.unstubAllGlobals();
+  });
+
+  it("TH-look-logo-error-shown: refused or failed while a logo shows, the old logo stays with the error under it", async () => {
+    for (const end of ["refuse", "error", "abort"] as const) {
+      const sent = fakeXhr(400);
       renderLook({ logo });
       await act(async () => {
-        fireEvent.submit(document.getElementById("look-logo") as HTMLFormElement);
+        fireEvent.change(screen.getByLabelText("Logo file"), { target: { files: [new File(["<svg/>"], "b.svg", { type: "image/svg+xml" })] } });
       });
-      expect(screen.getByRole("alert").textContent).toContain("That file can’t be used.");
-      expect(screen.queryByText("grocery-logo.svg")).toBeNull();
+      await act(async () => (end === "refuse" ? sent[0].finish() : sent[0].fail(end)));
+      expect(screen.getByRole("alert").textContent).toBe("errorThat file can’t be used. Choose a PNG or SVG under 1 MB. Your current logo stays.");
+      expect(screen.getByText("grocery-logo.svg")).toBeTruthy();
+      expect(screen.getByText("SVG · 18 KB")).toBeTruthy();
+      expect(screen.getByRole("img", { name: "Your logo" })).toBeTruthy();
       cleanup();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("without a logo, a refused file shows TH-look-logo-error", async () => {
+    const sent = fakeXhr(400);
+    renderLook();
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Logo file"), { target: { files: [new File(["<svg/>"], "b.svg", { type: "image/svg+xml" })] } });
+    });
+    await act(async () => sent[0].finish());
+    expect(screen.getByRole("alert").parentElement?.className).toContain("dropError");
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("TH-look-code-error", () => {
+  it("a wrong code turns its field red with the drawn line, and the panels keep its last right code", async () => {
+    const action = vi.fn(async () => ({ error: null }));
+    const { container } = renderLook({ action });
+    fireEvent.click(screen.getByRole("radio", { name: "Custom colours" }));
+    const main = screen.getByLabelText("Main colour, colour code");
+    fireEvent.change(main, { target: { value: "#7A2E4A" } });
+    fireEvent.change(main, { target: { value: "#7A2E4" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.blur(main);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("errorUse # and 6 letters or numbers, like #7A2E4A.");
+    expect(main.getAttribute("aria-invalid")).toBe("true");
+    expect(main.getAttribute("aria-describedby")).toBe(alert.id);
+    expect(main.parentElement?.className).toContain("codeBoxError");
+    expect(panelText(container)).toContain("Main colour#7A2E4A");
+    const custom = screen.getByRole("radio", { name: "Custom colours" }).nextElementSibling as HTMLElement;
+    expect(custom.style.background).toContain("rgb(122, 46, 74)");
+    await act(async () => {
+      fireEvent.submit(screen.getByRole("radiogroup").closest("form") as HTMLFormElement);
+    });
+    expect(action).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(main);
+    fireEvent.change(main, { target: { value: "#7a2e4b" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(panelText(container)).toContain("Main colour#7A2E4B");
+  });
+
+  it("Save look shows every wrong field, and Reset clears them", async () => {
+    renderLook();
+    fireEvent.click(screen.getByRole("radio", { name: "Custom colours" }));
+    fireEvent.change(screen.getByLabelText("Accent, colour code"), { target: { value: "#zz" } });
+    await act(async () => {
+      fireEvent.submit(screen.getByRole("radiogroup").closest("form") as HTMLFormElement);
+    });
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
+    expect(document.activeElement).toBe(screen.getByLabelText("Accent, colour code"));
+    fireEvent.reset(screen.getByRole("radiogroup").closest("form") as HTMLFormElement);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("the unpicked Custom swatch (canvas 2, every TH-look screen)", () => {
+  it("is a dot split into the store's saved colours, whatever swatch is picked", () => {
+    renderLook();
+    fireEvent.click(screen.getByRole("radio", { name: "Indigo" }));
+    const dot = screen.getByRole("radio", { name: "Custom colours" }).nextElementSibling as HTMLElement;
+    expect(dot.style.background).toBe("conic-gradient(rgb(62, 90, 30) 0deg, rgb(62, 90, 30) 50%, rgb(224, 137, 43) 0deg, rgb(224, 137, 43) 75%, rgb(245, 242, 232) 0deg)");
+    expect(dot.parentElement?.querySelector("input")?.checked).toBe(false);
+  });
+});
+
+describe("TH-look-saving", () => {
+  it("Save look reads Saving… until it's done, and a second press sends nothing", async () => {
+    let done: (v: { error: null }) => void = () => {};
+    const action = vi.fn(() => new Promise<{ error: null }>((r) => (done = r)));
+    renderLook({ action });
+    const form = screen.getByRole("radiogroup").closest("form") as HTMLFormElement;
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    const save = screen.getByRole("button", { name: /Saving…/ });
+    expect(save.textContent).toBe("progress_activitySaving…");
+    expect(save.getAttribute("aria-disabled")).toBe("true");
+    expect(save.className).toContain("saving");
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+    expect(action).toHaveBeenCalledTimes(1);
+    await act(async () => done({ error: null }));
+    expect(screen.getByRole("button", { name: "Save look" }).getAttribute("aria-disabled")).toBeNull();
   });
 });
 
@@ -255,6 +403,10 @@ describe("the states' styles", () => {
     expect(rule(css, ".logoText")).toBe("display: flex; flex-direction: column; gap: 2px; flex: 1 1 140px; min-width: 0;");
     expect(rule(css, ".logoSize")).toBe("font: 12px var(--font-mono); color: #3A4740;");
     expect(rule(css, ".logoButtons")).toBe("display: flex; gap: 8px; flex-wrap: wrap;");
+    expect(rule(css, ".codeBoxError")).toBe("border: 2px solid #8C2F23;");
+    expect(rule(css, ".progress")).toBe("display: block; height: 4px; background: #DDD2BE; border-radius: 2px;");
+    expect(rule(css, ".progressFill")).toBe("display: block; height: 4px; border-radius: 2px;");
+    expect(rule(css, ".saving")).toBe("opacity: .7;");
     expect(rule(css, ".swatchInput:focus-visible + .swatchDot")).toBe("outline: 2px solid #1E2A24; outline-offset: 2px;");
   });
 });

@@ -67,6 +67,9 @@ export function swatches(saved: SavedLook): Swatch[] {
 export const CUSTOM = "custom";
 
 /** A colour code as TH-look-custom takes it: #RRGGBB, saved upper case. */
+/** TH-look-code-error: under a colour code that isn’t # and 6 letters or numbers. */
+export const COLOUR_CODE_ERROR = "Use # and 6 letters or numbers, like #7A2E4A.";
+
 export function colourCode(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const v = value.trim();

@@ -171,3 +171,10 @@ lesson changes how work is done, also update the matching playbook file.
   loosening a global limit. Also: TH-look-off drew the Colour and Preview
   panels in the store's background, not the frame's; compare every state's
   panel backgrounds, not only the saved one.
+
+- 28 Dec, Look stand-ins: the panel fell back to the saved colour while a
+  code was half typed, but TH-look-code-error keeps the last right code; and
+  the unpicked Custom swatch followed the picked swatch instead of the
+  store's saved colours. Rule: when a drawn state shows a value while another
+  value is being edited, find where that value comes from in the drawing
+  (last good input, saved record) before reusing the nearest state.
