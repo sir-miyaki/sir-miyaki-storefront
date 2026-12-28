@@ -283,3 +283,11 @@ lesson changes how work is done, also update the matching playbook file.
   store already on a linked one; base screens and switches on the same
   helpers checkout uses (storeMerchant, storePaystack); read every drawn state
   of every screen, phone and computer, value by value.
+
+### 28 Dec: a develop merge pushed with conflict markers in code and the icon font
+- **What went wrong:** a keep-both script crashed on the binary icon font. The `git add` and `git commit` after it still ran, so the merge into look and search went up with conflict markers. CI caught it before anything merged.
+- **Rule:** keep-both is for CHANGELOG.md and lessons.md only. Resolve every code, schema and binary conflict by hand.
+  - A conflict in the icon list means rerunning `node scripts/fetch-icon-font.mjs`.
+  - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
+  - Never chain add and commit after a step that can fail.
+- **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
