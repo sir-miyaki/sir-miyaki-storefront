@@ -118,7 +118,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
               <a href={links.paystackDetails} className={main}>
                 Start linking
               </a>
-              <a href="https://paystack.com/signup" target="_blank" rel="noopener noreferrer" className={quiet}>
+              <a href="https://dashboard.paystack.com/#/signup" target="_blank" rel="noopener noreferrer" className={quiet}>
                 I don’t have Paystack yet
               </a>
               <a href={links.choose} className={quiet}>

@@ -201,7 +201,9 @@ describe("the Payments page", () => {
     const u = await makeUser("start");
     const store = await makeStore(u.id);
     signIn(u);
-    const t = text(await html(page(store.slug, "paystack")));
+    const markup = await html(page(store.slug, "paystack"));
+    const t = text(markup);
+    expect(markup).toContain('href="https://dashboard.paystack.com/#/signup" target="_blank" rel="noopener noreferrer"');
     expect(t).toContain("warning Paystack is not linked Shoppers can browse your store but can’t pay yet.");
     expect(t).toContain(
       "Link your Paystack account Shoppers pay on Paystack’s page and the money goes straight to you. Kgosi takes nothing from your sales. Sign in to Paystack and open Settings, then API Keys & Webhooks. Paste your Kgosi webhook link (below) in Webhook URL and save. Copy your public key and secret key. Paste them here and check them.",
