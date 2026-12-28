@@ -237,14 +237,27 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     vi.unstubAllGlobals();
   });
 
-  it("a first logo uploading shows the row too", async () => {
+  it("TH-look-uploading-first: accent circle, name, progress, and no Change logo or Remove", async () => {
     const sent = fakeXhr(200);
     renderLook();
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Logo file"), { target: { files: [new File(["<svg/>"], "a.svg", { type: "image/svg+xml" })] } });
     });
-    expect(screen.getByText("a.svg")).toBeTruthy();
+    act(() => sent[0].progress(60, 100));
+    const name = screen.getByText("a.svg");
+    expect(name.parentElement?.className).toContain("logoTextFirst");
+    const row = name.parentElement?.parentElement as HTMLElement;
+    expect(row.className).toContain("logoRow");
+    expect(row.children).toHaveLength(2);
+    const circle = row.firstElementChild as HTMLElement;
+    expect(circle.getAttribute("aria-hidden")).toBe("true");
+    expect(circle.className).toContain("logoImage");
+    expect(circle.style.background).not.toBe("");
+    expect(screen.getByRole("status").textContent).toBe("Uploading… 60%");
+    expect(screen.getByRole("progressbar", { name: "Uploading your logo" }).getAttribute("aria-valuenow")).toBe("60");
     expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change logo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Choose logo" })).toBeNull();
     await act(async () => sent[0].finish());
     vi.unstubAllGlobals();
   });

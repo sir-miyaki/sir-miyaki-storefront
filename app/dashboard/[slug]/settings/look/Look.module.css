@@ -189,6 +189,7 @@
 }
 .logoImage { width: 64px; height: 64px; border-radius: 50%; flex: none; object-fit: cover; display: block; }
 .logoText { display: flex; flex-direction: column; gap: 2px; flex: 1 1 140px; min-width: 0; }
+.logoTextFirst { gap: 6px; flex: 1 1 160px; }
 .logoName { font-size: 14px; color: #1E2A24; font-weight: 500; overflow-wrap: anywhere; }
 .logoSize { font: 12px var(--font-mono); color: #3A4740; }
 .logoButtons { display: flex; gap: 8px; flex-wrap: wrap; }

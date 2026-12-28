@@ -2,7 +2,8 @@
 // Settings, Look (TH-look, TH-look-fallback, TH-look-off, TH-look-saved,
 // TH-look-custom, TH-look-logo, TH-look-logo-error, TH-look-fonts,
 // TH-look-save-error, TH-look-focus, TH-look-code-error,
-// TH-look-logo-error-shown, TH-look-uploading, TH-look-saving and their phone
+// TH-look-logo-error-shown, TH-look-uploading, TH-look-uploading-first,
+// TH-look-saving and their phone
 // versions). The main
 // colour and the font are picked in a form that posts before scripts load
 // (Save look; Reset puts back what's saved). With scripts, the "Your
@@ -364,7 +365,7 @@ export function LookForm(props: LookFormProps) {
                   ) : (
                     <span aria-hidden="true" className={styles.logoImage} style={{ background: colours.accent }} />
                   )}
-                  <span className={styles.logoText}>
+                  <span className={logo ? styles.logoText : `${styles.logoText} ${styles.logoTextFirst}`}>
                     <span className={styles.logoName}>{upload ? upload.name : logo?.name}</span>
                     {upload ? (
                       <>
@@ -379,6 +380,8 @@ export function LookForm(props: LookFormProps) {
                       logo && <span className={styles.logoSize}>{logoSizeLabel(logo.mime, logo.size)}</span>
                     )}
                   </span>
+                  {/* TH-look-uploading-first: no saved logo yet, so no Change logo or Remove. */}
+                  {logo && (
                   <span className={styles.logoButtons}>
                     <button
                       type="button"
@@ -396,6 +399,7 @@ export function LookForm(props: LookFormProps) {
                       </button>
                     )}
                   </span>
+                  )}
                 </div>
                 {logoError && logo && !upload && (
                   <span role="alert" className={styles.dropAlert}>

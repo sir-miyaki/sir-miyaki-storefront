@@ -198,3 +198,5 @@ lesson changes how work is done, also update the matching playbook file.
 - The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
 - Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
+
+- 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
