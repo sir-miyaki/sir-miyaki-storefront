@@ -10,11 +10,13 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers(h.path ? { "x-kgosi-path": h.path } : {}),
 }));
 vi.mock("react-dom", async (orig) => ({ ...(await orig<typeof import("react-dom")>()), preload: h.preload }));
-const db = vi.hoisted(() => ({ store: null as null | Record<string, unknown> }));
+const db = vi.hoisted(() => ({ store: null as null | Record<string, unknown>, product: null as null | Record<string, unknown> }));
 vi.mock("@/lib/shop/store", async (orig) => ({
   storefrontShows: (await orig<typeof import("@/lib/shop/store")>()).storefrontShows,
   loadStore: async (slug: string) => (db.store && db.store.slug === slug ? db.store : null),
   activeProducts: async () => [],
+  decodeParam: (raw: string) => decodeURIComponent(raw),
+  activeProduct: async (_id: string, slug: string) => (db.product && slug === "tee" ? db.product : null),
 }));
 vi.mock("next/navigation", async (orig) => ({
   ...(await orig<typeof import("next/navigation")>()),
@@ -29,12 +31,14 @@ import { Hero } from "@/app/(home)/Hero";
 import { HERO_SIZES, SHOP_HERO_IMAGE, heroPreload, unsplashSrcSet } from "@/lib/responsive-image";
 import { isStoreHome } from "@/lib/shop/view";
 import StoreLayout from "@/app/[store]/layout";
+import ProductGuard from "@/app/[store]/p/[product]/layout";
 
 afterEach(() => {
   cleanup();
   h.preload.mockReset();
   h.path = null;
   db.store = null;
+  db.product = null;
 });
 
 describe("hero picture", () => {
@@ -108,6 +112,27 @@ describe("store layout preload", () => {
     h.preload.mockReset();
     db.store = { ...STORE, status: "on_hold" };
     await StoreLayout({ children: null, params: Promise.resolve({ store: "lcp-shop-x1" }) });
+    expect(h.preload).not.toHaveBeenCalled();
+  });
+});
+
+describe("product page main photo (fix/pdp-cold-lcp)", () => {
+  const pp = (store: string, product: string) => ({ params: Promise.resolve({ store, product }) });
+  const PHOTO = "https://images.unsplash.com/photo-1?w=700&q=80";
+
+  it("preloads the main photo at high priority before the page streams", async () => {
+    db.store = { slug: "s", id: "st", status: "open" };
+    db.product = { imageUrl: PHOTO, hoverImageUrl: "https://images.unsplash.com/photo-2?w=700&q=80", galleryUrls: [] };
+    expect(await ProductGuard({ children: "page", ...pp("s", "tee") })).toBe("page");
+    expect(h.preload).toHaveBeenCalledTimes(1);
+    expect(h.preload).toHaveBeenCalledWith(PHOTO, { as: "image", fetchPriority: "high" });
+  });
+
+  it("preloads nothing for a missing product or a store on hold", async () => {
+    db.store = { slug: "s", id: "st", status: "open" };
+    await expect(ProductGuard({ children: "page", ...pp("s", "nope") })).rejects.toThrow("NOT_FOUND");
+    db.store = { slug: "s", id: "st", status: "hold" };
+    expect(await ProductGuard({ children: "page", ...pp("s", "nope") })).toBe("page");
     expect(h.preload).not.toHaveBeenCalled();
   });
 });

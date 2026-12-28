@@ -10,6 +10,8 @@ export interface FormState {
   errors?: Record<string, string>;
   /** The values the person sent, so a failed form keeps what they typed. */
   values?: Record<string, string>;
+  /** With scripts, the page to load next after a good save (lib/dashboard/go-to.ts). */
+  target?: string;
 }
 
 export type Raw = Record<string, unknown>;

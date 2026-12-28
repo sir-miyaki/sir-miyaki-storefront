@@ -2,7 +2,7 @@
 // KW-forgot and KW-forgot-sent (phone and computer): the email form, and
 // after "Send reset link" the same answer for every address. The address
 // stays in this page only, never in the address bar.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { ForgotState } from "@/app/signin/forgot/actions";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ALERT, WRONG_EDGE, MAX_EMAIL } from "./errors";
@@ -11,7 +11,7 @@ import styles from "./auth.module.css";
 type Action = (prev: ForgotState, form: FormData) => Promise<ForgotState>;
 
 export function ForgotForm({ action, signinHref }: { action: Action; signinHref: string }) {
-  const [state, formAction, pending] = useActionState(action, { sentTo: null, error: null });
+  const { state, pending, formProps } = useServerForm(action, { sentTo: null, error: null });
   if (state.sentTo) {
     return (
       <section className={styles.step} aria-labelledby="forgot-title">
@@ -24,7 +24,7 @@ export function ForgotForm({ action, signinHref }: { action: Action; signinHref:
             If there&apos;s an account for {state.sentTo}, a link to set a new password is on its way. It works for 30 minutes and only once.
           </p>
         </div>
-        <form action={formAction} className={styles.form}>
+        <form {...formProps} className={styles.form}>
           <div className={styles.note}>
             <SMIcon name="mark_email_read" style={{ fontSize: 24 }} />
             <p>Can&apos;t see it? Look in spam, or wait a minute and send it again. For your safety we don&apos;t say whether an email has an account.</p>
@@ -49,7 +49,7 @@ export function ForgotForm({ action, signinHref }: { action: Action; signinHref:
         </h1>
         <p className={styles.stepLine}>Type the email you signed up with. We&apos;ll send a link to set a new password.</p>
       </div>
-      <form action={formAction} className={styles.form} noValidate>
+      <form {...formProps} className={styles.form} noValidate>
         <div className={styles.field}>
           <label htmlFor="forgot-email" className={styles.label}>
             Email

@@ -2,13 +2,13 @@
 // KW-reset (phone and computer): the new password twice. Errors use the
 // approved Settings, Security lines ("Use at least 12 characters.",
 // "These don’t match. Type the new password again.").
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { ResetState } from "@/app/signin/reset/actions";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ALERT, WRONG_EDGE, MAX_PASSWORD } from "./errors";
 import styles from "./auth.module.css";
 
-type Action = (prev: ResetState, form: FormData) => Promise<ResetState>;
+type Action = (prev: ResetState, form: FormData) => Promise<ResetState | { target: string }>;
 
 const FIELDS = [
   { name: "next", text: "New password" },
@@ -16,9 +16,9 @@ const FIELDS = [
 ] as const;
 
 export function ResetForm({ action, token }: { action: Action; token: string }) {
-  const [state, formAction, pending] = useActionState(action, { errors: {} });
+  const { state, pending, formProps } = useServerForm(action, { errors: {} });
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form {...formProps} className={styles.form} noValidate>
       <input type="hidden" name="token" value={token} />
       {FIELDS.map((f) => {
         const error = state.errors[f.name];

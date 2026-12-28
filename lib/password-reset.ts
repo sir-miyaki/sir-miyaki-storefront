@@ -16,7 +16,7 @@ import { auth } from "@/lib/kgosi-auth";
 import { clearFailures, emailKey } from "@/lib/login-guard";
 import { LIMITS, clientIp, hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { publicUrl } from "@/lib/secret";
-import { RESET_PATH } from "@/lib/email/owner-emails";
+import { RESET_PATH } from "@/lib/email/account-emails";
 import { MAX_EMAIL, MAX_PASSWORD, MIN_PASSWORD, looksLikeEmail } from "@/components/auth/errors";
 import { PASSWORD_ERRORS, TOO_LONG, TOO_MANY } from "@/lib/dashboard/security-text";
 

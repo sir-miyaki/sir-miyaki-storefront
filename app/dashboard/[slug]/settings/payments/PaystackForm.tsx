@@ -2,7 +2,7 @@
 // "Your Paystack details" (PS-form), with PS-checking while Paystack checks
 // the keys and PS-error when it doesn't accept them. The secret key is never
 // sent back to the browser: after a failed check its box is empty again.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
 import type { LinkFormState } from "@/lib/dashboard/payments-form";
@@ -24,7 +24,7 @@ export function PaystackForm({
   /** PS-form-reenter's amber banner, shown until a check fails. */
   notice?: { title: string; text: string };
 }) {
-  const [state, formAction, pending] = useActionState(action, { publicKey });
+  const { state, pending, formProps } = useServerForm(action, { publicKey });
   // While a new check runs (PS-checking), the last error is gone.
   const problem = !pending && state.problem ? problemText(state.problem) : null;
   const errorOn = (name: "publicKey" | "secretKey") => (problem?.field?.name === name ? problem.field.text : null);
@@ -49,7 +49,7 @@ export function PaystackForm({
         </div>
       ) : null}
       <Panel title="Your Paystack details" labelledBy="paystack-details">
-        <form action={formAction} style={{ display: "contents" }}>
+        <form {...formProps} style={{ display: "contents" }}>
           <p className={styles.lead}>Find these on Paystack under Settings, then API Keys &amp; Webhooks. Keep the secret key private.</p>
           <Field
             label="Public key"

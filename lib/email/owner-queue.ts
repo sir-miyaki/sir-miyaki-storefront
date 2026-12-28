@@ -1,4 +1,4 @@
-// Queues build step 4's owner emails (lib/email/owner-emails.ts) in the
+// Queues build step 4's owner emails (lib/email/account-emails.ts) in the
 // EmailOutbox, at the moments the app already has: a password reset asked
 // for, the password changed, two-step sign-in on or off, a sign-in from a new
 // device, and PayFast or Paystack linked. Server only.
@@ -18,7 +18,7 @@ import {
   paystackLinkedEmail,
   twoStepOffEmail,
   twoStepOnEmail,
-} from "@/lib/email/owner-emails";
+} from "@/lib/email/account-emails";
 
 interface Owner {
   id: string;

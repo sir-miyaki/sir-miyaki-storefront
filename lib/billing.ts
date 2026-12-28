@@ -17,6 +17,7 @@ import { prisma } from "@/lib/db";
 import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
+import { queuePlanCancelled, storeOwners, trialReminderEmail, trialStartEmail, type TrialFacts } from "@/lib/email/owner-emails";
 import {
   buildForm,
   cancelSubscription as payfastCancel,
@@ -29,8 +30,15 @@ import {
 
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
-/** Days after the trial ends that a store still takes orders while the first charge is pending. */
+/** Days after the trial ends that the CRM still counts a first charge as on time
+ *  (PayFast retries a failed charge 3 days later). It no longer closes a store:
+ *  see PLAN_FAIL_HOLD_DAYS. */
 export const TRIAL_GRACE_DAYS = 3;
+/** A failed plan charge keeps the store open; this many days after the first
+ *  failed try with no payment, the store goes on hold (OS-plan-failed and
+ *  EM-plan-failed, approved 18 Dec). Counts for the first charge after the
+ *  free trial too. */
+export const PLAN_FAIL_HOLD_DAYS = 10;
 
 export type SubState = "pending_card" | "trialing" | "active" | "cancelled";
 
@@ -51,10 +59,10 @@ export function formatDay(d: Date): string {
 export function storeTakesOrders(store: Pick<Store, "status">, sub: StoreSubscription | null, now = new Date()): boolean {
   if (store.status !== "open" || !sub) return false;
   if (sub.complimentary) return true;
-  if (sub.status === "active") return true;
-  // A trial whose first charge never came through stops taking orders a few
-  // days after it ends (PayFast retries a failed charge for a few days).
-  if (sub.status === "trialing") return trialEndsAt(sub).getTime() + TRIAL_GRACE_DAYS * DAY > now.getTime();
+  // A trial or paying plan whose charge failed stays open until
+  // PLAN_FAIL_HOLD_DAYS after the first failed try (OS-plan-failed). A store
+  // a Kgosi admin reopened after that hold takes orders again for that charge.
+  if (sub.status === "active" || sub.status === "trialing") return !chargeOverdue(sub, now) || heldForThisCharge(sub, now);
   // A cancelled plan keeps the store open until the trial or paid month it
   // already had ends, but only if a card went on file: a plan that never had a
   // card never took orders, and cancelling it must not open the store for a
@@ -107,6 +115,85 @@ export function addMonths(d: Date, months: number): Date {
   return target;
 }
 
+type FailFields = Pick<StoreSubscription, "status" | "complimentary" | "chargeFailedAt" | "trialEndsAt" | "createdAt"> & {
+  paidUntil?: Date | null;
+};
+
+/** The first try of the charge that is still unpaid, or null when nothing is
+ *  owed. PayFast's FAILED notice records it; without one, the charge date
+ *  counts as the first try (the trial's end for the first charge, the end of
+ *  the paid month after that), so a charge that never came in at all is held
+ *  on the same day as one PayFast told us failed. */
+export function firstFailedTry(sub: FailFields, now = new Date()): Date | null {
+  if (sub.complimentary || (sub.status !== "trialing" && sub.status !== "active")) return null;
+  if (sub.chargeFailedAt) return sub.chargeFailedAt;
+  const due = sub.status === "trialing" ? trialEndsAt(sub) : (sub.paidUntil ?? null);
+  return due && due.getTime() <= now.getTime() ? due : null;
+}
+
+/** The day the store goes on hold if the failed charge is still unpaid. */
+export function failHoldDay(sub: FailFields, now = new Date()): Date | null {
+  const first = firstFailedTry(sub, now);
+  return first ? new Date(first.getTime() + PLAN_FAIL_HOLD_DAYS * DAY) : null;
+}
+
+/** Whether a failed plan charge has gone unpaid for PLAN_FAIL_HOLD_DAYS. */
+export function chargeOverdue(sub: FailFields, now = new Date()): boolean {
+  const hold = failHoldDay(sub, now);
+  return hold !== null && hold.getTime() <= now.getTime();
+}
+
+/** Whether this charge's hold was already applied once (a Kgosi admin who
+ *  then reopens the store has the last word for that charge). */
+export function heldForThisCharge(sub: FailFields & Pick<StoreSubscription, "failHeldAt">, now = new Date()): boolean {
+  const first = firstFailedTry(sub, now);
+  return !!(sub.failHeldAt && first && sub.failHeldAt.getTime() >= first.getTime());
+}
+
+/** Records PayFast's first failed try since the last payment. Later failed
+ *  tries keep the first one, so the hold day never moves. Returns true only
+ *  for the first failed try of a charge (EM-plan-failed goes out then). */
+export async function chargeFailed(storeId: string, now = new Date()): Promise<boolean> {
+  const res = await prisma.storeSubscription.updateMany({
+    where: { storeId, chargeFailedAt: null, status: { in: ["trialing", "active"] }, complimentary: false },
+    data: { chargeFailedAt: now },
+  });
+  return res.count > 0;
+}
+
+/** Why a store is on hold: Store.holdReason. */
+export const HOLD_UNPAID = "plan_unpaid";
+export const HOLD_ENDED = "plan_ended";
+export const HOLD_ADMIN = "kgosi";
+
+/** Puts stores whose failed plan charge has gone unpaid for
+ *  PLAN_FAIL_HOLD_DAYS on hold (never deletes them). Pass a store id, or a
+ *  list, to check just those. A store a Kgosi admin reopened after its hold
+ *  is left open for that charge. Returns how many changed. */
+export async function holdUnpaidPlans(storeIds?: string | string[], now = new Date()): Promise<number> {
+  const only = storeIds === undefined ? {} : { storeId: { in: Array.isArray(storeIds) ? storeIds : [storeIds] } };
+  const candidates = await prisma.storeSubscription.findMany({
+    where: { status: { in: ["trialing", "active"] }, complimentary: false, store: { status: "open" }, ...only },
+  });
+  const due = candidates.filter((s) => chargeOverdue(s, now) && !heldForThisCharge(s, now));
+  let changed = 0;
+  for (const s of due) {
+    // Only a store still open, with this plan unchanged since it was read,
+    // is changed; in the same transaction the plan records that this
+    // charge's hold was applied.
+    const count = await prisma.$transaction(async (tx) => {
+      const res = await tx.store.updateMany({
+        where: { id: s.storeId, status: "open", subscription: { updatedAt: s.updatedAt } },
+        data: { status: "on_hold", holdReason: HOLD_UNPAID },
+      });
+      if (res.count > 0) await tx.storeSubscription.update({ where: { storeId: s.storeId }, data: { failHeldAt: now } });
+      return res.count;
+    });
+    changed += count;
+  }
+  return changed;
+}
+
 type EndFields = Pick<StoreSubscription, "cardAddedAt" | "trialEndsAt" | "createdAt"> & { paidUntil?: Date | null };
 
 /** Whether a cancelled plan has run out, so its store goes on hold. */
@@ -138,7 +225,7 @@ export async function holdEndedPlans(storeIds?: string | string[], now = new Dat
   const [res] = await prisma.$transaction([
     prisma.store.updateMany({
       where: { id: { in: ids }, status: "open", subscription: { status: "cancelled", complimentary: false } },
-      data: { status: "on_hold" },
+      data: { status: "on_hold", holdReason: HOLD_ENDED },
     }),
     prisma.storeSubscription.updateMany({
       where: { storeId: { in: ids }, status: "cancelled" },
@@ -253,9 +340,43 @@ export async function restartTrialIfStale(sub: StoreSubscription, now = new Date
   return (await prisma.storeSubscription.findUnique({ where: { storeId: sub.storeId } })) ?? sub;
 }
 
-async function ownerEmails(storeId: string): Promise<string[]> {
-  const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, include: { user: true } });
-  return owners.map((o) => o.user.email);
+/** What the trial emails say, for one owner. */
+function trialFacts(sub: StoreSubscription, name: string, storeName: string, planHref: string): TrialFacts {
+  return { name, storeName, planHref, plan: sub.plan, amountCents: sub.amountCents, end: trialEndsAt(sub) };
+}
+
+/** The store step named a store whose trial reminder is still waiting: the
+ *  reminder was written while the store was "your store", so it is written
+ *  again with the store's name and its own Plan tab. */
+export async function refreshTrialReminder(storeId: string): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: true } });
+  if (!sub || sub.store.status !== "open" || !sub.store.name) return;
+  const site = publicUrl();
+  const href = `${site}/dashboard/${sub.store.slug}/settings/plan`;
+  for (const owner of await storeOwners(storeId)) {
+    const email = trialReminderEmail(trialFacts(sub, owner.name, sub.store.name, href), site, REMINDER_DAYS_BEFORE);
+    // A row the sender may already have tried keeps its words: Resend holds
+    // them under that row's idempotency key. So the old row is cancelled
+    // (only while no server holds it) and a new row, with a new key, takes
+    // its place at the same time.
+    const now = new Date();
+    const waiting = await prisma.emailOutbox.findMany({
+      where: { storeId, to: owner.email, kind: "trial_reminder", sentAt: null, failedAt: null },
+      select: { id: true, sendAfter: true },
+    });
+    for (const old of waiting) {
+      await prisma.$transaction(async (tx) => {
+        const cancelled = await tx.emailOutbox.updateMany({
+          where: { id: old.id, sentAt: null, failedAt: null, OR: [{ sendingUntil: null }, { sendingUntil: { lt: now } }] },
+          data: { failedAt: now, sendingUntil: null, lastError: "replaced" },
+        });
+        if (cancelled.count === 0) return;
+        await tx.emailOutbox.create({
+          data: { to: owner.email, storeId, kind: "trial_reminder", subject: email.subject, body: email.text, html: email.html, sendAfter: old.sendAfter },
+        });
+      });
+    }
+  }
 }
 
 /** PayFast confirmed the card (verified ITN). Moves the plan into its trial
@@ -297,36 +418,23 @@ export async function cardAdded(storeId: string, token: string | null, fetcher?:
   }
   const updated = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
   const end = trialEndsAt(updated);
-  const terms = trialTerms(updated);
   // A store still in sign-up has no name or address of its own yet (it gets
   // them on the next step), so these emails name it "your store" and link
   // the owner's list of stores, which always works.
   const signingUp = sub.store.status === "setup";
   const storeName = signingUp || !sub.store.name ? "your store" : sub.store.name;
-  const cancelLink = signingUp ? `${publicUrl()}/dashboard` : `${publicUrl()}/dashboard/${sub.store.slug}/billing`;
-  for (const to of await ownerEmails(storeId)) {
+  const cancelLink = signingUp ? `${publicUrl()}/dashboard` : `${publicUrl()}/dashboard/${sub.store.slug}/settings/plan`;
+  const site = publicUrl();
+  const remindAt = new Date(Math.max(now.getTime(), end.getTime() - REMINDER_DAYS_BEFORE * DAY));
+  for (const owner of await storeOwners(storeId)) {
+    const facts = trialFacts(updated, owner.name, storeName, cancelLink);
+    const start = trialStartEmail(facts, site, REMINDER_DAYS_BEFORE);
+    // Always 7 for a real 14-day trial; a shorter one counts what is left.
+    const reminder = trialReminderEmail(facts, site, Math.max(1, Math.round((end.getTime() - remindAt.getTime()) / DAY)));
     await prisma.emailOutbox.createMany({
       data: [
-        {
-          to,
-          storeId,
-          kind: "trial_terms",
-          subject: `Your Kgosi free trial for ${storeName}`,
-          body: [...terms, `Cancel here: ${cancelLink}`].join("\n\n"),
-          sendAfter: now,
-        },
-        {
-          to,
-          storeId,
-          kind: "trial_reminder",
-          subject: `Your Kgosi trial ends on ${formatDay(end)}`,
-          body: [
-            `Your free trial for ${storeName} ends on ${formatDay(end)}.`,
-            `On that day your card is charged ${formatRand(updated.amountCents)}, then monthly.`,
-            `To cancel before then: ${cancelLink}`,
-          ].join("\n\n"),
-          sendAfter: new Date(Math.max(now.getTime(), end.getTime() - REMINDER_DAYS_BEFORE * DAY)),
-        },
+        { to: owner.email, storeId, kind: "trial_terms", subject: start.subject, body: start.text, html: start.html, sendAfter: now },
+        { to: owner.email, storeId, kind: "trial_reminder", subject: reminder.subject, body: reminder.text, html: reminder.html, sendAfter: remindAt },
       ],
     });
   }
@@ -359,8 +467,17 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
   // to us twice, or late, never moves the paid month backwards.
   const res = await prisma.storeSubscription.updateMany({
     where: { storeId, status: { not: "cancelled" } },
-    data: { status: "active" },
+    data: { status: "active", chargeFailedAt: null },
   });
+  // A store held for this unpaid charge opens again as soon as it is paid
+  // (OS-plan-failed: "it opens again as soon as you pay"). A store on hold
+  // for another reason (a Kgosi admin held it later) stays on hold.
+  if (res.count > 0 && sub?.failHeldAt) {
+    await prisma.$transaction([
+      prisma.store.updateMany({ where: { id: storeId, status: "on_hold", holdReason: HOLD_UNPAID }, data: { status: "open", holdReason: null } }),
+      prisma.storeSubscription.updateMany({ where: { storeId }, data: { failHeldAt: null } }),
+    ]);
+  }
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
   } else if (paid) {
@@ -471,13 +588,36 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
     const creds = platformMerchant();
     payfastCancelled = creds ? await payfastCancel(creds, sub.payfastToken) : false;
   }
-  await prisma.storeSubscription.update({
+  const cancelledAt = new Date();
+  const updated = await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: by },
+    data: { status: "cancelled", cancelledAt, cancelledBy: by },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
+  // The owner's own cancel: EM-plan-cancelled with a paid month running,
+  // EM-plan-cancelled-trial during the free trial. A cancel by the Kgosi
+  // team sends no email (approved 28 Dec).
+  const kind = by.startsWith("kgosi:") ? null : cancelEmailKind(updated, cancelledAt);
+  if (kind) {
+    try {
+      await queuePlanCancelled(storeId, cancelledAt, kind.until, kind.kind);
+    } catch {
+      console.error(`billing: couldn't queue the cancel email for store ${storeId}`);
+    }
+  }
   return { ok: true, payfastCancelled };
+}
+
+/** Which cancel email an owner's cancel gets, and the day its store goes on
+ *  hold: "paid" while a paid month runs, "trial" during the free trial with
+ *  no paid month. Null when the store already doesn't take orders. */
+export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial"; until: Date } | null {
+  const until = openUntil(sub, at);
+  if (!until) return null;
+  if (sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) return { kind: "paid", until };
+  if (!sub.paidUntil && at.getTime() < trialEndsAt(sub).getTime()) return { kind: "trial", until };
+  return null;
 }
 
 /** New plan for a new store, waiting for the card. The trial end is a first
@@ -490,4 +630,36 @@ export function newSubscriptionData(plan: string, now = new Date()) {
     amountCents: p.priceCents,
     trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY),
   };
+}
+
+/** How often the server checks for stores whose failed plan charge went
+ *  unpaid for PLAN_FAIL_HOLD_DAYS. Dashboard and shop page loads check too. */
+export const HOLD_CHECK_INTERVAL_MS = 15 * 60_000;
+let holdTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Starts the unpaid-plan hold check in the server process, on its own
+ *  interval, so holds never depend on email being set up. Never in tests. */
+export function startHoldChecks(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (holdTimer || env.APP_ENV === "test" || env.NODE_ENV === "test" || env.VITEST) return false;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      await holdUnpaidPlans();
+    } catch (err) {
+      console.error("billing: unpaid-plan hold skipped:", err instanceof Error ? err.name : "error");
+    } finally {
+      running = false;
+    }
+  };
+  holdTimer = setInterval(tick, HOLD_CHECK_INTERVAL_MS);
+  holdTimer.unref?.();
+  void tick();
+  return true;
+}
+
+export function stopHoldChecks(): void {
+  if (holdTimer) clearInterval(holdTimer);
+  holdTimer = null;
 }

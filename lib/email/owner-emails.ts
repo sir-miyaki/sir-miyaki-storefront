@@ -1,148 +1,378 @@
-// Build step 4's emails to a store owner (designs EM-owner-reset,
-// EM-owner-password, EM-2fa-on, EM-2fa-off, EM-new-signin, EM-payfast-linked
-// and EM-paystack-linked, approved 28 Dec 2026), in the approved frame
-// (lib/email/frame.ts) with only the words new. Pure: the builders take plain
-// data, so the tests check each word. Queueing is in lib/email/owner-queue.ts.
+// Kgosi's own emails to a store owner about signing up, the free trial and
+// the plan (designs EM-owner-confirm, EM-owner-welcome, EM-trial-start,
+// EM-trial-reminder, EM-plan-failed, EM-plan-cancelled(-trial, -payfast) and EM-refund-asked,
+// approved 28 Dec 2026). Every one uses the approved frame (lib/email/frame.ts)
+// with only its own words.
 //
-// No email ever carries a password, a key, a secret or a code: Paystack's
-// public key shows only its last three characters, and the reset link is
-// Better Auth's own (its token, its expiry).
-import { renderEmail, type EmailPart, type RenderedEmail } from "@/lib/email/frame";
+// Nothing is sent from here: each email is queued in EmailOutbox with its
+// HTML and its plain-text copy. An email that must go once only carries a
+// dedupeKey, so a repeated notice or a second tab can't queue it twice.
+import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
+import { prisma } from "@/lib/db";
+import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plans";
+import { publicUrl } from "@/lib/secret";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** South Africa is UTC+2 all year. */
 const SAST_MS = 2 * 3_600_000;
-const two = (n: number) => String(n).padStart(2, "0");
+export const DAY_MS = 86_400_000;
+
+/** EM-plan-failed: PayFast tries a failed charge again 3 days later, and the
+ *  store goes on hold if it still fails 10 days after the first try (the
+ *  design's 30 January, 2 February and 9 February). */
+export const FAILED_RETRY_DAYS = 3;
+export const FAILED_HOLD_DAYS = 10;
+
+/** The shared footer of the plan emails (EM-plan-receipt and these). */
+export const PLAN_FOOTER = "You keep 100% of your sales. Kgosi only charges for your plan. You're getting this because you have a store on Kgosi.";
 
 function sast(d: Date) {
   const t = new Date(d.getTime() + SAST_MS);
-  return { day: t.getUTCDate(), month: MONTHS[t.getUTCMonth()], year: t.getUTCFullYear(), time: `${two(t.getUTCHours())}:${two(t.getUTCMinutes())}` };
+  return { day: t.getUTCDate(), month: t.getUTCMonth(), year: t.getUTCFullYear() };
 }
 
-/** "28 December at 14:05" (the account emails). */
-export function dayAt(d: Date): string {
+/** "30 December 2026". */
+export function fullDay(d: Date): string {
   const s = sast(d);
-  return `${s.day} ${s.month} at ${s.time}`;
+  return `${s.day} ${MONTHS[s.month]} ${s.year}`;
 }
 
-/** "17 December 2026 at 10:20" (the payments emails). */
-export function dayYearAt(d: Date): string {
+/** "30 December", with no year. */
+export function dayMonth(d: Date): string {
   const s = sast(d);
-  return `${s.day} ${s.month} ${s.year} at ${s.time}`;
+  return `${s.day} ${MONTHS[s.month]}`;
 }
 
-/** The first word of a name, for "…, Amahle." */
-export function firstName(name: string | null | undefined): string {
-  return (name ?? "").trim().split(/\s+/)[0] ?? "";
+/** The first word of a name, else the fallback ("Amahle"). */
+export function firstName(name: string | null | undefined, fallback: string): string {
+  return (name ?? "").trim().split(/\s+/)[0] || fallback;
 }
 
-/** "Two-step sign-in is on, Amahle." or, with no name, "Two-step sign-in is on." */
-function greet(line: string, name: string): string {
-  const first = firstName(name);
-  return first ? `${line}, ${first}.` : `${line}.`;
-}
+const base = (site: string) => site.replace(/\/+$/, "");
+const planTab = (site: string, slug: string) => `${base(site)}/dashboard/${slug}/settings/plan`;
 
-const ACCOUNT_KICKER = "Your Kgosi account";
-const ACCOUNT_FOOTER = "Kgosi will never ask for your password by email or WhatsApp. You get this email because you have a store on Kgosi.";
-const PAYMENTS_FOOTER = "You keep 100% of your sales. You get this email because you have a store on Kgosi.";
-const NOT_YOU_PAYMENTS = "Didn’t link it? Someone may be trying to take your sales. Change your password, then check Payments in Settings straight away.";
+// ------------------------------------------------------------- the emails --
 
-const trim = (url: string) => url.replace(/\/+$/, "");
-export const securityPath = (slug: string) => `/dashboard/${slug}/settings/security`;
-/** KW-forgot, the owner's forgot-password form. */
-export const FORGOT_PATH = "/signin/forgot";
-/** KW-reset: where Better Auth's reset link lands, with ?token=. */
-export const RESET_PATH = "/signin/reset";
-export const paymentsPath = (slug: string) => `/dashboard/${slug}/settings/payments`;
-
-function account(siteUrl: string, subject: string, heading: string, parts: EmailPart[]): RenderedEmail {
-  return renderEmail({ subject, brand: { kind: "kgosi" }, kicker: ACCOUNT_KICKER, heading, parts, footer: ACCOUNT_FOOTER, siteUrl });
-}
-
-/** EM-owner-reset. `resetUrl` is Better Auth's own link (token and expiry). */
-export function ownerResetEmail(o: { email: string; resetUrl: string; siteUrl: string }): RenderedEmail {
-  return account(o.siteUrl, "Reset your Kgosi password", "Set a new password", [
-    { type: "paragraph", size: 15, text: `Someone asked to reset the password for ${o.email}. If it was you, set a new one below. The link works for 30 minutes and only once.` },
-    { type: "button", label: "Set a new password", href: o.resetUrl },
-    { type: "paragraph", size: 14, text: "Didn’t ask for this? Ignore this email. Your password stays the same, and nobody can use this link without opening your email." },
-  ]);
-}
-
-/** EM-owner-password. */
-export function ownerPasswordEmail(o: { name: string; email: string; at: Date; device: string; slug: string; siteUrl: string }): RenderedEmail {
-  return account(o.siteUrl, "Your Kgosi password was changed", greet("Your password was changed", o.name), [
-    { type: "paragraph", size: 15, text: `The password for ${o.email} was changed on ${dayAt(o.at)}. Other phones and computers signed in to your store were signed out.` },
-    { type: "detail", label: "Changed from", value: o.device },
-    { type: "paragraph", size: 14, text: "Wasn’t you? Set a new password now, then check where you’re signed in." },
-    // Approved 28 Dec: this button opens KW-forgot.
-    { type: "button", label: "Set a new password", href: `${trim(o.siteUrl)}${FORGOT_PATH}` },
-  ]);
-}
-
-/** EM-2fa-on. */
-export function twoStepOnEmail(o: { name: string; email: string; at: Date; slug: string; siteUrl: string }): RenderedEmail {
-  return account(o.siteUrl, "Two-step sign-in is on for your Kgosi account", greet("Two-step sign-in is on", o.name), [
-    { type: "paragraph", size: 15, text: `You turned on two-step sign-in for ${o.email} on ${dayAt(o.at)}. Each new sign-in now asks for a code from your authenticator app.` },
-    { type: "paragraph", size: 15, text: "Keep your backup codes somewhere safe. Each one works once, if your phone isn’t with you." },
-    { type: "button", label: "See your security settings", href: `${trim(o.siteUrl)}${securityPath(o.slug)}` },
-    { type: "paragraph", size: 14, text: "Wasn’t you? Change your password now." },
-  ]);
-}
-
-/** EM-2fa-off. */
-export function twoStepOffEmail(o: { name: string; email: string; at: Date; slug: string; siteUrl: string }): RenderedEmail {
-  return account(o.siteUrl, "Two-step sign-in is off for your Kgosi account", greet("Two-step sign-in is off", o.name), [
-    { type: "paragraph", size: 15, text: `You turned off two-step sign-in for ${o.email} on ${dayAt(o.at)}. Signing in now needs only your password, and your backup codes stopped working.` },
-    { type: "paragraph", size: 15, text: "We suggest turning it back on to keep your store safe." },
-    { type: "button", label: "Turn it back on", href: `${trim(o.siteUrl)}${securityPath(o.slug)}` },
-    { type: "paragraph", size: 14, text: "Wasn’t you? Change your password now and turn two-step sign-in back on." },
-  ]);
-}
-
-/** EM-new-signin. */
-export function newSigninEmail(o: { name: string; email: string; at: Date; device: string; slug: string; siteUrl: string }): RenderedEmail {
-  return account(o.siteUrl, "New sign-in to your Kgosi store", greet("A new sign-in to your store", o.name), [
-    { type: "paragraph", size: 15, text: `Someone signed in to Kgosi as ${o.email} on a phone or computer that hasn’t signed in before.` },
-    { type: "detail", label: "Signed in on", value: `${o.device}, ${dayAt(o.at)}` },
-    { type: "paragraph", size: 15, text: "If it was you, you don’t need to do anything." },
-    { type: "paragraph", size: 14, text: "Wasn’t you? Sign that device out, then change your password." },
-    { type: "button", label: "See where you’re signed in", href: `${trim(o.siteUrl)}${securityPath(o.slug)}` },
-  ]);
-}
-
-/** EM-payfast-linked. */
-export function payfastLinkedEmail(o: { name: string; storeName: string; merchantId: string; at: Date; slug: string; siteUrl: string }): RenderedEmail {
+/** EM-owner-confirm. `url` is Better Auth's signed, expiring link. */
+export function ownerConfirmEmail(p: { name: string; email: string; url: string }, site: string): RenderedEmail {
   return renderEmail({
-    subject: `PayFast is linked to ${o.storeName}`,
+    subject: "Confirm your email for Kgosi",
     brand: { kind: "kgosi" },
-    kicker: `${o.storeName} · Payments`,
-    heading: greet("PayFast is linked", o.name),
+    kicker: "Your Kgosi account",
+    heading: `Confirm your email, ${firstName(p.name, "there")}.`,
     parts: [
-      { type: "paragraph", size: 15, text: "Shoppers can now pay you by card on PayFast’s page. You keep all of it." },
-      { type: "detail", label: "PayFast merchant ID", value: `${o.merchantId}, linked on ${dayYearAt(o.at)}` },
-      { type: "button", label: "See your payment settings", href: `${trim(o.siteUrl)}${paymentsPath(o.slug)}` },
-      { type: "paragraph", size: 14, text: NOT_YOU_PAYMENTS },
+      { type: "paragraph", size: 15, text: `You’re signing up for Kgosi with ${p.email}. Confirm that it’s yours, so your receipts and sign-in links reach you.` },
+      { type: "button", label: "Confirm my email", href: p.url },
+      { type: "paragraph", size: 14, text: "The link works for 24 hours. Didn’t sign up? Ignore this email and nothing happens." },
     ],
-    footer: PAYMENTS_FOOTER,
-    siteUrl: o.siteUrl,
+    footer: "You get this email because someone signed up for Kgosi with this address.",
+    siteUrl: site,
   });
 }
 
-/** EM-paystack-linked. Only the public key's last three characters show. */
-export function paystackLinkedEmail(o: { name: string; storeName: string; publicKey: string; at: Date; slug: string; siteUrl: string }): RenderedEmail {
-  const mode = o.publicKey.startsWith("pk_live_") ? "live" : "test";
+/** EM-owner-welcome. */
+export function ownerWelcomeEmail(p: { name: string; storeName: string; slug: string }, site: string): RenderedEmail {
+  const host = new URL(site).host;
   return renderEmail({
-    subject: `Paystack is linked to ${o.storeName}`,
+    subject: "Welcome to Kgosi, your store is ready",
     brand: { kind: "kgosi" },
-    kicker: `${o.storeName} · Payments`,
-    heading: greet("Paystack is linked", o.name),
+    kicker: "Kgosi · Welcome",
+    heading: `Welcome to Kgosi, ${firstName(p.name, p.storeName)}. Your store is ready.`,
     parts: [
-      { type: "paragraph", size: 15, text: "Shoppers can now pay you on Paystack’s page. You keep all of it." },
-      { type: "detail", label: `Paystack, ${mode} mode`, value: `Public key ending ${o.publicKey.slice(-3)}, linked on ${dayYearAt(o.at)}` },
-      { type: "button", label: "See your payment settings", href: `${trim(o.siteUrl)}${paymentsPath(o.slug)}` },
-      { type: "paragraph", size: 14, text: NOT_YOU_PAYMENTS },
+      {
+        type: "paragraph",
+        size: 15,
+        text: `${p.storeName} is set up at ${host}/${p.slug}. Shoppers can’t buy yet: add your first product and link PayFast or Paystack, then share your store.`,
+      },
+      { type: "button", label: "Open your dashboard", href: `${base(site)}/dashboard/${p.slug}` },
+      { type: "paragraph", size: 14, text: "Kgosi takes no cut of your sales. You keep 100% of what shoppers pay you." },
     ],
-    footer: PAYMENTS_FOOTER,
-    siteUrl: o.siteUrl,
+    footer: "You get this email because you made a store on Kgosi.",
+    siteUrl: site,
   });
+}
+
+export interface TrialFacts {
+  name: string;
+  /** The store's name, or "your store" while it is still in sign-up. */
+  storeName: string;
+  /** The plan tab's address, or the owner's store list in sign-up. */
+  planHref: string;
+  plan: string;
+  amountCents: number;
+  /** When the trial ends: the first charge is that day. */
+  end: Date;
+}
+
+/** EM-trial-start: the trial's terms. */
+export function trialStartEmail(t: TrialFacts, site: string, reminderDaysBefore: number): RenderedEmail {
+  const end = fullDay(t.end);
+  const reminder = fullDay(new Date(t.end.getTime() - reminderDaysBefore * DAY_MS));
+  return renderEmail({
+    subject: `Your Kgosi free trial for ${t.storeName}`,
+    brand: { kind: "kgosi" },
+    kicker: "Your Kgosi trial",
+    heading: `Your free trial has started, ${firstName(t.name, t.storeName)}.`,
+    parts: [
+      { type: "paragraph", size: 15, text: `Your ${TRIAL_DAYS}-day free trial ends on ${end}. Kgosi takes no cut of your sales, during the trial or after it.` },
+      {
+        type: "paragraph",
+        size: 15,
+        text: `Unless you cancel before then, your card is charged ${formatRand(t.amountCents)} for the ${getPlan(t.plan).name} plan on ${end}, and then every month on that day.`,
+      },
+      { type: "paragraph", size: 15, text: `We’ll email you a reminder with a cancel link on ${reminder}.` },
+      { type: "button", label: "See your plan", href: t.planHref },
+      { type: "paragraph", size: 14, text: `You can cancel any time from your dashboard. If you’re charged and change your mind, ask for a refund within ${REFUND_DAYS} days.` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-trial-reminder, 7 days before the trial ends. */
+export function trialReminderEmail(t: TrialFacts, site: string, daysLeft: number): RenderedEmail {
+  return renderEmail({
+    subject: `Your Kgosi trial ends on ${fullDay(t.end)}`,
+    brand: { kind: "kgosi" },
+    kicker: "Your Kgosi trial",
+    heading: `Your free trial ends in ${daysLeft} days, ${firstName(t.name, t.storeName)}.`,
+    parts: [
+      { type: "paragraph", size: 15, text: `Your free trial for ${t.storeName} ends on ${fullDay(t.end)}.` },
+      {
+        type: "paragraph",
+        size: 15,
+        text: `On that day your card is charged ${formatRand(t.amountCents)} for the ${getPlan(t.plan).name} plan, then monthly. You don’t need to do anything to keep your store open.`,
+      },
+      { type: "button", label: "See your plan", href: t.planHref },
+      { type: "paragraph", size: 14, text: `Want a different plan, or to stop? Change it before ${dayMonth(t.end)} and nothing is charged.` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-failed. */
+export function planFailedEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; amountCents: number; failedAt: Date },
+  site: string,
+): RenderedEmail {
+  const amount = formatRand(p.amountCents);
+  const retry = new Date(p.failedAt.getTime() + FAILED_RETRY_DAYS * DAY_MS);
+  const hold = new Date(p.failedAt.getTime() + FAILED_HOLD_DAYS * DAY_MS);
+  return renderEmail({
+    subject: `Your ${amount} plan payment didn’t go through`,
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan payment",
+    heading: `Your plan payment didn’t go through, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      { type: "paragraph", size: 15, text: `PayFast couldn’t take ${amount} for your ${getPlan(p.plan).name} plan on ${dayMonth(p.failedAt)}.` },
+      {
+        type: "paragraph",
+        size: 15,
+        text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. If your card has changed, update it on PayFast before then.`,
+      },
+      { type: "button", label: "Update your card", href: planTab(site, p.slug) },
+      { type: "paragraph", size: 14, text: `If it still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.` },
+    ],
+    footer: `${PLAN_FOOTER} We never ask for your card number by email. Enter card details only on PayFast’s own page.`,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-cancelled: drawn for a plan with a paid month still running. */
+export function planCancelledEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; openUntil: Date },
+  site: string,
+): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan is cancelled",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan cancelled",
+    heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `You cancelled the ${getPlan(p.plan).name} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}. Your store stays open until ${dayMonth(p.openUntil)}, the end of the month you paid for, then goes on hold. No more money is taken.`,
+      },
+      { type: "paragraph", size: 15, text: "Changed your mind? You can reopen your store with the same products and orders at any time." },
+      { type: "button", label: "See your plan", href: planTab(site, p.slug) },
+      { type: "paragraph", size: 14, text: `Paid in the last ${REFUND_DAYS} days? You can ask for a refund of a plan charge within ${REFUND_DAYS} days of paying it.` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-cancelled-trial: the owner cancelled during the free trial, so
+ *  nothing was charged and the store goes on hold when the trial ends. */
+export function planCancelledTrialEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; trialEnd: Date },
+  site: string,
+): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan is cancelled",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan cancelled",
+    heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `You cancelled the ${getPlan(p.plan).name} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}, during your free trial. Nothing was charged, and nothing will be.`,
+      },
+      { type: "paragraph", size: 15, text: `Your store goes on hold on ${dayMonth(p.trialEnd)}, when the trial ends. Nothing is deleted.` },
+      { type: "paragraph", size: 15, text: "Changed your mind? You can reopen your store with the same products and orders at any time." },
+      { type: "button", label: "See your plan", href: planTab(site, p.slug) },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-cancelled-payfast: a verified PayFast notice said the
+ *  subscription was cancelled at PayFast while a paid month is running. */
+export function planCancelledPayfastEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; openUntil: Date },
+  site: string,
+): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan is cancelled",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan cancelled",
+    heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `Your ${getPlan(p.plan).name} plan for ${p.storeName} was cancelled on PayFast on ${dayMonth(p.cancelledAt)}, so no more money is taken.`,
+      },
+      { type: "paragraph", size: 15, text: `Your store stays open until ${dayMonth(p.openUntil)}, the end of the month you paid for, then goes on hold. Nothing is deleted.` },
+      { type: "paragraph", size: 15, text: `Didn’t mean to cancel? Start your plan again before ${dayMonth(p.openUntil)} and your store stays open.` },
+      { type: "button", label: "See your plan", href: planTab(site, p.slug) },
+      { type: "paragraph", size: 14, text: `Paid in the last ${REFUND_DAYS} days? You can ask for a refund of a plan charge within ${REFUND_DAYS} days of paying it.` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-refund-asked. */
+export function refundAskedEmail(p: { name: string; storeName: string; plan: string; amountCents: number; paidAt: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: "We’ve got your refund request",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Refund request",
+    heading: `We’ve got your refund request, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `You asked for a refund of ${formatRand(p.amountCents)}, your ${getPlan(p.plan).name} plan payment on ${dayMonth(p.paidAt)}. Kgosi replies by email within 2 working days.`,
+      },
+      { type: "paragraph", size: 15, text: "Approved refunds go back to your card through PayFast." },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+// --------------------------------------------------------------- queueing --
+
+interface Owner {
+  email: string;
+  name: string;
+}
+
+/** Everyone who owns the store: these emails go to owners only. */
+export async function storeOwners(storeId: string): Promise<Owner[]> {
+  const rows = await prisma.storeMember.findMany({
+    where: { storeId, role: "owner" },
+    orderBy: { createdAt: "asc" },
+    select: { user: { select: { email: true, name: true } } },
+  });
+  return rows.map((r) => r.user);
+}
+
+/** Queues one email per owner. With `once`, a key per owner keeps it to one. */
+async function queueForOwners(
+  storeId: string,
+  kind: string,
+  owners: Owner[],
+  render: (o: Owner) => RenderedEmail,
+  once: string | null,
+  sendAfter?: Date,
+): Promise<void> {
+  const data = owners.map((o) => {
+    const email = render(o);
+    return {
+      to: o.email,
+      storeId,
+      kind,
+      subject: email.subject,
+      body: email.text,
+      html: email.html,
+      dedupeKey: once ? `${kind}:${storeId}:${once}:${o.email.toLowerCase()}` : null,
+      ...(sendAfter ? { sendAfter } : {}),
+    };
+  });
+  if (data.length > 0) await prisma.emailOutbox.createMany({ data, skipDuplicates: true });
+}
+
+/** Sign-up (Better Auth's sendVerificationEmail): the confirm link, to the
+ *  address that signed up only. It doesn't block sign-up. */
+export async function queueOwnerConfirm(user: { email: string; name: string }, url: string): Promise<void> {
+  const email = ownerConfirmEmail({ name: user.name, email: user.email, url }, publicUrl());
+  await prisma.emailOutbox.create({ data: { to: user.email, kind: "owner_confirm", subject: email.subject, body: email.text, html: email.html } });
+}
+
+/** The store step opened the store: the welcome, once per owner. */
+export async function queueOwnerWelcome(storeId: string): Promise<void> {
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true, slug: true, status: true } });
+  if (!store || store.status !== "open") return;
+  const site = publicUrl();
+  await queueForOwners(storeId, "owner_welcome", await storeOwners(storeId), (o) => ownerWelcomeEmail({ name: o.name, storeName: store.name, slug: store.slug }, site), "1");
+}
+
+/** A verified PayFast notice said a plan charge failed for the first time
+ *  (chargeFailed returned true): once per charge. The retry and hold dates
+ *  count from the charge's first failed try (chargeFailedAt), as the hold does. */
+export async function queuePlanFailed(storeId: string): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
+  if (!sub || !sub.cardAddedAt || !sub.chargeFailedAt || sub.status === "cancelled" || sub.complimentary) return;
+  const site = publicUrl();
+  const failedAt = sub.chargeFailedAt;
+  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, amountCents: sub.amountCents, failedAt };
+  await queueForOwners(storeId, "plan_failed", await storeOwners(storeId), (o) => planFailedEmail({ ...facts, name: o.name }, site), failedAt.toISOString());
+}
+
+export type CancelEmailKind = "paid" | "trial" | "payfast";
+
+/** A plan was cancelled: "paid" (the owner, paid month running), "trial"
+ *  (the owner, in the free trial) or "payfast" (a verified PayFast notice).
+ *  `until` is the day the store goes on hold. Once per cancel. */
+export async function queuePlanCancelled(storeId: string, cancelledAt: Date, until: Date, kind: CancelEmailKind = "paid"): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
+  if (!sub) return;
+  const site = publicUrl();
+  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, cancelledAt };
+  const render = (o: Owner): RenderedEmail =>
+    kind === "trial"
+      ? planCancelledTrialEmail({ ...facts, trialEnd: until, name: o.name }, site)
+      : kind === "payfast"
+        ? planCancelledPayfastEmail({ ...facts, openUntil: until, name: o.name }, site)
+        : planCancelledEmail({ ...facts, openUntil: until, name: o.name }, site);
+  const outboxKind = kind === "paid" ? "plan_cancelled" : `plan_cancelled_${kind}`;
+  await queueForOwners(storeId, outboxKind, await storeOwners(storeId), render, cancelledAt.toISOString());
+}
+
+/** An owner asked for a refund of one of the store's plan payments: the
+ *  receipt of their request, to that owner only, once per payment. */
+export async function queueRefundAsked(storeId: string, number: number, owner: Owner): Promise<boolean> {
+  if (!Number.isSafeInteger(number) || number < 1) return false;
+  const payment = await prisma.planPayment.findFirst({ where: { storeId, number }, select: { plan: true, amountCents: true, paidAt: true } });
+  const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true } });
+  if (!payment || !store) return false;
+  const site = publicUrl();
+  await queueForOwners(storeId, "refund_asked", [owner], (o) => refundAskedEmail({ ...payment, name: o.name, storeName: store.name }, site), String(number));
+  return true;
 }

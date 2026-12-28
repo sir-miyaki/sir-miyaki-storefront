@@ -8,7 +8,7 @@ import { MarketingShell } from "@/components/marketing/MarketingShell";
 import styles from "@/components/auth/auth.module.css";
 import { ResetForm } from "@/components/auth/ResetForm";
 import { firstParam } from "@/components/auth/plan-choice";
-import { FORGOT_PATH } from "@/lib/email/owner-emails";
+import { FORGOT_PATH } from "@/lib/email/account-emails";
 import { cleanToken, tokenIsLive } from "@/lib/password-reset";
 import { resetAction } from "./actions";
 
