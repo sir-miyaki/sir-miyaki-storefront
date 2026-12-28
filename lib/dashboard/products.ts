@@ -4,6 +4,7 @@ import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
+import { linkProductGroup } from "./aisles";
 import { checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
 
 type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "plan"> | null };
@@ -236,6 +237,8 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
       const created = await prisma.storeProduct.create({
         data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
       });
+      // Its category text files it under the store's aisle or category of that name (CT-list).
+      await prisma.$transaction((tx) => linkProductGroup(tx, store.id, created.id, fields.category));
       return { ok: true, id: created.id };
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;
@@ -259,6 +262,7 @@ export async function updateProduct(store: Pick<Store, "id">, id: string, raw: R
     if (sizes.length > 0) {
       await tx.storeProductSize.createMany({ data: sizeRows(sizes).map((r) => ({ ...r, productId: id })) });
     }
+    await linkProductGroup(tx, store.id, id, fields.category);
     return true;
   });
   if (!found) return { ok: false, values, message: "That product isn't in this store." };

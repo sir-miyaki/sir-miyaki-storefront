@@ -332,3 +332,6 @@ lesson changes how work is done, also update the matching playbook file.
   - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+- 28 Dec (feature/aisles): don't make a plural by adding "s" to a word list entry ("Sub-categorys"); write each plural out and test both store kinds' words.
+- 28 Dec (feature/aisles): moving a create inside prisma.$transaction hid it from tests that patch prisma.storeProduct.create; keep the patched call where it was and do the extra work after it.

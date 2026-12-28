@@ -5,6 +5,30 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Aisles and categories: order and sub-aisles (feature/aisles)
+
+- Build plan step 5, part 2. New owner screens in the owner frame, phone and
+  computer, word for word from CT-list, CT-edit, CT-saved, CT-product and
+  CT-list-categories: Grocery stores say Aisles, every other store says
+  Categories. Owners and staff list their aisles in shoppers' order, drag a
+  row (or Alt + arrow) to change the order, add or edit one aisle with its
+  name, icon, sub-aisles, "Show this aisle in my store’s aisle bar" and its
+  products, and choose a product's aisle and sub-aisle (CT-product, at
+  /dashboard/<store>/products/<id>/aisle).
+- Database: StoreCategory (order, icon, shown in the bar) and
+  StoreSubCategory; StoreProduct gets its aisle, sub-aisle, "Sold by" (each)
+  and "Popular this week". The migration keeps every store's current
+  categories, in the order shoppers meet them today, and links each product.
+  A product's category text keeps its aisle's name, so the storefront looks
+  and works exactly as before.
+- The product form files a product under the aisle or category its category
+  names, making one if the store has none by that name.
+- Every action checks owner or staff access to the store named in the
+  address, and every save is scoped to that store.
+- Temporary links (build list): Aisles / Categories on today's Products page,
+  "Where it shows" on today's product page, and "See it in your store" to the
+  store's home page until All aisles (step 6) is built.
+
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 
 - Build plan step 4, approved 28 Dec. The owner's new Security tab in

@@ -6,6 +6,7 @@ import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { listProducts } from "@/lib/dashboard/products";
 import { badgeClass } from "../../_components/ui";
+import { groupWords } from "@/lib/shop/wording";
 
 export const metadata: Metadata = { title: "Products · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -29,6 +30,10 @@ export default async function ProductsPage({
       <div className={ui.stack}>
         <div className={ui.between}>
           <h1 className={ui.h1}>Products</h1>
+          {/* Temporary link (build list): Aisles / Categories (CT-list) until the new products screens (FD-saved) link it. */}
+          <a href={`/dashboard/${store.slug}/products/aisles`} className={ui.btn}>
+            {groupWords(store.kind).plural}
+          </a>
           {!atLimit ? (
             <a href={`/dashboard/${store.slug}/products/new`} className={`${ui.btn} ${ui.btnPrimary}`}>
               Add a product
