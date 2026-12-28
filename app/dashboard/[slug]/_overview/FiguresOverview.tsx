@@ -24,6 +24,7 @@ import {
   attentionTile,
   chartLabel,
   drawChart,
+  plainChart,
   drawSpark,
   firstMonth,
   formatCount,
@@ -106,7 +107,7 @@ function TileCard({ tile, id }: { tile: Tile; id: string }) {
   );
 }
 
-function ChartSvg({ s, d, id, phone }: { s: Series; d: ChartDrawing; id: string; phone: boolean }) {
+function ChartSvg({ s, d, id, phone, plain }: { s: Series; d: ChartDrawing; id: string; phone: boolean; plain: boolean }) {
   const b = d.box;
   const empty = s.totalCents === 0;
   const mid = (b.left + b.right) / 2;
@@ -134,9 +135,16 @@ function ChartSvg({ s, d, id, phone }: { s: Series; d: ChartDrawing; id: string;
           {d.last.label}
         </text>
       ) : null}
-      {empty
+      {empty || (plain && phone)
         ? null
-        : d.dots.map((p, i) => (
+        : plain
+          ? d.dots.map((p, i) => (
+              <g key={p.title}>
+                <title>{p.title}</title>
+                <rect x={d.hit[i].x.toFixed(1)} y={b.top} width={d.hit[i].width.toFixed(1)} height={b.base - b.top} fill="transparent" />
+              </g>
+            ))
+          : d.dots.map((p, i) => (
             <g key={p.title} className={styles.pt}>
               <title>{p.title}</title>
               <line x1={p.x.toFixed(1)} x2={p.x.toFixed(1)} y1={b.top} y2={b.base} className={styles.guide} />
@@ -185,6 +193,7 @@ function hrefFor(base: string, range: Range, view: View): string {
 
 function ComputerChart({ s, input, base, view }: { s: Series; input: FigureInputs; base: string; view: View }) {
   const note = headlineNote(s, input);
+  const plain = plainChart(s, input);
   const unit = s.range === "12m" ? "Month" : "Day";
   return (
     <section className={styles.chart} aria-label="Sales">
@@ -250,7 +259,7 @@ function ComputerChart({ s, input, base, view }: { s: Series; input: FigureInput
           </table>
         </div>
       ) : (
-        <ChartSvg s={s} d={drawChart(s, COMPUTER_BOX)} id="ov-chart" phone={false} />
+        <ChartSvg s={s} d={drawChart(s, COMPUTER_BOX, false, plain)} id="ov-chart" phone={false} plain={plain} />
       )}
     </section>
   );
@@ -259,6 +268,7 @@ function ComputerChart({ s, input, base, view }: { s: Series; input: FigureInput
 function PhoneChart({ s, input }: { s: Series; input: FigureInputs }) {
   const note = headlineNote(s, input);
   const empty = s.totalCents === 0;
+  const plain = plainChart(s, input);
   return (
     <section className={styles.chart} aria-label="Sales">
       <div className={styles.chartTop}>
@@ -267,7 +277,7 @@ function PhoneChart({ s, input }: { s: Series; input: FigureInputs }) {
         {note?.kind === "text" && note.phone ? <span className={styles.phoneNote}>{note.phone}</span> : null}
       </div>
       <span className={styles.chartTotal}>{formatRand(s.totalCents)}</span>
-      <ChartSvg s={s} d={drawChart(s, empty ? PHONE_EMPTY_BOX : PHONE_BOX, true)} id="ov-chart-p" phone />
+      <ChartSvg s={s} d={drawChart(s, empty || plain ? PHONE_EMPTY_BOX : PHONE_BOX, true, plain)} id="ov-chart-p" phone plain={plain} />
     </section>
   );
 }

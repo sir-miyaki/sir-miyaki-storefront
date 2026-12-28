@@ -22,8 +22,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   deleted once the day is over; only a daily total per store is stored. No
   cookie, nothing in the browser, the IP address never stored. Bots, link
   prefetches and the store's own owner and staff aren't counted, and counting
-  runs after the page is sent. New tables StoreVisitDay, StoreVisitTag and
-  VisitSecret (migration 20261228120000_store_visits).
+  runs after the page is sent. New tables StoreVisitDay and StoreVisitTag
+  (migration 20261228120000_store_visits).
+- Review fixes: the day's secret lives only in the server's memory, never in
+  the database; yesterday's tags are also deleted when an owner loads the
+  Overview and when the app starts, at most once a day. One address can add
+  at most 30 visits an hour and a store at most 50,000 tags a day; tags carry
+  the store, indexed. The tag and the day's total are written in one
+  transaction. "Send N paid orders" counts every paid order, not the first 50.
+  After a restart a repeat visit that day may count twice (accepted).
 - The privacy notice's "Cookies and your browser" says how visits are counted.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)

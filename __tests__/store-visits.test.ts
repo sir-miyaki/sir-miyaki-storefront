@@ -22,7 +22,10 @@ vi.mock("next/headers", () => ({
 vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), after: (fn: () => Promise<void>) => afterCalls.push(fn) }));
 
 import { prisma } from "@/lib/db";
-import { countVisit, handleStoreView, isBot, isPrefetch, pruneVisitTags, recordStoreView, visitDay, visitTag } from "@/lib/visits";
+import { readFileSync } from "node:fs";
+import { dayKey } from "@/lib/dashboard/figures";
+import { loadFigures } from "@/lib/dashboard/figures-data";
+import { TAG_CAP_PER_DAY, VISIT_LIMIT, countVisit, handleStoreView, heldSecretDay, isBot, isPrefetch, pruneVisitTags, pruneVisitTagsDaily, recordStoreView, visitDay, visitTag } from "@/lib/visits";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
@@ -60,7 +63,7 @@ describe("counting a visit", () => {
     expect(await countVisit(storeId, "198.51.100.7", CHROME, day2)).toBe(true);
     expect(await total(visitDay(day2))).toBe(1);
     expect(await prisma.storeVisitTag.count({ where: { day: { lt: visitDay(day2) } } })).toBe(0);
-    expect(await prisma.visitSecret.count({ where: { day: { lt: visitDay(day2) } } })).toBe(0);
+    expect(heldSecretDay()).toBe("2031-03-11");
     // Only the totals stay; the IP address is stored nowhere.
     const tags = await prisma.storeVisitTag.findMany({ where: { day: visitDay(day2) } });
     expect(tags.every((t) => /^[0-9a-f]{64}$/.test(t.tag) && !t.tag.includes("198.51"))).toBe(true);
@@ -114,5 +117,101 @@ describe("counting a visit", () => {
     await expect(afterCalls[1]()).resolves.toBeUndefined();
     headersFail = true;
     await expect(recordStoreView(storeId)).resolves.toBeUndefined();
+  });
+});
+
+describe("privacy and abuse limits", () => {
+  it("forgets yesterday's secret and deletes its tags after midnight, even with no visit", async () => {
+    const day1 = new Date("2033-05-01T10:00:00Z");
+    expect(await countVisit(storeId, "198.51.100.20", CHROME, day1)).toBe(true);
+    expect(heldSecretDay()).toBe("2033-05-01");
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day: visitDay(day1) } })).toBe(1);
+    // Nobody visits the next day; the owner loads the Overview instead.
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId }, include: { subscription: true } });
+    await loadFigures(store, new Date("2033-05-02T07:00:00Z"));
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day: visitDay(day1) } })).toBe(0);
+    expect(heldSecretDay()).toBeNull();
+    // The secret is never written to the database: there's no table for it.
+    expect("visitSecret" in prisma).toBe(false);
+    expect(readFileSync("prisma/schema.prisma", "utf8")).not.toMatch(/model VisitSecret/);
+    expect(await total(visitDay(day1))).toBe(1);
+  });
+
+  it("clears yesterday's tags when the app starts", async () => {
+    const yesterday = new Date(Date.now() - 86_400_000);
+    await countVisit(storeId, "198.51.100.21", CHROME, yesterday);
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day: visitDay(yesterday) } })).toBe(1);
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    const { register } = await import("@/instrumentation");
+    await register();
+    vi.unstubAllEnvs();
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day: visitDay(yesterday) } })).toBe(0);
+  });
+
+  it("prunes at most once a day per process", async () => {
+    const at = new Date("2034-01-05T09:00:00Z");
+    await pruneVisitTagsDaily(at);
+    const spy = vi.spyOn(prisma.storeVisitTag, "deleteMany");
+    await pruneVisitTagsDaily(new Date("2034-01-05T20:00:00Z"));
+    expect(spy).not.toHaveBeenCalled();
+    await pruneVisitTagsDaily(new Date("2034-01-05T22:00:00Z"));
+    expect(spy).toHaveBeenCalledTimes(1);
+    spy.mockRestore();
+  });
+
+  it("caps a flood of rotating browsers from one address", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    const at = new Date("2035-02-02T09:00:00Z");
+    let counted = 0;
+    for (let i = 0; i < VISIT_LIMIT.limit + 10; i++) if (await countVisit(storeId, "198.51.100.30", `${CHROME} r${i}`, at)) counted++;
+    expect(counted).toBe(VISIT_LIMIT.limit);
+    expect(await total(visitDay(at))).toBe(VISIT_LIMIT.limit);
+    // An hour later the address may count again.
+    expect(await countVisit(storeId, "198.51.100.30", `${CHROME} later`, new Date(at.getTime() + 3_600_001))).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
+  it("stops counting a store past the day's tag cap", async () => {
+    const at = new Date("2036-03-03T09:00:00Z");
+    const day = visitDay(at);
+    await prisma.storeVisitTag.createMany({ data: Array.from({ length: TAG_CAP_PER_DAY }, (_, i) => ({ tag: `cap-${SUFFIX}-${i}`, storeId, day })) });
+    expect(await countVisit(storeId, "198.51.100.40", CHROME, at)).toBe(false);
+    expect(await total(day)).toBe(0);
+    await pruneVisitTags(new Date("2036-03-04T09:00:00Z"));
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day } })).toBe(0);
+  }, 60_000);
+
+  it("counts two first visits at once, and one person once", async () => {
+    const at = new Date("2037-04-04T09:00:00Z");
+    const both = await Promise.all([countVisit(storeId, "198.51.100.50", CHROME, at), countVisit(storeId, "198.51.100.51", CHROME, at)]);
+    expect(both).toEqual([true, true]);
+    const same = await Promise.all([countVisit(storeId, "198.51.100.52", CHROME, at), countVisit(storeId, "198.51.100.52", CHROME, at)]);
+    expect(same.filter(Boolean)).toHaveLength(1);
+    expect(await total(visitDay(at))).toBe(3);
+  });
+
+  it("the privacy page says what the code does", async () => {
+    const page = readFileSync("app/privacy/page.tsx", "utf8").replace(/\s+/g, " ");
+    expect(page).toContain("scrambled tag that is deleted every night");
+    expect(page).toContain("keeps no cookie and no IP address");
+    expect(page).toContain("store owners see only a daily total");
+    // Deleted every night: a tag from before today never survives a prune.
+    const at = new Date("2038-06-06T21:00:00Z");
+    await countVisit(storeId, "198.51.100.60", CHROME, at);
+    await pruneVisitTagsDaily(new Date("2038-06-06T22:00:00Z"));
+    expect(await prisma.storeVisitTag.count({ where: { storeId, day: visitDay(at) } })).toBe(0);
+    // No IP address: tags are hashes, and the tables have no address column.
+    const schema = readFileSync("prisma/schema.prisma", "utf8");
+    const models = schema.slice(schema.indexOf("model StoreVisitDay"), schema.indexOf("}", schema.indexOf("model StoreVisitTag")));
+    expect(models.replace(/\/\/\/.*$/gm, "")).not.toMatch(/\bip\b|address/i);
+    // Only a daily total: one row per store per day.
+    expect(await total(visitDay(at))).toBe(1);
+  });
+
+  it("splits the South African day at 22:00 UTC, for counting and for the figures", () => {
+    expect(visitDay(new Date("2026-12-27T21:59:59Z")).toISOString().slice(0, 10)).toBe("2026-12-27");
+    expect(visitDay(new Date("2026-12-27T22:00:00Z")).toISOString().slice(0, 10)).toBe("2026-12-28");
+    expect(dayKey(new Date("2026-12-27T21:59:59Z"))).toBe("2026-12-27");
+    expect(dayKey(new Date("2026-12-27T22:00:00Z"))).toBe("2026-12-28");
   });
 });

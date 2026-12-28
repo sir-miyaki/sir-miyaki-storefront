@@ -275,8 +275,8 @@ export interface Need {
 
 export interface NeedFacts {
   slug: string;
-  /** Paid orders not yet sent, newest first. */
-  toSend: string[];
+  /** Paid orders not yet sent: how many, and the two newest references. */
+  toSend: { count: number; refs: string[] };
   paymentsLinked: boolean;
   products: number;
   /** Orders waiting for payment: reference and payment company. */
@@ -293,10 +293,11 @@ export const TRIAL_NOTICE_DAYS = 3;
 
 const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
-function refsLine(refs: string[]): string {
-  if (refs.length === 1) return refs[0];
-  if (refs.length === 2) return `${refs[0]} and ${refs[1]}`;
-  return `${refs[0]}, ${refs[1]} and ${refs.length - 2} more`;
+/** "#A", "#A and #B", or "#A, #B and 3 more" for `count` orders. */
+function refsLine(refs: string[], count = refs.length): string {
+  if (count === 1) return refs[0];
+  if (count === 2) return `${refs[0]} and ${refs[1]}`;
+  return `${refs[0]}, ${refs[1]} and ${count - 2} more`;
 }
 
 const providerName = (p: string) => (p === "paystack" ? "Paystack" : "PayFast");
@@ -311,15 +312,15 @@ function dayMonth(d: Date): string {
 export function needs(f: NeedFacts): Need[] {
   const base = `/dashboard/${f.slug}`;
   const out: Need[] = [];
-  if (f.toSend.length > 0) {
-    const n = f.toSend.length;
+  if (f.toSend.count > 0) {
+    const n = f.toSend.count;
     const are = n === 1 ? "is" : "are";
     out.push({
       kind: "send",
       icon: "local_shipping",
       title: `Send ${n} paid ${plural(n, "order", "orders")}`,
-      body: `${refsLine(f.toSend)} ${are} paid and waiting to be sent.`,
-      phoneBody: `${refsLine(f.toSend)} ${are} paid and waiting.`,
+      body: `${refsLine(f.toSend.refs, n)} ${are} paid and waiting to be sent.`,
+      phoneBody: `${refsLine(f.toSend.refs, n)} ${are} paid and waiting.`,
       tag: "paid",
       action: "Open orders",
       href: `${base}/orders`,
@@ -465,7 +466,7 @@ export interface Box {
 
 export const COMPUTER_BOX: Box = { width: 1080, height: 260, left: 52, right: 1064, top: 16, base: 230, labelX: 42, font: 11, axisY: 252 };
 export const PHONE_BOX: Box = { width: 318, height: 170, left: 52, right: 302, top: 16, base: 140, labelX: 42, font: 11, axisY: 162 };
-/** TH-overview-nosales-p draws its empty chart a little wider, in 10px. */
+/** TH-overview-nosales-p and -first-p draw their chart a little wider, in 10px. */
 export const PHONE_EMPTY_BOX: Box = { width: 318, height: 170, left: 40, right: 302, top: 16, base: 140, labelX: 30, font: 10, axisY: 162 };
 
 const f1 = (n: number) => n.toFixed(1);
@@ -546,7 +547,14 @@ function labelIndexes(n: number, phone: boolean, empty: boolean): number[] {
   return out;
 }
 
-export function drawChart(s: Series, box: Box, phone = false): ChartDrawing {
+/** Whether the chart is drawn plain: TH-overview-7d, -12m, -first and -first-p
+ *  mark each point only with its title over a 24px strip (no hover dot or
+ *  guide), and the phone's first month takes only its two end labels. */
+export function plainChart(s: Series, input: FigureInputs): boolean {
+  return s.range !== "30d" || firstMonth(input);
+}
+
+export function drawChart(s: Series, box: Box, phone = false, plain = false): ChartDrawing {
   const n = s.points.length;
   const maxRand = Math.max(0, ...s.points.map((p) => p.cents / 100));
   const step = yStep(maxRand);
@@ -559,8 +567,8 @@ export function drawChart(s: Series, box: Box, phone = false): ChartDrawing {
   const line = curve(pts, s.range !== "30d");
   const area = `${line} L${f1(box.right)},${f1(box.base)} L${f1(box.left)},${f1(box.base)} Z`;
   const empty = s.totalCents === 0;
-  const hitWidth = n === 30 ? gap : 24;
-  const anchors = labelIndexes(n, phone, empty);
+  const hitWidth = n === 30 && !plain ? gap : 24;
+  const anchors = labelIndexes(n, phone, empty || plain);
   const last = pts[n - 1];
   return {
     box,

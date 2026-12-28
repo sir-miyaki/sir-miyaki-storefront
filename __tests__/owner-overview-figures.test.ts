@@ -13,6 +13,7 @@ import {
   curve,
   dayKey,
   drawChart,
+  plainChart,
   drawSpark,
   firstMonth,
   headlineNote,
@@ -92,6 +93,25 @@ describe("the sales chart (TH-overview, -7d, -12m)", () => {
     expect(d.hit[0].x.toFixed(1)).toBe("34.6");
     expect(d.hit[0].width.toFixed(1)).toBe("34.9");
     expect(chartLabel(s)).toBe("Sales each day for the last 30 days, R12,760 in total");
+  });
+
+  it("draws 7 days, 12 months and the first month plain, as TH-overview-7d, -12m, -first and -first-p", () => {
+    const old = inputs();
+    expect(plainChart(series(old, "30d"), old)).toBe(false);
+    expect(plainChart(series(old, "7d"), old)).toBe(true);
+    expect(plainChart(series(old, "12m"), old)).toBe(true);
+    const young = { ...old, storeMadeAt: new Date(old.now.getTime() - 5 * 86_400_000) };
+    const s = series(young, "30d");
+    expect(plainChart(s, young)).toBe(true);
+    const d = drawChart(s, COMPUTER_BOX, false, true);
+    expect(d.hit[0].x.toFixed(1)).toBe("40.0");
+    expect(d.hit[1].x.toFixed(1)).toBe("74.9");
+    expect(d.hit[0].width).toBe(24);
+    const p = drawChart(s, PHONE_EMPTY_BOX, true, true);
+    expect(p.xLabels.map((l) => [l.x.toFixed(1), l.text, l.anchor])).toEqual([
+      ["40.0", "18 Nov", "start"],
+      ["302.0", "17 Dec", "end"],
+    ]);
   });
 
   it("draws the phone's 30 days as TH-overview-p", () => {
@@ -249,7 +269,7 @@ describe("the tiles (TH-overview, -first, -down, -nosales)", () => {
 describe("Needs you today (TH-overview, -allkinds, -allclear)", () => {
   const facts: NeedFacts = {
     slug: "grocery",
-    toSend: ["KS-1052", "KS-1051"],
+    toSend: { count: 2, refs: ["KS-1052", "KS-1051"] },
     paymentsLinked: false,
     products: 0,
     waiting: [{ reference: "KS-1053", provider: "payfast" }],
@@ -281,25 +301,29 @@ describe("Needs you today (TH-overview, -allkinds, -allclear)", () => {
   });
 
   it("says nothing needs you (TH-overview-allclear)", () => {
-    const rows = needs({ ...facts, toSend: [], paymentsLinked: true, products: 3, waiting: [], low: [], trial: null });
+    const rows = needs({ ...facts, toSend: { count: 0, refs: [] }, paymentsLinked: true, products: 3, waiting: [], low: [], trial: null });
     expect(rows).toEqual([]);
     const tile = attentionTile(rows);
     expect([tile.value, tile.line, tile.phoneLine]).toEqual(["0", "Nothing needs you today", "Nothing needs you"]);
   });
 
   it("words one order, three orders, Paystack, a trial's last day, and rows without orders to send", () => {
-    const one = needs({ ...facts, toSend: ["KS-1"], paymentsLinked: true, products: 1, waiting: [{ reference: "KS-9", provider: "paystack" }], low: [], trial: null });
+    const one = needs({ ...facts, toSend: { count: 1, refs: ["KS-1"] }, paymentsLinked: true, products: 1, waiting: [{ reference: "KS-9", provider: "paystack" }], low: [], trial: null });
     expect(one[0].title).toBe("Send 1 paid order");
     expect(one[0].body).toBe("KS-1 is paid and waiting to be sent.");
     expect(one[1].body).toBe("Paystack hasn’t confirmed this payment yet. Don’t send it until it shows as paid.");
     expect(attentionTile(one).line).toBe("1 order to send, order KS-9 waiting for payment");
-    const three = needs({ ...facts, toSend: ["A", "B", "C"], paymentsLinked: true, products: 1, waiting: [], low: [], trial: null });
+    const three = needs({ ...facts, toSend: { count: 3, refs: ["A", "B"] }, paymentsLinked: true, products: 1, waiting: [], low: [], trial: null });
     expect(three[0].body).toBe("A, B and 1 more are paid and waiting to be sent.");
     expect(attentionTile(three).line).toBe("3 orders to send");
-    const today = needs({ ...facts, toSend: [], paymentsLinked: true, products: 1, waiting: [], low: [], trial: { endsAt: new Date("2026-12-28T20:00:00Z"), amountCents: 57_500 } });
+    // The count isn't capped by how many references are read.
+    const many = needs({ ...facts, toSend: { count: 60, refs: ["A", "B"] }, paymentsLinked: true, products: 1, waiting: [], low: [], trial: null });
+    expect(many[0].title).toBe("Send 60 paid orders");
+    expect(many[0].body).toBe("A, B and 58 more are paid and waiting to be sent.");
+    const today = needs({ ...facts, toSend: { count: 0, refs: [] }, paymentsLinked: true, products: 1, waiting: [], low: [], trial: { endsAt: new Date("2026-12-28T20:00:00Z"), amountCents: 57_500 } });
     expect(today[0].title).toBe("Your free trial ends today");
     expect(attentionTile(today).line).toBe("Free trial ending");
-    const two = needs({ ...facts, toSend: [], products: 1, waiting: [], trial: null });
+    const two = needs({ ...facts, toSend: { count: 0, refs: [] }, products: 1, waiting: [], trial: null });
     expect(attentionTile(two).line).toBe("2 things to do");
     expect(trialEndsSoon(new Date("2026-12-31T08:00:00Z"), facts.now)).toBe(true);
     expect(trialEndsSoon(new Date("2027-01-01T08:00:00Z"), facts.now)).toBe(false);

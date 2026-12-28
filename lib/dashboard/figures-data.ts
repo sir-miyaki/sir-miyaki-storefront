@@ -2,6 +2,7 @@
 // one store. Always scoped by storeId. Server only.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { pruneVisitTagsDaily } from "@/lib/visits";
 import { shownTrialEnd } from "@/lib/billing";
 import { paymentsLinked } from "@/lib/dashboard/overview";
 import { LOW_STOCK, dayKey, shiftDay, trialEndsSoon, type DayTotal, type FigureInputs, type NeedFacts } from "@/lib/dashboard/figures";
@@ -17,13 +18,17 @@ export async function loadFigures(store: FigureStore, now = new Date()): Promise
   const today = dayKey(now);
   // 13 months back covers the 12-month chart and the 30 days before the last 30.
   const from = new Date(Date.parse(`${shiftDay(today, 400)}T00:00:00Z`) - 2 * 3_600_000);
-  const [paid, visitRows, toSend, products, waiting, low] = await Promise.all([
+  // Loading the Overview also clears yesterday's visit tags (lib/visits.ts).
+  await pruneVisitTagsDaily(now);
+  const [paid, visitRows, toSendCount, toSend, products, waiting, low] = await Promise.all([
     prisma.storeOrder.findMany({
       where: { storeId: store.id, status: { in: PAID }, OR: [{ paidAt: { gte: from } }, { paidAt: null, createdAt: { gte: from } }] },
       select: { paidAt: true, createdAt: true, totalCents: true },
     }),
     prisma.storeVisitDay.findMany({ where: { storeId: store.id, day: { gte: new Date(`${shiftDay(today, 400)}T00:00:00Z`) } }, select: { day: true, count: true } }),
-    prisma.storeOrder.findMany({ where: { storeId: store.id, status: "paid" }, orderBy: { createdAt: "desc" }, select: { reference: true }, take: 50 }),
+    prisma.storeOrder.count({ where: { storeId: store.id, status: "paid" } }),
+    // The row names the two newest; the count says how many.
+    prisma.storeOrder.findMany({ where: { storeId: store.id, status: "paid" }, orderBy: { createdAt: "desc" }, select: { reference: true }, take: 2 }),
     prisma.storeProduct.count({ where: { storeId: store.id } }),
     prisma.storeOrder.findMany({
       where: { storeId: store.id, status: "pending_payment", createdAt: { gte: new Date(now.getTime() - WAITING_HOURS * 3_600_000) } },
@@ -56,7 +61,7 @@ export async function loadFigures(store: FigureStore, now = new Date()): Promise
     inputs: { now, sales, visits, storeMadeAt: store.createdAt },
     facts: {
       slug: store.slug,
-      toSend: toSend.map((o) => o.reference),
+      toSend: { count: toSendCount, refs: toSend.map((o) => o.reference) },
       paymentsLinked: paymentsLinked(store),
       products,
       waiting: waiting.map((w) => ({ reference: w.reference, provider: w.paymentProvider })),

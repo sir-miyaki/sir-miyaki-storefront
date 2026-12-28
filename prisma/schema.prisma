@@ -365,6 +365,7 @@ model Store {
   orders             StoreOrder[]
   subscribers        StoreSubscriber[]
   visitDays          StoreVisitDay[]
+  visitTags          StoreVisitTag[]
 
   @@index([pendingOwnerEmail])
 }
@@ -621,14 +622,12 @@ model StoreVisitDay {
 /// Today's scrambled visit tags. Deleted once their day is over.
 model StoreVisitTag {
   /// HMAC-SHA256 (hex) of the day's secret over store, IP and browser.
-  tag String   @id
-  day DateTime @db.Date
+  tag     String   @id
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
 
   @@index([day])
+  @@index([storeId, day])
 }
 
-/// The day's random secret for visit tags. Dropped with that day's tags.
-model VisitSecret {
-  day    DateTime @id @db.Date
-  secret Bytes
-}
