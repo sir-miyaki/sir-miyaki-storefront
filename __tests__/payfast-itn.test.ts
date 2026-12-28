@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { dayMonth } from "@/lib/email/owner-emails";
 import { encryptSecret } from "@/lib/crypto";
 import { paramString, pfEncode, signFields, type Fetcher } from "@/lib/payfast";
 import { handleItn, parseItnBody } from "@/lib/shop/itn";
@@ -300,7 +301,8 @@ describe("subscription ITN", () => {
     expect(payments).toHaveLength(1);
     expect(payments[0]).toMatchObject({ plan: "starter", amountCents: 57500, pfPaymentId: pfPayment, refundDue: false });
 
-    // A failed charge (EM-plan-failed) goes to the owner once per PayFast payment.
+    // A failed charge (EM-plan-failed) goes to the owner for the first failed
+    // try only: PayFast's retry notice sends nothing more.
     expect(await handleItn(subPairs("575.00", "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_failed" });
     expect(await handleItn(subPairs("575.00", "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_failed" });
     const failed = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "plan_failed" } });
@@ -310,6 +312,10 @@ describe("subscription ITN", () => {
     // The first failed try is kept (the hold day doesn't move); the store stays open.
     const failedSub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
     expect(failedSub.chargeFailedAt).toBeInstanceOf(Date);
+    // The retry and hold dates count from that first try.
+    const plus = (days: number) => dayMonth(new Date(failedSub.chargeFailedAt!.getTime() + days * 86_400_000));
+    expect(failed[0].body).toContain(`PayFast tries again on ${plus(3)}`);
+    expect(failed[0].body).toContain(`If it still fails on ${plus(10)}`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).status).toBe("open");
     // A failed notice that isn't signed right queues nothing.
     expect(await handleItn(subPairs("575.00", "FAILED", "not-the-passphrase"), { fetcher: valid })).toMatchObject({ valid: false });

@@ -351,6 +351,8 @@ model Store {
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
   status                String             @default("open")
+  /// Why the store is on hold: "plan_unpaid" | "plan_ended" | "kgosi"; null when open.
+  holdReason            String?
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
   pendingOwnerEmail     String?
   colorPrimary          String             @default("#1F4D3A")

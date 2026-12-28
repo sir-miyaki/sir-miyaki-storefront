@@ -158,12 +158,9 @@ async function handleSubscription(
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
   if (status === "FAILED" && sub.cardAddedAt) {
-    // EM-plan-failed, once per PayFast payment (or per day without its id).
-    const pfId = get("pf_payment_id").trim();
-    const notice = /^\d{1,20}$/.test(pfId) ? pfId : new Date().toISOString().slice(0, 10);
-    // The store stays open; it goes on hold 10 days after this first try.
-    await chargeFailed(storeId);
-    await queuePlanFailed(storeId, notice);
+    // The store stays open; it goes on hold 10 days after the first try.
+    // EM-plan-failed goes out for that first try only, not PayFast's retry.
+    if (await chargeFailed(storeId)) await queuePlanFailed(storeId);
     return { ...base, valid: true, reason: "ok", applied: "charge_failed" };
   }
   if (status === "CANCELLED") {

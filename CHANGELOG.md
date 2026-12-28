@@ -7,6 +7,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
+- Review fixes (no wording changed): a store a Kgosi admin reopened after
+  an unpaid-plan hold takes orders again; EM-plan-failed goes out once per
+  charge, for the first failed try only, with its retry and hold dates from
+  chargeFailedAt, and its button opens the Plan tab; the hold check runs on
+  its own 15-minute interval (startHoldChecks in instrumentation.ts), with or
+  without RESEND_API_KEY; the hold and its record are one transaction; a
+  payment reopens only a store held for that charge (new Store.holdReason,
+  migration 20261228160000_store_hold_reason); a Resend call times out after
+  20 s; a 400, 401, 403 or 422 fails the row at once; refreshing the trial
+  reminder cancels the old row and queues a new one, so a tried row is never
+  rewritten. Tests in `__tests__/billing-charge-failed.test.ts`,
+  `owner-emails.test.ts`, `email-sender.test.ts` and `payfast-itn.test.ts`.
 - A failed plan charge now follows the approved OS-plan-failed and
   EM-plan-failed (18 Dec): the store stays open, and goes on hold 10 days
   after the first failed try with no payment, the first charge after the

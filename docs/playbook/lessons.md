@@ -336,3 +336,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: plan-failed timing in code didn't match the approved screens
 - **What went wrong:** OS-plan-failed and EM-plan-failed (18 Dec) say a failed plan charge keeps the store open and holds it 10 days after the first try, but the code closed a trial 3 days after it ended and never held an active plan. The design thread found it, not a test.
 - **Rule:** when an approved screen or email states a time rule (days, retries, hold dates), find the code that enforces it and test that exact number before calling the screen built.
+
+### 28 Dec: the unpaid-plan hold had gaps a review found
+- **What went wrong:** an admin reopen didn't let the store take orders, a second failed notice dated the hold from itself, holds ran only when the Resend key was set, a payment could reopen a store an admin held, and a tried email row could be rewritten under its old idempotency key.
+- **Rule:** a scheduled job never rides on another feature's switch; every hold records why, and only that reason undoes it; derived dates come from the stored first event, never the latest notice; a row sent to a provider with an idempotency key is never rewritten, only replaced.

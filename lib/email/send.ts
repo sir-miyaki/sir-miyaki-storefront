@@ -12,7 +12,6 @@
 //   MAX_ATTEMPTS, or on an error retrying can't fix, the row is marked failed.
 // - Logs carry only the row id and a status: never addresses, bodies or the key.
 import { prisma } from "@/lib/db";
-import { holdUnpaidPlans } from "@/lib/billing";
 import type { DocumentRef } from "@/lib/plan-documents";
 
 export const RESEND_URL = "https://api.resend.com/emails";
@@ -20,6 +19,9 @@ export const BATCH_SIZE = 10;
 export const MAX_ATTEMPTS = 5;
 export const LEASE_MS = 2 * 60_000;
 export const INTERVAL_MS = 30_000;
+/** One Resend call gives up well before its row's lease runs out, so no
+ *  other server process can claim the row while it is still being sent. */
+export const FETCH_TIMEOUT_MS = 20_000;
 /** Wait after attempt n (1-based): 1, 5, 30, 120 minutes. */
 export const BACKOFF_MS = [60_000, 5 * 60_000, 30 * 60_000, 120 * 60_000];
 
@@ -111,7 +113,7 @@ async function post(row: Row, config: SenderConfig): Promise<string> {
   const attachments = await buildAttachments(row.attachments);
   let res: Response;
   try {
-    res = await fetch(RESEND_URL, resendRequest(row, config, attachments));
+    res = await fetch(RESEND_URL, { ...resendRequest(row, config, attachments), signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   } catch {
     throw new SendError("network", true);
   }
@@ -119,9 +121,10 @@ async function post(row: Row, config: SenderConfig): Promise<string> {
     const data = (await res.json().catch(() => null)) as { id?: unknown } | null;
     return typeof data?.id === "string" ? data.id.slice(0, 100) : "";
   }
-  // 429 and 5xx can pass; other 4xx (bad address, unverified domain, bad key)
-  // are retried too in case the owner fixes the setup, but only MAX_ATTEMPTS times.
-  throw new SendError(`http_${res.status}`, true);
+  // Only 429 and 5xx can pass, so only they are retried (up to MAX_ATTEMPTS
+  // times). Any other 4xx (400, 401, 403, 422: bad address, unverified
+  // domain, bad key) fails the row at once.
+  throw new SendError(`http_${res.status}`, res.status === 429 || res.status >= 500);
 }
 
 export interface RunResult {
@@ -205,11 +208,6 @@ export function startEmailSender(env: NodeJS.ProcessEnv = process.env): boolean 
     if (running) return;
     running = true;
     try {
-      // Nothing else runs on a schedule, so this loop also puts stores whose
-      // failed plan charge went unpaid for 10 days on hold.
-      await holdUnpaidPlans().catch((err: unknown) => {
-        console.error("billing: unpaid-plan hold skipped:", err instanceof Error ? err.name : "error");
-      });
       await sendDueEmails(config);
     } catch (err) {
       console.error("email sender: pass skipped:", err instanceof Error ? err.name : "error");

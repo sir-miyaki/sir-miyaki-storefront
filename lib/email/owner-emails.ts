@@ -170,8 +170,8 @@ export function planFailedEmail(
         size: 15,
         text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. To fix it now, pay on PayFast or add another card there.`,
       },
-      // The billing page sends the owner on to PayFast's own card page.
-      { type: "button", label: "Pay now on PayFast", href: `${base(site)}/dashboard/${p.slug}/billing` },
+      // The Plan tab (OS-plan-failed) sends the owner on to PayFast's own card page.
+      { type: "button", label: "Pay now on PayFast", href: planTab(site, p.slug) },
       { type: "paragraph", size: 14, text: `If it still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.` },
     ],
     footer: `${PLAN_FOOTER} We never ask for your card number by email. Pay only on PayFast’s own page.`,
@@ -281,13 +281,16 @@ export async function queueOwnerWelcome(storeId: string): Promise<void> {
   await queueForOwners(storeId, "owner_welcome", await storeOwners(storeId), (o) => ownerWelcomeEmail({ name: o.name, storeName: store.name, slug: store.slug }, site), "1");
 }
 
-/** A verified PayFast notice said a plan charge failed: once per notice. */
-export async function queuePlanFailed(storeId: string, noticeId: string, failedAt = new Date()): Promise<void> {
+/** A verified PayFast notice said a plan charge failed for the first time
+ *  (chargeFailed returned true): once per charge. The retry and hold dates
+ *  count from the charge's first failed try (chargeFailedAt), as the hold does. */
+export async function queuePlanFailed(storeId: string): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
-  if (!sub || !sub.cardAddedAt || sub.status === "cancelled" || sub.complimentary) return;
+  if (!sub || !sub.cardAddedAt || !sub.chargeFailedAt || sub.status === "cancelled" || sub.complimentary) return;
   const site = publicUrl();
+  const failedAt = sub.chargeFailedAt;
   const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, amountCents: sub.amountCents, failedAt };
-  await queueForOwners(storeId, "plan_failed", await storeOwners(storeId), (o) => planFailedEmail({ ...facts, name: o.name }, site), noticeId);
+  await queueForOwners(storeId, "plan_failed", await storeOwners(storeId), (o) => planFailedEmail({ ...facts, name: o.name }, site), failedAt.toISOString());
 }
 
 /** The owner cancelled a plan whose paid month is still running. */

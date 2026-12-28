@@ -29,6 +29,14 @@ export async function register(): Promise<void> {
       console.error("email sender: not started:", err instanceof Error ? err.name : "error");
     }
     try {
+      // Puts stores whose failed plan charge went unpaid for 10 days on hold,
+      // on its own interval, with or without email set up (lib/billing.ts).
+      const { startHoldChecks } = await import("./lib/billing");
+      if (startHoldChecks()) console.info("unpaid-plan holds: on");
+    } catch (err) {
+      console.error("unpaid-plan holds: not started:", err instanceof Error ? err.name : "error");
+    }
+    try {
       // Yesterday's visit tags go even if nobody visits a store today.
       const { pruneVisitTagsDaily } = await import("./lib/visits");
       await pruneVisitTagsDaily();

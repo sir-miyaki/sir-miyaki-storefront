@@ -143,7 +143,8 @@ describe("the words, as drawn", () => {
       "If it still fails on 9 February, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.",
     ]);
     expect(e.html).toContain(`${FOOT} We never ask for your card number by email. Pay only on PayFast’s own page.`);
-    expect(e.html).toContain('href="https://kgosi.shop/dashboard/streetwear/billing"');
+    // The button lands on the Plan tab (OS-plan-failed), as cardAdded's links do.
+    expect(e.html).toContain('href="https://kgosi.shop/dashboard/streetwear/settings/plan"');
   });
 
   it("EM-plan-cancelled", () => {
@@ -210,9 +211,14 @@ describe("when each email is queued", () => {
     const welcome = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "owner_welcome" } });
     expect(welcome).toHaveLength(1);
     expect(welcome[0].body).toContain(`Oe welcome is set up at `);
-    const reminder = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: s.id, kind: "trial_reminder" } });
+    const reminder = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: s.id, kind: "trial_reminder", failedAt: null } });
     expect(reminder.body).toContain(`Your free trial for Oe welcome ends on`);
     expect(reminder.body).toContain(`/dashboard/${s.slug}/settings/plan`);
+    // The old row is cancelled, never rewritten, so its idempotency key never
+    // carries new words.
+    const old = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: s.id, kind: "trial_reminder", failedAt: { not: null } } });
+    expect(old).toMatchObject({ subject: "old", body: "your store", lastError: "replaced" });
+    expect(old.id).not.toBe(reminder.id);
     // A draft store, or one that doesn't exist, gets nothing.
     await prisma.store.update({ where: { id: s.id }, data: { status: "setup" } });
     await queueOwnerWelcome(s.id);
@@ -222,21 +228,26 @@ describe("when each email is queued", () => {
     expect(await prisma.emailOutbox.count({ where: { storeId: s.id, kind: "owner_welcome" } })).toBe(1);
   });
 
-  it("a failed charge: owners only, once per notice, never for a plan with no card or a cancelled one", async () => {
+  it("a failed charge: owners only, once per charge, dated from the first failed try, never for a plan with no card or a cancelled one", async () => {
     const o = await makeOwner("failed");
     const staff = await makeOwner("failed-staff");
-    const s = await makeStore("failed", o.id);
+    const first = new Date("2027-01-30T08:00:00Z");
+    const s = await makeStore("failed", o.id, { chargeFailedAt: first });
     await prisma.storeMember.create({ data: { storeId: s.id, userId: staff.id, role: "staff" } });
-    await queuePlanFailed(s.id, "123");
-    await queuePlanFailed(s.id, "123");
+    await queuePlanFailed(s.id);
+    await queuePlanFailed(s.id);
     const rows = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
     expect(rows.map((r) => r.to)).toEqual([o.email]);
-    const none = await makeStore("failed-none", o.id, { status: "pending_card", cardAddedAt: null });
-    await queuePlanFailed(none.id, "1");
-    const gone = await makeStore("failed-gone", o.id, { status: "cancelled" });
-    await queuePlanFailed(gone.id, "1");
-    await queuePlanFailed("missing-store", "1");
-    expect(await prisma.emailOutbox.count({ where: { storeId: { in: [none.id, gone.id] } } })).toBe(0);
+    expect(rows[0].body).toContain("PayFast tries again on 2 February");
+    expect(rows[0].body).toContain("If it still fails on 9 February");
+    const none = await makeStore("failed-none", o.id, { status: "pending_card", cardAddedAt: null, chargeFailedAt: first });
+    await queuePlanFailed(none.id);
+    const gone = await makeStore("failed-gone", o.id, { status: "cancelled", chargeFailedAt: first });
+    await queuePlanFailed(gone.id);
+    const unfailed = await makeStore("failed-unset", o.id);
+    await queuePlanFailed(unfailed.id);
+    await queuePlanFailed("missing-store");
+    expect(await prisma.emailOutbox.count({ where: { storeId: { in: [none.id, gone.id, unfailed.id] } } })).toBe(0);
   });
 
   it("cancelling: drawn for the owner's own cancel with a paid month left, not in the trial or by the Kgosi team", async () => {

@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import {
   BACKOFF_MS,
   BATCH_SIZE,
+  FETCH_TIMEOUT_MS,
   LEASE_MS,
   MAX_ATTEMPTS,
   RESEND_URL,
@@ -107,7 +108,9 @@ describe("sendDueEmails", () => {
     const r = await row();
     fetchMock.mockResolvedValueOnce(ok("re_abc"));
     expect(await sendDueEmails(CONFIG, undefined, KIND)).toEqual({ sent: 1, retried: 0, failed: 0 });
-    expect(fetchMock).toHaveBeenCalledWith(RESEND_URL, expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).toHaveBeenCalledWith(RESEND_URL, expect.objectContaining({ method: "POST", signal: expect.any(AbortSignal) }));
+    // The call gives up well before the row's lease runs out.
+    expect(FETCH_TIMEOUT_MS).toBeLessThanOrEqual(LEASE_MS / 4);
     const after = await prisma.emailOutbox.findUniqueOrThrow({ where: { id: r.id } });
     expect(after.sentAt).not.toBeNull();
     expect(after.providerId).toBe("re_abc");
@@ -192,6 +195,22 @@ describe("sendDueEmails", () => {
     clock += 10 * 3_600_000;
     expect(await sendDueEmails(CONFIG, now, KIND)).toEqual({ sent: 0, retried: 0, failed: 0 });
     expect(fetchMock).toHaveBeenCalledTimes(MAX_ATTEMPTS);
+  });
+
+  it.each([400, 401, 403, 422])("a %i fails the row at once, with no retry", async (code) => {
+    const r = await row();
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: code }));
+    expect(await sendDueEmails(CONFIG, undefined, KIND)).toEqual({ sent: 0, retried: 0, failed: 1 });
+    const after = await prisma.emailOutbox.findUniqueOrThrow({ where: { id: r.id } });
+    expect(after).toMatchObject({ lastError: `http_${code}`, sendAttempts: 1 });
+    expect(after.failedAt).not.toBeNull();
+  });
+
+  it("a 429 is retried", async () => {
+    const r = await row();
+    fetchMock.mockResolvedValueOnce(new Response("{}", { status: 429 }));
+    expect((await sendDueEmails(CONFIG, undefined, KIND)).retried).toBe(1);
+    expect((await prisma.emailOutbox.findUniqueOrThrow({ where: { id: r.id } })).lastError).toBe("http_429");
   });
 
   it("a network error is retried", async () => {
