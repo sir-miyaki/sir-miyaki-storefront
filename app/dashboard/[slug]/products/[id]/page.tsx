@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { PageHead, ownerStyles } from "@/components/owner/OwnerPage";
+import { ActionForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { getProduct } from "@/lib/dashboard/products";
@@ -71,17 +72,17 @@ export default async function EditProductPage({
             </div>
             <p className={styles.dialogLine}>{W.deleteLine}</p>
             <div className={styles.row}>
-              <form action={deleteProductAction.bind(null, access.store.slug, product.id)} className={styles.inline}>
+              <ActionForm action={deleteProductAction.bind(null, access.store.slug, product.id)} className={styles.inline}>
                 <input type="hidden" name="confirm" value="on" />
                 <button type="submit" className={`${ownerStyles.btn} ${styles.btnDanger}`}>
                   {W.delete}
                 </button>
-              </form>
-              <form action={setProductActiveAction.bind(null, access.store.slug, product.id, false)} className={styles.inline}>
+              </ActionForm>
+              <ActionForm action={setProductActiveAction.bind(null, access.store.slug, product.id, false)} className={styles.inline}>
                 <button type="submit" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
                   {W.hideInstead}
                 </button>
-              </form>
+              </ActionForm>
               <a href={here} className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
                 {W.cancel}
               </a>

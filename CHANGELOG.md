@@ -6,6 +6,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Merged develop (PR 122). Save product, Hide instead and Delete product now
+  return `goTo(...)` and are sent with useServerForm / ActionForm, so a form
+  that remounts after revalidation still lands on the next page; the no-script
+  post still gets the 303. Same addresses and notes as before. No visual change.
 - Fix (review): saving the edit form no longer undoes stock that orders took
   while it was open. The form sends each size's stock as it loaded (hidden
   fields); the save locks the product and its sizes and, in one transaction,
@@ -58,6 +62,114 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - EM-owner-stock: after a paid order sells a size out, each owner gets the
   drawn email (running-low rows, 3 or fewer left, under the sold-out ones),
   queued at most once a day.
+### Email sender: queued email goes out through Resend (feature/email-sender)
+
+- Owner forms land on the saved page every time: Store details and Delivery
+  (the red mobile e2e at Save), products, Paystack and PayFast linking, the
+  switch-provider buttons, Change password, two-step password and turn-off,
+  remove subscriber, product show/hide and delete, fulfil order and cancel
+  plan. With scripts the server action answers the next address
+  (lib/dashboard/go-to.ts) and the form loads it as a full page, read from the
+  answer itself so a revalidated page remounting a keyed form can't drop it;
+  a post made before scripts load still gets the 303. No look or wording
+  changes.
+- Approved 28 Dec (21:02): OS-plan-failed's Last try reads "Didn’t go
+  through"; EM-plan-failed drops "Your bank declined the card." and its button
+  reads "Pay now" (to the Plan tab); new EM-plan-cancelled-trial (the owner
+  cancels in the free trial) and EM-plan-cancelled-payfast (a verified PayFast
+  CANCELLED notice with a paid month running), once per cancel; a cancel by
+  the Kgosi team sends no email; the confirm link lands on
+  /dashboard/email-confirmed, which opens the owner's first open store's
+  Overview with the "Your email is confirmed" note
+  (TH-overview-email-confirmed, shown only once the address is verified);
+  the Plan tab for a paying plan with no payment yet follows FP-paying-empty.
+  Tests in `owner-emails.test.ts`, `payfast-itn.test.ts`, `plan-tab*.test.*`,
+  `plan-failed.test.ts` and `owner-overview-figures-page.test.ts`.
+- Review fixes (no wording changed): a store a Kgosi admin reopened after
+  an unpaid-plan hold takes orders again; EM-plan-failed goes out once per
+  charge, for the first failed try only, with its retry and hold dates from
+  chargeFailedAt, and its button opens the Plan tab; the hold check runs on
+  its own 15-minute interval (startHoldChecks in instrumentation.ts), with or
+  without RESEND_API_KEY; the hold and its record are one transaction; a
+  payment reopens only a store held for that charge (new Store.holdReason,
+  migration 20261228160000_store_hold_reason); a Resend call times out after
+  20 s; a 400, 401, 403 or 422 fails the row at once; refreshing the trial
+  reminder cancels the old row and queues a new one, so a tried row is never
+  rewritten. Tests in `__tests__/billing-charge-failed.test.ts`,
+  `owner-emails.test.ts`, `email-sender.test.ts` and `payfast-itn.test.ts`.
+- A failed plan charge now follows the approved OS-plan-failed and
+  EM-plan-failed (18 Dec): the store stays open, and goes on hold 10 days
+  after the first failed try with no payment, the first charge after the
+  free trial included (the old 3-day trial cut-off is gone). PayFast's FAILED
+  notice records the first try (StoreSubscription.chargeFailedAt, migration
+  20261228150000_plan_charge_failed); with no notice the charge date counts.
+  holdUnpaidPlans runs when the store or dashboard loads, in the CRM and in
+  the email sender's loop. A later payment clears the try and reopens a store
+  held for it. No wording changed. Tests in
+  `__tests__/billing-charge-failed.test.ts`.
+- The owner's Plan tab now shows the approved OS-plan-failed (18 Dec,
+  computer and phone) for a plan whose charge failed and isn't paid yet: the
+  red alert, the Last try and Next try rows (the next try 3 days after the
+  first) and the hold line with failHoldDay's date. "Pay now on PayFast" goes
+  to today's billing page, since Kgosi has no PayFast step yet that pays a
+  failed charge. Every other Plan state is unchanged. Tests in
+  `__tests__/plan-failed.test.ts`.
+- lib/email/send.ts sends due EmailOutbox rows (sendAfter passed, not sent,
+  not failed), oldest first, 10 at a time, every 30 seconds in the server
+  process (instrumentation.ts, Node runtime only).
+- Each row is claimed with one conditional update and a 2-minute lease, so two
+  server processes never send the same mail; the row id is Resend's
+  Idempotency-Key as well.
+- Success records sentAt and Resend's id. A failure records the attempt and a
+  short code (http_500, network) and waits 1, 5, 30, then 120 minutes; the
+  fifth failure, or a broken attachment reference, marks the row failed.
+- Plan invoice and receipt PDFs are made from their references at send time,
+  unchanged.
+- Off unless RESEND_API_KEY and EMAIL_FROM are set, and always off when
+  APP_ENV is test; with no key mail stays queued. Logs hold only row ids and
+  status. New columns: sendAttempts, sendingUntil, providerId, failedAt,
+  lastError. How to switch it on: docs/email-sending.md.
+
+### Step 2 owner emails: confirm, welcome, trial, failed payment, cancel, refund request (feature/step2-emails)
+
+- Seven emails approved 28 Dec, word for word in the approved frame (Kgosi
+  seal PNG, plain-text copy too): EM-owner-confirm, EM-owner-welcome,
+  EM-trial-start, EM-trial-reminder, EM-plan-failed, EM-plan-cancelled and
+  EM-refund-asked (lib/email/owner-emails.ts). The old plain trial terms and
+  reminder are replaced; no "Kgosi · Johannesburg." footer.
+- Confirm: Better Auth's email verification, a signed link that runs out
+  after 24 hours and lands on the store list. It doesn't block sign-up.
+- Welcome when the store step opens the store, once per owner; the waiting
+  trial reminder is written again with the store's name then.
+- Trial terms and the reminder (7 days before the charge day) when PayFast
+  confirms the card; the reminder still waits in EmailOutbox by sendAfter.
+- A verified PayFast FAILED notice for a plan with a card queues EM-plan-failed
+  once per PayFast payment.
+- The owner's own cancel with a paid month left queues EM-plan-cancelled.
+- queueRefundAsked is ready for the refund request; nothing calls it yet.
+- All of these are queued only; nothing is sent from the app yet.
+- "Update card on PayFast" (approved 28 Dec 21:19): EM-plan-failed now reads
+  "If your card has changed, update it on PayFast before then.", its button
+  is "Update your card" (to the Plan tab) and its footer ends "Enter card
+  details only on PayFast’s own page." OS-plan-failed's lead line and button
+  match the drawing. In live PayFast mode the button opens PayFast's hosted
+  update-card page for the plan's own token, coming back to the Plan tab; in
+  sandbox (which has no such page) or off it goes to today's billing page.
+### Product page: the main photo starts loading with the page (fix/pdp-cold-lcp)
+
+- The phone speed check failed twice on /kgosi-demo-streetwear/p/meridian-tee,
+  only on the first of three runs (LCP 5704 and 5724 ms; the other runs
+  2.5-2.7 s). The photo is not resized by Next (plain `<img>` from the image
+  host), and the server is not slow cold: after the check's first request to
+  `/`, the product page answers in 53 ms on its first hit and 30-40 ms after.
+  The photo was found late: the page streams in after the loading outline,
+  and a lazy, low-priority thumbnail of the same photo came before the main
+  one. On a first run, when the image host's copy of that size is not yet
+  cached near the runner, that late start showed as seconds.
+- The product page's guard (app/[store]/p/[product]/layout.tsx), which
+  already reads the product before the outline streams, now preloads the main
+  photo at high priority, so it is in the first `<head>` and downloads with
+  the HTML. No visual change. Budget and runs unchanged.
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 

@@ -1,6 +1,6 @@
 // /dashboard/<slug>/settings/plan (owner only): the store's Kgosi plan and
 // every payment to Kgosi with its invoice and receipt (build plan step 2;
-// designs FP-empty, FP-billing, FP-loading, FP-sent, FP-error, phone and
+// designs FP-empty, FP-billing, FP-loading, FP-sent, FP-error, OS-plan-failed, phone and
 // computer). A document opens in a drawer (?doc=KGB-0042); "Email it to me"
 // comes back with ?sent=1.
 //
@@ -14,15 +14,17 @@ import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { DocumentPage } from "@/components/documents/DocumentPage";
 import { trialEndsAt } from "@/lib/billing";
 import { requireStoreAccess } from "@/lib/platform";
+import { payfastMode } from "@/lib/payfast";
+import { publicUrl } from "@/lib/secret";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
-import { changePlanHref, dayMonth, drawerText, parseDocParam, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
+import { changePlanHref, dayMonth, drawerText, parseDocParam, planFailed, updateCardHref, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
 import { loadPlanDocument, planInvoiceSpec, planReceiptSpec } from "@/lib/plan-documents";
 import { emailPlanReceiptAction } from "../../../actions";
 import { PlanDrawer } from "./PlanDrawer";
 import { Payments } from "./payments";
 import { Toast } from "./Toast";
-import { PageHead, PaymentsLoading, PlanCard } from "./ui";
+import { PageHead, PaymentsLoading, PlanCard, PlanFailedCard } from "./ui";
 
 export const metadata: Metadata = { title: "Plan · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -38,6 +40,9 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
   if (!planTabShows(sub)) redirect(changePlanHref(store.slug));
 
   const summary = planSummary(sub);
+  // OS-plan-failed draws only the alert and the plan card: no Change plan
+  // button and no payments list.
+  const failed = planFailed(sub);
   const doc = parseDocParam(sp.doc);
   const ctx = doc ? await loadPlanDocument(store.id, doc.number) : null;
   const sent = sp.sent === "1" ? "Sent to your email" : sp.sent === "limit" ? "Too many tries. Wait a minute, then try again." : null;
@@ -49,10 +54,16 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
     >
       <PageHead title="Plan" />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Plan" />
-      <PlanCard summary={summary} changeHref={changePlanHref(store.slug)} />
-      <Suspense fallback={<PaymentsLoading />}>
-        <Payments storeId={store.id} slug={store.slug} trial={summary.trial} firstPayment={dayMonth(trialEndsAt(sub))} />
-      </Suspense>
+      {failed ? (
+        <PlanFailedCard failed={failed} payHref={updateCardHref(store.slug, sub.payfastToken, payfastMode(), publicUrl())} />
+      ) : (
+        <>
+          <PlanCard summary={summary} changeHref={changePlanHref(store.slug)} />
+          <Suspense fallback={<PaymentsLoading />}>
+            <Payments storeId={store.id} slug={store.slug} trial={summary.trial} firstPayment={dayMonth(trialEndsAt(sub))} />
+          </Suspense>
+        </>
+      )}
       {doc && ctx ? (
         <PlanDrawer
           kind={doc.kind}

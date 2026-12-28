@@ -229,7 +229,9 @@ describe("POST /dashboard/<slug>/products/photos", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(err).toHaveBeenCalledWith("product photos: cleanup skipped:", "Error");
     vi.spyOn(prisma.storeProductPhoto, "findMany").mockRejectedValue("odd");
-    (spy.mock.calls[0][0] as () => void)();
+    // Other jobs start intervals at the server's start too (the unpaid-plan holds): run the photo sweep's.
+    const sweep = spy.mock.calls.find((c) => c[1] === PHOTO_CLEANUP_EVERY_MS);
+    (sweep?.[0] as () => void)();
     await new Promise((r) => setTimeout(r, 20));
     expect(err).toHaveBeenCalledWith("product photos: cleanup skipped:", "error");
     for (const r of spy.mock.results) clearInterval(r.value as ReturnType<typeof setInterval>);

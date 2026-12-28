@@ -12,7 +12,8 @@ import { randomBytes } from "node:crypto";
 import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { awaitingCard, newSubscriptionData, restartTrialIfStale, shownTrialEnd } from "@/lib/billing";
+import { awaitingCard, newSubscriptionData, refreshTrialReminder, restartTrialIfStale, shownTrialEnd } from "@/lib/billing";
+import { queueOwnerWelcome } from "@/lib/email/owner-emails";
 import { getPlan, isPlanId, PLANS, TRIAL_DAYS, type Plan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
 import { addressProblem, MAX_OWNED_STORES, SELL_KINDS } from "@/lib/dashboard/stores";
@@ -264,6 +265,14 @@ export async function nameStore(
       return { ok: false, values, errors: { address: takenMessage(host, await suggestAddress(slug, viewer.name)) } };
     }
     throw err;
+  }
+  // The store is open: welcome its owner, and put its name in the trial
+  // reminder written while it was still "your store". Neither can stop it opening.
+  try {
+    await queueOwnerWelcome(draft.id);
+    await refreshTrialReminder(draft.id);
+  } catch {
+    console.error(`signup: couldn't queue the welcome email for store ${draft.id}`);
   }
   return { ok: true, slug };
 }

@@ -4,7 +4,8 @@
 // chosen or dropped, each tile showing its bar until it is kept (FD-uploading);
 // the form sends the kept photos' addresses, the first one the cover. A failed
 // save keeps what was typed and marks the fields (FD-missing).
-import { useActionState, useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import type { FormState } from "@/lib/dashboard/forms";
@@ -95,7 +96,7 @@ export function ProductForm({
   deleteHref,
 }: {
   slug: string;
-  action: (prev: FormState, form: FormData) => Promise<FormState>;
+  action: (prev: FormState, form: FormData) => Promise<FormState | { target: string }>;
   initial: ProductFormValues;
   /** Edit product: the saved price ("R380"), shown as "Was R380." once the box differs. */
   savedPriceText?: string;
@@ -104,7 +105,7 @@ export function ProductForm({
   /** Edit product: FD-delete's dialog. */
   deleteHref?: string;
 }) {
-  const [state, formAction, pending] = useActionState(action, {} as FormState);
+  const { state, pending, formProps } = useServerForm(action, {} as FormState);
   const v = state.values;
   const [tiles, setTiles] = useState<Tile[]>(() => initial.photos.map((url, i) => ({ key: i, url, progress: 1 })));
   const nextKey = useRef(initial.photos.length);
@@ -166,12 +167,16 @@ export function ProductForm({
 
   return (
     <form
-      action={formAction}
+      action={formProps.action}
       className={styles.form}
       noValidate
       onSubmit={(e) => {
         // Photos still going up would be left off: wait for their bars.
-        if (uploading) e.preventDefault();
+        if (uploading) {
+          e.preventDefault();
+          return;
+        }
+        formProps.onSubmit(e);
       }}
     >
       {errorCount > 0 || state.message ? (
