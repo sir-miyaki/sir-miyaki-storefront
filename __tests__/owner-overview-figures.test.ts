@@ -323,7 +323,7 @@ describe("Needs you today (TH-overview, -allkinds, -allclear)", () => {
     const today = needs({ ...facts, toSend: { count: 0, refs: [] }, paymentsLinked: true, products: 1, waiting: [], low: [], trial: { endsAt: new Date("2026-12-28T20:00:00Z"), amountCents: 57_500 } });
     expect(today[0].title).toBe("Your free trial ends today");
     expect(today[0].body).toBe("Your card is charged R575 tomorrow unless you cancel today.");
-    expect([attentionTile(today).line, attentionTile(today).phoneLine]).toEqual(["Nothing to send, free trial ending", "Nothing to send"]);
+    expect([attentionTile(today).line, attentionTile(today).phoneLine]).toEqual(["Nothing to send, and 1 more thing", "Nothing to send"]);
     const two = needs({ ...facts, toSend: { count: 0, refs: [] }, products: 1, waiting: [], trial: null });
     expect([attentionTile(two).line, attentionTile(two).phoneLine]).toEqual(["Nothing to send, and 2 more things", "Nothing to send"]);
     expect(trialEndsSoon(new Date("2026-12-31T08:00:00Z"), facts.now)).toBe(true);

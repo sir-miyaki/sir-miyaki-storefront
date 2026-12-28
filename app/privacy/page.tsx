@@ -151,6 +151,11 @@ export default function PrivacyPage() {
                     card details never reach Kgosi.
                   </li>
                   <li>
+                    Paystack takes payments for stores that choose it: what shoppers pay those
+                    stores. You enter your card on Paystack’s own page, so card details never reach
+                    Kgosi.
+                  </li>
+                  <li>
                     Our hosting provider runs the servers and the database Kgosi is stored on.
                   </li>
                   <li>The email service we use delivers account, order and newsletter emails.</li>

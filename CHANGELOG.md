@@ -16,6 +16,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (?range=, ?view=table; the phone stays 30 days), and "Needs you today"
   from the store's real orders, payments, stock and trial, each row linking to
   its page.
+- Approved 28 Dec (second batch): on the computer, Need attention reads
+  "Nothing to send, and 1 more thing" or "Nothing to send, and N more things"
+  when no order waits to be sent, in place of the stand-in. An order still
+  unpaid after 48 hours leaves Needs you today (covered by a test). The
+  privacy page's "Who else handles it" gets the approved Paystack line under
+  PayFast's.
 - Store visits: one person opening a store on one day. Each page view gets a
   scrambled tag (HMAC-SHA256 of a random daily secret over the store, IP
   address and browser); only today's tags and secret are kept and both are

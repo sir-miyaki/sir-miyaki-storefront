@@ -436,8 +436,9 @@ export function attentionTile(rows: Need[]): Tile {
     line = restCount === 0 ? send.short : restCount === 1 ? `${send.short}, ${rest[0].short}` : `${send.short}, and ${restCount} more things`;
     phone = send.short;
   } else {
-    // No order waits (wording approved 28 Dec): "Nothing to send".
-    line = restCount === 1 ? `Nothing to send, ${rest[0].short}` : `Nothing to send, and ${restCount} more things`;
+    // No order waits (wording approved 28 Dec, second batch): "Nothing to
+    // send, and 1 more thing" / "Nothing to send, and 2 more things".
+    line = `Nothing to send, and ${restCount} more ${plural(restCount, "thing", "things")}`;
     phone = "Nothing to send";
   }
   return {

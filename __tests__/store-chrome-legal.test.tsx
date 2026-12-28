@@ -452,6 +452,13 @@ describe("Privacy notice page", () => {
 
   it("names the Information Regulator as the complaints body, with a safe outside link", () => {
     render(<PrivacyPage />);
+    // The Paystack line approved word for word on 28 Dec, beside PayFast's.
+    const paystack = screen.getByText(/^Paystack takes payments/);
+    expect(paystack.tagName).toBe("LI");
+    expect(paystack.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Paystack takes payments for stores that choose it: what shoppers pay those stores. You enter your card on Paystack’s own page, so card details never reach Kgosi.",
+    );
+    expect(paystack.previousElementSibling?.textContent).toMatch(/^\s*PayFast takes payments/);
     const regulator = screen.getByRole("link", { name: "inforegulator.org.za" });
     expect(regulator).toHaveAttribute("href", "https://inforegulator.org.za");
     expect(regulator).toHaveAttribute("rel", "noopener noreferrer");
