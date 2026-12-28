@@ -149,3 +149,13 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec, Look states: the Look form, a client component, imported
+  lib/dashboard/look.ts, which imports Prisma, so the browser bundle carried
+  server code. Rule: keep a feature's pure helpers in their own file with no
+  server imports, and have client components import only that file. Also: a
+  React form with an action resets itself after the action, so a save that
+  fails would lose the owner's picks; send the form by hand (onSubmit with
+  preventDefault) when a failure must keep them. And a drawing's ratio for
+  the highlighted menu item can differ from the colour engine's; follow the
+  engine as the earlier Look tests do, and say so.

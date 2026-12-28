@@ -5,6 +5,31 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
+
+- Build plan step 3, the Look tab's states approved on 28 Dec, phone and
+  computer: TH-look-off (the "Your dashboard" switch now works; off, the
+  dashboard uses Kgosi's colours and the store keeps its own; "Use Kgosi
+  colours instead" on TH-look-fallback turns it off), TH-look-saved ("Look
+  saved"), TH-look-custom (a sixth Custom colours swatch with three #RRGGBB
+  codes, saved upper case, and the readability lines follow them),
+  TH-look-fonts (the fonts list in each choice's own fonts), TH-look-logo and
+  TH-look-logo-error, TH-look-save-error (red banner, picks kept, no reload)
+  and TH-look-focus.
+- Logos: a PNG (checked by its signature) or an SVG under 1 MB with no
+  script, foreignObject, on* attributes, javascript: or links outside the
+  file. Kept in Postgres (new StoreLogo table) and served from
+  /api/logos/<store> to images only, with nosniff and, for SVG, a policy that
+  loads nothing and sandboxes the file. Owner only; uploads are rate limited
+  per store. Server actions now take up to 2 MB so a logo near 1 MB fits.
+- New Store field dashboardStoreColours (default on). Migration
+  20261228120000_look_states.
+- The preview's samples are now "Seasonal fruit box R189" and "Strawberries
+  R45", as the approved screens show.
+- The pure parts of lib/dashboard/look.ts moved to look-shared.ts, so the
+  Look form no longer pulls Prisma into the browser. Look's actions moved to
+  their own file.
+
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,

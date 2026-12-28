@@ -111,6 +111,63 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await page.reload();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);
+  // TH-look-saved: back from Save look, "Look saved" shows.
+  await expect(page.getByRole("status").filter({ hasText: "Look saved" })).toBeVisible();
+
+  // TH-look-custom and TH-look-fonts: three colour codes and the fonts list;
+  // the readability lines follow the codes, and Save look keeps them.
+  await waitForHydration(page);
+  await page.getByRole("radio", { name: "Custom colours" }).check();
+  await page.getByRole("textbox", { name: "Main colour, colour code" }).fill("#7a2e4a");
+  await page.getByRole("textbox", { name: "Accent, colour code" }).fill("#D9A441");
+  await page.getByRole("textbox", { name: "Background, colour code" }).fill("#FBF6EE");
+  await expect(page.getByText("Light text on your main colour reads at 8.4 to 1. Anything from 4.5 to 1 passes.")).toBeVisible();
+  await page.getByRole("button", { name: /^Fonts/ }).click();
+  await expect(page.getByRole("option")).toHaveText(["Instrument Serif and Archivocheck", "Archivo", "JetBrains Mono and Archivo"]);
+  await page.getByRole("option", { name: "Archivo", exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save look" }).click();
+  await expect(page.getByRole("radio", { name: /your colour/ })).toBeChecked();
+  await expect(page.getByText("#7A2E4A", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Fonts/ })).toHaveText(/^Archivo/);
+
+  // TH-look-logo and TH-look-logo-error: an SVG logo is kept and shown here
+  // and on the store; a file that can't be used says so.
+  await waitForHydration(page);
+  const svgLogo = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#7A2E4A"/></svg>';
+  await page.locator('input[name="logo"]').setInputFiles({ name: "candle-logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from(svgLogo) });
+  await expect(page.getByText("candle-logo.svg")).toBeVisible();
+  await expect(page.getByText("SVG · 1 KB")).toBeVisible();
+  const logoImg = page.getByRole("img", { name: "Your logo" });
+  await expect.poll(() => logoImg.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  const logoSrc = (await logoImg.getAttribute("src")) ?? "";
+  expect(logoSrc).toMatch(/^\/api\/logos\/[\w-]+\?v=\d+$/);
+  const served = await page.request.get(logoSrc);
+  expect(served.headers()["content-type"]).toBe("image/svg+xml");
+  expect(served.headers()["x-content-type-options"]).toBe("nosniff");
+  expect(served.headers()["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+  await waitForHydration(page);
+  await page.locator('input[name="logo"]').setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
+  await expect(page.getByRole("alert")).toHaveText("errorThat file can’t be used. Choose a PNG or SVG under 1 MB.");
+  await page.goto(`/${slug}`);
+  const storeLogo = page.getByRole("banner").locator(`img[src="${logoSrc}"]`).first();
+  await expect.poll(() => storeLogo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  // Opened as a page, the logo isn't served.
+  expect((await page.goto(logoSrc))?.status()).toBe(404);
+
+  // TH-look-off: the switch puts the dashboard in Kgosi's colours; on again.
+  await page.goto(`/dashboard/${slug}/settings/look`);
+  await waitForHydration(page);
+  await page.getByRole("switch").click();
+  await expect(page.getByText("Your store keeps its own colours. Only your dashboard uses Kgosi’s.")).toBeVisible();
+  await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+  await waitForHydration(page);
+  await page.getByRole("switch").click();
+  await expect(page.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  // Remove takes the logo away again.
+  await waitForHydration(page);
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("button", { name: "Choose logo" })).toBeVisible();
 
   // Cancel before any card went on: needs the box ticked, nothing is charged
   // and the store doesn't start taking orders.

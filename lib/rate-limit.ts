@@ -34,6 +34,8 @@ export const LIMITS = {
   paystackReturn: { limit: 20, windowMs: 10 * 60_000 },
   /** Pay-page loads that may start a trip to Paystack, per order. */
   paystackStart: { limit: 20, windowMs: 10 * 60_000 },
+  /** Logos chosen on Settings, Look, per store (each is up to 1 MB). */
+  logoUpload: { limit: 20, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

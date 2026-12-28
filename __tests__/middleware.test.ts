@@ -275,3 +275,11 @@ describe("lib/platform: safeNext", () => {
     expect(safeNext(null)).toBe("/dashboard");
   });
 });
+
+describe("a store's logo", () => {
+  it("keeps its own sandboxing policy, not a page's", () => {
+    const res = middleware(new NextRequest(`${BASE}/api/logos/store_1?v=1`));
+    expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+    expect(res.status).toBe(200);
+  });
+});

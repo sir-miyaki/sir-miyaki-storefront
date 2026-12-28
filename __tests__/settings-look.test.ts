@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/db";
 import LookPage from "@/app/dashboard/[slug]/settings/look/page";
-import { saveLookAction } from "@/app/dashboard/actions";
+import { saveLookAction } from "@/app/dashboard/[slug]/settings/look/actions";
 import {
   allowedPrimary,
   colourWord,
@@ -94,6 +94,7 @@ const form = (values: Record<string, string>) => {
   return f;
 };
 
+const NONE = { error: null };
 const GROCERY = { colorPrimary: "#3E5A1E", colorAccent: "#E0892B", colorBackground: "#F5F2E8" };
 const SUNFLOWER = { colorPrimary: "#E7B83A", colorAccent: "#E7B83A", colorBackground: "#FFFDF5" };
 
@@ -106,7 +107,7 @@ afterAll(async () => {
 describe("the Your dashboard panel", () => {
   it("TH-look: the Grocery green passes, with its accent and background", () => {
     const saved = savedLook({ ...GROCERY, fontPairing: "classic" });
-    const panel = dashboardPanel(saved, saved.primary);
+    const panel = dashboardPanel(saved);
     expect(panel.adjusted).toBe(false);
     expect(panel.shade).toBe("#3E5A1E");
     expect(panel.text).toBe("#F5F2E8");
@@ -125,7 +126,7 @@ describe("the Your dashboard panel", () => {
 
   it("TH-look-fallback: a too-light yellow, so the dashboard uses a darker shade", () => {
     const saved = savedLook({ ...SUNFLOWER, fontPairing: "classic" });
-    const panel = dashboardPanel(saved, saved.primary);
+    const panel = dashboardPanel(saved);
     expect(panel.adjusted).toBe(true);
     expect(panel.shade).toBe("#8A6E22");
     expect(panel.text).toBe("#FFFDF5");
@@ -143,7 +144,7 @@ describe("the Your dashboard panel", () => {
 
   it("a store on Kgosi's own colours reads Kgosi's frame", () => {
     const saved = savedLook({ colorPrimary: "#1F4D3A", colorAccent: "#B8954F", colorBackground: "#F3EEE4", fontPairing: "classic" });
-    const panel = dashboardPanel(saved, saved.primary);
+    const panel = dashboardPanel(saved);
     expect(panel.shade).toBe("#1F4D3A");
     expect(panel.text).toBe("#F3EEE4");
     expect(panel.lines[0].text).toBe("Light text on your main colour reads at 8.3 to 1. Anything from 4.5 to 1 passes.");
@@ -152,7 +153,7 @@ describe("the Your dashboard panel", () => {
 
   it("follows the picked swatch", () => {
     const saved = savedLook({ ...SUNFLOWER, fontPairing: "classic" });
-    const panel = dashboardPanel(saved, "#2F4A6B");
+    const panel = dashboardPanel({ ...saved, primary: "#2F4A6B" });
     expect(panel.adjusted).toBe(false);
     expect(panel.shade).toBe("#2F4A6B");
     expect(panel.dots[0]).toEqual({ hex: "#2F4A6B", label: "Main colour", note: "#2F4A6B" });
@@ -220,12 +221,12 @@ describe("the swatches", () => {
 describe("the preview", () => {
   it("shows the store's first two products, or the drawn samples", () => {
     expect(previewItems([])).toEqual([
-      { name: "Heavyweight tee", price: "R380" },
-      { name: "Cargo trousers", price: "R620" },
+      { name: "Seasonal fruit box", price: "R189" },
+      { name: "Strawberries", price: "R45" },
     ]);
     expect(previewItems([{ name: "Brown bread", priceCents: 1850 }])).toEqual([
       { name: "Brown bread", price: "R18.50" },
-      { name: "Cargo trousers", price: "R620" },
+      { name: "Strawberries", price: "R45" },
     ]);
     expect(
       previewItems([
@@ -258,19 +259,21 @@ describe("the Look page", () => {
     expect(t).toContain("Main colour #3E5A1E Accent #E0892B Background #F5F2E8");
     expect(t).toContain("check_circle Light text on your main colour reads at 7.0 to 1. Anything from 4.5 to 1 passes.");
     expect(t).toContain(
-      "Colour Fonts Instrument Serif and Archivo Archivo JetBrains Mono and Archivo expand_more Logo image PNG or SVG, square works best. Choose logo Save look Reset",
+      "Colour Fonts Instrument Serif and Archivo expand_more Logo image PNG or SVG, square works best. Choose logo Save look Reset",
     );
-    expect(t).toContain("Preview Kgosi demo: Grocery Heavyweight tee R380 Cargo trousers R620");
+    expect(t).toContain("Preview Kgosi demo: Grocery Seasonal fruit box R189 Strawberries R45");
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/look" aria-current="page"`);
-    expect(markup).toContain('role="switch" aria-checked="true" aria-readonly="true"');
+    expect(markup).toContain('type="submit" role="switch" aria-checked="true" aria-labelledby="look-dashboard"');
     expect(markup).toContain('role="radiogroup" aria-label="Main colour"');
     expect(markup).toMatch(/type="radio" aria-label="Green, your colour" class="[^"]+" name="primary" checked="" value="#3E5A1E"/);
     expect(markup).toMatch(/aria-label="Forest" class="[^"]+" name="primary" value="#1F4D3A"/);
-    expect(markup).toContain('<option value="classic" selected="">Instrument Serif and Archivo</option>');
-    // Choose logo goes to today's settings page until a chosen logo is drawn.
-    expect(markup).toContain(`href="/dashboard/${store.slug}/settings" class="`);
-    // Use Kgosi colours instead waits for the switch's off state to be drawn.
+    expect(markup).toMatch(/aria-label="Custom colours" class="[^"]+" name="primary" value="custom"/);
+    expect(markup).toContain('<input type="hidden" name="font" value="classic"/>');
+    expect(markup).toContain('aria-haspopup="listbox" aria-expanded="false"');
+    // Use Kgosi colours instead is only for a colour the dashboard had to darken.
     expect(t).not.toContain("Use Kgosi colours instead");
+    expect(t).not.toContain("Look saved");
+    expect(t).not.toContain("Your look wasn’t saved");
     // Settings is current in the side menu, More on the phone.
     expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/more" class="[^"]*" aria-current="page"`));
   });
@@ -295,9 +298,10 @@ describe("the Look page", () => {
     const t = text(markup);
     expect(t).toContain("Your main colour #E7B83A · used in your store Used in your dashboard #8A6E22 · a darker shade Background #FFFDF5");
     expect(t).toContain("error Light text on your yellow reads at 1.8 to 1.");
+    expect(t).toContain("Only the dashboard uses the darker shade. Use Kgosi colours instead Colour");
     expect(markup).toContain("background:#8A6E22");
     expect(markup).toContain("--look-shade:#8A6E22;--look-text:#FFFDF5");
-    expect(t).toContain("Preview Kgosi demo: Grocery Product 0 R12.50 Cargo trousers R620");
+    expect(t).toContain("Preview Kgosi demo: Grocery Product 0 R12.50 Strawberries R45");
   });
 
   it("is the owner's: staff and people outside the store don't get it", async () => {
@@ -309,7 +313,7 @@ describe("the Look page", () => {
     for (const who of [staff, other]) {
       signIn(who);
       expect(await outcome(() => LookPage(params(store.slug)))).toBe("NOT_FOUND");
-      expect(await outcome(() => saveLookAction(store.slug, form({ primary: "#2F4A6B", font: "mono" })))).toBe("NOT_FOUND");
+      expect(await outcome(() => saveLookAction(store.slug, NONE, form({ primary: "#2F4A6B", font: "mono" })))).toBe("NOT_FOUND");
     }
     signIn(null);
     expect(await outcome(() => LookPage(params(store.slug)))).toMatch(/^REDIRECT \/signin/);
@@ -323,8 +327,8 @@ describe("Save look", () => {
     const u = await makeUser("save");
     const store = await makeStore(u.id, GROCERY);
     signIn(u);
-    expect(await outcome(() => saveLookAction(store.slug, form({ primary: "#2f4a6b", font: "mono" })))).toBe(
-      `REDIRECT /dashboard/${store.slug}/settings/look`,
+    expect(await outcome(() => saveLookAction(store.slug, NONE, form({ primary: "#2f4a6b", font: "mono" })))).toBe(
+      `REDIRECT /dashboard/${store.slug}/settings/look?saved=1`,
     );
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after.colorPrimary).toBe("#2F4A6B");
@@ -339,14 +343,15 @@ describe("Save look", () => {
     const store = await makeStore(u.id, GROCERY);
     signIn(u);
     const tries: Record<string, string>[] = [{ primary: "#FFFFFF", font: "classic" }, { primary: "#2F4A6B", font: "comic" }, {}];
+    // TH-look-save-error: the page stays, with the banner.
     for (const values of tries) {
-      expect(await outcome(() => saveLookAction(store.slug, form(values)))).toBe(`REDIRECT /dashboard/${store.slug}/settings/look`);
+      expect(await saveLookAction(store.slug, NONE, form(values))).toEqual({ error: "save" });
     }
     expect(await saveLook(store, { primary: "#000000", font: "classic" })).toEqual({ ok: false });
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after.colorPrimary).toBe("#3E5A1E");
     expect(after.fontPairing).toBe("classic");
-    expect(await outcome(() => saveLookAction("../etc", form({ primary: "#2F4A6B", font: "classic" })))).toBe("NOT_FOUND");
+    expect(await outcome(() => saveLookAction("../etc", NONE, form({ primary: "#2F4A6B", font: "classic" })))).toBe("NOT_FOUND");
   });
 
   it("ticks Choose your colours and logo once the colour isn't Kgosi's", async () => {
@@ -355,7 +360,7 @@ describe("Save look", () => {
     signIn(u);
     const before = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(todoSteps(before, 0)[3]).toMatchObject({ label: "Choose your colours and logo", done: false, href: `/dashboard/${store.slug}/settings/look` });
-    await outcome(() => saveLookAction(store.slug, form({ primary: "#8C5A3C", font: "classic" })));
+    await outcome(() => saveLookAction(store.slug, NONE, form({ primary: "#8C5A3C", font: "classic" })));
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(todoSteps(after, 0)[3].done).toBe(true);
   });

@@ -6,6 +6,7 @@ import { encryptSecret } from "@/lib/crypto";
 import { payfastMode } from "@/lib/payfast";
 import { storeMerchant, type PaySource } from "@/lib/store-pay";
 import { STORE_KINDS } from "./stores";
+import { LOGO_PATH_RE } from "./logo-check";
 import { centsToInput, checked, echo, HEX_RE, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
 
 export const FONT_PAIRINGS = [
@@ -117,7 +118,8 @@ export function parseSettings(raw: Raw, sandbox: boolean) {
   if (!FONT_PAIRINGS.some((f) => f.id === fontPairing)) errors.fontPairing = "Pick a font pairing.";
 
   const logoUrl = str(raw, "logoUrl");
-  if (logoUrl) {
+  // A logo chosen on Settings, Look is served from this site (LOGO_PATH_RE).
+  if (logoUrl && !LOGO_PATH_RE.test(logoUrl)) {
     const p = httpsProblem(logoUrl);
     if (p) errors.logoUrl = p;
   }

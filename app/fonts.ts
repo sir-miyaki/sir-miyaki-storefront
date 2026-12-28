@@ -73,6 +73,7 @@ export const ICON_NAMES = [
   "description",
   "download",
   "error",
+  "expand_less",
   "expand_more",
   "favorite",
   "forum",
