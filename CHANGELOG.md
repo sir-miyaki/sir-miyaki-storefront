@@ -28,6 +28,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   an unknown PayFast 401 or a 400 logs a short code, never the body; a
   merchant ID that isn't 8 to 20 digits never reaches a header; "Linked on"
   is hidden for stores linked before the date was kept.
+- PS-form-reenter, approved 28 Dec: when "Switch to Paystack" finds a saved
+  Paystack secret that can't be opened, it opens "Your Paystack details" with
+  the amber "Paste your Paystack keys again" banner and both key boxes empty
+  (the old keys are never shown or filled in). Shoppers stay on PayFast and
+  nothing is saved until the new keys pass Paystack's check; a passing check
+  saves them sealed and moves shoppers to Paystack.
 - Design pass: the FC-checking spinner is brass (#A8874A), and the merchant
   key hint is hidden on FC-error-pass, as drawn.
 - New column Store.payfastLinkedAt for FC-linked's "Linked on".

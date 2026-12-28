@@ -9,15 +9,17 @@
 import type { Store } from "@prisma/client";
 import { storeProvider } from "@/lib/store-payments";
 import { storeMerchant } from "@/lib/store-pay";
+import { storePaystack } from "@/lib/store-paystack";
 import { paystackView, type PaystackView } from "@/lib/dashboard/paystack";
 import { payfastView, type PayfastView } from "@/lib/dashboard/payfast";
 
-export type PaymentsStep = "choose" | "paystack" | "paystack-details" | "payfast" | "payfast-details" | "switch";
+export type PaymentsStep = "choose" | "paystack" | "paystack-details" | "paystack-reenter" | "payfast" | "payfast-details" | "switch";
 
 export type PaymentsScreen =
   | { kind: "choose" }
   | { kind: "paystack-start" }
   | { kind: "paystack-form" }
+  | { kind: "paystack-reenter" }
   | { kind: "paystack-linked"; view: PaystackView }
   | { kind: "paystack-switch"; payfastLinked: boolean }
   | { kind: "payfast-start" }
@@ -34,6 +36,7 @@ export function parseStep(value: string | string[] | undefined): PaymentsStep | 
   return value === "choose" ||
     value === "paystack" ||
     value === "paystack-details" ||
+    value === "paystack-reenter" ||
     value === "payfast" ||
     value === "payfast-details" ||
     value === "switch"
@@ -48,6 +51,9 @@ export function paymentsScreen(store: PaymentsStore, step: PaymentsStep | null):
   const onPayfast = storeProvider(store) === "payfast" && storeMerchant(store).source === "own";
   if (step === "paystack") return { kind: "paystack-start" };
   if (step === "paystack-details") return { kind: "paystack-form" };
+  // PS-form-reenter (approved 28 Dec): only while the saved secret can't be
+  // opened; otherwise the plain linking form.
+  if (step === "paystack-reenter") return storePaystack(store).unreadable ? { kind: "paystack-reenter" } : { kind: "paystack-form" };
   if (step === "payfast") return { kind: "payfast-start" };
   if (step === "payfast-details") return { kind: "payfast-form" };
   if (step === "switch" && onPaystack) return { kind: "paystack-switch", payfastLinked: payfastLinked(store) };
@@ -66,6 +72,7 @@ export function paymentsLinks(slug: string) {
     choose: `${tab}?step=choose`,
     paystackStart: `${tab}?step=paystack`,
     paystackDetails: `${tab}?step=paystack-details`,
+    paystackReenter: `${tab}?step=paystack-reenter`,
     payfastStart: `${tab}?step=payfast`,
     payfastDetails: `${tab}?step=payfast-details`,
     switch: `${tab}?step=switch`,

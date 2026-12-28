@@ -171,9 +171,11 @@ export async function switchToPaystackAction(slugArg: string): Promise<void> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   const links = paymentsLinks(slug);
-  // Paystack must be able to take a payment: a saved secret that can't be
-  // opened keeps shoppers where they are and opens the linking steps.
+  // Paystack must be able to take a payment. A saved secret that can't be
+  // opened keeps shoppers where they are and asks for the keys again
+  // (PS-form-reenter); nothing changes until new keys pass the check.
   const paystack = storePaystack(store);
+  if (paystack.unreadable) redirect(links.paystackReenter);
   if (!paystackView(store).linked || paystack.source !== "own" || !paystack.creds) redirect(links.paystackStart);
   await switchProvider(store, "paystack");
   revalidatePath(`/dashboard/${slug}`, "layout");

@@ -142,6 +142,21 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
         />
       );
       break;
+    case "paystack-reenter":
+      // PS-form-reenter: the old keys are never shown or filled in.
+      body = (
+        <PaystackForm
+          action={linkPaystackAction.bind(null, store.slug)}
+          webhookUrl={webhookUrl}
+          cancelHref={links.tab}
+          publicKey=""
+          notice={{
+            title: "Paste your Paystack keys again",
+            text: "Kgosi couldn’t use the Paystack keys it saved, so it needs them again before shoppers can pay with Paystack. Shoppers still pay with PayFast until then.",
+          }}
+        />
+      );
+      break;
     case "paystack-linked": {
       const { view } = screen;
       const test = view.mode === "test";

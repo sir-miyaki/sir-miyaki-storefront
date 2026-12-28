@@ -27,7 +27,7 @@ import { prisma } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { fakeKey } from "./support/fake-keys";
 import PaymentsPage from "@/app/dashboard/[slug]/settings/payments/page";
-import { linkPayfastAction, switchToPaystackAction } from "@/app/dashboard/actions";
+import { linkPayfastAction, linkPaystackAction, switchToPaystackAction } from "@/app/dashboard/actions";
 import { payfastProblemText } from "@/lib/dashboard/payments-tab";
 import { apiHeaders, apiSignature, pingPayfast, PING_URL } from "@/lib/payfast";
 import { createHash } from "node:crypto";
@@ -409,17 +409,49 @@ describe("switching to Paystack", () => {
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
   });
 
-  it("fails safely when the saved Paystack secret can't be opened: nothing changes", async () => {
+  it("PS-form-reenter: a saved secret that can't be opened asks for the keys again, and nothing switches until they pass", async () => {
     const u = await makeUser("sp3");
-    const store = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "sp3"), paystackSecretKey: "sealed-but-unreadable", paystackLinkedAt: new Date() });
+    const oldPk = fakeKey("pk", "test", "sp3");
+    const store = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: oldPk, paystackSecretKey: "sealed-but-unreadable", paystackLinkedAt: new Date() });
     signIn(u);
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(await outcome(() => switchToPaystackAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=paystack`);
+      expect(await outcome(() => switchToPaystackAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=paystack-reenter`);
+      expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
+
+      // The drawn screen: amber banner, both key boxes empty, Cancel back to the tab.
+      const markup = await html(page(store.slug, "paystack-reenter"));
+      const words = text(markup);
+      expect(words).toContain(
+        "Paste your Paystack keys again Kgosi couldn’t use the Paystack keys it saved, so it needs them again before shoppers can pay with Paystack. Shoppers still pay with PayFast until then.",
+      );
+      expect(words).toContain("Your Paystack details");
+      expect(markup).not.toContain(oldPk);
+      expect(markup).not.toContain("sealed-but-unreadable");
+      expect(markup).toMatch(/name="publicKey"(?![^>]*value="[^"])/);
+      expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/settings/payments"[^>]*>Cancel`));
+
+      // A check that fails saves nothing and keeps shoppers on PayFast.
+      const newPk = fakeKey("pk", "test", "sp3new");
+      const newSk = fakeKey("sk", "test", "sp3new");
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ status: false }) })));
+      expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: newPk, secretKey: newSk }))).toEqual({ publicKey: newPk, problem: "rejected" });
+      let after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+      expect([after.paymentProvider, after.paystackPublicKey, after.paystackSecretKey]).toEqual(["payfast", oldPk, "sealed-but-unreadable"]);
+
+      // A passing check saves the new keys sealed and switches shoppers to Paystack.
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ status: true, data: [] }) })));
+      expect(await outcome(() => linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: newPk, secretKey: newSk })))).toBe(
+        `REDIRECT /dashboard/${store.slug}/settings/payments`,
+      );
+      after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+      expect([after.paymentProvider, after.paystackPublicKey, after.payfastMerchantId]).toEqual(["paystack", newPk, MID]);
+      expect(decryptSecret(after.paystackSecretKey as string)).toBe(newSk);
+      // Readable again: the re-enter step now falls back to the plain form.
+      expect(text(await html(page(store.slug, "paystack-reenter")))).not.toContain("Paste your Paystack keys again");
     } finally {
       quiet.mockRestore();
     }
-    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
   });
 
   it("moves shoppers to Paystack when it is linked, keeping PayFast's details", async () => {
