@@ -42,7 +42,10 @@ export async function saveProductAction(slugArg: string, idArg: string | null, _
   if (id === null) redirect(`/dashboard/${slug}/products?saved=${res.id}`);
   // FD-edited: the note says the new price shows, when the price changed.
   const after = await getProduct(store.id, res.id);
-  redirect(`/dashboard/${slug}/products${before && after && before.priceCents !== after.priceCents ? "?changed=price" : ""}`);
+  // Approved 28 Dec: an edit that keeps the price says "Changes saved. They show
+  // in your store now." A hidden product's edit isn't drawn: no note.
+  const changed = !after?.active ? "" : before && before.priceCents !== after.priceCents ? "?changed=price" : "?changed=1";
+  redirect(`/dashboard/${slug}/products${changed}`);
 }
 
 export async function setProductActiveAction(slugArg: string, idArg: string, active: boolean): Promise<void> {

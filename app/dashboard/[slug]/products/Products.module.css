@@ -106,3 +106,35 @@
 .close:hover { color: #1E2A24; }
 .dialogLine { margin: 0; font-size: 15px; line-height: 1.5; }
 .inline { display: contents; }
+
+/* FD-saved-hidden: the Hidden tag */
+.tagHidden { background: #E5DCCB; color: #3A4740; }
+
+/* FD-limit: Add product paused, and the amber note */
+.paused { opacity: .5; pointer-events: none; }
+.note { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #D4B97A; color: #1E2A24; border-radius: 2px; }
+.noteText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.noteTitle { font-weight: 600; font-size: 15px; }
+.noteLine { font-size: 14px; line-height: 1.5; }
+.noteBtn { background: transparent; color: #1E2A24; border: 1px solid #1E2A24; }
+.noteBtn:hover { color: #1E2A24; }
+
+/* FD-photos-error: move left, move right and remove on each photo */
+.tileTools { position: absolute; left: 4px; right: 4px; bottom: 4px; display: flex; justify-content: space-between; gap: 4px; }
+.tool { width: 32px; height: 32px; padding: 0; border: none; border-radius: 2px; background: rgba(243,238,228,.92); color: #1E2A24; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.tool:disabled { opacity: .4; cursor: default; }
+.tool:focus-visible { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+
+/* FD-form-sizes: the Sizes box, with a tick and a stock for each size */
+.readout { display: flex; align-items: center; color: #3A4740; }
+.sizes { border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; }
+.sizesOpen { border-color: #A8874A; }
+.sizesButton { width: 100%; min-height: 44px; padding: 0 12px; border: none; background: transparent; font: 15px var(--font-sans); color: #1E2A24; display: flex; align-items: center; justify-content: space-between; cursor: pointer; text-align: left; }
+.sizeList { padding: 0 12px 4px; }
+.sizeRow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #DDD2BE; }
+.sizeTick { position: relative; flex: 1; display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; font-weight: 400; }
+.sizeName { flex: 1; font-size: 14px; color: #1E2A24; }
+.sizeNameOff { color: #3A4740; }
+.sizeStock { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #3A4740; font-weight: 400; }
+.sizeStockInput { width: 72px; }
+.sizesHint { font-size: 13px; color: #3A4740; font-weight: 400; }

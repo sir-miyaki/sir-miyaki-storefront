@@ -6,6 +6,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Approved 28 Dec (design file 3): FD-saved-hidden (the Hidden tag and its
+  note), FD-edit-hidden ("Hidden from your store · 24 in stock"),
+  FD-form-sizes (the Sizes box opens to a tick and a stock for each size;
+  Stock reads "24, from the sizes"; per-size stock is the owner's to set, so
+  the shared-stock stand-in and the refused-total check are gone),
+  FD-photos-error (move left, move right and remove on each photo; "<file>
+  can’t be used. Use a JPG, PNG or WebP photo.") and FD-limit (Add product
+  paused at the plan's limit, Starter 150 and Middle 500, with the amber note
+  and Change plan to the Plan page). Approved wording: "Add a name." / "Add a
+  price." in the banner, "Use numbers only, like 380." and "Changes saved.
+  They show in your store now." Import from a spreadsheet is off the page
+  until it is designed.
+- EM-owner-stock is on: the approved footer ("You get this email when
+  something sells out or runs low, at most once a day."), a low-only version
+  ("Running low in <store>" / "Something is running low, <name>."), 3 or
+  fewer left, at most one a day for each owner; Update stock opens Products.
 - Review fixes: EM-owner-stock is no longer queued (OWNER_STOCK_EMAIL_ON, off)
   because its footer names a Stock page setting that isn't built yet; per-size
   stock is never re-split (a changed Stock total on a product with per-size

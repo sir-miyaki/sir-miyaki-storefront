@@ -8,7 +8,7 @@ import { PageHead, ownerStyles } from "@/components/owner/OwnerPage";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { getProduct } from "@/lib/dashboard/products";
-import { deleteTitle, priceInput, PRODUCT_WORDS as W, showingLine } from "@/lib/dashboard/product-words";
+import { deleteTitle, hiddenLine, priceInput, PRODUCT_WORDS as W, showingLine } from "@/lib/dashboard/product-words";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "../../../actions";
 import { productsFrame } from "../frame";
 import { ProductForm } from "../ProductForm";
@@ -40,7 +40,7 @@ export default async function EditProductPage({
         <SMIcon name="arrow_back" />
         {W.back}
       </a>
-      <PageHead kick={W.formKick} title={product.name} lead={product.active ? showingLine(product.stock) : undefined} />
+      <PageHead kick={W.formKick} title={product.name} lead={product.active ? showingLine(product.stock) : hiddenLine(product.stock)} />
       <ProductForm
         slug={access.store.slug}
         action={saveProductAction.bind(null, access.store.slug, product.id)}
@@ -49,7 +49,7 @@ export default async function EditProductPage({
           description: product.description,
           price: priceInput(product.priceCents),
           stock: String(product.stock),
-          sizes: product.sizes.map((z) => z.label).join(", "),
+          sizes: product.sizes.map((z) => `${z.label}: ${z.stock}`).join("\n"),
           active: product.active,
           photos,
         }}

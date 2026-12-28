@@ -1,5 +1,5 @@
 // /dashboard/<slug>/products: the store's products (FD-empty with none yet,
-// FD-saved with the table; FD-saved's note after Save product and FD-edited's
+// FD-saved with the table, FD-saved-hidden, FD-limit at the plan's product limit; FD-saved's note after Save product and FD-edited's
 // after a new price). Owner and staff, as before.
 import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -8,7 +8,8 @@ import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { formatRand } from "@/lib/plans";
 import { listProducts } from "@/lib/dashboard/products";
-import { PRODUCT_WORDS as W, productCount, savedShowing } from "@/lib/dashboard/product-words";
+import { getPlan, PLANS } from "@/lib/plans";
+import { limitLine, limitTitle, PRODUCT_WORDS as W, productCount, savedHidden, savedShowing } from "@/lib/dashboard/product-words";
 import { Toast } from "../settings/plan/Toast";
 import { productsFrame } from "./frame";
 import styles from "./Products.module.css";
@@ -29,8 +30,17 @@ export default async function ProductsPage({
   const { store } = access;
   const products = await listProducts(store.id);
   const base = `/dashboard/${store.slug}/products`;
-  const saved = typeof sp.saved === "string" ? products.find((p) => p.id === sp.saved && p.active) : undefined;
-  const addButton = (
+  const saved = typeof sp.saved === "string" ? products.find((p) => p.id === sp.saved) : undefined;
+  // FD-limit: at the plan's product limit, Add product is paused.
+  const plan = getPlan(store.subscription?.plan);
+  const atLimit = plan.productLimit !== null && products.length >= plan.productLimit;
+  const next = atLimit ? PLANS.find((p) => p.open && p.productLimit !== null && p.productLimit > (plan.productLimit as number)) : undefined;
+  const addButton = atLimit ? (
+    <a className={`${ownerStyles.btn} ${ownerStyles.btnMain} ${styles.paused}`} aria-disabled="true">
+      <SMIcon name="add" />
+      {W.add}
+    </a>
+  ) : (
     <a className={`${ownerStyles.btn} ${ownerStyles.btnMain}`} href={`${base}/new`}>
       <SMIcon name="add" />
       {W.add}
@@ -48,17 +58,24 @@ export default async function ProductsPage({
               {W.emptyTitle}
             </h2>
             <p className={styles.emptyLine}>{W.emptyLine}</p>
-            <div className={styles.row}>
-              {addButton}
-              <button type="button" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
-                {W.importSheet}
-              </button>
-            </div>
+            <div className={styles.row}>{addButton}</div>
           </section>
         </>
       ) : (
         <>
           <PageHead kick={W.kick} title={W.title} lead={productCount(products.length)} actions={addButton} />
+          {atLimit && next ? (
+            <div role="status" className={styles.note}>
+              <SMIcon name="warning" />
+              <div className={styles.noteText}>
+                <span className={styles.noteTitle}>{limitTitle(plan.productLimit as number, plan.name)}</span>
+                <span className={styles.noteLine}>{limitLine(next.name, next.productLimit as number)}</span>
+              </div>
+              <a className={`${ownerStyles.btn} ${styles.noteBtn}`} href={`/dashboard/${store.slug}/settings/plan`}>
+                {W.changePlan}
+              </a>
+            </div>
+          ) : null}
           <section className={styles.tableCard} aria-label={W.title}>
             <div className={styles.scroll}>
               <table className={styles.t}>
@@ -98,7 +115,12 @@ export default async function ProductsPage({
                             <SMIcon name="visibility" size={14} />
                             {W.inStore}
                           </span>
-                        ) : null}
+                        ) : (
+                          <span className={`${styles.tag} ${styles.tagHidden}`}>
+                            <SMIcon name="visibility_off" size={14} />
+                            {W.hidden}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -108,8 +130,9 @@ export default async function ProductsPage({
           </section>
         </>
       )}
-      {saved ? <Toast>{savedShowing(saved.name)}</Toast> : null}
+      {saved ? <Toast>{saved.active ? savedShowing(saved.name) : savedHidden(saved.name)}</Toast> : null}
       {sp.changed === "price" ? <Toast>{W.priceChanged}</Toast> : null}
+      {sp.changed === "1" ? <Toast>{W.changesSaved}</Toast> : null}
     </AppFrame>
   );
 }

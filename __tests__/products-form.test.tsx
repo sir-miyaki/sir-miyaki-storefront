@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { FormState } from "@/lib/dashboard/forms";
-import { EMPTY_PRODUCT, ProductForm, uploadPhoto } from "@/app/dashboard/[slug]/products/ProductForm";
+import { EMPTY_PRODUCT, moveItem, ProductForm, sizeLines, sizeRows, sizeTotal, uploadPhoto } from "@/app/dashboard/[slug]/products/ProductForm";
 
 class FakeXhr {
   static all: FakeXhr[] = [];
@@ -132,7 +132,7 @@ describe("ProductForm", () => {
     const action = vi.fn(async (): Promise<FormState> => ({
       ok: false,
       errors: { name: "Add a name so shoppers know what this is.", price: "Add a price in rand, like 380." },
-      values: { name: "", description: "Boxy", price: "", stock: "24", sizes: "S, M", photos: "", active: "" },
+      values: { name: "", description: "Boxy", price: "", stock: "24", sizes: "", photos: "", active: "" },
     }));
     render(<ProductForm slug="shop" action={action} initial={EMPTY_PRODUCT} submitLabel="Save product" cancelHref="/back" />);
     await act(async () => {
@@ -144,7 +144,6 @@ describe("ProductForm", () => {
     expect(screen.getByLabelText("Price")).toHaveAttribute("aria-invalid", "true");
     expect(screen.getByLabelText("Description")).toHaveValue("Boxy");
     expect(screen.getByLabelText("Stock")).toHaveValue("24");
-    expect(screen.getByLabelText("Sizes")).toHaveValue("S, M");
     expect(screen.getByRole("checkbox", { name: "Show in my store" })).not.toBeChecked();
   });
 
@@ -156,6 +155,7 @@ describe("ProductForm", () => {
     });
     expect(await screen.findByText("4 things to fix before saving")).toBeInTheDocument();
     expect(screen.queryByText("Add a name and a price.")).toBeNull();
+    expect(screen.queryByText("Add a name.")).toBeNull();
     expect(screen.getByText("S is listed twice.")).toBeInTheDocument();
     cleanup();
     const msg = vi.fn(async (): Promise<FormState> => ({ ok: false, message: "Your Starter plan allows up to 150 products." }));
@@ -164,5 +164,105 @@ describe("ProductForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save product" }));
     });
     expect(await screen.findByRole("alert")).toHaveTextContent("Your Starter plan allows up to 150 products.");
+  });
+
+  it("approved 28 Dec: one missing names it in the banner", async () => {
+    for (const [errors, line] of [
+      [{ name: "Add a name so shoppers know what this is." }, "Add a name."],
+      [{ price: "Add a price in rand, like 380." }, "Add a price."],
+    ] as const) {
+      const action = vi.fn(async (): Promise<FormState> => ({ ok: false, errors: { ...errors }, values: {} }));
+      render(<ProductForm slug="shop" action={action} initial={EMPTY_PRODUCT} submitLabel="Save product" cancelHref="/back" />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Save product" }));
+      });
+      expect(await screen.findByText("1 thing to fix before saving")).toBeInTheDocument();
+      expect(screen.getByText(line)).toBeInTheDocument();
+      cleanup();
+    }
+  });
+
+  it("FD-form-sizes: ticks and a stock for each size; Stock adds them up and the form sends each", async () => {
+    const action = vi.fn(async (): Promise<FormState> => ({}));
+    render(<ProductForm slug="shop" action={action} initial={{ ...EMPTY_PRODUCT, name: "Tee", price: "R380" }} submitLabel="Save product" cancelHref="/back" />);
+    expect(screen.queryByLabelText("Stock in size S")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sizes" }));
+    expect(screen.getByRole("button", { name: "Sizes" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("checkbox", { name: "XXL" })).not.toBeChecked();
+    for (const [size, n] of [["S", "6"], ["M", "8"], ["L", "6"], ["XL", "4"]]) {
+      fireEvent.click(screen.getByRole("checkbox", { name: size }));
+      fireEvent.change(screen.getByLabelText(`Stock in size ${size}`), { target: { value: n } });
+    }
+    expect(screen.getByText("24, from the sizes")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sizes S, M, L, XL" })).toBeInTheDocument();
+    // Untick one: its stock box goes and the total drops.
+    fireEvent.click(screen.getByRole("checkbox", { name: "XL" }));
+    expect(screen.queryByLabelText("Stock in size XL")).toBeNull();
+    expect(screen.getByText("20, from the sizes")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save product" }));
+    });
+    expect(sent(action).sizes).toBe("S: 6\nM: 8\nL: 6");
+    expect(sent(action).stock).toBeUndefined();
+    // Closed again: Stock shows the total and can't be typed in.
+    fireEvent.click(screen.getByRole("button", { name: "Sizes S, M, L" }));
+    expect(screen.getByLabelText("Stock")).toHaveValue("20");
+    expect(screen.getByLabelText("Stock")).toHaveAttribute("readonly");
+  });
+
+  it("reads and writes the size rows", () => {
+    const rows = sizeRows("M: 4\n42: 2\nbad line");
+    expect(rows.map((r) => [r.label, r.on, r.stock])).toEqual([
+      ["S", false, ""],
+      ["M", true, "4"],
+      ["L", false, ""],
+      ["XL", false, ""],
+      ["XXL", false, ""],
+      ["42", true, "2"],
+    ]);
+    expect(sizeLines(rows.map((r) => (r.label === "M" ? { ...r, stock: " " } : r)))).toBe("M: 0\n42: 2");
+    expect(sizeTotal([{ label: "S", on: true, stock: "x" }, { label: "M", on: true, stock: "3" }, { label: "L", on: false, stock: "9" }])).toBe(3);
+    expect(moveItem([1, 2, 3], 0, 1)).toEqual([2, 1, 3]);
+    expect(moveItem([1, 2, 3], 2, -1)).toEqual([1, 3, 2]);
+    const same = [1, 2];
+    expect(moveItem(same, 0, -1)).toBe(same);
+    expect(moveItem(same, 1, 1)).toBe(same);
+  });
+
+  it("FD-photos-error: move left, move right and remove, and the photo that can't be used", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const action = vi.fn(async (): Promise<FormState> => ({}));
+    render(
+      <ProductForm
+        slug="shop"
+        action={action}
+        initial={{ ...EMPTY_PRODUCT, name: "Tee", price: "R380", photos: ["/api/product-photos/a", "/api/product-photos/b", "/api/product-photos/c"] }}
+        submitLabel="Save changes"
+        cancelHref="/back"
+      />,
+    );
+    const left = screen.getAllByRole("button", { name: "Move photo left" });
+    const right = screen.getAllByRole("button", { name: "Move photo right" });
+    expect(left[0]).toBeDisabled();
+    expect(right[2]).toBeDisabled();
+    expect(screen.getAllByRole("button", { name: "Remove photo" })).toHaveLength(3);
+    fireEvent.click(right[0]);
+    expect(screen.getByRole("img", { name: "Photo 1" }).querySelector("img")).toHaveAttribute("src", "/api/product-photos/b");
+    expect(screen.getByRole("img", { name: "Photo 1" })).toHaveTextContent("COVER");
+    fireEvent.click(screen.getAllByRole("button", { name: "Move photo left" })[2]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove photo" })[0]);
+    // A HEIC photo is refused by name, before any upload.
+    fireEvent.change(screen.getByLabelText("Add more photos").querySelector("input")!, { target: { files: [new File([new Uint8Array(4)], "photo-4.heic", { type: "image/heic" })] } });
+    expect(screen.getByRole("alert")).toHaveTextContent("photo-4.heic can’t be used. Use a JPG, PNG or WebP photo.");
+    expect(FakeXhr.all).toHaveLength(0);
+    // One the server refuses names it too.
+    fireEvent.change(screen.getByLabelText("Add more photos").querySelector("input")!, { target: { files: [file("bad.jpg")] } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => FakeXhr.all[0].finish(400, "{}"));
+    expect(screen.getByRole("alert")).toHaveTextContent("bad.jpg can’t be used.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    });
+    expect(sent(action).photos).toBe("/api/product-photos/c\n/api/product-photos/a");
   });
 });

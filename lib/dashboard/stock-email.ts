@@ -4,8 +4,10 @@
 //
 // The drawn email is the one with something sold out ("2 sizes sold out in
 // <store>", "Something sold out, <name>."), with running-low rows under the
-// sold-out ones. An order that only leaves sizes running low sends nothing:
-// that email isn't drawn. The email is queued in EmailOutbox like every other
+// sold-out ones. Approved 28 Dec: with only sizes running low, the subject
+// and heading read "Running low in <store>" / "Something is running low,
+// <name>."; the footer reads "You get this email when something sells out or
+// runs low, at most once a day."; Update stock opens Products. The email is queued in EmailOutbox like every other
 // (nothing leaves the server from here); its dedupeKey holds the owner and
 // the South African day, so a second paid order that day can't queue another.
 import { Prisma } from "@prisma/client";
@@ -24,6 +26,9 @@ export interface StockRow {
   left: number;
 }
 
+/** Approved 28 Dec, in place of the drawn line about a Stock page setting. */
+export const STOCK_EMAIL_FOOTER = "You get this email when something sells out or runs low, at most once a day.";
+
 /** "Meridian Tee, XL"; a product without sizes is "One size", as drawn. */
 export const stockLabel = (name: string, size: string) => `${name}, ${size || "One size"}`;
 
@@ -37,11 +42,13 @@ export function ownerStockEmail(store: { name: string; slug: string }, ownerName
   const sold = rows.filter((r) => r.left === 0);
   const low = rows.filter((r) => r.left > 0);
   const first = ownerName.trim().split(/\s+/)[0]?.slice(0, 60) ?? "";
+  const lowOnly = sold.length === 0;
+  const heading = lowOnly ? "Something is running low" : "Something sold out";
   return renderEmail({
-    subject: `${sold.length} ${sold.length === 1 ? "size" : "sizes"} sold out in ${store.name}`,
+    subject: lowOnly ? `Running low in ${store.name}` : `${sold.length} ${sold.length === 1 ? "size" : "sizes"} sold out in ${store.name}`,
     brand: { kind: "kgosi" },
     kicker: `${store.name} · Stock`,
-    heading: first ? `Something sold out, ${first}.` : "Something sold out.",
+    heading: first ? `${heading}, ${first}.` : `${heading}.`,
     parts: [
       {
         type: "paragraph",
@@ -50,7 +57,7 @@ export function ownerStockEmail(store: { name: string; slug: string }, ownerName
       { type: "rows", rows: [...sold, ...low].map((r) => ({ label: r.label, value: r.left === 0 ? "Sold out" : `${r.left} left` })) },
       { type: "button", label: "Update stock", href: `${siteUrl.replace(/\/$/, "")}/dashboard/${store.slug}/products` },
     ],
-    footer: "You get this email because Email me when something sells out is ticked on your Stock page. You keep 100% of your sales.",
+    footer: `${STOCK_EMAIL_FOOTER} You keep 100% of your sales.`,
     siteUrl,
   });
 }
@@ -77,17 +84,10 @@ export async function stockAfterOrder(storeId: string, lines: Array<{ productId:
   return rows;
 }
 
-/**
- * OFF until the design question is answered. EM-owner-stock's footer says
- * "Email me when something sells out is ticked on your Stock page", but that
- * setting and the Stock page aren't drawn or built yet, so every owner would
- * get an email stating something untrue. Waiting design question: the Stock
- * page with its "Email me when something sells out" setting. Turn this on
- * only once that setting is built and queueStockEmail honours it.
- */
-export const OWNER_STOCK_EMAIL_ON = false;
+/** On since 28 Dec: the footer no longer names a Stock page setting. */
+export const OWNER_STOCK_EMAIL_ON = true;
 
-/** Queue EM-owner-stock for each owner, once a day each, when something sold out.
+/** Queue EM-owner-stock for each owner, once a day each, when something sold out or runs low.
  *  Queues nothing while OWNER_STOCK_EMAIL_ON is off (tests pass `on` to check the rest). */
 export async function queueStockEmail(
   storeId: string,
@@ -97,7 +97,7 @@ export async function queueStockEmail(
 ): Promise<number> {
   if (!on) return 0;
   const rows = await stockAfterOrder(storeId, lines);
-  if (!rows.some((r) => r.left === 0)) return 0;
+  if (rows.length === 0) return 0;
   const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true, slug: true } });
   if (!store) return 0;
   const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, include: { user: true } });

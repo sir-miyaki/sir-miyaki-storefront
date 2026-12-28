@@ -340,3 +340,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: an email promised a setting that didn't exist, and a stock change wiped per-size stock
 - **What went wrong:** EM-owner-stock's footer said a Stock page setting was ticked, but no such setting exists, and it went to every owner. Changing the Stock total re-split every size evenly, so a sold-out size could come back in stock.
 - **Rule:** never send an email whose words aren't true yet: keep the template, turn the trigger off with a named flag that defaults off, and test that nothing is queued. Never overwrite data the owner set per item with a derived value; refuse the change until the design says how to edit it.
+
+### 28 Dec: a test changed a label element instead of its file input
+- **What went wrong:** the new photo test fired a change on getByLabelText("Add more photos"), which returns the <label> carrying the aria-label, not the hidden file input inside it, so nothing was chosen and the refused-photo line never showed.
+- **Rule:** when a control's aria-label sits on a wrapping <label>, reach the input with `.querySelector("input")` (or label the input itself) before firing change.

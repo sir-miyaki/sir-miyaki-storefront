@@ -130,6 +130,7 @@ export const ICON_NAMES = [
   "verified",
   "view_list",
   "visibility",
+  "visibility_off",
   "warning",
   "workspace_premium",
 ] as const;

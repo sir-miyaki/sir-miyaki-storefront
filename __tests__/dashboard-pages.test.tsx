@@ -714,7 +714,8 @@ describe("/dashboard/<slug>/products", () => {
     expect(screen.getByRole("heading", { level: 2, name: "No products yet" })).toBeInTheDocument();
     expect(screen.getByText("Add your first product with photos, a price and sizes. Shoppers see it straight away.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", `/dashboard/${slug("pr-empty")}/products/new`);
-    expect(screen.getByRole("button", { name: "Import from a spreadsheet" })).toBeInTheDocument();
+    // Approved 28 Dec: Import from a spreadsheet stays off the page until it is designed.
+    expect(screen.queryByText("Import from a spreadsheet")).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByRole("status")).toBeNull();
     // Staff see no search box or bell, as on every owner page.
@@ -737,15 +738,23 @@ describe("/dashboard/<slug>/products", () => {
     expect(within(rows[0]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Heavyweight tee", "R380", "24", "visibilityIn store"]);
     expect(within(rows[0]).getByRole("link", { name: "Heavyweight tee" })).toHaveAttribute("href", `/dashboard/${slug("pr-list")}/products/prlistmug`);
     expect(rows[0].querySelector("img")).toHaveAttribute("src", "/api/product-photos/abc");
-    expect(within(rows[1]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Old vase", "R250.50", "0", ""]);
+    // FD-saved-hidden: the Hidden tag.
+    expect(within(rows[1]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Old vase", "R250.50", "0", "visibility_offHidden"]);
     expect(await screen.findByText("Heavyweight tee saved and showing in your store")).toBeInTheDocument();
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
     cleanup();
     await show(list("pr-list", { changed: "price" }));
     expect(await screen.findByText("Changes saved. The new price shows in your store now.")).toBeInTheDocument();
     cleanup();
-    // A saved id from another store, or a hidden product, shows no note.
+    await show(list("pr-list", { changed: "1" }));
+    expect(await screen.findByText("Changes saved. They show in your store now.")).toBeInTheDocument();
+    cleanup();
+    // FD-saved-hidden: a hidden product's note.
     await show(list("pr-list", { saved: "prlistvase" }));
+    expect(await screen.findByText("Old vase saved. It’s hidden, so shoppers can’t see it.")).toBeInTheDocument();
+    cleanup();
+    // A saved id from another store shows no note.
+    await show(list("pr-list", { saved: "nope" }));
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -755,6 +764,28 @@ describe("/dashboard/<slug>/products", () => {
     signIn(owner);
     await show(list("pr-one"));
     expect(screen.getByText("1 product")).toBeInTheDocument();
+  });
+
+  it("FD-limit: Add product paused at the plan's limit, with the amber note and Change plan", async () => {
+    const store = await makeStore("pr-limit", owner, { sub: { plan: "starter", amountCents: 57500 } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ storeId: store.id, slug: `l-${i}`, name: `L ${i}`, priceCents: 100 })) });
+    signIn(owner);
+    await show(list("pr-limit"));
+    expect(screen.getByText("150 products")).toBeInTheDocument();
+    const add = screen.getByText("Add product").closest("a")!;
+    expect(add).toHaveAttribute("aria-disabled", "true");
+    expect(add).not.toHaveAttribute("href");
+    const note = screen.getByText("You’ve added 150 products, the most Starter allows").closest("[role=status]")!;
+    expect(note).toHaveTextContent("To add more, change to Middle for up to 500 products, or delete products you no longer sell.");
+    expect(within(note as HTMLElement).getByRole("link", { name: "Change plan" })).toHaveAttribute("href", `/dashboard/${slug("pr-limit")}/settings/plan`);
+    cleanup();
+    // The Add product page goes back to the list.
+    expect(await nextError(NewProductPage({ params: p({ slug: slug("pr-limit") }) }))).toMatch(new RegExp(`/dashboard/${slug("pr-limit")}/products;`));
+    // One under the limit: Add product works.
+    await prisma.storeProduct.delete({ where: { storeId_slug: { storeId: store.id, slug: "l-0" } } });
+    await show(list("pr-limit"));
+    expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", `/dashboard/${slug("pr-limit")}/products/new`);
+    expect(screen.queryByText(/the most Starter allows/)).toBeNull();
   });
 
   it("guards the list", async () => {
@@ -807,8 +838,16 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Heavyweight tee");
     expect(screen.getByLabelText("Description")).toHaveValue("Boxy fit, 280 g cotton. Washes well.");
     expect(screen.getByLabelText("Price")).toHaveValue("R380");
+    // Sizes closed (FD-edit-hidden): Stock shows the sizes' total and can't be typed in.
     expect(screen.getByLabelText("Stock")).toHaveValue("24");
-    expect(screen.getByLabelText("Sizes")).toHaveValue("S, M, L, XL");
+    expect(screen.getByLabelText("Stock")).toHaveAttribute("readonly");
+    expect(screen.getByRole("button", { name: "Sizes S, M, L, XL" })).toHaveAttribute("aria-expanded", "false");
+    // FD-form-sizes: open, a tick and a stock for each size.
+    fireEvent.click(screen.getByRole("button", { name: "Sizes S, M, L, XL" }));
+    expect(screen.getByText("24, from the sizes")).toBeInTheDocument();
+    expect(screen.getByLabelText("Stock in size S")).toHaveValue("6");
+    expect(screen.getByRole("checkbox", { name: "XXL" })).not.toBeChecked();
+    expect(screen.getByText("Tick the sizes you sell and give each its stock. Stock above adds them up.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Show in my store" })).toBeChecked();
     expect(screen.queryByText(/^Was /)).toBeNull();
     fireEvent.change(screen.getByLabelText("Price"), { target: { value: "R350" } });
@@ -852,6 +891,8 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     await show(edit(hiddenId));
     expect(screen.getByRole("checkbox", { name: "Show in my store" })).not.toBeChecked();
     expect(screen.queryByText(/Showing in your store/)).toBeNull();
+    // FD-edit-hidden
+    expect(screen.getByText("Hidden from your store · 0 in stock")).toBeInTheDocument();
     expect(screen.getByLabelText("Choose photos")).toHaveAttribute("type", "file");
   });
 
@@ -873,7 +914,7 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     expect(screen.getByLabelText("Choose photos")).toHaveAttribute("accept", "image/jpeg,image/png,image/webp");
     expect(screen.getByLabelText("Name")).toHaveValue("");
     expect(screen.getByLabelText("Stock")).toHaveValue("");
-    expect(screen.getByLabelText("Sizes")).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Sizes" })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("checkbox", { name: "Show in my store" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Save product" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Delete product" })).toBeNull();

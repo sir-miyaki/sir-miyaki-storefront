@@ -16,9 +16,9 @@ import { publicUrl } from "@/lib/secret";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { isJpeg, isWebp, photoIdOf, photoPath, photoType, PHOTO_MAX_BYTES } from "@/lib/dashboard/photo-check";
 import { cleanUnsavedPhotos, dropUnusedPhotos, ownPhotoIds, PHOTO_CLEANUP_EVERY_MS, readPhoto, savePhoto, UNSAVED_PHOTO_MS } from "@/lib/dashboard/product-photos";
-import { parseSizeList, photoList, saveDrawnProduct, shareStock } from "@/lib/dashboard/product-form";
+import { photoList, saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { fixCount, priceInput, productCount, savedShowing, showingLine, wasPrice, deleteTitle } from "@/lib/dashboard/product-words";
-import { LOW_STOCK, OWNER_STOCK_EMAIL_ON, ownerStockEmail, queueStockEmail, sastDay, stockAfterOrder, stockLabel } from "@/lib/dashboard/stock-email";
+import { LOW_STOCK, OWNER_STOCK_EMAIL_ON, STOCK_EMAIL_FOOTER, ownerStockEmail, queueStockEmail, sastDay, stockAfterOrder, stockLabel } from "@/lib/dashboard/stock-email";
 import { markOrderPaid } from "@/lib/shop/paid";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "@/app/dashboard/actions";
 import { deleteProduct } from "@/lib/dashboard/products";
@@ -286,21 +286,7 @@ describe("POST /dashboard/<slug>/products/photos", () => {
 });
 
 describe("the drawn form's save", () => {
-  it("reads a size list and shares the stock out", () => {
-    expect(parseSizeList(" S, M ,, L, XL ")).toEqual({ ok: true, labels: ["S", "M", "L", "XL"] });
-    expect(parseSizeList("")).toEqual({ ok: true, labels: [] });
-    expect(parseSizeList("S, s")).toEqual({ ok: false, error: "s is listed twice." });
-    expect(parseSizeList("<b>")).toMatchObject({ ok: false, error: expect.stringContaining("letters, numbers") });
-    expect(parseSizeList(Array.from({ length: 21 }, (_, i) => `S${i}`).join(","))).toEqual({ ok: false, error: "Add up to 20 sizes." });
-    expect(shareStock(["S", "M", "L", "XL"], 24, [])).toEqual(["S", "M", "L", "XL"].map((label) => ({ label, stock: 6 })));
-    expect(shareStock(["S", "M"], 5, [])?.map((z) => z.stock)).toEqual([3, 2]);
-    // Per-size history is never re-split: amounts stay, a changed total is refused.
-    const before = [{ label: "S", stock: 0 }, { label: "M", stock: 9 }];
-    expect(shareStock(["S", "M"], 9, before)).toEqual(before);
-    expect(shareStock(["S", "M"], 12, before)).toBeNull();
-    expect(shareStock(["S", "M"], 18, before)).toBeNull();
-    // A size added starts at 0, a size taken off goes; the other amounts stay.
-    expect(shareStock(["M", "L"], 9, before)).toEqual([{ label: "M", stock: 9 }, { label: "L", stock: 0 }]);
+  it("reads the photo list", () => {
     expect(photoList({ photos: " a \n\n b " })).toEqual(["a", "b"]);
   });
 
@@ -314,15 +300,16 @@ describe("the drawn form's save", () => {
       name: "Heavyweight tee",
       description: "Boxy fit, 280 g cotton. Washes well.",
       price: "R380",
-      stock: "24",
-      sizes: "S, M, L, XL",
+      stock: "",
+      sizes: "S: 6\nM: 8\nL: 6\nXL: 4",
       active: "on",
       photos: [mine.url, foreign.url, "https://img.example.test/a.jpg", "javascript:alert(1)"].join("\n"),
     });
     if (!res.ok) throw new Error(JSON.stringify(res));
     const p = await prisma.storeProduct.findUniqueOrThrow({ where: { id: res.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
     expect(p).toMatchObject({ name: "Heavyweight tee", priceCents: 38000, stock: 24, active: true, imageUrl: mine.url, galleryUrls: [] });
-    expect(p.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 6], ["M", 6], ["L", 6], ["XL", 6]]);
+    // FD-form-sizes: each size keeps its own stock, and Stock is their total.
+    expect(p.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 6], ["M", 8], ["L", 6], ["XL", 4]]);
   });
 
   it("FD-missing: names what is wrong in the drawn words, saving nothing", async () => {
@@ -336,15 +323,15 @@ describe("the drawn form's save", () => {
     const long = await saveDrawnProduct(store, null, { name: "x".repeat(121), description: "d".repeat(4001), price: "abc", stock: "lots" });
     expect(long).toMatchObject({
       ok: false,
-      errors: { name: "Make this shorter.", description: "Make this shorter.", price: "Add a price in rand, like 380.", stock: expect.stringContaining("whole number") },
+      errors: { name: "Make this shorter.", description: "Make this shorter.", price: "Use numbers only, like 380.", stock: expect.stringContaining("whole number") },
     });
     const low = await saveDrawnProduct(store, null, { name: "Tee", price: "0.5" });
     expect(low).toMatchObject({ ok: false, errors: { price: "The price must be at least R1." } });
     // A wrong size list stops the save and the other fields are still checked.
-    const sizes = await saveDrawnProduct(store, null, { name: "", price: "10", sizes: "S, S" });
+    const sizes = await saveDrawnProduct(store, null, { name: "", price: "10", sizes: "S: 1\nS: 2" });
     expect(sizes).toMatchObject({ ok: false, errors: { sizes: "S is listed twice.", name: "Add a name so shoppers know what this is." } });
-    const sizesOnly = await saveDrawnProduct(store, null, { name: "Tee", price: "10", sizes: "S, S" });
-    expect(sizesOnly).toMatchObject({ ok: false, errors: { sizes: "S is listed twice." } });
+    const sizesOnly = await saveDrawnProduct(store, null, { name: "Tee", price: "10", sizes: "S: lots" });
+    expect(sizesOnly).toMatchObject({ ok: false, errors: { sizes: expect.stringContaining("Check") } });
     expect(await prisma.storeProduct.count({ where: { storeId: store.id } })).toBe(0);
   });
 
@@ -369,8 +356,7 @@ describe("the drawn form's save", () => {
     const res = await saveDrawnProduct(store, prod.id, {
       name: "Tee",
       price: "R350",
-      stock: "10",
-      sizes: "S, M",
+      sizes: "S: 1\nM: 9",
       active: "on",
       photos: "https://img.example.test/2.jpg\nhttps://img.example.test/1.jpg\nhttps://img.example.test/new.jpg",
     });
@@ -386,13 +372,11 @@ describe("the drawn form's save", () => {
       galleryUrls: ["https://img.example.test/1.jpg"],
     });
     expect(p.sizes.map((z) => z.stock)).toEqual([1, 9]);
-    // A changed Stock total on per-size stock: refused with the red banner,
-    // everything typed kept, nothing saved, no sold-out size brought back.
-    const refused = await saveDrawnProduct(store, prod.id, { name: "Renamed", price: "R300", stock: "20", sizes: "S, M", active: "on" });
-    expect(refused).toEqual({ ok: false, message: "1 thing to fix before saving", values: expect.objectContaining({ name: "Renamed", price: "R300", stock: "20", sizes: "S, M", active: "on" }) });
-    const still = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
-    expect(still).toMatchObject({ name: "Tee", priceCents: 35000, stock: 10 });
-    expect(still.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 1], ["M", 9]]);
+    // Per-size stock is the owner's to change now (approved 28 Dec): each size's own amount is kept.
+    expect(await saveDrawnProduct(store, prod.id, { name: "Tee", price: "R350", sizes: "S: 0\nM: 12\nXL: 3", active: "on" })).toMatchObject({ ok: true });
+    const changed = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
+    expect(changed.stock).toBe(15);
+    expect(changed.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 0], ["M", 12], ["XL", 3]]);
     // A price at or above the was-price ends the sale; no sizes means one stock.
     await saveDrawnProduct(store, prod.id, { name: "Tee", price: "500", stock: "4", sizes: "" });
     expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: true } })).toMatchObject({
@@ -423,11 +407,16 @@ describe("product actions and who may use them", () => {
     const id = /\?saved=([a-z0-9]+);/.exec(added)?.[1];
     expect(id).toBeTruthy();
     signIn(owner);
+    // Approved 28 Dec: an edit that keeps the price gets "Changes saved. They show in your store now."
     expect(await nextError(saveProductAction(store.slug, id!, {}, formOf({ name: "Heavyweight tee", price: "380", stock: "20", active: "on" })))).toMatch(
-      new RegExp(`/dashboard/${store.slug}/products;`),
+      new RegExp(`/dashboard/${store.slug}/products\\?changed=1;`),
     );
     expect(await nextError(saveProductAction(store.slug, id!, {}, formOf({ name: "Heavyweight tee", price: "350", stock: "20", active: "on" })))).toMatch(/\?changed=price;/);
     expect(await saveProductAction(store.slug, id!, {}, formOf({ name: "", price: "350" }))).toMatchObject({ ok: false });
+    // A hidden product's edit isn't drawn with a note.
+    expect(await nextError(saveProductAction(store.slug, id!, {}, formOf({ name: "Heavyweight tee", price: "300", stock: "20" })))).toMatch(
+      new RegExp(`/dashboard/${store.slug}/products;`),
+    );
     // Hide it instead, then delete.
     await nextError(setProductActiveAction(store.slug, id!, false));
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: id! } })).active).toBe(false);
@@ -460,12 +449,21 @@ describe("EM-owner-stock", () => {
     expect(mail.text).toContain("After today’s paid orders, these sizes sold out or are running low. Shoppers see sold-out sizes greyed out and can’t add them to their bag.");
     expect(mail.text).toContain("Meridian Tee, XL: Sold out\nCarry Tote, One size: Sold out\nMeridian Tee, L: 2 left");
     expect(mail.text).toContain("Update stock: https://kgosi.shop/dashboard/streetwear/products");
-    expect(mail.text).toContain("You get this email because Email me when something sells out is ticked on your Stock page. You keep 100% of your sales.");
+    expect(mail.text).toContain("You get this email when something sells out or runs low, at most once a day. You keep 100% of your sales.");
+    expect(STOCK_EMAIL_FOOTER).toBe("You get this email when something sells out or runs low, at most once a day.");
+    expect(mail.text).not.toContain("Stock page");
     expect(mail.html).toContain(">Sold out</td>");
     expect(mail.html).toContain("kgosi-seal.png");
     const one = ownerStockEmail({ name: "S", slug: "s" }, "", [{ label: "A, One size", left: 0 }], "https://kgosi.shop");
     expect(one.subject).toBe("1 size sold out in S");
     expect(one.text).toContain("Something sold out.");
+    // Approved 28 Dec: only running low.
+    const low = ownerStockEmail({ name: "Kgosi demo: Streetwear", slug: "streetwear" }, "Amahle", [{ label: "Meridian Tee, L", left: 3 }], "https://kgosi.shop");
+    expect(low.subject).toBe("Running low in Kgosi demo: Streetwear");
+    expect(low.text).toContain("Something is running low, Amahle.");
+    expect(low.text).toContain("Meridian Tee, L: 3 left");
+    expect(low.text).toContain("Update stock: https://kgosi.shop/dashboard/streetwear/products");
+    expect(ownerStockEmail({ name: "S", slug: "s" }, " ", [{ label: "A, M", left: 1 }]).text).toContain("Something is running low.");
     expect(stockLabel("Carry Tote", "")).toBe("Carry Tote, One size");
     expect(LOW_STOCK).toBe(3);
     expect(sastDay(new Date("2026-12-28T22:30:00Z"))).toBe("2026-12-29");
@@ -487,23 +485,25 @@ describe("EM-owner-stock", () => {
       { productId: null, size: "", qty: 1 },
     ];
     expect(await markOrderPaid({ id: order.id, storeId: store.id, lines }, {})).toBe(true);
-    // Off until the Stock page's setting is built: a paid order queues nothing.
-    expect(OWNER_STOCK_EMAIL_ON).toBe(false);
-    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "owner_stock" } })).toBe(0);
+    // On (approved 28 Dec): the paid order queued one email for the owner.
+    expect(OWNER_STOCK_EMAIL_ON).toBe(true);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "owner_stock" } })).toBe(1);
+    // At most one a day: another order that day queues nothing more.
     expect(await queueStockEmail(store.id, lines)).toBe(0);
-    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "owner_stock" } })).toBe(0);
-    // With the flag on, the rest still works as drawn.
-    expect(await queueStockEmail(store.id, lines, new Date(), true)).toBe(1);
+    expect(await queueStockEmail(store.id, lines, new Date(), false)).toBe(0);
     const sent = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "owner_stock" } });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: owner.email, subject: `1 size sold out in Store stock` });
     expect(sent[0].body).toContain("Meridian Tee, XL: Sold out");
     expect(sent[0].body).not.toContain("Carry Tote");
-    // A second order the same day queues nothing more.
-    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "XL" }], new Date(), true)).toBe(0);
-    // Only running low: that email isn't drawn, so nothing goes.
+    // Only running low, on another day: the low-only email.
     expect(await stockAfterOrder(store.id, [{ productId: tee.id, size: "L" }])).toEqual([{ label: "Meridian Tee, L", left: 2 }]);
-    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "L" }], new Date(Date.now() + 2 * 86_400_000), true)).toBe(0);
+    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "L" }], new Date(Date.now() + 2 * 86_400_000))).toBe(1);
+    const low = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: store.id, kind: "owner_stock", subject: "Running low in Store stock" } });
+    expect(low.body).toContain("Meridian Tee, L: 2 left");
+    // 8 left isn’t running low: nothing goes.
+    expect(await stockAfterOrder(store.id, [{ productId: tote.id, size: "" }])).toEqual([]);
+    expect(await queueStockEmail(store.id, [{ productId: tote.id, size: "" }], new Date(Date.now() + 4 * 86_400_000))).toBe(0);
     expect(await stockAfterOrder(store.id, [])).toEqual([]);
     expect(await stockAfterOrder(store.id, [{ productId: "missing", size: "" }])).toEqual([]);
     expect(await queueStockEmail(`nostore-${SUFFIX}`, [{ productId: tee.id, size: "XL" }], new Date(), true)).toBe(0);
