@@ -26,14 +26,19 @@ export type ChangeSub = Pick<
   "plan" | "status" | "amountCents" | "trialEndsAt" | "createdAt" | "paidUntil" | "cardAddedAt" | "complimentary" | "payfastToken" | "nextPlan" | "nextPlanFrom"
 >;
 
-/** The plan whose limits apply now: the new plan from its first day on. */
+/** The plan whose limits apply now. A move down takes effect by date, on its
+ *  first day. A move up never does: its bigger limits only come once PayFast's
+ *  verified notice at the new price makes it the store's plan (chargeSucceeded
+ *  in lib/billing.ts), so a failed or missing payment keeps the old limits. */
 export function planInForce(
   sub: { plan: string; nextPlan?: string | null; nextPlanFrom?: Date | null } | null | undefined,
   now = new Date(),
 ): Plan {
   if (!sub) return getPlan(null);
-  if (sub.nextPlan && isPlanId(sub.nextPlan) && sub.nextPlanFrom && sub.nextPlanFrom.getTime() <= now.getTime()) return getPlan(sub.nextPlan);
-  return getPlan(sub.plan);
+  const current = getPlan(sub.plan);
+  if (!sub.nextPlan || !isPlanId(sub.nextPlan) || !sub.nextPlanFrom || sub.nextPlanFrom.getTime() > now.getTime()) return current;
+  const next = getPlan(sub.nextPlan);
+  return next.priceCents < current.priceCents ? next : current;
 }
 
 /** The day of the next payment: the new plan's first day. */

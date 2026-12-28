@@ -141,6 +141,13 @@ describe("limits follow the new plan from its first day", () => {
     expect(planInForce({ plan: "middle", nextPlan: "bogus", nextPlanFrom: new Date(0) }).id).toBe("middle");
     expect(planInForce(null).id).toBe("starter");
   });
+
+  it("planInForce: a move up never takes effect by date, only through chargeSucceeded", () => {
+    const up = { plan: "starter", nextPlan: "middle", nextPlanFrom: new Date("2026-12-30T22:00:00Z") };
+    expect(planInForce(up, new Date("2026-12-30T21:59:59Z")).id).toBe("starter");
+    expect(planInForce(up, new Date("2027-01-15T00:00:00Z")).id).toBe("starter");
+    expect(planInForce(up, new Date("2027-01-15T00:00:00Z")).productLimit).toBe(150);
+  });
 });
 
 describe("EM-plan-changed", () => {

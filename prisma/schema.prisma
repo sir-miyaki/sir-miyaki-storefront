@@ -475,6 +475,11 @@ model StoreSubscription {
   nextPlanFrom  DateTime?
   /// When the owner asked for that change (EM-plan-changed).
   planChangedAt DateTime?
+  /// The plan before the last switch, its price and the day it ended, so a
+  /// late, verified notice at the old price is still kept for its month.
+  previousPlan        String?
+  previousAmountCents Int?
+  previousPlanUntil   DateTime?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

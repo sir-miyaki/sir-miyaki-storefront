@@ -8,6 +8,7 @@ import { doneText } from "@/lib/plan-change-words";
 import { PageHead } from "../../ui";
 import { DoneCard, DoneNote } from "../ui";
 import { loadChange } from "../load";
+import { Toast } from "../../Toast";
 
 export const metadata: Metadata = { title: "Plan · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function PlanChangedPage({ params }: { params: Promise<{ sl
       <SettingsTabs tabs={tabs} current="Plan" />
       <DoneNote title={t.banner} text={t.note} />
       <DoneCard heading={t.heading} line={t.line} pickHref={hrefs.pick} cancelHref={hrefs.cancel} />
+      <Toast>Plan changed</Toast>
     </AppFrame>
   );
 }

@@ -336,3 +336,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: change plan, a ticked card "fixed" against its drawing
 - **What went wrong:** the first pass of FG-pick dropped the ticked card's padding to 15px to stop the 2px border from moving its contents. The drawing keeps 16px with the 2px border, so it would have drawn 2px off. Caught reading the CSS value by value against FG-pick before committing.
 - **Rule:** copy each drawn state's values as they are, even where a "nicer" value seems obvious; a change of look needs written approval.
+
+### 28 Dec: change plan, limits and late payments ahead of the money
+- **What went wrong:** review found that a move up got its bigger limits by date, before its payment was verified, and that a verified notice at the old price arriving after the switch was refused as the wrong amount, so a real payment was dropped. FG-done also missed its drawn "Plan changed" toast.
+- **Rule:** anything that gives more (limits, features) waits for a verified payment; only giving less may go by date. Never drop a verified payment: keep enough of the old state (plan, price, end day) to record a late notice for its own month. Check every drawn element of a screen, toasts included, not only the main card.

@@ -27,6 +27,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   in shelf order up to it (hidden, not deleted), checkout included.
 - A cancel drops a waiting change. New columns: StoreSubscription.nextPlan,
   nextPlanFrom, planChangedAt. New icon: info.
+- Review fixes: FG-done shows the drawn "Plan changed" toast (check_circle).
+  A move up gets its bigger limits only once PayFast's verified notice at the
+  new price switches the plan, so a failed or missing payment keeps the old
+  limits; a move down still takes effect by date. A verified notice at the old
+  price that arrives after the switch is kept as a payment for the old plan's
+  month, never dropped (new columns previousPlan, previousAmountCents,
+  previousPlanUntil).
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 

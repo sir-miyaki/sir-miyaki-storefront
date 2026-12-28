@@ -347,11 +347,20 @@ export interface VerifiedCharge {
    *  change that lands in between can't change what is recorded. */
   plan: string;
   amountCents: number;
+  /** A notice at the old plan's price that arrived after the switch. */
+  late?: boolean;
 }
 
 export async function chargeSucceeded(storeId: string, now = new Date(), charge?: VerifiedCharge): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
-  const month = sub ? paidMonth(trialEndsAt(sub), now) : null;
+  // A late notice for the old plan's last payment, after the switch, pays for
+  // the old plan's month, not the one it happens to arrive in.
+  const until = charge?.late ? (sub?.previousPlanUntil ?? null) : null;
+  const month = !sub
+    ? null
+    : until
+      ? { start: new Date(addMonths(new Date(until.getTime() + SAST_OFFSET), -1).getTime() - SAST_OFFSET), end: until }
+      : paidMonth(trialEndsAt(sub), now);
   const paid = month ? month.end : null;
   const kept = sub && month && charge ? await recordPlanPayment(sub, month, now, charge) : null;
   // A cancelled plan stays cancelled even if PayFast still charged it; that
@@ -375,7 +384,15 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
     if (charge && isPlanId(charge.plan) && charge.plan === sub?.nextPlan) {
       await prisma.storeSubscription.updateMany({
         where: { storeId, nextPlan: charge.plan },
-        data: { plan: charge.plan, amountCents: charge.amountCents, nextPlan: null, nextPlanFrom: null },
+        data: {
+          plan: charge.plan,
+          amountCents: charge.amountCents,
+          nextPlan: null,
+          nextPlanFrom: null,
+          previousPlan: sub.plan,
+          previousAmountCents: sub.amountCents,
+          previousPlanUntil: month ? month.start : now,
+        },
       });
     }
   }

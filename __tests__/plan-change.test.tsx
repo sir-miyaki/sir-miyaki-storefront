@@ -31,6 +31,7 @@ const realFetch = globalThis.fetch;
 import { prisma } from "@/lib/db";
 import { resetRateLimits, LIMITS } from "@/lib/rate-limit";
 import { ownerChangePlan } from "@/lib/plan-change";
+import { planInForce } from "@/lib/plan-change-words";
 import { cancelPlan } from "@/lib/billing";
 import { handleItn } from "@/lib/shop/itn";
 import { paramString, pfEncode, type Fetcher } from "@/lib/payfast";
@@ -271,6 +272,8 @@ describe("the change", () => {
     ]) {
       expect(done).toContain(w);
     }
+    // FG-done's toast, as drawn: check_circle and "Plan changed".
+    expect(done).toMatch(/role="status"[^>]*position:fixed[^]*check_circle[^]*Plan changed/);
 
     const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "plan_changed" } });
     expect(mails).toHaveLength(1);
@@ -431,6 +434,75 @@ describe("only PayFast's verified notice makes the new plan the store's", () => 
     expect(await handleItn(pairsFor(s.id, "1035.00", pf), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
     expect(await sub(s.id)).toMatchObject({ plan: "middle", nextPlan: "starter" });
     expect((await prisma.planPayment.findFirstOrThrow({ where: { storeId: s.id } })).plan).toBe("middle");
+  });
+});
+
+describe("a move up waits for its verified payment; a move down goes by date", () => {
+  const valid: Fetcher = vi.fn(async () => ({ ok: true, text: async () => "VALID" }));
+  const notice = (storeId: string, amount: string, pf: string, status = "COMPLETE"): Array<[string, string]> => {
+    const pairs: Array<[string, string]> = [
+      ["m_payment_id", `s_${storeId}`],
+      ["pf_payment_id", pf],
+      ["payment_status", status],
+      ["item_name", "Kgosi plan"],
+      ["amount_gross", amount],
+      ["merchant_id", PLATFORM.id],
+    ];
+    const sig = createHash("md5").update(`${paramString(pairs)}&passphrase=${pfEncode(PLATFORM.pass)}`).digest("hex");
+    return [...pairs, ["signature", sig]];
+  };
+  const pfId = () => String(7_300_000_000 + Math.floor(Math.random() * 1e8));
+  const limitOf = async (storeId: string) => planInForce(await sub(storeId)).productLimit;
+
+  it("a move up whose payment never arrives keeps the old plan's limits after its first day", async () => {
+    const owner = await makeUser("upnone");
+    const s = await makeStore("upnone", owner.id, { plan: "starter", amountCents: 57500, status: "active", nextPlan: "middle", nextPlanFrom: new Date(Date.now() - 3 * DAY) });
+    expect(await limitOf(s.id)).toBe(150);
+    expect(await sub(s.id)).toMatchObject({ plan: "starter", nextPlan: "middle" });
+  });
+
+  it("a move up whose payment fails keeps the old plan's limits; the verified payment then switches it", async () => {
+    const owner = await makeUser("upfail");
+    const s = await makeStore("upfail", owner.id, { plan: "starter", amountCents: 57500, status: "active", nextPlan: "middle", nextPlanFrom: new Date(Date.now() - DAY) });
+    expect(await handleItn(notice(s.id, "1035.00", pfId(), "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "none" });
+    expect(await limitOf(s.id)).toBe(150);
+    expect(await sub(s.id)).toMatchObject({ plan: "starter", nextPlan: "middle" });
+    expect(await prisma.planPayment.count({ where: { storeId: s.id } })).toBe(0);
+
+    expect(await handleItn(notice(s.id, "1035.00", pfId()), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    expect(await sub(s.id)).toMatchObject({ plan: "middle", amountCents: 103500, nextPlan: null });
+    expect(await limitOf(s.id)).toBe(500);
+  });
+
+  it("a move down takes effect by date, before any notice", async () => {
+    const owner = await makeUser("down");
+    const s = await makeStore("down", owner.id, { status: "active", nextPlan: "starter", nextPlanFrom: new Date(Date.now() - DAY) });
+    expect(await limitOf(s.id)).toBe(150);
+    const before = await makeStore("down2", owner.id, { status: "active", nextPlan: "starter", nextPlanFrom: new Date(Date.now() + DAY) });
+    expect(await limitOf(before.id)).toBe(500);
+  });
+
+  it("a verified notice at the old price that arrives after the switch is still kept, for the old plan's month", async () => {
+    const owner = await makeUser("lateafter");
+    const s = await makeStore("lateafter", owner.id, { status: "active", paidUntil: new Date(Date.now() + 20 * DAY) });
+    await ownerChangePlan(s.id, "starter", owner);
+    expect(await handleItn(notice(s.id, "575.00", pfId()), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    const switched = await sub(s.id);
+    expect(switched).toMatchObject({ plan: "starter", amountCents: 57500, nextPlan: null, previousPlan: "middle", previousAmountCents: 103500 });
+    const newMonth = await prisma.planPayment.findFirstOrThrow({ where: { storeId: s.id, plan: "starter" } });
+    expect(switched.previousPlanUntil).toEqual(newMonth.periodStart);
+
+    const late = pfId();
+    expect(await handleItn(notice(s.id, "1035.00", late), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_succeeded" });
+    const kept = await prisma.planPayment.findUniqueOrThrow({ where: { pfPaymentId: late } });
+    expect(kept).toMatchObject({ plan: "middle", amountCents: 103500, refundDue: false });
+    expect(kept.periodEnd).toEqual(newMonth.periodStart);
+    expect(kept.periodStart.getTime()).toBeLessThan(newMonth.periodStart.getTime());
+    expect(await sub(s.id)).toMatchObject({ plan: "starter", amountCents: 57500, paidUntil: switched.paidUntil });
+    // Told twice, it is kept once; any other amount is still refused.
+    await handleItn(notice(s.id, "1035.00", late), { fetcher: valid });
+    expect(await prisma.planPayment.count({ where: { storeId: s.id } })).toBe(2);
+    expect(await handleItn(notice(s.id, "1.00", pfId()), { fetcher: valid })).toMatchObject({ valid: false, reason: "wrong_amount" });
   });
 });
 

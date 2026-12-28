@@ -149,8 +149,20 @@ async function handleSubscription(
   // carries the old one. The amount only picks which of the two to check
   // against: the signature and PayFast's own confirmation still decide.
   const pending = sub.cardAddedAt && sub.nextPlan && isPlanId(sub.nextPlan) ? getPlan(sub.nextPlan) : null;
-  const chargedPlan = pending && amountToCents(get("amount_gross")) === pending.priceCents ? pending.id : sub.plan;
-  const expectedCents = !sub.cardAddedAt ? 0 : chargedPlan === sub.plan ? sub.amountCents : getPlan(chargedPlan).priceCents;
+  // After the switch, a notice for the old plan's last payment can still
+  // arrive late, at the old price. It is a real payment and is kept, for the
+  // old plan's month (chargeSucceeded).
+  const gross = amountToCents(get("amount_gross"));
+  const late =
+    !pending && sub.cardAddedAt && sub.previousPlan && isPlanId(sub.previousPlan) && sub.previousAmountCents !== null && gross === sub.previousAmountCents && gross !== sub.amountCents;
+  const chargedPlan = pending && gross === pending.priceCents ? pending.id : late && sub.previousPlan ? sub.previousPlan : sub.plan;
+  const expectedCents = !sub.cardAddedAt
+    ? 0
+    : late && sub.previousAmountCents !== null
+      ? sub.previousAmountCents
+      : chargedPlan === sub.plan
+        ? sub.amountCents
+        : getPlan(chargedPlan).priceCents;
   const check = await verifyItn({ pairs, creds, expectedCents, fetcher });
   if (!check.ok) return { ...base, valid: false, reason: check.reason, applied: "none" };
 
@@ -160,7 +172,7 @@ async function handleSubscription(
       await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
-    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: chargedPlan, amountCents: expectedCents });
+    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: chargedPlan, amountCents: expectedCents, late: !!late });
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
   if (status === "CANCELLED") {
