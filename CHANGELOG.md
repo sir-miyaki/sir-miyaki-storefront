@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Plan: cancel and refund steps (feature/cancel-refund)
+- Billing's older cancel step (the tick box) is replaced by the approved FH screens, phone and computer, in the Plan page's frame: FH-start (what happens), FH-reason (optional answer and note, kept for the Kgosi team), FH-confirm (the dialog), FH-done (with "Changed your mind?" and the refund box), FH-refund and FH-refund-sent. The cancel rules are unchanged: PayFast's cancel is called as before, the store stays open to the end of the month paid for (or the trial), then goes on hold, and is never deleted.
+- A refund request for a plan payment from the last 30 days is recorded (new `PlanRefundRequest`, one per payment) and queues EM-refund-asked to the owner who asked. No money moves; a Kgosi admin sends refunds later.
+- The Plan tab shows FP-billing's "Ask for a refund" box while a payment can still be refunded.
+- Owner only (`requireStoreAccess(slug, ["owner"])`), with per-person rate limits on the cancel steps and refund requests; notes are capped at 1,000 characters.
+
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
 - Review fixes (no wording changed): a store a Kgosi admin reopened after

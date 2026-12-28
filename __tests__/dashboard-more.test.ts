@@ -278,7 +278,7 @@ describe("cancelPlanAction", () => {
   it("cancels a plan with no PayFast subscription (pf=1)", async () => {
     const store = await makeStore("can-plain", owner);
     signIn(owner);
-    expect(await nextError(cancelPlanAction(store.slug, formOf({ confirm: "on" })))).toMatch(/cancelled=1&pf=1/);
+    expect(await nextError(cancelPlanAction(store.slug, formOf({ confirm: "on" })))).toMatch(/step=done&pf=1/);
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: store.id } })).status).toBe("cancelled");
   });
 
@@ -288,7 +288,7 @@ describe("cancelPlanAction", () => {
     vi.stubGlobal("fetch", fetchStub);
     const store = await makeStore("can-pf", owner, { status: "trialing", cardAddedAt: new Date(), payfastToken: "fake-pf-token" });
     signIn(owner);
-    expect(await nextError(cancelPlanAction(store.slug, formOf({ confirm: "on" })))).toMatch(/cancelled=1&pf=0/);
+    expect(await nextError(cancelPlanAction(store.slug, formOf({ confirm: "on" })))).toMatch(/step=done&pf=0/);
     expect(fetchStub).toHaveBeenCalledTimes(1);
     expect(String(fetchStub.mock.calls[0][0])).toContain("/subscriptions/fake-pf-token/cancel?testing=true");
   });
@@ -407,7 +407,7 @@ describe("cardForm", () => {
     cancelledBy: null,
     complimentary: false,
     paidUntil: null,
-    planEndHeldAt: null, chargeFailedAt: null, failHeldAt: null,
+    planEndHeldAt: null, chargeFailedAt: null, failHeldAt: null, cancelReason: null, cancelNote: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

@@ -409,6 +409,7 @@ model Store {
   members               StoreMember[]
   subscription          StoreSubscription?
   planPayments          PlanPayment[]
+  refundRequests        PlanRefundRequest[]
   products              StoreProduct[]
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
@@ -462,6 +463,10 @@ model StoreSubscription {
   payfastToken   String?
   cancelledAt    DateTime?
   cancelledBy    String?
+  /// Why the owner is leaving (FH-reason, optional): "price" | "sales" |
+  /// "broken" | "other", and their own words, kept for the Kgosi team.
+  cancelReason   String?
+  cancelNote     String?
   /// First day after the month the owner last paid for (set by each charge).
   /// A cancelled plan keeps its store open until then, then it goes on hold.
   paidUntil      DateTime?
@@ -503,9 +508,28 @@ model PlanPayment {
   pfPaymentId String   @unique
   /// Taken after the plan was cancelled: the Kgosi team refunds it.
   refundDue   Boolean  @default(false)
+  refundRequest PlanRefundRequest?
   createdAt   DateTime @default(now())
 
   @@index([storeId, paidAt])
+}
+
+/// An owner's request for a refund of one plan payment (FH-refund), within
+/// 30 days of paying it. No money moves here: a Kgosi admin sends the refund.
+model PlanRefundRequest {
+  id          String      @id @default(cuid())
+  storeId     String
+  store       Store       @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// One request per payment.
+  paymentId   String      @unique
+  payment     PlanPayment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  /// The owner who asked (a user id).
+  requestedBy String
+  /// "Why are you asking?", up to 1,000 characters (may be empty).
+  reason      String      @default("")
+  createdAt   DateTime    @default(now())
+
+  @@index([storeId, createdAt])
 }
 
 model StoreProduct {

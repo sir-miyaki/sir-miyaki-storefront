@@ -412,7 +412,7 @@ describe("/dashboard/<slug>/billing", () => {
     expect(screen.queryByRole("button", { name: "Add card with PayFast" })).toBeNull();
     // Cancel is offered as a link first, not the confirm form.
     expect(screen.getByText(`Cancel before ${end} and you won't be charged.`)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cancel my plan" })).toHaveAttribute("href", `/dashboard/${store.slug}/billing?cancel=confirm`);
+    expect(screen.getByRole("link", { name: "Cancel my plan" })).toHaveAttribute("href", `/dashboard/${store.slug}/billing?step=start`);
     expect(screen.getByRole("link", { name: "Read the refund policy" })).toHaveAttribute("href", "/refunds");
   });
 
@@ -469,16 +469,13 @@ describe("/dashboard/<slug>/billing", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/We couldn't cancel your plan/);
   });
 
-  it("asks to confirm a cancel, and nags when the box wasn't ticked", async () => {
+  it("asks to confirm a cancel in the FH-confirm dialog, with no box to tick", async () => {
     signIn(owner);
-    await show(bill("bl-pending", { cancel: "confirm" }));
-    expect(screen.getByRole("checkbox", { name: "Yes, cancel my plan" })).toBeInTheDocument();
+    await show(bill("bl-pending", { step: "confirm" }));
+    expect(screen.getByRole("dialog", { name: "Cancel your Middle plan?" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel my plan" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Keep my plan" })).toHaveAttribute("href", `/dashboard/${slug("bl-pending")}/billing`);
-    expect(screen.queryByText("Tick the box to confirm.")).toBeNull();
-    cleanup();
-    await show(bill("bl-pending", { cancel: "confirm", missing: "1" }));
-    expect(screen.getByText("Tick the box to confirm.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Keep my plan" })).toHaveAttribute("href", `/dashboard/${slug("bl-pending")}/settings/plan`);
   });
 
   it("shows a trial with a card on file: no card step, cancel still offered", async () => {
@@ -519,7 +516,7 @@ describe("/dashboard/<slug>/billing", () => {
     await makeStore("bl-nocard", owner, { sub: { status: "pending_card", trialEndsAt: new Date(Date.now() - DAY) } });
     signIn(owner);
     // The cancel step for a plan with no card says so, instead of a date.
-    await show(bill("bl-nocard", { cancel: "confirm" }));
+    await show(bill("bl-nocard", { step: "confirm" }));
     expect(screen.getByText(/No card is on file yet, so nothing has been charged/)).toBeInTheDocument();
     expect(screen.queryByText(/Your store stays open until/)).toBeNull();
     cleanup();
@@ -561,7 +558,7 @@ describe("/dashboard/<slug>/billing", () => {
     const past = new Date(Date.now() - 20 * DAY);
     await makeStore("bl-paid", owner, { sub: { status: "active", cardAddedAt: new Date(Date.now() - 40 * DAY), trialEndsAt: past } });
     signIn(owner);
-    await show(bill("bl-paid", { cancel: "confirm" }));
+    await show(bill("bl-paid", { step: "confirm" }));
     expect(screen.getByText("Cancelling stops all future charges, and shoppers can no longer order from your store.")).toBeInTheDocument();
     cleanup();
     await prisma.storeSubscription.updateMany({ where: { store: { slug: slug("bl-paid") } }, data: { status: "cancelled" } });

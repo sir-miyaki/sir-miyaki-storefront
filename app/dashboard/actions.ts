@@ -6,6 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelPlan } from "@/lib/billing";
+import { cleanNote, cleanReason, requestRefund, saveCancelReason } from "@/lib/dashboard/cancel-refund";
 import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { formToRaw, type FormState } from "@/lib/dashboard/forms";
 import { fulfilOrder } from "@/lib/dashboard/orders";
@@ -79,16 +80,43 @@ export async function saveSettingsAction(slugArg: string, _prev: FormState, form
   return { ok: true, message: "Settings saved." };
 }
 
-export async function cancelPlanAction(slugArg: string, form: FormData): Promise<void> {
+/** FH-reason's "Continue": keeps the optional answer and note, then opens
+ *  FH-confirm. */
+export async function cancelReasonAction(slugArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
+  const confirm = `/dashboard/${slug}/billing?step=confirm`;
+  if (rateLimitEnabled() && !hit(`plan-cancel:${viewer.id}`, LIMITS.planCancel).ok) redirect(confirm);
+  await saveCancelReason(store.id, cleanReason(form.get("reason")), cleanNote(form.get("note")));
+  redirect(confirm);
+}
+
+/** FH-confirm's "Cancel my plan". The cancel itself (PayFast's cancel, the
+ *  store open to the end of the paid month, then on hold) is cancelPlan. */
+export async function cancelPlanAction(slugArg: string, _form?: FormData): Promise<void> {
   const slug = cleanSlug(slugArg);
   // A store still in sign-up can be cancelled too (its card may be on).
   const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
-  if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
+  if (rateLimitEnabled() && !hit(`plan-cancel:${viewer.id}`, LIMITS.planCancel).ok) redirect(`/dashboard/${slug}/billing?cancel=failed`);
   const res = await cancelPlan(store.id, viewer.id);
   revalidatePath(`/dashboard/${slug}`, "layout");
   if (!res.ok) redirect(`/dashboard/${slug}/billing?cancel=failed`);
   const pf = res.payfastCancelled === false ? "0" : "1";
-  redirect(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
+  redirect(`/dashboard/${slug}/billing?step=done&pf=${pf}`);
+}
+
+/** FH-refund's "Send request": records the request for one of the store's
+ *  plan payments and emails the owner a receipt of it (EM-refund-asked). */
+export async function requestRefundAction(slugArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
+  const back = `/dashboard/${slug}/billing?step=refund`;
+  if (rateLimitEnabled() && !hit(`refund-request:${viewer.id}`, LIMITS.refundRequest).ok) redirect(back);
+  const raw = form.get("payment");
+  const number = typeof raw === "string" && /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
+  const res = await requestRefund(store.id, number, viewer, cleanNote(form.get("reason")));
+  if (!res.ok) redirect(back);
+  redirect(`/dashboard/${slug}/billing?step=refund-sent`);
 }
 
 /** "Email it to me" in the Plan tab's drawer (FP-sent): the receipt of one of

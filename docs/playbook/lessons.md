@@ -340,3 +340,8 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: the unpaid-plan hold had gaps a review found
 - **What went wrong:** an admin reopen didn't let the store take orders, a second failed notice dated the hold from itself, holds ran only when the Resend key was set, a payment could reopen a store an admin held, and a tried email row could be rewritten under its old idempotency key.
 - **Rule:** a scheduled job never rides on another feature's switch; every hold records why, and only that reason undoes it; derived dates come from the stored first event, never the latest notice; a row sent to a provider with an idempotency key is never rewritten, only replaced.
+
+### 28 Dec: a schema check wiped the helper's own test database
+- **What went wrong:** `prisma migrate diff --shadow-database-url` was pointed at the helper's own test database. Prisma resets a shadow database, so the migrations table went and the database had to be dropped and made again.
+- **Rule:** never pass a database with data in it as the shadow database. Check a new migration with `migrate deploy` on a fresh database and `migrate status`, or use a throwaway shadow database.
+- **Also:** a server page that hands off to another async component must call it (`return Flow({...})`), not return `<Flow />`, or the page tests render an empty body.
