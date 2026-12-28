@@ -92,3 +92,50 @@
 .legend { padding: 0; margin-bottom: 6px; }
 .subsField { gap: 8px; }
 .fieldsTight { display: flex; flex-direction: column; gap: 12px; }
+
+/* CT-error: the banner's title and line. */
+.bannerText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.bannerTitle { font-weight: 600; font-size: 15px; }
+.bannerBody { font-size: 14px; line-height: 1.5; }
+.input::placeholder { color: #6E746C; opacity: 1; }
+
+/* CT-new: twelve icons wrap; the sub-aisle box sits beside its Add button. */
+.iconsWrap { flex-wrap: wrap; }
+.subRow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.subBoxLabel { flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px; }
+.subBox { min-height: 44px; padding: 0 12px; background: #FFFDF8; border: 1px solid #CBBC9E; border-radius: 2px; font: 14px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%; }
+.subBox:focus { border: 2px solid var(--frame-primary); outline: none; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* CT-edit's Delete aisle, and CT-delete's red button. */
+.btnDanger, a.btnDanger { background: transparent; color: #8C2F23; border: 1px solid #CBBC9E; }
+.btnDanger:hover { color: #8C2F23; }
+.btnDangerSolid { background: #8C2F23; color: #F3EEE4; border: 1px solid #8C2F23; }
+button.btn { font: 500 14px var(--font-sans); }
+
+/* CT-delete: the dialog over the page. */
+.overlay { position: fixed; inset: 0; z-index: 20; background: rgba(30, 42, 36, .55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.dialog { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; width: 520px; max-width: 100%; max-height: calc(100% - 32px); overflow: auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 16px 48px rgba(30, 42, 36, .3); }
+.dialogHead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dialogClose { color: #1E2A24; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.dialogText { margin: 0; font-size: 15px; line-height: 1.5; }
+.inline { display: contents; }
+
+/* CT-saved-hidden: the Not in the bar tag under the name. */
+.rowTag { align-self: flex-start; }
+
+/* CT-empty. */
+.emptyPanel { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.emptyIcon { color: var(--frame-accent); display: flex; }
+.emptyLead { margin: 0; font-size: 15px; line-height: 1.5; max-width: 440px; }
+
+/* Move up / Move down on each row (approved 28 Dec, no drawing): two 44px
+   buttons beside the row's link. */
+.item { display: flex; align-items: center; gap: 4px; border-top: 1px solid #DDD2BE; }
+.item > .row { flex: 1; min-width: 0; border-top: 0; }
+.moves { display: flex; gap: 4px; }
+.move { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid #CBBC9E; border-radius: 2px; color: #1E2A24; cursor: pointer; padding: 0; }
+.move:disabled { color: #CBBC9E; cursor: default; }
+
+/* CT-product: the running-low tag (amber) and Sold out. */
+.tagLow { background: var(--frame-accent); color: #1E2A24; }

@@ -6,8 +6,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireStoreAccess } from "@/lib/platform";
-import { reorderGroups, saveGroup, saveProductPlace } from "@/lib/dashboard/aisles";
-import { groupWords } from "@/lib/shop/wording";
+import { deleteGroup, hideGroup, moveGroup, reorderGroups, saveGroup, saveProductPlace } from "@/lib/dashboard/aisles";
+import { aisleWords } from "@/lib/dashboard/aisle-words";
 import type { FormState } from "@/lib/dashboard/forms";
 
 function cleanSlug(slug: unknown): string {
@@ -34,7 +34,7 @@ export async function reorderAction(slugArg: string, ids: string[]): Promise<boo
 export async function saveGroupAction(slugArg: string, idArg: string | null, _prev: FormState, form: FormData): Promise<FormState> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
-  const res = await saveGroup(store, idArg === null ? null : cleanId(idArg), form, groupWords(store.kind).one);
+  const res = await saveGroup(store, idArg === null ? null : cleanId(idArg), form, aisleWords(store.kind).save);
   if (!res.ok) return res;
   refresh(slug);
   redirect(`/dashboard/${slug}/products/aisles?saved=${res.id}`);
@@ -48,4 +48,31 @@ export async function saveProductPlaceAction(slugArg: string, idArg: string, _pr
   if (res.ok === false) return res;
   refresh(slug);
   redirect(`/dashboard/${slug}/products/aisles`);
+}
+
+/** Move up / Move down on a CT-list row. A plain form post, so it works
+ *  without scripts; it comes back to the list. */
+export async function moveGroupAction(slugArg: string, form: FormData): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  if (await moveGroup(store, cleanId(form.get("id")), form.get("dir"))) refresh(slug);
+  redirect(`/dashboard/${slug}/products/aisles`);
+}
+
+/** CT-delete's "Delete aisle": back to the list; the products stay without one. */
+export async function deleteGroupAction(slugArg: string, idArg: string): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  if (await deleteGroup(store, cleanId(idArg))) refresh(slug);
+  redirect(`/dashboard/${slug}/products/aisles`);
+}
+
+/** CT-delete's "Hide it instead": the list with CT-saved-hidden's note. */
+export async function hideGroupAction(slugArg: string, idArg: string): Promise<void> {
+  const slug = cleanSlug(slugArg);
+  const id = cleanId(idArg);
+  const { store } = await requireStoreAccess(slug, ["owner"]);
+  if (!(await hideGroup(store, id))) redirect(`/dashboard/${slug}/products/aisles`);
+  refresh(slug);
+  redirect(`/dashboard/${slug}/products/aisles?saved=${id}`);
 }

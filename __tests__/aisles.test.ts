@@ -32,9 +32,10 @@ import NewAislePage from "@/app/dashboard/[slug]/products/aisles/new/page";
 import AislePage from "@/app/dashboard/[slug]/products/aisles/[id]/page";
 import ProductAislePage from "@/app/dashboard/[slug]/products/[id]/aisle/page";
 import ProductsPage from "@/app/dashboard/[slug]/products/page";
-import { reorderAction, saveGroupAction, saveProductPlaceAction } from "@/app/dashboard/[slug]/products/aisles/actions";
-import { aisleWords, iconChoices, isGroupIcon, productCount, GROUP_ICONS } from "@/lib/dashboard/aisle-words";
-import { getGroup, linkProductGroup, listGroups, MAX_GROUPS, parseGroup, productPlace, reorderGroups, saveGroup, saveProductPlace } from "@/lib/dashboard/aisles";
+import { deleteGroupAction, hideGroupAction, moveGroupAction, reorderAction, saveGroupAction, saveProductPlaceAction } from "@/app/dashboard/[slug]/products/aisles/actions";
+import { storeFrame } from "@/lib/dashboard/frame";
+import { aisleWords, iconChoices, isGroupIcon, productCount, GROUP_ICONS, NEW_ICONS } from "@/lib/dashboard/aisle-words";
+import { deleteGroup, getGroup, hideGroup, moveGroup, linkProductGroup, listGroups, MAX_GROUPS, parseGroup, productPlace, reorderGroups, saveGroup, saveProductPlace } from "@/lib/dashboard/aisles";
 import { createProduct, updateProduct } from "@/lib/dashboard/products";
 import { ICON_NAMES } from "@/app/fonts";
 
@@ -132,7 +133,18 @@ describe("words (CT-list and CT-list-categories)", () => {
     expect(w.productsLead).toBe("Tick a product to put it in this aisle. A product sits in one aisle.");
     expect(w.save).toBe("Save aisle");
     expect(w.saved("Fruit & veg", 5, true)).toBe("Fruit & veg saved. Shoppers see it in your aisle bar with 5 products.");
-    expect(w.saved("Fruit & veg", 5, false)).toBe("Fruit & veg saved.");
+    expect(w.saved("Bakery", 0, false)).toBe("Bakery saved. It’s hidden from your aisle bar, so shoppers won’t see it there. Its products still show in your store.");
+    expect(w.newTitle).toBe("New aisle");
+    expect(w.namePlaceholder).toBe("Like Fruit & veg");
+    expect(w.notSaved).toBe("The aisle wasn’t saved");
+    expect(w.notInBar).toBe("Not in the bar");
+    expect(w.emptyTitle).toBe("No aisles yet");
+    expect(w.emptyLead).toBe("Add your first aisle, like Fruit & veg. Shoppers see your aisles in the bar under your store’s menu.");
+    expect(w.delete).toBe("Delete aisle");
+    expect(w.deleteTitle("Fruit & veg")).toBe("Delete Fruit & veg?");
+    expect(w.deleteLead(5)).toBe("It comes off your aisle bar straight away. Its 5 products stay in your store without an aisle, until you put them in another one. You can hide it from the bar instead.");
+    expect(w.deleteLead(1)).toContain("Its 1 product stays in your store without an aisle,");
+    expect(w.none).toBe("No aisle");
   });
 
   it("every other store says Categories, word for word", () => {
@@ -147,6 +159,9 @@ describe("words (CT-list and CT-list-categories)", () => {
       expect(w.empty(1)).toBe("1 category has no products yet. It still shows in your store, with a note that more is coming.");
       expect(w.subs).toBe("Sub-categories");
       expect(w.save).toBe("Save category");
+      expect(w.newTitle).toBe("New category");
+      expect(w.none).toBe("No category");
+      expect(w.deleteLead(2)).toContain("without a category,");
     }
   });
 
@@ -158,24 +173,25 @@ describe("words (CT-list and CT-list-categories)", () => {
     expect(iconChoices("apparel")).toHaveLength(4);
     expect(isGroupIcon("egg")).toBe(true);
     expect(isGroupIcon("rocket")).toBe(false);
-    for (const i of [...GROUP_ICONS, "drag_indicator", "chevron_right", "view_list", "check_circle"]) expect(ICON_NAMES as readonly string[]).toContain(i);
+    expect(NEW_ICONS).toEqual(["nutrition", "egg", "bakery_dining", "set_meal", "grocery", "local_drink", "ac_unit", "cleaning_services", "eco", "spa", "local_florist", "cookie"]);
+    for (const i of [...GROUP_ICONS, "cookie", "visibility_off", "delete", "arrow_upward", "arrow_downward", "warning", "block", "drag_indicator", "chevron_right", "view_list", "check_circle"]) expect(ICON_NAMES as readonly string[]).toContain(i);
   });
 });
 
 describe("parseGroup", () => {
   it("cleans the name and sub-aisles and caps what it takes", () => {
-    const r = parseGroup(form({ name: "  Fruit   &  veg ", icon: "nutrition", subs: "Fruit\nfruit\n\nVegetables", showInBar: "on", product: ["a", "a", "b"] }), "aisle");
+    const r = parseGroup(form({ name: "  Fruit   &  veg ", icon: "nutrition", subs: "Fruit\nfruit\n\nVegetables", showInBar: "on", product: ["a", "a", "b"] }));
     expect(r).toEqual({ ok: true, data: { name: "Fruit & veg", icon: "nutrition", showInBar: true, subs: ["Fruit", "Vegetables"], productIds: ["a", "b"] } });
-    const n = parseGroup(form({ name: "Bakery", icon: "rocket" }), "aisle");
+    const n = parseGroup(form({ name: "Bakery", icon: "rocket" }));
     expect(n.ok && n.data).toMatchObject({ icon: "category", showInBar: false, subs: [], productIds: [] });
   });
   it("says what is wrong", () => {
-    expect(parseGroup(form({ name: "" }), "aisle")).toEqual({ ok: false, errors: { name: "Give the aisle a name." } });
-    expect(parseGroup(form({ name: "x".repeat(41) }), "category")).toEqual({ ok: false, errors: { name: "Make this shorter." } });
-    expect(parseGroup(form({ name: "<b>" }), "aisle")).toMatchObject({ ok: false, errors: { name: expect.stringContaining("Use letters") } });
-    expect(parseGroup(form({ name: "Ok", subs: "<x>" }), "aisle")).toMatchObject({ ok: false, errors: { subs: expect.stringContaining("Use letters") } });
+    expect(parseGroup(form({ name: "" }))).toEqual({ ok: false, errors: { name: "Add a name, like Fruit & veg." } });
+    expect(parseGroup(form({ name: "x".repeat(41) }))).toEqual({ ok: false, errors: { name: "Make this shorter." } });
+    expect(parseGroup(form({ name: "<b>" }))).toMatchObject({ ok: false, errors: { name: expect.stringContaining("Use letters") } });
+    expect(parseGroup(form({ name: "Ok", subs: "<x>" }))).toMatchObject({ ok: false, errors: { subs: expect.stringContaining("Use letters") } });
     const many = Array.from({ length: 21 }, (_, i) => `S${i}`).join("\n");
-    expect(parseGroup(form({ name: "Ok", subs: many }), "aisle")).toEqual({ ok: false, errors: { subs: "Add up to 20." } });
+    expect(parseGroup(form({ name: "Ok", subs: many }))).toEqual({ ok: false, errors: { subs: "Add up to 20." } });
   });
 });
 
@@ -185,11 +201,13 @@ describe("Aisles screens", () => {
   let melon: { id: string };
   let rice: { id: string };
 
-  it("a store with no aisles yet shows the empty list", async () => {
+  it("a store with no aisles yet shows CT-empty", async () => {
     signIn(owner);
     const t = text(await html(AislesPage({ params: Promise.resolve({ slug: grocery.slug }) })));
-    expect(t).toContain("Products · Aisles Aisles Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories. view_list 0 aisles");
-    expect(t).toContain("add Add an aisle open_in_new See it in your store Your aisles");
+    expect(t).toContain(
+      "arrow_back Products Products · Aisles Aisles Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories. view_list 0 aisles add Add an aisle open_in_new See it in your store view_list No aisles yet Add your first aisle, like Fruit & veg. Shoppers see your aisles in the bar under your store’s menu. add Add an aisle",
+    );
+    expect(t).not.toContain("Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories. view_list 0 aisles add Add an aisle open_in_new See it in your store Your aisles");
   });
 
   it("Add an aisle saves a new aisle with its sub-aisles and products, then shows CT-saved", async () => {
@@ -197,8 +215,7 @@ describe("Aisles screens", () => {
     melon = await makeProduct(grocery.id, "Spanspek melon");
     rice = await makeProduct(grocery.id, "Long-grain rice (2 kg)");
     const page = text(await html(NewAislePage({ params: Promise.resolve({ slug: grocery.slug }) })));
-    expect(page).toContain("arrow_back Aisles Products · Aisles Add an aisle Aisle Name Icon");
-    expect(page).toContain("Sub-aisles add Add check Show this aisle in my store’s aisle bar Products in this aisle Tick a product to put it in this aisle. A product sits in one aisle.");
+    expect(page).toContain("arrow_back Aisles Products · Aisles New aisle inventory_2 0 products Aisle Name Icon nutrition egg bakery_dining set_meal grocery local_drink ac_unit cleaning_services eco spa local_florist cookie Sub-aisles New sub-aisle add Add check Show this aisle in my store’s aisle bar Products in this aisle Tick a product to put it in this aisle. A product sits in one aisle.");
     expect(page).toContain("check Save aisle Cancel");
 
     const res = await outcome(() =>
@@ -219,7 +236,7 @@ describe("Aisles screens", () => {
 
   it("CT-list lists them in order with counts and the empty line", async () => {
     signIn(owner);
-    await saveGroup(grocery, null, form({ name: "Dairy & eggs", icon: "egg", subs: "Milk\nCheese\nEggs", showInBar: "on" }), "aisle");
+    await saveGroup(grocery, null, form({ name: "Dairy & eggs", icon: "egg", subs: "Milk\nCheese\nEggs", showInBar: "on" }), "Save aisle");
     const t = text(await html(AislesPage({ params: Promise.resolve({ slug: grocery.slug }) })));
     expect(t).toContain("view_list 3 aisles");
     expect(t).toContain("Your aisles 1 aisle has no products yet. It still shows in your store, with a note that more is coming.");
@@ -251,14 +268,15 @@ describe("Aisles screens", () => {
     expect(await prisma.storeProduct.findUnique({ where: { id: rice.id } })).toMatchObject({ categoryId: fruit, category: "Fresh" });
     // Hidden from the bar: the saved note leaves out the bar line.
     const saved = text(await html(AislesPage({ params: Promise.resolve({ slug: grocery.slug }), searchParams: Promise.resolve({ saved: fruit }) })));
-    expect(saved).toContain("Fresh saved. Products · Aisles");
+    expect(saved).toContain("check_circle Fresh saved. It’s hidden from your aisle bar, so shoppers won’t see it there. Its products still show in your store. Products · Aisles");
+    expect(saved).toContain("eco Fresh visibility_off Not in the bar Vegetables 2 products");
     // Unticking takes a product out.
-    await saveGroup(grocery, fruit, form({ name: "Fresh", icon: "eco", subs: "Vegetables", showInBar: "on", product: [melon.id] }), "aisle");
+    await saveGroup(grocery, fruit, form({ name: "Fresh", icon: "eco", subs: "Vegetables", showInBar: "on", product: [melon.id] }), "Save aisle");
     expect(await prisma.storeProduct.findUnique({ where: { id: rice.id } })).toMatchObject({ categoryId: null, category: "" });
     // Keeping a sub-aisle keeps its products in it.
     const veg = await prisma.storeSubCategory.findFirst({ where: { categoryId: fruit } });
     await prisma.storeProduct.update({ where: { id: melon.id }, data: { subCategoryId: veg!.id } });
-    await saveGroup(grocery, fruit, form({ name: "Fresh", icon: "eco", subs: "vegetables\nFruit", showInBar: "on", product: [melon.id] }), "aisle");
+    await saveGroup(grocery, fruit, form({ name: "Fresh", icon: "eco", subs: "vegetables\nFruit", showInBar: "on", product: [melon.id] }), "Save aisle");
     expect((await prisma.storeProduct.findUnique({ where: { id: melon.id } }))?.subCategoryId).toBe(veg!.id);
     expect((await getGroup(grocery, fruit))?.subs.map((s) => s.name)).toEqual(["vegetables", "Fruit"]);
   });
@@ -268,14 +286,14 @@ describe("Aisles screens", () => {
     const dup = (await saveGroupAction(grocery.slug, null, {}, form({ name: "Pantry" }))) as { ok: boolean; errors: Record<string, string>; values: Record<string, string> };
     expect(dup).toMatchObject({ ok: false, errors: { name: "You already have one called Pantry." }, values: { name: "Pantry" } });
     const empty = await saveGroupAction(grocery.slug, null, {}, form({ name: "" }));
-    expect(empty).toMatchObject({ ok: false, message: "Please fix the marked fields.", errors: { name: "Give the aisle a name." } });
-    expect(await saveGroup(grocery, "missing", form({ name: "Ghost" }), "aisle")).toMatchObject({ ok: false, message: "That isn't in this store." });
+    expect(empty).toMatchObject({ ok: false, message: "Add a name, then press Save aisle again.", errors: { name: "Add a name, like Fruit & veg." } });
+    expect(await saveGroup(grocery, "missing", form({ name: "Ghost" }), "Save aisle")).toMatchObject({ ok: false, message: "That isn't in this store." });
   });
 
   it("stops at the most a store may have", async () => {
     const extra = await makeStore("Other", [{ userId: owner.id, role: "owner" }]);
     await prisma.storeCategory.createMany({ data: Array.from({ length: MAX_GROUPS }, (_, i) => ({ storeId: extra.id, name: `C${i}`, sortOrder: i })) });
-    expect(await saveGroup(extra, null, form({ name: "One more" }), "category")).toMatchObject({ ok: false, message: `A store can have up to ${MAX_GROUPS}.` });
+    expect(await saveGroup(extra, null, form({ name: "One more" } ), "Save category")).toMatchObject({ ok: false, message: `A store can have up to ${MAX_GROUPS}.` });
   });
 
   it("owners set the order by dragging", async () => {
@@ -296,9 +314,9 @@ describe("Aisles screens", () => {
   it("CT-product chooses a product's aisle and sub-aisle", async () => {
     signIn(owner);
     const t = text(await html(ProductAislePage({ params: Promise.resolve({ slug: grocery.slug, id: melon.id }) })));
-    expect(t).toContain("arrow_back Products Products · Edit product Spanspek melon check In stock Where it shows Aisle");
+    expect(t).toContain("arrow_back Products Products · Edit product Spanspek melon check In stock Where it shows Aisle No aisle");
     expect(t).toContain("Sub-aisle");
-    expect(t).toContain("Sold by Shoppers see the price per kilo or litre when you sell by weight or volume. How it shows in lists Every list in your store shows products as a small grid: 2 across on a phone, 6 on a computer, with a square photo. Use a square photo so nothing is cut off. check Show it on the home page under Popular this week check Save product Cancel");
+    expect(t).toContain("Sold by Each By the kilo By the litre expand_more Shoppers see the price per kilo or litre when you sell by weight or volume. How it shows in lists Every list in your store shows products as a small grid: 2 across on a phone, 6 on a computer, with a square photo. Use a square photo so nothing is cut off. check Show it on the home page under Popular this week check Save product Cancel");
 
     const sub = await prisma.storeSubCategory.create({ data: { categoryId: pantry, name: "Rice and grains 2" } });
     const res = await outcome(() => saveProductPlaceAction(grocery.slug, melon.id, {}, form({ categoryId: pantry, subCategoryId: sub.id, featured: "on" })));
@@ -319,9 +337,22 @@ describe("Aisles screens", () => {
     expect(await outcome(() => ProductAislePage({ params: Promise.resolve({ slug: grocery.slug, id: theirProduct.id }) }))).toBe("NOT_FOUND");
     expect(await productPlace(grocery, "x".repeat(50))).toBeNull();
     expect(await getGroup(grocery, "x".repeat(50))).toBeNull();
-    // A sold-out product shows no stock tag.
+    // Sold out, and "3 left" in amber when running low (approved 28 Dec).
     const gone = await makeProduct(grocery.id, "Gone", { stock: 0 });
-    expect(text(await html(ProductAislePage({ params: Promise.resolve({ slug: grocery.slug, id: gone.id }) })))).not.toContain("In stock");
+    const g = await html(ProductAislePage({ params: Promise.resolve({ slug: grocery.slug, id: gone.id }) }));
+    expect(text(g)).toContain("Gone block Sold out Where it shows");
+    expect(text(g)).not.toContain("In stock");
+    const low = await makeProduct(grocery.id, "Low", { stock: 3 });
+    const l = await html(ProductAislePage({ params: Promise.resolve({ slug: grocery.slug, id: low.id }) }));
+    expect(text(l)).toContain("Low warning 3 left Where it shows");
+    expect(l).toMatch(/class="[^"]*tagLow/);
+    // Sold by is saved per product; anything else is read as Each.
+    await saveProductPlace(grocery, low.id, form({ soldBy: "kilo" }));
+    expect((await productPlace(grocery, low.id))?.soldBy).toBe("kilo");
+    await saveProductPlace(grocery, low.id, form({ soldBy: "litre" }));
+    expect((await productPlace(grocery, low.id))?.soldBy).toBe("litre");
+    await saveProductPlace(grocery, low.id, form({ soldBy: "tonne" }));
+    expect((await productPlace(grocery, low.id))?.soldBy).toBe("each");
   });
 });
 
@@ -329,8 +360,8 @@ describe("Categories in every other store (CT-list-categories)", () => {
   it("says Categories everywhere", async () => {
     signIn(owner);
     const tee = await makeProduct(street.id, "Tee");
-    await saveGroup(street, null, form({ name: "Tops", icon: "apparel", subs: "T-shirts\nShirts\nHoodies", showInBar: "on", product: [tee.id] }), "category");
-    await saveGroup(street, null, form({ name: "Accessories", icon: "shopping_bag", subs: "Bags\nSocks", showInBar: "on" }), "category");
+    await saveGroup(street, null, form({ name: "Tops", icon: "apparel", subs: "T-shirts\nShirts\nHoodies", showInBar: "on", product: [tee.id] }), "Save category");
+    await saveGroup(street, null, form({ name: "Accessories", icon: "shopping_bag", subs: "Bags\nSocks", showInBar: "on" }), "Save category");
     const t = text(await html(AislesPage({ params: Promise.resolve({ slug: street.slug }) })));
     expect(t).toContain("arrow_back Products Products · Categories Categories Your categories show in the bar under your store’s menu, in this order. Drag to change the order. view_list 2 categories add Add a category open_in_new See it in your store Your categories 1 category has no products yet. It still shows in your store, with a note that more is coming.");
     expect(t).toContain("apparel Tops T-shirts, Shirts, Hoodies 1 product");
@@ -400,6 +431,110 @@ describe("access", () => {
   });
 });
 
+describe("CT-delete, Move up / Move down and the sub-aisle box", () => {
+  it("a sub-aisle typed in CT-new's box but not added is saved too", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    const res = await saveGroup(store, null, form({ name: "Bakery", subs: "Bread", newSub: " Rolls " }), "Save aisle");
+    expect(res.ok).toBe(true);
+    expect((await getGroup(store, (res as { id: string }).id))?.subs.map((x) => x.name)).toEqual(["Bread", "Rolls"]);
+  });
+
+  it("Move up and Move down post plain forms, swap with the neighbour and come back to the list", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const ids: string[] = [];
+    for (const n of ["A", "B", "C"]) ids.push(((await saveGroup(store, null, form({ name: n }), "Save aisle")) as { id: string }).id);
+    const order = async () => (await listGroups(store)).map((g) => g.name);
+    expect(await outcome(() => moveGroupAction(store.slug, form({ id: ids[2], dir: "up" })))).toBe(`REDIRECT /dashboard/${store.slug}/products/aisles`);
+    expect(await order()).toEqual(["A", "C", "B"]);
+    await outcome(() => moveGroupAction(store.slug, form({ id: ids[0], dir: "down" })));
+    expect(await order()).toEqual(["C", "A", "B"]);
+    // The ends, a bad direction, a bad id and another store's id change nothing.
+    expect(await moveGroup(store, ids[2], "up")).toBe(false);
+    expect(await moveGroup(store, ids[1], "down")).toBe(false);
+    expect(await moveGroup(store, ids[0], "sideways")).toBe(false);
+    expect(await moveGroup(store, "x".repeat(50), "up")).toBe(false);
+    const theirs = await prisma.storeCategory.create({ data: { storeId: other.id, name: "Theirs M" } });
+    expect(await moveGroup(store, theirs.id, "up")).toBe(false);
+    await outcome(() => moveGroupAction(store.slug, form({ id: "<x>", dir: "up" })));
+    expect(await order()).toEqual(["C", "A", "B"]);
+    // Every row of the list has both buttons.
+    const page = text(await html(AislesPage({ params: Promise.resolve({ slug: store.slug }) })));
+    expect(page.match(/arrow_upward/g)).toHaveLength(3);
+    expect(page.match(/arrow_downward/g)).toHaveLength(3);
+  });
+
+  it("CT-edit has Delete aisle; ?delete=1 draws CT-delete over it", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const p1 = await makeProduct(store.id, "Strawberries");
+    const p2 = await makeProduct(store.id, "Melon");
+    const id = ((await saveGroup(store, null, form({ name: "Fruit & veg", subs: "Fruit", showInBar: "on", product: [p1.id, p2.id] }), "Save aisle")) as { id: string }).id;
+    const edit = await html(AislePage({ params: Promise.resolve({ slug: store.slug, id }) }));
+    expect(text(edit)).toContain("check Save aisle Cancel delete Delete aisle");
+    expect(edit).toContain(`href="/dashboard/${store.slug}/products/aisles/${id}?delete=1"`);
+    expect(edit).not.toContain('role="dialog"');
+    const del = await html(AislePage({ params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({ delete: "1" }) }));
+    expect(del).toContain('role="dialog"');
+    expect(text(del)).toContain(
+      "Delete Fruit & veg? close It comes off your aisle bar straight away. Its 2 products stay in your store without an aisle, until you put them in another one. You can hide it from the bar instead. Delete aisle Hide it instead Cancel",
+    );
+    // CT-new has no Delete aisle.
+    expect(text(await html(NewAislePage({ params: Promise.resolve({ slug: store.slug }) })))).not.toContain("Delete aisle");
+  });
+
+  it("Delete aisle: the aisle and its sub-aisles go; its products stay without one, category text cleared", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const p1 = await makeProduct(store.id, "Bread");
+    const id = ((await saveGroup(store, null, form({ name: "Bakery", subs: "Loaves", showInBar: "on", product: [p1.id] }), "Save aisle")) as { id: string }).id;
+    expect(await outcome(() => deleteGroupAction(store.slug, id))).toBe(`REDIRECT /dashboard/${store.slug}/products/aisles`);
+    expect(await prisma.storeCategory.findUnique({ where: { id } })).toBeNull();
+    expect(await prisma.storeSubCategory.count({ where: { categoryId: id } })).toBe(0);
+    expect(await prisma.storeProduct.findUnique({ where: { id: p1.id } })).toMatchObject({ categoryId: null, subCategoryId: null, category: "" });
+    // Another store's aisle, or a bad id, is left alone.
+    const theirs = await prisma.storeCategory.create({ data: { storeId: other.id, name: "Theirs D" } });
+    expect(await deleteGroup(store, theirs.id)).toBe(false);
+    expect(await deleteGroup(store, "x".repeat(50))).toBe(false);
+    await outcome(() => deleteGroupAction(store.slug, theirs.id));
+    expect(await prisma.storeCategory.findUnique({ where: { id: theirs.id } })).not.toBeNull();
+  });
+
+  it("Hide it instead takes it off the bar and shows CT-saved-hidden", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const id = ((await saveGroup(store, null, form({ name: "Bakery", showInBar: "on" }), "Save aisle")) as { id: string }).id;
+    expect(await outcome(() => hideGroupAction(store.slug, id))).toBe(`REDIRECT /dashboard/${store.slug}/products/aisles?saved=${id}`);
+    expect((await getGroup(store, id))?.showInBar).toBe(false);
+    const t = text(await html(AislesPage({ params: Promise.resolve({ slug: store.slug }), searchParams: Promise.resolve({ saved: id }) })));
+    expect(t).toContain("check_circle Bakery saved. It’s hidden from your aisle bar, so shoppers won’t see it there. Its products still show in your store.");
+    expect(t).toContain("category Bakery visibility_off Not in the bar 0 products chevron_right arrow_upward arrow_downward");
+    const theirs = await prisma.storeCategory.create({ data: { storeId: other.id, name: "Theirs H", showInBar: true } });
+    expect(await hideGroup(store, theirs.id)).toBe(false);
+    expect(await hideGroup(store, "x".repeat(50))).toBe(false);
+    expect(await outcome(() => hideGroupAction(store.slug, theirs.id))).toBe(`REDIRECT /dashboard/${store.slug}/products/aisles`);
+    expect((await prisma.storeCategory.findUnique({ where: { id: theirs.id } }))?.showInBar).toBe(true);
+  });
+
+  it("staff and strangers can't move, delete or hide", async () => {
+    const id = (await listGroups(grocery))[0].id;
+    for (const who of [staff, stranger]) {
+      signIn(who);
+      expect(await outcome(() => moveGroupAction(grocery.slug, form({ id, dir: "down" })))).toBe("NOT_FOUND");
+      expect(await outcome(() => deleteGroupAction(grocery.slug, id))).toBe("NOT_FOUND");
+      expect(await outcome(() => hideGroupAction(grocery.slug, id))).toBe("NOT_FOUND");
+      expect(await outcome(() => AislePage({ params: Promise.resolve({ slug: grocery.slug, id }), searchParams: Promise.resolve({ delete: "1" }) }))).toBe("NOT_FOUND");
+    }
+    expect(await prisma.storeCategory.findUnique({ where: { id } })).not.toBeNull();
+  });
+
+  it("the frame shows staff as their name with Staff under it", () => {
+    const store = { slug: "s", name: "S", isDemo: false } as Parameters<typeof storeFrame>[0];
+    expect(storeFrame(store, { name: "Thabo", role: "Store owner · Middle plan" }, "", "Products", { role: "staff" }).person).toEqual({ name: "Thabo", role: "Staff" });
+    expect(storeFrame(store, { name: "Amahle", role: "Store owner · Middle plan" }, "", "Products", { role: "owner" }).person.role).toBe("Store owner · Middle plan");
+  });
+});
+
 describe("the product form files products under their category", () => {
   it("links a new or edited product to the group its category names, making one if needed", async () => {
     const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
@@ -430,14 +565,14 @@ describe("the product form files products under their category", () => {
 describe("names are one per store whatever their case", () => {
   it("refuses a new name or a rename that matches another group in another case", async () => {
     const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
-    const tops = await saveGroup(store, null, form({ name: "Tops" }), "category");
-    const pants = await saveGroup(store, null, form({ name: "Pants" }), "category");
+    const tops = await saveGroup(store, null, form({ name: "Tops" }), "Save category");
+    const pants = await saveGroup(store, null, form({ name: "Pants" }), "Save category");
     expect(tops.ok && pants.ok).toBe(true);
     const taken = { ok: false, errors: { name: "You already have one called tops." }, message: "Please fix the marked fields." };
-    expect(await saveGroup(store, null, form({ name: "tops" }), "category")).toMatchObject(taken);
-    expect(await saveGroup(store, (pants as { id: string }).id, form({ name: "tops" }), "category")).toMatchObject(taken);
+    expect(await saveGroup(store, null, form({ name: "tops" } ), "Save category")).toMatchObject(taken);
+    expect(await saveGroup(store, (pants as { id: string }).id, form({ name: "tops" } ), "Save category")).toMatchObject(taken);
     // Its own name in another case is fine.
-    expect(await saveGroup(store, (tops as { id: string }).id, form({ name: "TOPS" }), "category")).toMatchObject({ ok: true });
+    expect(await saveGroup(store, (tops as { id: string }).id, form({ name: "TOPS" } ), "Save category")).toMatchObject({ ok: true });
     // The database refuses it too.
     await expect(prisma.storeCategory.create({ data: { storeId: store.id, name: "pants" } })).rejects.toThrow();
   });
@@ -445,7 +580,7 @@ describe("names are one per store whatever their case", () => {
   it("takes no more product ids than the plan allows, and never more than 500", async () => {
     const store = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
     const ps = await Promise.all([0, 1, 2].map((i) => makeProduct(store.id, `Item ${i}`)));
-    const res = await saveGroup({ id: store.id, subscription: { plan: "starter" } }, null, form({ name: "Many", product: [...ps.map((p) => p.id), ...Array.from({ length: 700 }, (_, i) => `x${i}`)] }), "category");
+    const res = await saveGroup({ id: store.id, subscription: { plan: "starter" } }, null, form({ name: "Many", product: [...ps.map((p) => p.id), ...Array.from({ length: 700 }, (_, i) => `x${i}`)] }), "Save category");
     expect(res.ok).toBe(true);
     expect(await prisma.storeProduct.count({ where: { storeId: store.id, categoryRef: { name: "Many" } } })).toBe(3);
     const { MAX_GROUP_PRODUCTS } = await import("@/lib/dashboard/aisles");
@@ -454,12 +589,12 @@ describe("names are one per store whatever their case", () => {
     const big = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
     const last = await makeProduct(big.id, "Last");
     const ids = [...Array.from({ length: 500 }, (_, i) => `y${i}`), last.id];
-    await saveGroup({ id: big.id, subscription: { plan: "pro" } }, null, form({ name: "Capped", product: ids }), "category");
+    await saveGroup({ id: big.id, subscription: { plan: "pro" } }, null, form({ name: "Capped", product: ids }), "Save category");
     expect((await prisma.storeProduct.findUnique({ where: { id: last.id } }))?.categoryId).toBeNull();
     // A starter store (150) drops the 151st.
     const small = await makeStore("Clothing", [{ userId: owner.id, role: "owner" }]);
     const late = await makeProduct(small.id, "Late");
-    await saveGroup({ id: small.id, subscription: { plan: "starter" } }, null, form({ name: "Small", product: [...Array.from({ length: 150 }, (_, i) => `z${i}`), late.id] }), "category");
+    await saveGroup({ id: small.id, subscription: { plan: "starter" } }, null, form({ name: "Small", product: [...Array.from({ length: 150 }, (_, i) => `z${i}`), late.id] }), "Save category");
     expect((await prisma.storeProduct.findUnique({ where: { id: late.id } }))?.categoryId).toBeNull();
   });
 });

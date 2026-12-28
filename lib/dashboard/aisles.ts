@@ -82,29 +82,39 @@ export interface GroupInput {
   productIds: string[];
 }
 
-function nameProblem(name: string, what: string): string | null {
-  if (!name) return `Give the ${what} a name.`;
+/** CT-error: the field's words when the name is left empty. */
+export const NAME_MISSING = "Add a name, like Fruit & veg.";
+/** "Sold by" on CT-product (approved 28 Dec): saved per product. */
+export const SOLD_BY = [
+  { value: "each", label: "Each" },
+  { value: "kilo", label: "By the kilo" },
+  { value: "litre", label: "By the litre" },
+] as const;
+
+function nameProblem(name: string): string | null {
+  if (!name) return NAME_MISSING;
   if (name.length > MAX_GROUP_NAME) return "Make this shorter.";
   if (!NAME_RE.test(name)) return "Use letters, numbers, spaces and . , ' & ( ) / + - only.";
   return null;
 }
 
 /** The form on CT-edit -> what to save, or what is wrong. `what` is "aisle" or "category". */
-export function parseGroup(form: FormData, what: string): { ok: true; data: GroupInput } | { ok: false; errors: Record<string, string> } {
+export function parseGroup(form: FormData): { ok: true; data: GroupInput } | { ok: false; errors: Record<string, string> } {
   const get = (k: string) => {
     const v = form.get(k);
     return typeof v === "string" ? v.trim() : "";
   };
   const errors: Record<string, string> = {};
   const name = get("name").replace(/\s+/g, " ");
-  const bad = nameProblem(name, what);
+  const bad = nameProblem(name);
   if (bad) errors.name = bad;
   const icon = get("icon");
   const subs: string[] = [];
-  for (const line of get("subs").split("\n")) {
+  // A sub-aisle typed in CT-new's box but not yet added (or sent without scripts) is kept too.
+  for (const line of [...get("subs").split("\n"), get("newSub")]) {
     const s = line.trim().replace(/\s+/g, " ");
     if (!s || subs.some((x) => x.toLowerCase() === s.toLowerCase())) continue;
-    const p = nameProblem(s, what);
+    const p = nameProblem(s);
     if (p) {
       errors.subs = p;
       break;
@@ -121,10 +131,14 @@ export type GroupResult = { ok: true; id: string } | ({ ok: false } & FormState)
 
 /** Saves a group (a new one when id is null): its name, icon, place in the
  *  bar, sub-groups and which products sit in it. */
-export async function saveGroup(store: StoreRef & { subscription?: { plan: string } | null }, id: string | null, form: FormData, what: string): Promise<GroupResult> {
-  const parsed = parseGroup(form, what);
+export async function saveGroup(store: StoreRef & { subscription?: { plan: string } | null }, id: string | null, form: FormData, save: string): Promise<GroupResult> {
+  const parsed = parseGroup(form);
   const values = { name: String(form.get("name") ?? "").slice(0, 200), subs: String(form.get("subs") ?? "").slice(0, 2000) };
-  if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
+  if (!parsed.ok) {
+    // CT-error draws the empty name; other mistakes keep the stand-in line.
+    const message = parsed.errors.name === NAME_MISSING ? `Add a name, then press ${save} again.` : "Please fix the marked fields.";
+    return { ok: false, errors: parsed.errors, values, message };
+  }
   const d = parsed.data;
   // A store can't hold more products than its plan allows, so no save needs more ids.
   const limit = Math.min(getPlan(store.subscription?.plan).productLimit ?? MAX_GROUP_PRODUCTS, MAX_GROUP_PRODUCTS);
@@ -193,6 +207,7 @@ export async function saveProductPlace(store: StoreRef, id: string, form: FormDa
   const product = await productPlace(store, id);
   if (!product) return { ok: false, message: "That product isn't in this store." };
   const groupId = get("categoryId");
+  const soldBy = SOLD_BY.find((o) => o.value === get("soldBy"))?.value ?? "each";
   const subId = get("subCategoryId");
   let group: { id: string; name: string } | null = null;
   let sub: string | null = null;
@@ -206,7 +221,7 @@ export async function saveProductPlace(store: StoreRef, id: string, form: FormDa
   }
   await prisma.storeProduct.updateMany({
     where: { id: product.id, storeId: store.id },
-    data: { categoryId: group?.id ?? null, subCategoryId: sub, category: group?.name ?? "", featured: get("featured") !== "" },
+    data: { categoryId: group?.id ?? null, subCategoryId: sub, category: group?.name ?? "", soldBy, featured: get("featured") !== "" },
   });
   return { ok: true };
 }
@@ -245,4 +260,38 @@ export async function linkProductGroup(tx: Prisma.TransactionClient, storeId: st
     where: { id: productId, storeId },
     data: same ? { category: group.name } : { categoryId: group.id, subCategoryId: null, category: group.name },
   });
+}
+
+/** CT-delete, "Delete aisle": the group and its sub-groups go; its products
+ *  stay in the store without one (their category text is cleared, so the
+ *  storefront agrees). Returns false when the id isn't the store's. */
+export async function deleteGroup(store: StoreRef, id: string): Promise<boolean> {
+  if (typeof id !== "string" || id.length > 40) return false;
+  return prisma.$transaction(async (tx) => {
+    const group = await tx.storeCategory.findFirst({ where: { id, storeId: store.id }, select: { id: true } });
+    if (!group) return false;
+    await tx.storeProduct.updateMany({ where: { storeId: store.id, categoryId: group.id }, data: { categoryId: null, subCategoryId: null, category: "" } });
+    await tx.storeSubCategory.deleteMany({ where: { categoryId: group.id } });
+    await tx.storeCategory.deleteMany({ where: { id: group.id, storeId: store.id } });
+    return true;
+  });
+}
+
+/** CT-delete, "Hide it instead": the group leaves the bar and keeps its products. */
+export async function hideGroup(store: StoreRef, id: string): Promise<boolean> {
+  if (typeof id !== "string" || id.length > 40) return false;
+  const res = await prisma.storeCategory.updateMany({ where: { id, storeId: store.id }, data: { showInBar: false } });
+  return res.count > 0;
+}
+
+/** Move up / Move down on a CT-list row: swaps the group with its neighbour. */
+export async function moveGroup(store: StoreRef, id: string, dir: unknown): Promise<boolean> {
+  if (typeof id !== "string" || id.length > 40 || (dir !== "up" && dir !== "down")) return false;
+  const current = await prisma.storeCategory.findMany({ where: { storeId: store.id }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }], select: { id: true } });
+  const ids = current.map((c) => c.id);
+  const at = ids.indexOf(id);
+  const to = dir === "up" ? at - 1 : at + 1;
+  if (at < 0 || to < 0 || to >= ids.length) return false;
+  [ids[at], ids[to]] = [ids[to], ids[at]];
+  return reorderGroups(store, ids);
 }

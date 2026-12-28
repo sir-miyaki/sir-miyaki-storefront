@@ -38,6 +38,25 @@ export interface AisleWords {
   save: string;
   /** "Fruit & veg saved. Shoppers see it in your aisle bar with 5 products." */
   saved: (name: string, products: number, inBar: boolean) => string;
+  /** CT-new's title: "New aisle". */
+  newTitle: string;
+  /** CT-new's name box hint: "Like Fruit & veg". */
+  namePlaceholder: string;
+  /** CT-error's banner title: "The aisle wasn’t saved". */
+  notSaved: string;
+  /** CT-saved-hidden's row tag: "Not in the bar". */
+  notInBar: string;
+  /** CT-empty: "No aisles yet" and its line. */
+  emptyTitle: string;
+  emptyLead: string;
+  /** CT-edit's button and CT-delete's: "Delete aisle". */
+  delete: string;
+  /** CT-delete's title: "Delete Fruit & veg?". */
+  deleteTitle: (name: string) => string;
+  /** CT-delete's line. */
+  deleteLead: (products: number) => string;
+  /** CT-product's empty choice (approved 28 Dec): "No aisle". */
+  none: string;
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -72,7 +91,20 @@ export function aisleWords(kind: string | null | undefined): AisleWords {
     productsLead: `Tick a product to put it in this ${w.one}. A product sits in one ${w.one}.`,
     save: `Save ${w.one}`,
     saved: (name, products, inBar) =>
-      inBar ? `${name} saved. Shoppers see it in your ${w.one} bar with ${productCount(products)}.` : `${name} saved.`,
+      inBar
+        ? `${name} saved. Shoppers see it in your ${w.one} bar with ${productCount(products)}.`
+        : `${name} saved. It’s hidden from your ${w.one} bar, so shoppers won’t see it there. Its products still show in your store.`,
+    newTitle: `New ${w.one}`,
+    namePlaceholder: "Like Fruit & veg",
+    notSaved: `The ${w.one} wasn’t saved`,
+    notInBar: "Not in the bar",
+    emptyTitle: `No ${aisles} yet`,
+    emptyLead: `Add your first ${w.one}, like Fruit & veg. Shoppers see your ${aisles} in the bar under your store’s menu.`,
+    delete: `Delete ${w.one}`,
+    deleteTitle: (name) => `Delete ${name}?`,
+    deleteLead: (n) =>
+      `It comes off your ${w.one} bar straight away. Its ${productCount(n)} ${n === 1 ? "stays" : "stay"} in your store without ${isAisles ? "an" : "a"} ${w.one}, until you put them in another one. You can hide it from the bar instead.`,
+    none: `No ${w.one}`,
   };
 }
 
@@ -90,12 +122,29 @@ export const GROUP_ICONS = [
   "local_drink",
   "ac_unit",
   "cleaning_services",
+  "cookie",
   "apparel",
   "straighten",
   "checkroom",
   "face",
   "shopping_bag",
 ] as const;
+
+/** CT-new's twelve icon choices, in the drawn order. */
+export const NEW_ICONS: GroupIcon[] = [
+  "nutrition",
+  "egg",
+  "bakery_dining",
+  "set_meal",
+  "grocery",
+  "local_drink",
+  "ac_unit",
+  "cleaning_services",
+  "eco",
+  "spa",
+  "local_florist",
+  "cookie",
+];
 
 export type GroupIcon = (typeof GROUP_ICONS)[number];
 

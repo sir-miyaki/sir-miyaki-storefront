@@ -514,7 +514,7 @@ model StoreProduct {
   categoryRef    StoreCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   subCategoryId  String?
   subCategory    StoreSubCategory?  @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
-  /// "Sold by" (CT-product). Only "each" is drawn so far.
+  /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
   soldBy         String             @default("each")
   /// "Show it on the home page under Popular this week" (CT-product).
   featured       Boolean            @default(false)

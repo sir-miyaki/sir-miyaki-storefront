@@ -27,7 +27,7 @@ describe("moveItem", () => {
 describe("AisleList (CT-list)", () => {
   it("dragging a row onto another saves the new order", () => {
     const reorder = vi.fn(async () => true);
-    render(<AisleList rows={rows} label="Your aisles" reorder={reorder} />);
+    render(<AisleList rows={rows} label="Your aisles" reorder={reorder} move={vi.fn()} />);
     const items = screen.getAllByRole("listitem");
     const dt = { effectAllowed: "" };
     fireEvent.dragStart(items[0], { dataTransfer: dt });
@@ -44,7 +44,7 @@ describe("AisleList (CT-list)", () => {
 
   it("Alt + arrow moves a row with the keyboard; other keys and the ends do nothing", () => {
     const reorder = vi.fn(async () => true);
-    render(<AisleList rows={rows} label="Your aisles" reorder={reorder} />);
+    render(<AisleList rows={rows} label="Your aisles" reorder={reorder} move={vi.fn()} />);
     const link = () => screen.getAllByRole("link");
     fireEvent.keyDown(link()[1], { key: "ArrowUp", altKey: true });
     expect(names()).toEqual(["Dairy & eggs", "Fruit & veg", "Bakery"]);
@@ -92,6 +92,8 @@ describe("AisleForm (CT-edit)", () => {
     expect(container.textContent).toContain("Long-grain rice (2 kg) · in Pantry");
     expect(screen.getByRole("button", { name: /Save aisle/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/back");
+    // No Delete aisle unless the page gives it somewhere to go.
+    expect(screen.queryByRole("link", { name: /Delete aisle/ })).toBeNull();
   });
 
   it("adds and removes sub-aisles", () => {
@@ -124,6 +126,7 @@ describe("AisleForm (CT-edit)", () => {
       fireEvent.submit(container.querySelector("form")!);
     });
     expect(await screen.findByText("Please fix the marked fields.")).toBeTruthy();
+    expect(screen.getByText("The aisle wasn’t saved")).toBeTruthy();
     expect(screen.getByText("Make this shorter.")).toBeTruthy();
     expect(screen.getByText("Add up to 20.")).toBeTruthy();
     expect(action).toHaveBeenCalled();
@@ -135,25 +138,106 @@ describe("ProductPlaceForm (CT-product)", () => {
     { id: "a", name: "Fruit & veg", subs: [{ id: "s1", name: "Fruit" }] },
     { id: "b", name: "Pantry", subs: [{ id: "s2", name: "Tins" }] },
   ];
+  const choices = [
+    { value: "each", label: "Each" },
+    { value: "kilo", label: "By the kilo" },
+    { value: "litre", label: "By the litre" },
+  ];
   it("the sub-aisle list follows the chosen aisle", () => {
     const { container } = render(
-      <ProductPlaceForm groupLabel="Aisle" subLabel="Sub-aisle" groups={groups} categoryId="a" subCategoryId="s1" featured cancelHref="/p" action={vi.fn(async () => ({}))} />,
+      <ProductPlaceForm groupLabel="Aisle" subLabel="Sub-aisle" noneLabel="No aisle" soldBy="kilo" soldByChoices={choices} groups={groups} categoryId="a" subCategoryId="s1" featured cancelHref="/p" action={vi.fn(async () => ({}))} />,
     );
     const sub = () => container.querySelector('select[name="subCategoryId"]') as HTMLSelectElement;
     expect(sub().value).toBe("s1");
     fireEvent.change(container.querySelector('select[name="categoryId"]')!, { target: { value: "b" } });
     expect([...sub().options].map((o) => o.textContent)).toEqual(["", "Tins"]);
     expect(sub().value).toBe("");
-    expect((screen.getByDisplayValue("Each") as HTMLInputElement).readOnly).toBe(true);
+    // "No aisle" comes first; Sold by offers the three approved choices.
+    expect((container.querySelector('select[name="categoryId"]') as HTMLSelectElement).options[0].textContent).toBe("No aisle");
+    const sold = container.querySelector('select[name="soldBy"]') as HTMLSelectElement;
+    expect(sold.value).toBe("kilo");
+    expect([...sold.options].map((o) => o.textContent)).toEqual(["Each", "By the kilo", "By the litre"]);
     expect((screen.getByLabelText(/Popular this week/) as HTMLInputElement).checked).toBe(true);
   });
   it("shows a refused save", async () => {
     const { container } = render(
-      <ProductPlaceForm groupLabel="Category" subLabel="Sub-category" groups={[]} categoryId="" subCategoryId="" featured={false} cancelHref="/p" action={vi.fn(async () => ({ ok: false, message: "Choose one of your own." }))} />,
+      <ProductPlaceForm groupLabel="Category" subLabel="Sub-category" noneLabel="No category" soldBy="each" soldByChoices={choices} groups={[]} categoryId="" subCategoryId="" featured={false} cancelHref="/p" action={vi.fn(async () => ({ ok: false, message: "Choose one of your own." }))} />,
     );
     await act(async () => {
       fireEvent.submit(container.querySelector("form")!);
     });
     expect(await screen.findByText("Choose one of your own.")).toBeTruthy();
+  });
+});
+
+describe("Move up and Move down (CT-list, approved 28 Dec)", () => {
+  it("each row posts its id and direction in a plain form; the ends are off", () => {
+    const move = vi.fn();
+    const { container } = render(<AisleList rows={[...rows.slice(0, 2), { ...rows[2], tag: "Not in the bar" }]} label="Your aisles" reorder={vi.fn(async () => true)} move={move} />);
+    const ups = screen.getAllByRole("button", { name: /^Move up/ }) as HTMLButtonElement[];
+    const downs = screen.getAllByRole("button", { name: /^Move down/ }) as HTMLButtonElement[];
+    expect(ups.map((b) => b.disabled)).toEqual([true, false, false]);
+    expect(downs.map((b) => b.disabled)).toEqual([false, false, true]);
+    expect(ups[1].getAttribute("aria-label")).toBe("Move up: Dairy & eggs");
+    const form = ups[1].closest("form")!;
+    expect(form.querySelector<HTMLInputElement>('input[name="id"]')!.value).toBe("g1");
+    expect(form.querySelector<HTMLInputElement>('input[name="dir"]')!.value).toBe("up");
+    expect(container.querySelectorAll("form")).toHaveLength(6);
+    // CT-saved-hidden's tag on a hidden aisle.
+    expect(screen.getAllByRole("listitem")[2].textContent).toContain("Not in the bar");
+  });
+});
+
+describe("AisleForm (CT-new, CT-error)", () => {
+  function newForm(action = vi.fn(async () => ({}))) {
+    return render(
+      <AisleForm
+        words={groceryWords}
+        isNew
+        name=""
+        icon="nutrition"
+        icons={["nutrition", "egg", "bakery_dining", "set_meal", "grocery", "local_drink", "ac_unit", "cleaning_services", "eco", "spa", "local_florist", "cookie"]}
+        subs={[]}
+        showInBar
+        products={[{ id: "p1", name: "Strawberries", note: "", inThis: false }]}
+        cancelHref="/back"
+        maxName={40}
+        action={action}
+      />,
+    );
+  }
+  it("draws the name hint, twelve icons and the sub-aisle box with Add", () => {
+    const { container } = newForm();
+    expect((container.querySelector('input[name="name"]') as HTMLInputElement).placeholder).toBe("Like Fruit & veg");
+    expect(container.querySelectorAll('input[name="icon"]')).toHaveLength(12);
+    expect(container.querySelector('input[value="cookie"]')).toBeTruthy();
+    const box = screen.getByLabelText("New sub-aisle") as HTMLInputElement;
+    expect(box.name).toBe("newSub");
+    fireEvent.change(box, { target: { value: "Fruit" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add/ }));
+    expect(hidden(container)).toBe("Fruit");
+    expect(box.value).toBe("");
+    fireEvent.change(box, { target: { value: "Vegetables" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "a" });
+    expect(hidden(container)).toBe("Fruit\nVegetables");
+    expect(screen.getByRole("button", { name: "Remove Fruit" })).toBeTruthy();
+  });
+  it("CT-error: the banner and the field's words", async () => {
+    const action = vi.fn(async () => ({ ok: false, message: "Add a name, then press Save aisle again.", errors: { name: "Add a name, like Fruit & veg." }, values: { name: "" } }));
+    const { container } = newForm(action);
+    await act(async () => {
+      fireEvent.submit(container.querySelector("form")!);
+    });
+    const alert = await screen.findAllByRole("alert");
+    expect(alert[0].textContent).toBe("errorThe aisle wasn’t savedAdd a name, then press Save aisle again.");
+    expect(screen.getByText("Add a name, like Fruit & veg.")).toBeTruthy();
+    expect(container.querySelector('input[name="name"]')!.getAttribute("aria-invalid")).toBe("true");
+  });
+  it("CT-edit's Delete aisle opens CT-delete", () => {
+    render(
+      <AisleForm words={groceryWords} name="Fruit & veg" icon="nutrition" icons={["nutrition"]} subs={[]} showInBar={false} products={[]} cancelHref="/b" deleteHref="/b/g1?delete=1" maxName={40} action={vi.fn(async () => ({}))} />,
+    );
+    expect(screen.getByRole("link", { name: /Delete aisle/ }).getAttribute("href")).toBe("/b/g1?delete=1");
   });
 });

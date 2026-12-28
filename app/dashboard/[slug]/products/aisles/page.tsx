@@ -5,7 +5,7 @@ import type { Metadata } from "next";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { aisleWords, productCount } from "@/lib/dashboard/aisle-words";
 import { listGroups } from "@/lib/dashboard/aisles";
-import { reorderAction } from "./actions";
+import { moveGroupAction, reorderAction } from "./actions";
 import { AisleList } from "./AisleList";
 import { aislePage, Back, Frame, Head, Panel, styles } from "./ui";
 
@@ -33,8 +33,12 @@ export default async function AislesPage({
     subs: g.subs.map((s) => s.name).join(", "),
     count: productCount(g.products),
     href: `${base}/aisles/${g.id}`,
+    tag: g.showInBar ? undefined : w.notInBar,
   }));
-  const list = <AisleList rows={rows} label={w.yours} reorder={reorderAction.bind(null, store.slug)} />;
+  // Keyed by the order, so a Move up / Move down post redraws the rows.
+  const list = (
+    <AisleList key={rows.map((r) => r.id).join(",")} rows={rows} label={w.yours} reorder={reorderAction.bind(null, store.slug)} move={moveGroupAction.bind(null, store.slug)} />
+  );
 
   if (saved) {
     // CT-saved: the note, the title and the list; no line, tag or buttons.
@@ -77,9 +81,26 @@ export default async function AislesPage({
           See it in your store
         </a>
       </div>
-      <Panel id="your-groups" title={w.yours} lead={w.empty(groups.filter((g) => g.products === 0).length)}>
-        {list}
-      </Panel>
+      {groups.length === 0 ? (
+        // CT-empty.
+        <section className={styles.emptyPanel} aria-labelledby="no-groups">
+          <span className={styles.emptyIcon} aria-hidden="true">
+            <SMIcon name="view_list" size={48} />
+          </span>
+          <h2 id="no-groups" className={styles.h2}>
+            {w.emptyTitle}
+          </h2>
+          <p className={styles.emptyLead}>{w.emptyLead}</p>
+          <a className={`${styles.btn} ${styles.btnMain}`} href={`${base}/aisles/new`}>
+            <SMIcon name="add" />
+            {w.add}
+          </a>
+        </section>
+      ) : (
+        <Panel id="your-groups" title={w.yours} lead={w.empty(groups.filter((g) => g.products === 0).length)}>
+          {list}
+        </Panel>
+      )}
     </Frame>
   );
 }

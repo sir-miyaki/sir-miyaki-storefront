@@ -17,7 +17,11 @@ export interface AisleFormProduct {
 }
 
 export interface AisleFormProps {
-  words: Pick<AisleWords, "single" | "subs" | "sub" | "showInBar" | "productsTitle" | "productsLead" | "save">;
+  words: Pick<AisleWords, "single" | "subs" | "sub" | "showInBar" | "productsTitle" | "productsLead" | "save" | "namePlaceholder" | "notSaved" | "delete">;
+  /** CT-new: the name hint and the sub-aisle typing box with its Add button. */
+  isNew?: boolean;
+  /** CT-edit's "Delete aisle" (opens CT-delete); none on CT-new. */
+  deleteHref?: string;
   name: string;
   icon: string;
   icons: string[];
@@ -29,7 +33,7 @@ export interface AisleFormProps {
   action: (prev: FormState, form: FormData) => Promise<FormState>;
 }
 
-export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar, products, cancelHref, maxName, action }: AisleFormProps) {
+export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar, products, cancelHref, maxName, action, isNew = false, deleteHref }: AisleFormProps) {
   const [state, formAction, pending] = useActionState(action, {});
   const [subs, setSubs] = useState(firstSubs);
   const [adding, setAdding] = useState(false);
@@ -49,7 +53,10 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
       {state.ok === false && state.message ? (
         <div role="alert" className={styles.banner}>
           <SMIcon name="error" />
-          <span>{state.message}</span>
+          <div className={styles.bannerText}>
+            <span className={styles.bannerTitle}>{words.notSaved}</span>
+            <span className={styles.bannerBody}>{state.message}</span>
+          </div>
         </div>
       ) : null}
       <div className={styles.pair}>
@@ -65,6 +72,7 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
               <input
                 name="name"
                 defaultValue={typedName}
+                placeholder={isNew ? words.namePlaceholder : undefined}
                 maxLength={maxName}
                 required
                 aria-invalid={e.name ? true : undefined}
@@ -81,7 +89,7 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
               <legend className={`${styles.fieldKick} ${styles.legend}`}>
                 Icon
               </legend>
-              <span className={styles.icons}>
+              <span className={`${styles.icons} ${styles.iconsWrap}`}>
                 {icons.map((i) => (
                   <label key={i} className={styles.iconChoice}>
                     <input type="radio" name="icon" value={i} defaultChecked={i === icon} className={styles.iconInput} aria-label={i.replace(/_/g, " ")} />
@@ -97,41 +105,69 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
                 {words.subs}
               </span>
               <input type="hidden" name="subs" value={subs.join("\n")} />
-              <div className={styles.chips} role="group" aria-labelledby="subs-label">
-                {subs.map((s) => (
-                  <span key={s} className={styles.chip}>
-                    {s}
-                    <button type="button" className={styles.chipX} aria-label={`Remove ${s}`} onClick={() => setSubs(subs.filter((x) => x !== s))}>
-                      <SMIcon name="close" size={16} />
+              {subs.length > 0 || !isNew ? (
+                <div className={styles.chips} role="group" aria-labelledby="subs-label">
+                  {subs.map((s) => (
+                    <span key={s} className={styles.chip}>
+                      {s}
+                      <button type="button" className={styles.chipX} aria-label={`Remove ${s}`} onClick={() => setSubs(subs.filter((x) => x !== s))}>
+                        <SMIcon name="close" size={16} />
+                      </button>
+                    </span>
+                  ))}
+                  {isNew ? null : adding ? (
+                    <input
+                      autoFocus
+                      aria-label={`New ${words.sub.toLowerCase()}`}
+                      className={styles.chipInput}
+                      value={draft}
+                      maxLength={maxName}
+                      onChange={(ev) => setDraft(ev.target.value)}
+                      onBlur={addSub}
+                      onKeyDown={(ev) => {
+                        if (ev.key === "Enter") {
+                          ev.preventDefault();
+                          addSub();
+                        } else if (ev.key === "Escape") {
+                          setDraft("");
+                          setAdding(false);
+                        }
+                      }}
+                    />
+                  ) : (
+                    <button type="button" className={styles.chipAdd} onClick={() => setAdding(true)}>
+                      <SMIcon name="add" size={16} />
+                      Add
                     </button>
-                  </span>
-                ))}
-                {adding ? (
-                  <input
-                    autoFocus
-                    aria-label={`New ${words.sub.toLowerCase()}`}
-                    className={styles.chipInput}
-                    value={draft}
-                    maxLength={maxName}
-                    onChange={(ev) => setDraft(ev.target.value)}
-                    onBlur={addSub}
-                    onKeyDown={(ev) => {
-                      if (ev.key === "Enter") {
-                        ev.preventDefault();
-                        addSub();
-                      } else if (ev.key === "Escape") {
-                        setDraft("");
-                        setAdding(false);
-                      }
-                    }}
-                  />
-                ) : (
-                  <button type="button" className={styles.chipAdd} onClick={() => setAdding(true)}>
-                    <SMIcon name="add" size={16} />
+                  )}
+                </div>
+              ) : null}
+              {isNew ? (
+                // CT-new: a box to type a sub-aisle and an Add button. Without
+                // scripts, what is typed is sent with the form (newSub).
+                <div className={styles.subRow}>
+                  <label className={styles.subBoxLabel}>
+                    <span className={styles.srOnly}>New {words.sub.toLowerCase()}</span>
+                    <input
+                      name="newSub"
+                      className={styles.subBox}
+                      value={draft}
+                      maxLength={maxName}
+                      onChange={(ev) => setDraft(ev.target.value)}
+                      onKeyDown={(ev) => {
+                        if (ev.key === "Enter") {
+                          ev.preventDefault();
+                          addSub();
+                        }
+                      }}
+                    />
+                  </label>
+                  <button type="button" className={`${styles.btn} ${styles.btnQuiet}`} onClick={addSub}>
+                    <SMIcon name="add" />
                     Add
                   </button>
-                )}
-              </div>
+                </div>
+              ) : null}
               {e.subs ? (
                 <span role="alert" className={styles.error}>
                   <SMIcon name="error" size={16} />
@@ -179,6 +215,12 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
         <a className={`${styles.btn} ${styles.btnQuiet}`} href={cancelHref}>
           Cancel
         </a>
+        {deleteHref ? (
+          <a className={`${styles.btn} ${styles.btnDanger}`} href={deleteHref}>
+            <SMIcon name="delete" />
+            {words.delete}
+          </a>
+        ) : null}
       </div>
     </form>
   );

@@ -32,6 +32,24 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   the storefront does, and can run twice; the product form never makes a
   group CT-edit couldn't save and files a new product in the same
   transaction; one save takes at most the plan's product limit, or 500.
+- Approved 28 Dec, built as drawn (phone and computer): CT-new ("New aisle",
+  "0 products", the name hint, twelve icons including the new `cookie`, a box
+  to type a sub-aisle with its Add button; what is typed but not added is
+  saved too), CT-error (the red banner "The aisle wasn’t saved" / "Add a
+  name, then press Save aisle again." and the field's "Add a name, like
+  Fruit & veg."; other mistakes, such as a name another aisle has, keep the
+  stand-in line "Please fix the marked fields."), CT-saved-hidden (the
+  hidden note and a "Not in the bar" tag on every hidden row), CT-empty, and
+  CT-delete: "Delete aisle" on CT-edit opens the dialog (?delete=1, plain
+  links and form posts). Delete takes the aisle and its sub-aisles away and
+  leaves its products in the store without one, clearing their category
+  text; "Hide it instead" takes it off the bar and shows CT-saved-hidden.
+- Approved points: Move up and Move down on every row (plain form posts, so
+  they work without scripts); CT-product's tag reads "3 left" in amber (the
+  frame's accent) at 3 or fewer and "Sold out" at none; "No aisle" (or "No
+  category") is the first choice; Sold by offers Each, By the kilo and By the
+  litre and is saved per product; staff show in the frame as their name with
+  "Staff" under it, in place of the plan.
 - Temporary links (build list): Aisles / Categories on today's Products page,
   "Where it shows" on today's product page, and "See it in your store" to the
   store's home page until All aisles (step 6) is built.

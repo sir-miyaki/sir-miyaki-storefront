@@ -78,8 +78,10 @@ export const ICON_NAMES = [
   "cleaning_services",
   "close",
   "content_copy",
+  "cookie",
   "credit_card",
   "dashboard",
+  "delete",
   "description",
   "done_all",
   "download",
@@ -145,6 +147,7 @@ export const ICON_NAMES = [
   "verified",
   "view_list",
   "visibility",
+  "visibility_off",
   "warning",
   "workspace_premium",
 ] as const;

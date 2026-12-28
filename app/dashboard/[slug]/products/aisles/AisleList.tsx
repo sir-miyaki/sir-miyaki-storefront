@@ -2,7 +2,9 @@
 // "Your aisles" (CT-list, CT-saved, CT-list-categories): a row per aisle or
 // category in shoppers' order. Drag a row to change the order ("Drag to
 // change the order."); with the keyboard, Alt + arrow up or down on a row
-// moves it. Each new order is saved straight away.
+// moves it. Each new order is saved straight away. Each row also has Move up
+// and Move down buttons (approved 28 Dec): plain form posts, so they work
+// without scripts.
 import { useState, type DragEvent, type KeyboardEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "./Aisles.module.css";
@@ -14,7 +16,14 @@ export interface ListRow {
   subs: string;
   count: string;
   href: string;
+  /** CT-saved-hidden's "Not in the bar" tag, when the group isn't in the bar. */
+  tag?: string;
 }
+
+const MOVES = [
+  { dir: "up", label: "Move up", icon: "arrow_upward" },
+  { dir: "down", label: "Move down", icon: "arrow_downward" },
+] as const;
 
 export function moveItem<T>(list: T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
@@ -24,7 +33,17 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next;
 }
 
-export function AisleList({ rows, label, reorder }: { rows: ListRow[]; label: string; reorder: (ids: string[]) => Promise<boolean> }) {
+export function AisleList({
+  rows,
+  label,
+  reorder,
+  move,
+}: {
+  rows: ListRow[];
+  label: string;
+  reorder: (ids: string[]) => Promise<boolean>;
+  move: (form: FormData) => void | Promise<void>;
+}) {
   const [items, setItems] = useState(rows);
   const [dragging, setDragging] = useState<number | null>(null);
 
@@ -69,6 +88,12 @@ export function AisleList({ rows, label, reorder }: { rows: ListRow[]; label: st
             </span>
             <span className={styles.rowText}>
               <b className={styles.rowName}>{r.name}</b>
+              {r.tag ? (
+                <span className={`${styles.tag} ${styles.rowTag}`}>
+                  <SMIcon name="visibility_off" size={14} />
+                  {r.tag}
+                </span>
+              ) : null}
               <span className={styles.rowSubs}>{r.subs}</span>
             </span>
             <span className={styles.rowCount}>{r.count}</span>
@@ -76,6 +101,17 @@ export function AisleList({ rows, label, reorder }: { rows: ListRow[]; label: st
               <SMIcon name="chevron_right" />
             </span>
           </a>
+          <span className={styles.moves}>
+            {MOVES.map((m) => (
+              <form key={m.dir} action={move} className={styles.inline}>
+                <input type="hidden" name="id" value={r.id} />
+                <input type="hidden" name="dir" value={m.dir} />
+                <button type="submit" className={styles.move} aria-label={`${m.label}: ${r.name}`} title={m.label} disabled={m.dir === "up" ? i === 0 : i === items.length - 1}>
+                  <SMIcon name={m.icon} />
+                </button>
+              </form>
+            ))}
+          </span>
         </li>
       ))}
     </ul>

@@ -15,6 +15,9 @@ export interface PlaceGroup {
 export function ProductPlaceForm({
   groupLabel,
   subLabel,
+  noneLabel,
+  soldBy,
+  soldByChoices,
   groups,
   categoryId,
   subCategoryId,
@@ -24,6 +27,10 @@ export function ProductPlaceForm({
 }: {
   groupLabel: string;
   subLabel: string;
+  /** "No aisle": the first choice, for a product in none (approved 28 Dec). */
+  noneLabel: string;
+  soldBy: string;
+  soldByChoices: { value: string; label: string }[];
   groups: PlaceGroup[];
   categoryId: string;
   subCategoryId: string;
@@ -54,7 +61,7 @@ export function ProductPlaceForm({
               <span className={styles.fieldKick}>{groupLabel}</span>
               <span className={styles.selectWrap}>
                 <select name="categoryId" value={group} onChange={(e) => setGroup(e.target.value)} className={`${styles.input} ${styles.select}`}>
-                  <option value=""></option>
+                  <option value="">{noneLabel}</option>
                   {groups.map((g) => (
                     <option key={g.id} value={g.id}>
                       {g.name}
@@ -84,7 +91,18 @@ export function ProductPlaceForm({
             </label>
             <label className={styles.field}>
               <span className={styles.fieldKick}>Sold by</span>
-              <input readOnly value="Each" className={styles.input} />
+              <span className={styles.selectWrap}>
+                <select name="soldBy" defaultValue={soldBy} className={`${styles.input} ${styles.select}`}>
+                  {soldByChoices.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+                <span className={styles.selectIcon} aria-hidden="true">
+                  <SMIcon name="expand_more" />
+                </span>
+              </span>
               <span className={styles.hint}>Shoppers see the price per kilo or litre when you sell by weight or volume.</span>
             </label>
           </div>
