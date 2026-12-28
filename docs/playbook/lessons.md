@@ -160,3 +160,10 @@ lesson changes how work is done, also update the matching playbook file.
   no limit, so it could be used to try stolen keys. Rules: clear errors while
   a form is pending; every action that calls an outside service for an owner
   gets a per-person rate limit and a test for it.
+
+- 28 Dec, PR 104 CI: a client form imported a helper from a module that also
+  pulls in server code (node:crypto), so the app failed to build, and the unit
+  tests couldn't see it. Gitleaks also flagged fake keys written as literals.
+  Rules: keep words and pure helpers a browser component needs in a file with
+  no server imports; run `npx next build` before every push that adds a
+  client component; build fake keys with __tests__/support/fake-keys.ts.

@@ -6,7 +6,7 @@ import { useActionState } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
 import type { LinkFormState } from "@/lib/dashboard/payments-form";
-import { problemText } from "@/lib/dashboard/payments-tab";
+import { problemText } from "@/lib/dashboard/payments-words";
 import { CopyLink } from "./CopyLink";
 import styles from "./Payments.module.css";
 
