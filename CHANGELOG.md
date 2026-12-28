@@ -32,6 +32,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   transaction. "Send N paid orders" counts every paid order, not the first 50.
   After a restart a repeat visit that day may count twice (accepted).
 - The privacy notice's "Cookies and your browser" says how visits are counted.
+- Approved 28 Dec, stand-ins replaced: "Nothing to send" when no paid order
+  waits ("Nothing to send, free trial ending"); visits with no last month say
+  "First month, nothing to compare yet"; a trial's last day says "Your card is
+  charged R1,035 tomorrow unless you cancel today."; low stock is 3 or fewer
+  left, sold out included. Unchanged and checked: "1 order to send",
+  "3 orders to send", "Same as November", the 12-month table's "Month"
+  column, hover on every date, the 48-hour unpaid window, the trial row from
+  3 days before, the privacy line word for word, no Need-attention sparkline.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

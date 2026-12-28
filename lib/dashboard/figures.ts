@@ -209,7 +209,7 @@ export function tiles(input: FigureInputs): Tiles {
     visitsLine = `${vc.up ? "Up" : "Down"} ${vc.percent}% on ${lastName}`;
     visitsPhone = `${vc.up ? "Up" : "Down"} ${vc.percent}% on ${lastShort}`;
   } else if (visitsBefore === 0) {
-    visitsLine = `Nothing from ${lastName} to compare yet`;
+    visitsLine = "First month, nothing to compare yet";
     visitsPhone = "First month";
   } else {
     visitsLine = `Same as ${lastName}`;
@@ -392,8 +392,8 @@ export function needs(f: NeedFacts): Need[] {
       kind: "trial",
       icon: "event",
       title: left === 0 ? "Your free trial ends today" : `Your free trial ends in ${left} ${plural(left, "day", "days")}`,
-      body: `Your card is charged ${formatRand(f.trial.amountCents)} on ${dayMonth(f.trial.endsAt)} unless you cancel before then.`,
-      phoneBody: `Your card is charged ${formatRand(f.trial.amountCents)} on ${dayMonth(f.trial.endsAt)} unless you cancel before then.`,
+      body: trialBody(f.trial.amountCents, f.trial.endsAt, left),
+      phoneBody: trialBody(f.trial.amountCents, f.trial.endsAt, left),
       tag: "trial",
       action: "See plan",
       href: `${base}/settings/plan`,
@@ -402,6 +402,12 @@ export function needs(f: NeedFacts): Need[] {
     });
   }
   return out;
+}
+
+/** The trial row's line; on the last day, the words approved on 28 Dec. */
+function trialBody(cents: number, endsAt: Date, left: number): string {
+  if (left === 0) return `Your card is charged ${formatRand(cents)} tomorrow unless you cancel today.`;
+  return `Your card is charged ${formatRand(cents)} on ${dayMonth(endsAt)} unless you cancel before then.`;
 }
 
 const dayStart = (d: Date) => Date.parse(`${dayKey(d)}T00:00:00Z`);
@@ -430,8 +436,9 @@ export function attentionTile(rows: Need[]): Tile {
     line = restCount === 0 ? send.short : restCount === 1 ? `${send.short}, ${rest[0].short}` : `${send.short}, and ${restCount} more things`;
     phone = send.short;
   } else {
-    line = restCount === 1 ? capital(rest[0].short) : `${restCount} things to do`;
-    phone = line;
+    // No order waits (wording approved 28 Dec): "Nothing to send".
+    line = restCount === 1 ? `Nothing to send, ${rest[0].short}` : `Nothing to send, and ${restCount} more things`;
+    phone = "Nothing to send";
   }
   return {
     key: "attention",
@@ -446,7 +453,6 @@ export function attentionTile(rows: Need[]): Tile {
   };
 }
 
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // -------------------------------------------------------------- drawing --
 

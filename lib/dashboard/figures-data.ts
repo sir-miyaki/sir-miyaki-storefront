@@ -37,7 +37,7 @@ export async function loadFigures(store: FigureStore, now = new Date()): Promise
       take: 5,
     }),
     prisma.storeProduct.findMany({
-      where: { storeId: store.id, active: true, stock: { gt: 0, lte: LOW_STOCK } },
+      where: { storeId: store.id, active: true, stock: { lte: LOW_STOCK } },
       orderBy: [{ stock: "asc" }, { name: "asc" }],
       select: { id: true, name: true, stock: true },
       take: 5,

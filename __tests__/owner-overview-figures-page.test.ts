@@ -108,7 +108,9 @@ describe("the Overview with figures (TH-overview)", () => {
     expect(t).toContain("visibility 7");
     expect(t).toContain("Needs you today All orders All");
     expect(t).toContain("Seasonal fruit box is running low");
-    expect(t).not.toContain("Gone is running low");
+    // Low stock is 3 or fewer left, sold out included (approved 28 Dec).
+    expect(t).toContain("Gone is running low");
+    expect(t).toContain("0 left. Add more stock");
     expect(t).toContain("is waiting for payment");
     expect(t.match(/is waiting for payment/g)).toHaveLength(2); // computer and phone, the old one left out
     // Links, never scripts: the range, the table, and each row's page.

@@ -239,7 +239,7 @@ describe("the tiles (TH-overview, -first, -down, -nosales)", () => {
     for (let d = 1; d <= 30; d += 1) inp.visits.set(`2026-11-${String(d).padStart(2, "0")}`, 130);
     expect([tiles(inp).visits.line, tiles(inp).visits.phoneLine]).toEqual(["Same as November", "Same as Nov"]);
     for (let d = 1; d <= 30; d += 1) inp.visits.delete(`2026-11-${String(d).padStart(2, "0")}`);
-    expect([tiles(inp).visits.line, tiles(inp).visits.phoneLine]).toEqual(["Nothing from November to compare yet", "First month"]);
+    expect([tiles(inp).visits.line, tiles(inp).visits.phoneLine]).toEqual(["First month, nothing to compare yet", "First month"]);
   });
 
   it("shows a first month without sparklines and with no visits yet (TH-overview-first)", () => {
@@ -322,9 +322,10 @@ describe("Needs you today (TH-overview, -allkinds, -allclear)", () => {
     expect(many[0].body).toBe("A, B and 58 more are paid and waiting to be sent.");
     const today = needs({ ...facts, toSend: { count: 0, refs: [] }, paymentsLinked: true, products: 1, waiting: [], low: [], trial: { endsAt: new Date("2026-12-28T20:00:00Z"), amountCents: 57_500 } });
     expect(today[0].title).toBe("Your free trial ends today");
-    expect(attentionTile(today).line).toBe("Free trial ending");
+    expect(today[0].body).toBe("Your card is charged R575 tomorrow unless you cancel today.");
+    expect([attentionTile(today).line, attentionTile(today).phoneLine]).toEqual(["Nothing to send, free trial ending", "Nothing to send"]);
     const two = needs({ ...facts, toSend: { count: 0, refs: [] }, products: 1, waiting: [], trial: null });
-    expect(attentionTile(two).line).toBe("2 things to do");
+    expect([attentionTile(two).line, attentionTile(two).phoneLine]).toEqual(["Nothing to send, and 2 more things", "Nothing to send"]);
     expect(trialEndsSoon(new Date("2026-12-31T08:00:00Z"), facts.now)).toBe(true);
     expect(trialEndsSoon(new Date("2027-01-01T08:00:00Z"), facts.now)).toBe(false);
     expect(trialEndsSoon(new Date("2026-12-27T08:00:00Z"), facts.now)).toBe(false);
