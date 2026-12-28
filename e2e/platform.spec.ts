@@ -159,7 +159,9 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   expect(served.headers()["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
   await waitForHydration(page);
   await page.locator('input[name="logo"]').setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
-  await expect(page.getByRole("alert").filter({ hasText: "That file can’t be used" })).toHaveText("errorThat file can’t be used. Choose a PNG or SVG under 1 MB.");
+  await expect(page.getByRole("alert").filter({ hasText: "That file can’t be used" })).toHaveText("errorThat file can’t be used. Choose a PNG or SVG under 1 MB. Your current logo stays.");
+  // TH-look-logo-error-shown: a logo is showing, so it stays beside the error.
+  await expect(page.getByText("candle-logo.svg")).toBeVisible();
   await page.goto(`/${slug}`);
   const storeLogo = page.getByRole("banner").locator(`img[src="${logoSrc}"]`).first();
   await expect.poll(() => storeLogo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
