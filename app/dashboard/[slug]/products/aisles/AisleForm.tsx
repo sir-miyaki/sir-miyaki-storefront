@@ -2,7 +2,8 @@
 // One aisle or category (CT-edit, phone and computer): its name, icon,
 // sub-aisles, whether it shows in the store's bar, and which products sit in
 // it. Save goes on to CT-saved; a failed save keeps what was typed.
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import type { AisleWords } from "@/lib/dashboard/aisle-words";
 import type { FormState } from "@/lib/dashboard/forms";
@@ -30,11 +31,11 @@ export interface AisleFormProps {
   products: AisleFormProduct[];
   cancelHref: string;
   maxName: number;
-  action: (prev: FormState, form: FormData) => Promise<FormState>;
+  action: (prev: FormState, form: FormData) => Promise<FormState | { target: string }>;
 }
 
 export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar, products, cancelHref, maxName, action, isNew = false, deleteHref }: AisleFormProps) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const { state, pending, formProps } = useServerForm<FormState>(action, {});
   const [subs, setSubs] = useState(firstSubs);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
@@ -49,7 +50,7 @@ export function AisleForm({ words, name, icon, icons, subs: firstSubs, showInBar
   };
 
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form {...formProps} className={styles.form} noValidate>
       {state.ok === false && state.message ? (
         <div role="alert" className={styles.banner}>
           <SMIcon name="error" />

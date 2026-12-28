@@ -1,7 +1,8 @@
 "use client";
 // CT-product's two panels: "Where it shows" (aisle, sub-aisle, sold by) and
 // "How it shows in lists". The sub-aisle list follows the chosen aisle.
-import { useActionState, useState } from "react";
+import { useState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import type { FormState } from "@/lib/dashboard/forms";
 import styles from "../../aisles/Aisles.module.css";
@@ -36,13 +37,13 @@ export function ProductPlaceForm({
   subCategoryId: string;
   featured: boolean;
   cancelHref: string;
-  action: (prev: FormState, form: FormData) => Promise<FormState>;
+  action: (prev: FormState, form: FormData) => Promise<FormState | { target: string }>;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const { state, pending, formProps } = useServerForm<FormState>(action, {});
   const [group, setGroup] = useState(categoryId);
   const subs = groups.find((g) => g.id === group)?.subs ?? [];
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form {...formProps} className={styles.form} noValidate>
       {state.ok === false && state.message ? (
         <div role="alert" className={styles.banner}>
           <SMIcon name="error" />

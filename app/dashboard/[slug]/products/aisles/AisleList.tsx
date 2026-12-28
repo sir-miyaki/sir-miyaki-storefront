@@ -6,6 +6,7 @@
 // and Move down buttons (approved 28 Dec): plain form posts, so they work
 // without scripts.
 import { useState, type DragEvent, type KeyboardEvent } from "react";
+import { ActionForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "./Aisles.module.css";
 
@@ -42,7 +43,7 @@ export function AisleList({
   rows: ListRow[];
   label: string;
   reorder: (ids: string[]) => Promise<boolean>;
-  move: (form: FormData) => void | Promise<void>;
+  move: (form: FormData) => Promise<unknown>;
 }) {
   const [items, setItems] = useState(rows);
   const [dragging, setDragging] = useState<number | null>(null);
@@ -103,13 +104,13 @@ export function AisleList({
           </a>
           <span className={styles.moves}>
             {MOVES.map((m) => (
-              <form key={m.dir} action={move} className={styles.inline}>
+              <ActionForm key={m.dir} action={move} className={styles.inline}>
                 <input type="hidden" name="id" value={r.id} />
                 <input type="hidden" name="dir" value={m.dir} />
                 <button type="submit" className={styles.move} aria-label={`${m.label}: ${r.name}`} title={m.label} disabled={m.dir === "up" ? i === 0 : i === items.length - 1}>
                   <SMIcon name={m.icon} />
                 </button>
-              </form>
+              </ActionForm>
             ))}
           </span>
         </li>

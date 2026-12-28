@@ -13,7 +13,9 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
+// fetched: the call came from scripts, so Next set its next-action header.
+const call = { fetched: false };
+vi.mock("next/headers", () => ({ headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -462,6 +464,28 @@ describe("CT-delete, Move up / Move down and the sub-aisle box", () => {
     const page = text(await html(AislesPage({ params: Promise.resolve({ slug: store.slug }) })));
     expect(page.match(/arrow_upward/g)).toHaveLength(3);
     expect(page.match(/arrow_downward/g)).toHaveLength(3);
+  });
+
+  it("answers a press made with scripts with the next page (goTo), and a plain post with the 303", async () => {
+    const store = await makeStore("Grocery", [{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const list = `/dashboard/${store.slug}/products/aisles`;
+    const a = ((await saveGroup(store, null, form({ name: "A" }), "Save aisle")) as { id: string }).id;
+    const b = ((await saveGroup(store, null, form({ name: "B" }), "Save aisle")) as { id: string }).id;
+    const tee = await prisma.storeProduct.create({ data: { storeId: store.id, name: "Goto Tee", slug: "goto-tee", priceCents: 100 } });
+    call.fetched = true;
+    try {
+      const saved = (await saveGroupAction(store.slug, null, {}, form({ name: "C" }))) as { target: string };
+      expect(saved.target).toMatch(new RegExp(`^${list}\\?saved=`));
+      expect(await saveProductPlaceAction(store.slug, tee.id, {}, form({ categoryId: a }))).toEqual({ target: list });
+      expect(await moveGroupAction(store.slug, form({ id: b, dir: "up" }))).toEqual({ target: list });
+      expect(await hideGroupAction(store.slug, b)).toEqual({ target: `${list}?saved=${b}` });
+      expect(await hideGroupAction(store.slug, "nope")).toEqual({ target: list });
+      expect(await deleteGroupAction(store.slug, a)).toEqual({ target: list });
+    } finally {
+      call.fetched = false;
+    }
+    expect(await outcome(() => deleteGroupAction(store.slug, b))).toBe(`REDIRECT ${list}`);
   });
 
   it("CT-edit has Delete aisle; ?delete=1 draws CT-delete over it", async () => {

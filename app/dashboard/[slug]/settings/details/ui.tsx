@@ -3,7 +3,8 @@
 // approved designs (OS-details-full, OS-details-saved, OS-details-error,
 // OS-details-error-name, OS-delivery, OS-delivery-saved and OS-delivery-error, phone and computer). A failed Save keeps what was typed and marks the field
 // (OS-details-error), and a saved one comes back with ?saved=1 and shows the note (OS-details-saved).
-import { useActionState, type ReactNode } from "react";
+import { type ReactNode } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import type { FormState } from "@/lib/dashboard/forms";
@@ -41,9 +42,9 @@ export function SettingsForm({
   showSaved?: boolean;
   children: (state: FormState) => ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState(action, {});
+  const { state, pending, formProps } = useServerForm(action, {});
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form {...formProps} className={styles.form} noValidate>
       {children(state)}
       <div className={styles.actions}>
         <button type="submit" disabled={pending} className={`${ownerStyles.btn} ${ownerStyles.btnMain}`}>

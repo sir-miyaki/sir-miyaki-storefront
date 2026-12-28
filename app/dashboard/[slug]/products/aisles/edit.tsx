@@ -2,6 +2,7 @@
 // one, and CT-delete (?delete=1): the dialog over CT-edit, made of plain
 // links and form posts so it works without scripts.
 import { notFound } from "next/navigation";
+import { ActionForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { aisleWords, iconChoices, NEW_ICONS, productCount } from "@/lib/dashboard/aisle-words";
 import { getGroup, groupProducts, MAX_GROUP_NAME } from "@/lib/dashboard/aisles";
@@ -61,16 +62,16 @@ export async function AisleEdit({ slug, id, askDelete = false }: { slug: string;
             </div>
             <p className={styles.dialogText}>{w.deleteLead(inThis)}</p>
             <div className={styles.actions}>
-              <form action={deleteGroupAction.bind(null, store.slug, group.id)} className={styles.inline}>
+              <ActionForm action={deleteGroupAction.bind(null, store.slug, group.id)} className={styles.inline}>
                 <button type="submit" className={`${styles.btn} ${styles.btnDangerSolid}`}>
                   {w.delete}
                 </button>
-              </form>
-              <form action={hideGroupAction.bind(null, store.slug, group.id)} className={styles.inline}>
+              </ActionForm>
+              <ActionForm action={hideGroupAction.bind(null, store.slug, group.id)} className={styles.inline}>
                 <button type="submit" className={`${styles.btn} ${styles.btnQuiet}`}>
                   Hide it instead
                 </button>
-              </form>
+              </ActionForm>
               <a className={`${styles.btn} ${styles.btnQuiet}`} href={here}>
                 Cancel
               </a>
