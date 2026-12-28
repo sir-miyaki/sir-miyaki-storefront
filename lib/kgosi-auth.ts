@@ -6,7 +6,16 @@ import { twoFactor } from "better-auth/plugins/two-factor";
 import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
+import { queueOwnerConfirm } from "@/lib/email/owner-emails";
 import { spendTotpCode } from "@/lib/totp-step";
+
+/** The confirm link lands on /dashboard/email-confirmed, which opens the
+ *  owner's Overview with TH-overview-email-confirmed's note. */
+export function confirmLink(url: string): string {
+  const u = new URL(url);
+  u.searchParams.set("callbackURL", "/dashboard/email-confirmed");
+  return u.toString();
+}
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -106,6 +115,17 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true,
+  },
+  // EM-owner-confirm: Better Auth signs the link (HS256 with AUTH_SECRET) and
+  // it runs out after 24 hours; once the email is confirmed the same link
+  // changes nothing more. It doesn't block sign-up or sign-in.
+  emailVerification: {
+    sendOnSignUp: true,
+    expiresIn: 60 * 60 * 24,
+    autoSignInAfterVerification: false,
+    sendVerificationEmail: async ({ user, url }) => {
+      await queueOwnerConfirm(user, confirmLink(url));
+    },
   },
   user: {
     additionalFields: {

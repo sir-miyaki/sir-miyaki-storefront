@@ -3,6 +3,7 @@
 // and the whole list downloaded as a CSV.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
+import { ActionForm } from "@/components/platform/serverForm";
 import { formatDay } from "@/lib/billing";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
@@ -66,11 +67,11 @@ export default async function MailingListPage({
                       <td className={ui.mono}>{r.email}</td>
                       <td>{formatDay(r.consentAt)}</td>
                       <td>
-                        <form action={removeSubscriberAction.bind(null, store.slug, r.id)}>
+                        <ActionForm action={removeSubscriberAction.bind(null, store.slug, r.id)}>
                           <button type="submit" className={ui.btn} aria-label={`Remove ${r.email}`}>
                             Remove
                           </button>
-                        </form>
+                        </ActionForm>
                       </td>
                     </tr>
                   ))}

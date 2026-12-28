@@ -4,7 +4,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cancelPlan, newSubscriptionData, shownTrialEnd, type CancelResult } from "@/lib/billing";
+import { cancelPlan, HOLD_ADMIN, newSubscriptionData, shownTrialEnd, type CancelResult } from "@/lib/billing";
 import { getPlan, isPlanId, type PlanId } from "@/lib/plans";
 import { newClaimToken } from "@/lib/platform";
 import { slugProblem } from "@/lib/routes";
@@ -175,7 +175,8 @@ export async function setStoreStatus(storeId: string, status: StoreStatus): Prom
   if (status !== "open" && status !== "on_hold") return { ok: false, error: "Unknown status." };
   // A store still in its owner's sign-up (status "setup", lib/signup.ts) has
   // no name or address yet: only the owner's own sign-up opens it.
-  const res = await prisma.store.updateMany({ where: { id: storeId, status: { not: "setup" } }, data: { status } });
+  const holdReason = status === "on_hold" ? HOLD_ADMIN : null;
+  const res = await prisma.store.updateMany({ where: { id: storeId, status: { not: "setup" } }, data: { status, holdReason } });
   return res.count === 1 ? { ok: true } : { ok: false, error: "Unknown store." };
 }
 

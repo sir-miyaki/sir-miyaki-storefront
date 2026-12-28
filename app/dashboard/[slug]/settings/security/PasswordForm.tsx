@@ -2,7 +2,7 @@
 // The Change password form in its dialog (OS-security-pw, OS-security-pwwrong
 // and the approved error lines of 28 Dec 2026). The server action checks the
 // current password, saves the new one and signs out every other device.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { PasswordState } from "./actions";
 import type { PasswordField } from "@/lib/dashboard/security-text";
 import { FieldError, hint, input, inputWrong, label, quietBtn, solidBtn } from "./ui";
@@ -15,9 +15,9 @@ const FIELDS: { name: PasswordField; text: string; auto: string; hint?: string }
 ];
 
 export function PasswordForm({ action, cancelHref }: { action: (prev: PasswordState, form: FormData) => Promise<PasswordState>; cancelHref: string }) {
-  const [state, formAction, pending] = useActionState(action, { errors: {} });
+  const { state, pending, formProps } = useServerForm(action, { errors: {} });
   return (
-    <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <form {...formProps} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {FIELDS.map((f) => {
         const error = state.errors[f.name];
         const id = `pw-${f.name}-error`;

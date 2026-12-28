@@ -28,6 +28,11 @@ export function platformMerchant(): MerchantCreds | null {
   return { merchantId, merchantKey, passphrase, mode };
 }
 
+/** PayFast's site for a mode. */
+export function payfastHost(mode: MerchantCreds["mode"]): string {
+  return mode === "live" ? "https://www.payfast.co.za" : "https://sandbox.payfast.co.za";
+}
+
 export function processUrl(mode: MerchantCreds["mode"]): string {
   return mode === "live" ? "https://www.payfast.co.za/eng/process" : "https://sandbox.payfast.co.za/eng/process";
 }
