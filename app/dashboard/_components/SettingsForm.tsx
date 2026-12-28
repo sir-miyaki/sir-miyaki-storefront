@@ -137,7 +137,8 @@ export function SettingsForm({
           </select>
           <FieldError state={state} name="fontPairing" />
         </div>
-        {field("logoUrl", "Logo address", { max: 500, type: "url", hint: "Optional. A link to your logo starting with https://" })}
+        {/* Text, not type="url": a logo chosen on Settings, Look is a path on this site (/api/logos/…), which type="url" refuses. */}
+        {field("logoUrl", "Logo address", { max: 500, mode: "url", hint: "Optional. A link to your logo starting with https://" })}
       </fieldset>
 
       <fieldset className={ui.stack}>

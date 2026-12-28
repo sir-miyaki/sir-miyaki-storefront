@@ -19,6 +19,7 @@ import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { auth } from "@/lib/kgosi-auth";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { qrModules, qrPath } from "@/lib/dashboard/qr";
@@ -53,7 +54,7 @@ const TURN_ON = "Turn on two-step sign-in.";
 export default async function SecurityPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/security`);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/security`);
   const tab = `/dashboard/${store.slug}/settings/security`;
   const session = (await auth.api.getSession({ headers: await headers() })) as { session?: { id?: string } } | null;
   const sessionId = session?.session?.id ?? null;
@@ -149,7 +150,7 @@ export default async function SecurityPage({ params, searchParams }: { params: P
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       {main}

@@ -36,6 +36,13 @@ export const LIMITS = {
   paystackStart: { limit: 20, windowMs: 10 * 60_000 },
   /** Settings, Security: password checks, two-step codes and sign-outs, per person. */
   security: { limit: 5, windowMs: 60_000 },
+  // An owner's Paystack key checks (Settings, Payments), per person, so the
+  // check can't be used to try keys from elsewhere.
+  paystackLink: { limit: 10, windowMs: 15 * 60_000 },
+  /** Logos chosen on Settings, Look, per store (each is up to 1 MB). */
+  logoUpload: { limit: 20, windowMs: 10 * 60_000 },
+  // An owner's PayFast checks (Settings, Payments), per person, for the same reason.
+  payfastLink: { limit: 10, windowMs: 15 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

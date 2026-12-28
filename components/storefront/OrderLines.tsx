@@ -3,6 +3,7 @@
 // line price, then Subtotal, Delivery and Total. Amounts are in cents.
 import { Kicker, Price } from "@/components/ui";
 import { formatRand } from "@/lib/plans";
+import { DeliveryLabel } from "./DeliveryLabel";
 
 export interface OrderLineItem {
   key: string;
@@ -19,9 +20,11 @@ export interface OrderLinesProps {
   subtotalCents: number;
   deliveryCents: number;
   totalCents: number;
+  /** "On orders of R1,500 or more" when the store gives free delivery from an amount. */
+  freeDeliveryLine?: string;
 }
 
-export function OrderLines({ items, subtotalCents, deliveryCents, totalCents }: OrderLinesProps) {
+export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, freeDeliveryLine }: OrderLinesProps) {
   const count = items.reduce((n, i) => n + i.qty, 0);
   const rows: [string, number][] = [
     ["Subtotal", subtotalCents],
@@ -78,7 +81,7 @@ export function OrderLines({ items, subtotalCents, deliveryCents, totalCents }: 
       <div style={{ borderTop: "1px solid var(--border-default)", paddingTop: 14 }}>
         {rows.map(([k, v]) => (
           <div key={k} style={{ display: "flex", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-body)" }}>{k}</span>
+            <DeliveryLabel label={k} rule={k === "Delivery" ? freeDeliveryLine : undefined} />
             <span style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}>
               {k === "Delivery" && v === 0 ? "Free" : formatRand(v)}
             </span>

@@ -15,7 +15,7 @@ import { prisma } from "@/lib/db";
 import { awaitingCard, newSubscriptionData, restartTrialIfStale, shownTrialEnd } from "@/lib/billing";
 import { getPlan, isPlanId, PLANS, TRIAL_DAYS, type Plan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
-import { addressProblem, MAX_OWNED_STORES, STORE_KINDS, type StoreKind } from "@/lib/dashboard/stores";
+import { addressProblem, MAX_OWNED_STORES, SELL_KINDS } from "@/lib/dashboard/stores";
 import { echo, str, type FormState, type Raw } from "@/lib/dashboard/forms";
 import { publicUrl } from "@/lib/secret";
 
@@ -60,16 +60,10 @@ export function shortDay(d: Date): string {
   return d.toLocaleDateString("en-ZA", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).replace(".", "");
 }
 
-/** What "What do you sell?" shows for each kind. The stored kinds are
- *  unchanged; the design words the first one "Clothes and shoes". */
-export const KIND_LABELS: Record<StoreKind, string> = {
-  Clothing: "Clothes and shoes",
-  Food: "Food",
-  Beauty: "Beauty",
-  Crafts: "Crafts",
-  Home: "Home",
-  Other: "Other",
-};
+/** "What do you sell?" offers the same 7 kinds as Store details (approved
+ *  28 Dec), stored as shown. Stores made with the older kinds (Clothing,
+ *  Food, ...) keep them; Store details shows the nearest new one. */
+export const SIGNUP_KINDS = SELL_KINDS;
 
 // ------------------------------------------------------------------ terms --
 
@@ -219,7 +213,7 @@ export async function suggestAddress(slug: string, ownerName: string): Promise<s
 
 const nameSchema = z.object({
   name: z.string().min(1, "Give your store a name.").max(80, "Keep the name under 80 characters."),
-  kind: z.enum(STORE_KINDS, { error: "Pick what your store sells." }),
+  kind: z.enum(SELL_KINDS, { error: "Pick what your store sells." }),
 });
 
 export type NameStoreResult = { ok: true; slug: string } | ({ ok: false } & FormState);

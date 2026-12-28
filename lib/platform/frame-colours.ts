@@ -35,6 +35,9 @@ const KGOSI_STORE = { primary: "#1F4D3A", accent: "#B8954F", background: "#F3EEE
 
 export interface FrameColourSource extends DashboardColourSource {
   colorAccent: string | null | undefined;
+  /** Settings, Look's "Your dashboard" switch; off gives Kgosi's palette
+   *  (TH-look-off). Missing counts as on. */
+  dashboardStoreColours?: boolean | null;
 }
 
 /** A missing or broken value counts as Kgosi's, as the store pages treat it. */
@@ -51,7 +54,7 @@ export function onKgosiColours(store: FrameColourSource): boolean {
 }
 
 export function frameColours(store: FrameColourSource): FrameColours {
-  if (onKgosiColours(store)) return KGOSI_FRAME_COLOURS;
+  if (store.dashboardStoreColours === false || onKgosiColours(store)) return KGOSI_FRAME_COLOURS;
   const { shade, hover, text } = dashboardColours(store);
   const accent = safeHex(store.colorAccent, KGOSI_STORE.accent).toUpperCase();
   return { primary: shade, hover, text, accent, metal: accent };

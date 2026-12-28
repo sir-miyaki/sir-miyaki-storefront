@@ -9,6 +9,7 @@ import { storeTakesOrders } from "@/lib/billing";
 import { storeCanTakePayments, storeProvider } from "@/lib/store-payments";
 import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
+import { deliveryCharge } from "./delivery";
 import { loadStore } from "./store";
 
 const lineSchema = z.object({
@@ -120,7 +121,7 @@ export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutRe
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
-  const deliveryCents = Math.max(0, store.deliveryCents);
+  const deliveryCents = deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
   const totalCents = subtotalCents + deliveryCents;
   if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
 
