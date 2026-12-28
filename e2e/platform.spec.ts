@@ -128,16 +128,18 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await page.reload();
   await expect(page.getByLabel("Tagline")).toHaveValue("Hand-poured in Joburg");
 
-  // Settings, Delivery (OS-delivery): the fee and Free delivery from are kept.
+  // Settings, Delivery (OS-delivery, OS-delivery-saved): the fee and Free
+  // delivery from are kept, shown in rand as drawn ("80", "600"). Wait for
+  // the saved note before reloading: a reload during the save cancels it.
   await page.goto(`/dashboard/${slug}/settings/delivery`);
   await waitForHydration(page);
-  await page.getByLabel("Delivery fee").fill("R80");
-  await page.getByLabel("Free delivery from").fill("R600");
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByLabel("Free delivery from")).toHaveValue("R600");
+  await page.getByLabel("Delivery fee").fill("80");
+  await page.getByLabel("Free delivery from").fill("600");
+  await page.getByRole("button", { name: "Save delivery" }).click();
+  await expect(page.getByRole("status")).toHaveText(/Delivery saved\. Checkout shows the new fee now\./);
   await page.reload();
-  await expect(page.getByLabel("Delivery fee")).toHaveValue("R80");
-  await expect(page.getByLabel("Free delivery from")).toHaveValue("R600");
+  await expect(page.getByLabel("Delivery fee")).toHaveValue("80");
+  await expect(page.getByLabel("Free delivery from")).toHaveValue("600");
 
   // Cancel before any card went on: needs the box ticked, nothing is charged
   // and the store doesn't start taking orders.
