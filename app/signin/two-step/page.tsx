@@ -1,11 +1,10 @@
 // The sign-in step that asks for the code, route /signin/two-step?next=<path>
-// (design KW-2fa, phone and computer, in the sign-in page's own frame). Only
+// (design KW-2fa, phone and computer: two even columns, no photo). Only
 // shows while a sign-in with a right password is waiting for its code; any
 // other visit goes back to sign in.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
-import { AuthSplit } from "@/components/auth/AuthSplit";
 import styles from "@/components/auth/auth.module.css";
 import { TwoStepForm } from "@/components/auth/TwoStepForm";
 import { firstParam } from "@/components/auth/plan-choice";
@@ -26,14 +25,16 @@ export default async function TwoStepPage({ searchParams }: { searchParams: Sear
 
   return (
     <MarketingShell>
-      <AuthSplit
-        kicker="Kgosi"
-        title="One more step"
-        titleId="twostep-title"
-        aside={<p className={styles.small}>Two-step sign-in is on for {waiting.email}, so we need a code from your phone too.</p>}
-      >
-        <TwoStepForm next={next} backupHref={`/signin/two-step?next=${encodeURIComponent(next)}`} signinHref={signinHref} />
-      </AuthSplit>
+      <section className={styles.step} aria-labelledby="twostep-title">
+        <div>
+          <span className={styles.stepKicker}>Kgosi</span>
+          <h1 id="twostep-title" className={styles.stepTitle}>
+            One more step
+          </h1>
+          <p className={styles.stepLine}>Two-step sign-in is on for {waiting.email}, so we need a code from your phone too.</p>
+        </div>
+        <TwoStepForm next={next} signinHref={signinHref} />
+      </section>
     </MarketingShell>
   );
 }

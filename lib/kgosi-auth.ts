@@ -1,11 +1,12 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
+import { spendTotpCode } from "@/lib/totp-step";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -32,7 +33,44 @@ export const SERVER_ONLY_PATHS = new Set([
   "/two-factor/view-backup-codes",
   "/two-factor/send-otp",
   "/two-factor/verify-otp",
+  // Devices are listed and signed out only through Settings, Security's own
+  // actions, which touch nothing but the owner's own other sessions.
+  "/list-sessions",
+  "/revoke-session",
+  "/revoke-sessions",
+  "/revoke-other-sessions",
 ]);
+
+const VERIFY_TOTP = "/two-factor/verify-totp";
+
+/** Whose code this is: the sign-in waiting for its code (the plugin's signed
+ *  two_factor cookie), or else the signed-in person. */
+async function totpUserId(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]): Promise<string | null> {
+  const name = ctx.context.createAuthCookie("two_factor").name;
+  const waiting = await ctx.getSignedCookie(name, ctx.context.secret);
+  if (waiting) {
+    const row = await ctx.context.internalAdapter.findVerificationValue(waiting);
+    return row && new Date(row.expiresAt) > new Date() ? row.value : null;
+  }
+  const session = await getSessionFromCtx(ctx).catch(() => null);
+  return session?.user.id ?? null;
+}
+
+/** ASVS 2.8.4: a right code whose time step was already used is refused, as
+ *  a wrong code is. A right, new code claims its step here, before the plugin
+ *  checks it again and signs in (lib/totp-step.ts). A wrong code goes on to
+ *  the plugin, which counts it against the five tries. */
+async function refuseUsedTotp(ctx: Parameters<Parameters<typeof createAuthMiddleware>[0]>[0]): Promise<void> {
+  const body: unknown = ctx.body;
+  const code = body && typeof body === "object" && "code" in body && typeof body.code === "string" ? body.code : "";
+  const userId = await totpUserId(ctx);
+  if (!userId || !code) return;
+  const row = await prisma.twoFactor.findFirst({ where: { userId }, select: { id: true, secret: true } });
+  if (!row) return;
+  if ((await spendTotpCode(ctx.context.secretConfig, row, code)) === "used") {
+    throw new APIError("UNAUTHORIZED", { message: "Invalid code", code: "INVALID_CODE" });
+  }
+}
 
 /** Ten backup codes of 8 digits, as OS-2fa-backup draws them ("4821 7730"),
  *  kept without the space. */
@@ -91,6 +129,8 @@ export const auth = betterAuth({
     },
   },
   session: {
+    // No cookieCache: every request checks the session row, so a device signed
+    // out from Settings, Security is out at once (a test keeps it off).
     expiresIn: 60 * 60 * 24 * 7,
     updateAge: 60 * 60 * 24,
   },
@@ -110,6 +150,7 @@ export const auth = betterAuth({
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
       if (SERVER_ONLY_PATHS.has(ctx.path) && ctx.request) throw new APIError("NOT_FOUND");
+      if (ctx.path === VERIFY_TOTP) return refuseUsedTotp(ctx);
       if (ctx.path !== SIGN_IN) return;
       const key = signInEmailKey(ctx.body);
       if (!key) return;
@@ -146,7 +187,10 @@ export const auth = betterAuth({
     // Two-step sign-in (OS-2fa-*, KW-2fa): an authenticator app's 6-digit
     // code, or one of ten backup codes, after the password. The secret and
     // the codes are stored encrypted with the auth secret. No "trust this
-    // device" (not drawn), so every new sign-in asks.
+    // device" (not drawn), so every new sign-in asks. Backup codes are
+    // encrypted, not hashed, on purpose: OS-2fa-on shows how many are left,
+    // which needs the list read back. They are random 8-digit codes, used
+    // once, behind the password and the five-tries limit.
     twoFactor({
       issuer: "Kgosi",
       backupCodeOptions: { storeBackupCodes: "encrypted", customBackupCodesGenerate: backupCodes },

@@ -10,6 +10,7 @@ CREATE TABLE "kgosi_two_factor" (
     "failedVerificationCount" INTEGER DEFAULT 0,
     "lockedUntil" TIMESTAMP(3),
     "enabledAt" TIMESTAMP(3),
+    "lastTotpStep" INTEGER,
 
     CONSTRAINT "kgosi_two_factor_pkey" PRIMARY KEY ("id")
 );

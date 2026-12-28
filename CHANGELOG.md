@@ -30,6 +30,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   only the server; every Security action is limited per person.
 - New table kgosi_two_factor and kgosi_user.twoFactorEnabled (migration
   20261228120000_two_step_sign_in). New icons: laptop, tablet.
+- Review fixes: an authenticator code works once (ASVS 2.8.4). Its 30-second
+  step is stored (kgosi_two_factor.lastTotpStep) and claimed in one
+  conditional update, at sign-in and when turning on, so a code used, or the
+  same code sent twice at once, can't pass again. Listing and signing out
+  sessions through Better Auth's own endpoints is server-only too. The
+  turn-off password check counts against the sign-in account lock (ten wrong
+  in 15 minutes). A test keeps the session cookie cache off. Backup codes stay
+  encrypted, not hashed, because "codes left" reads the list back.
+- "Use a backup code instead" on KW-2fa now puts the cursor in the one Code
+  field, which takes backup codes, instead of reloading the page.
+- Design pass: KW-2fa is drawn as two even columns with no photo (64px
+  heading, 44px on a phone, 15px line); it no longer uses the sign-in page's
+  photo frame.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

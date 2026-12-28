@@ -39,6 +39,8 @@ import { prisma } from "@/lib/db";
 import { auth, backupCodes, SERVER_ONLY_PATHS } from "@/lib/kgosi-auth";
 import { publicUrl } from "@/lib/secret";
 import { resetRateLimits } from "@/lib/rate-limit";
+import { LOCK_AFTER, emailKey } from "@/lib/login-guard";
+import { claimStep, stepOf, spendTotpCode } from "@/lib/totp-step";
 import {
   changePassword,
   confirmTwoStep,
@@ -181,11 +183,14 @@ const form = (values: Record<string, string>) => {
   return f;
 };
 const totpFor = (key: string) => createOTP(new Uint8Array(base32.decode(key))).totp();
+/** The code for the next 30-second step: still inside the accepted window. */
+const nextStepCode = (key: string) => createOTP(new Uint8Array(base32.decode(key))).hotp(Math.floor(Date.now() / 30_000) + 1);
 
 beforeAll(() => resetRateLimits());
 beforeEach(() => useBrowser(""));
 afterAll(async () => {
   await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+  await prisma.loginFailure.deleteMany({ where: { emailHash: { in: userIds.map((id) => emailKey(`${id}@example.test`)!) } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   await prisma.rateLimit.deleteMany({ where: { key: { contains: NET } } });
 });
@@ -257,11 +262,23 @@ describe("Better Auth's own endpoints", () => {
   it("answers the password and two-step management endpoints only to the server", async () => {
     const u = await makeUser("http");
     const { cookie } = await signInAs(u.email);
+    const other = await signInAs(u.email, UA.windows);
+    const token = decodeURIComponent(other.cookie.match(/session_token=([^;.]+)/)![1]);
+    const before = await prisma.session.count({ where: { userId: u.id } });
+    for (const path of ["/list-sessions", "/revoke-session", "/revoke-sessions", "/revoke-other-sessions"]) {
+      expect(SERVER_ONLY_PATHS.has(path), path).toBe(true);
+    }
+    // Each one really is a Better Auth route: from the server it answers.
+    expect(Array.isArray(await auth.api.listSessions({ headers: new Headers({ cookie }) }))).toBe(true);
     for (const path of SERVER_ONLY_PATHS) {
-      const res = await post(path, { password: PASSWORD, currentPassword: PASSWORD, newPassword: NEW_PASSWORD }, { cookie });
+      const res =
+        path === "/list-sessions"
+          ? await auth.handler(new Request(`${BASE}/api/kauth${path}`, { headers: { origin: BASE, cookie, "x-real-ip": nextIp() } }))
+          : await post(path, { password: PASSWORD, currentPassword: PASSWORD, newPassword: NEW_PASSWORD, token }, { cookie });
       expect(res.status, path).toBe(404);
     }
-    // The password is still the old one.
+    // The password is still the old one, and no device was signed out.
+    expect(await prisma.session.count({ where: { userId: u.id } })).toBe(before);
     expect((await signInAs(u.email)).res.status).toBe(200);
   });
 });
@@ -370,8 +387,16 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     expect(await waitingSignIn()).toEqual({ email: u.email });
     expect(await waitingSignIn(new Date(Date.now() + 3_600_000))).toBeNull();
     expect((await post("/two-factor/verify-totp", { code: wrong }, { cookie: first.cookie })).status).toBe(401);
-    const ok = await post("/two-factor/verify-totp", { code: await totpFor(setup.key) }, { cookie: first.cookie });
+    // The code that turned it on was used: it can't sign in (ASVS 2.8.4).
+    const reused = await post("/two-factor/verify-totp", { code: await totpFor(setup.key) }, { cookie: first.cookie });
+    expect(reused.status).toBe(401);
+    expect(await reused.json()).toMatchObject({ code: "INVALID_CODE" });
+    const nextCode = await nextStepCode(setup.key);
+    const ok = await post("/two-factor/verify-totp", { code: nextCode }, { cookie: first.cookie });
     expect(ok.status).toBe(200);
+    // Nor can the code that just signed in, from another sign-in.
+    const again = await signInAs(u.email);
+    expect((await post("/two-factor/verify-totp", { code: nextCode }, { cookie: again.cookie })).status).toBe(401);
     expect(cookieHeader(ok, first.cookie)).toContain("session_token");
 
     // A backup code signs in once.
@@ -388,9 +413,11 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     expect((await loadSecurity(u.id, null)).twoStep).toMatchObject({ codesLeft: 10 });
 
     // Turning off needs the password.
-    expect(await turnOffTwoStep(u.id, "wrong password here")).toBe(false);
-    expect(await turnOffTwoStep(u.id, "")).toBe(false);
-    expect(await turnOffTwoStep(u.id, PASSWORD)).toBe(true);
+    expect(await turnOffTwoStep(u.id, "wrong password here")).toBe("wrong");
+    expect(await turnOffTwoStep(u.id, "")).toBe("wrong");
+    expect(await turnOffTwoStep(u.id, PASSWORD)).toBe("off");
+    // A right password clears the count it added to.
+    expect(await prisma.loginFailure.count({ where: { emailHash: emailKey(u.email)! } })).toBe(0);
     expect(await prisma.twoFactor.count({ where: { userId: u.id } })).toBe(0);
     expect(await newBackupCodes(u.id)).toBeNull();
     expect((await signInAs(u.email)).cookie).toContain("session_token");
@@ -409,7 +436,8 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     const id = `sec-nopw-${RUN}`;
     await prisma.user.create({ data: { id, email: `${id}@example.test`, name: "No Password" } });
     userIds.push(id);
-    expect(await turnOffTwoStep(id, PASSWORD)).toBe(false);
+    expect(await turnOffTwoStep(id, PASSWORD)).toBe("wrong");
+    expect(await turnOffTwoStep(`no-such-${RUN}`, PASSWORD)).toBe("wrong");
     expect((await loadSecurity(id, null)).passwordChangedAt).toBeNull();
   });
 
@@ -421,6 +449,77 @@ describe("two-step sign-in (OS-2fa-setup, OS-2fa-backup, OS-2fa-on, OS-2fa-off, 
     await prisma.twoFactor.update({ where: { id: `tf-${u.id}` }, data: { verified: false } });
     expect(await pendingTwoStep(u.id, u.email)).toBeNull();
     expect(await confirmTwoStep(u.id, "123456")).toBeNull();
+  });
+});
+
+describe("an authenticator code works once (ASVS 2.8.4)", () => {
+  it("finds a code's step, refuses wrong codes, and claims each step once, in order", async () => {
+    const key = base32.encode(randomBytes(20), { padding: false });
+    const otp = createOTP(new Uint8Array(base32.decode(key)));
+    const now = 1_800_000_000_000;
+    const at = Math.floor(now / 30_000);
+    expect(await stepOf(key, await otp.hotp(at), now)).toBe(at);
+    expect(await stepOf(key, await otp.hotp(at - 1), now)).toBe(at - 1);
+    expect(await stepOf(key, await otp.hotp(at + 1), now)).toBe(at + 1);
+    expect(await stepOf(key, await otp.hotp(at + 2), now)).toBeNull();
+    expect(await stepOf(key, "12345", now)).toBeNull();
+
+    const u = await makeUser("step");
+    const row = await prisma.twoFactor.create({ data: { id: `tf-${u.id}`, userId: u.id, secret: "x", backupCodes: "x", verified: true } });
+    expect(await claimStep(row.id, 10)).toBe(true);
+    expect(await claimStep(row.id, 10)).toBe(false);
+    expect(await claimStep(row.id, 9)).toBe(false);
+    expect(await claimStep(row.id, 11)).toBe(true);
+    // A secret that can't be read is a wrong code, never a pass.
+    expect(await spendTotpCode((await auth.$context).secretConfig, row, "123456")).toBe("wrong");
+  });
+
+  it("at setup: of two Turn on presses at once with the same code, one passes; the code then can't sign in", async () => {
+    const u = await makeUser("race");
+    const setup = (await startTwoStep(u.id, u.email))!;
+    const code = await totpFor(setup.key);
+    const results = await Promise.all([confirmTwoStep(u.id, code), confirmTwoStep(u.id, code)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    const waiting = await signInAs(u.email);
+    expect((await post("/two-factor/verify-totp", { code }, { cookie: waiting.cookie })).status).toBe(401);
+  });
+
+  it("at sign-in: the same code sent twice at once signs in once", async () => {
+    const u = await makeUser("race2");
+    const setup = (await startTwoStep(u.id, u.email))!;
+    await confirmTwoStep(u.id, await totpFor(setup.key));
+    const code = await nextStepCode(setup.key);
+    const [a, b] = await Promise.all([signInAs(u.email), signInAs(u.email)]);
+    const res = await Promise.all([
+      post("/two-factor/verify-totp", { code }, { cookie: a.cookie }),
+      post("/two-factor/verify-totp", { code }, { cookie: b.cookie }),
+    ]);
+    expect(res.map((r) => r.status).sort()).toEqual([200, 401]);
+  });
+
+  it("a backup code signs in only once", async () => {
+    const u = await makeUser("bk");
+    const setup = (await startTwoStep(u.id, u.email))!;
+    const codes = (await confirmTwoStep(u.id, await totpFor(setup.key)))!;
+    const first = await signInAs(u.email);
+    expect((await post("/two-factor/verify-backup-code", { code: codes[3] }, { cookie: first.cookie })).status).toBe(200);
+    const second = await signInAs(u.email);
+    expect((await post("/two-factor/verify-backup-code", { code: codes[3] }, { cookie: second.cookie })).status).toBe(401);
+    expect(cookieHeader(await post("/two-factor/verify-backup-code", { code: codes[3] }, { cookie: second.cookie }))).not.toContain("session_token");
+  });
+});
+
+describe("Better Auth settings that keep signing out real", () => {
+  it("keeps the session cookieCache off, so a signed-out device is out at once", async () => {
+    const ctx = await auth.$context;
+    expect((ctx.options.session as { cookieCache?: { enabled?: boolean } } | undefined)?.cookieCache?.enabled ?? false).toBe(false);
+    expect(auth.options.session).not.toHaveProperty("cookieCache");
+    // And in practice: a session row deleted is a signed-out browser.
+    const u = await makeUser("cache");
+    const { cookie } = await signInAs(u.email);
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).not.toBeNull();
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    expect(await auth.api.getSession({ headers: new Headers({ cookie }) })).toBeNull();
   });
 });
 
@@ -546,6 +645,18 @@ describe("the page and its actions", () => {
     }
   });
 
+  it("locks the turn-off password check with the sign-in account lock", async () => {
+    const { u, store } = await owner("offlock");
+    const turnOff = turnOffTwoStepAction.bind(null, store.slug);
+    for (let i = 0; i < LOCK_AFTER; i++) {
+      expect(await turnOff({ error: null }, form({ password: "wrong password" }))).toEqual({ error: PASSWORD_ERRORS.wrongCurrent });
+    }
+    // Now even the right password is refused, and so is signing in.
+    expect(await turnOff({ error: null }, form({ password: PASSWORD }))).toEqual({ error: TOO_MANY });
+    expect((await signInAs(u.email)).res.status).toBe(429);
+    await prisma.loginFailure.deleteMany({ where: { emailHash: emailKey(u.email)! } });
+  });
+
   it("is for the store's owner only", async () => {
     const { store } = await owner("who");
     const staff = await makeUser("staff");
@@ -591,7 +702,7 @@ describe("the sign-in code step (KW-2fa)", () => {
     expect(t).toContain(`One more step Two-step sign-in is on for ${u.email}, so we need a code from your phone too.`);
     expect(t).toContain("Open your authenticator app and type the 6-digit code for Kgosi. Code Sign in arrow_forward Use a backup code instead Back to sign in");
 
-    const ok = await post("/two-factor/verify-totp", { code: await totpFor(key) }, { cookie: waiting.cookie });
+    const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(key) }, { cookie: waiting.cookie });
     useBrowser(cookieHeader(ok, waiting.cookie));
     expect(await outcome(() => sp("/dashboard/x"))).toBe("REDIRECT /dashboard/x");
   });

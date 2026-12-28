@@ -15,7 +15,7 @@ import styles from "./auth.module.css";
 export const VERIFY_TOTP_URL = "/api/kauth/two-factor/verify-totp";
 export const VERIFY_BACKUP_URL = "/api/kauth/two-factor/verify-backup-code";
 
-export function TwoStepForm({ next, backupHref, signinHref }: { next: string; backupHref: string; signinHref: string }) {
+export function TwoStepForm({ next, signinHref }: { next: string; signinHref: string }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,7 +85,15 @@ export function TwoStepForm({ next, backupHref, signinHref }: { next: string; ba
         <SMIcon name="arrow_forward" style={{ fontSize: 16 }} />
       </button>
       <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-        <a href={backupHref} style={{ fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" }}>
+        {/* The one Code field takes a backup code too (8 digits), so this
+            link only puts the cursor in it. */}
+        <a
+          href="#twostep-code"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("twostep-code")?.focus();
+          }}
+          style={{ fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" }}>
           Use a backup code instead
         </a>
         <a href={signinHref} style={{ fontSize: 13, textDecoration: "underline", textUnderlineOffset: 3, color: "var(--fg-heading)" }}>

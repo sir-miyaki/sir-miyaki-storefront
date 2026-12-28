@@ -27,8 +27,7 @@ export function AuthSplit({
   titleId: string;
   /** Extra words under the heading, such as the chosen plan. */
   aside?: ReactNode;
-  /** Left out on a step with no tab strip (the two-step code, KW-2fa). */
-  tabs?: [AuthTab, AuthTab];
+  tabs: [AuthTab, AuthTab];
   children: ReactNode;
 }) {
   return (
@@ -47,7 +46,6 @@ export function AuthSplit({
       </div>
       <div className={styles.pane}>
         <div className={styles.paneInner}>
-          {tabs ? (
           <nav className={styles.tabs} aria-label="Sign in or create an account">
             {tabs.map((t) =>
               t.href ? (
@@ -61,7 +59,6 @@ export function AuthSplit({
               ),
             )}
           </nav>
-          ) : null}
           {children}
         </div>
       </div>

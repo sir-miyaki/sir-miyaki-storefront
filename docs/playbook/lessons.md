@@ -157,3 +157,12 @@ lesson changes how work is done, also update the matching playbook file.
   a form after each action, so fill it again before every submit. And never
   point `prisma migrate diff --shadow-database-url` at a database that holds
   data (it was aimed at the `postgres` database once; nothing was lost).
+
+- 28 Dec, Security review: TOTP codes could be used again inside their
+  90-second window, and the code step's layout was borrowed from the sign-in
+  page instead of read from KW-2fa. Rules: every one-time code needs a stored
+  "last used" mark claimed atomically (one conditional UPDATE), with a test
+  that sends the same code twice at once; and read every drawing a screen
+  claims, value by value, even when a similar page already exists. Also: a
+  shadow database for `prisma migrate diff` is wiped, so never give it your
+  test database either; use a throwaway one.

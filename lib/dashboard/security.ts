@@ -19,9 +19,10 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { prisma } from "@/lib/db";
 import { auth, backupCodes } from "@/lib/kgosi-auth";
+import { clearFailures, emailKey, reserveTry } from "@/lib/login-guard";
+import { BASE32_PREFIX, readTotpKey, spendTotpCode } from "@/lib/totp-step";
 import { PASSWORD_ERRORS, deviceFrom, passwordErrors, type Device, type PasswordErrors } from "./security-text";
 
-const BASE32_PREFIX = "base32:";
 const ISSUER = "Kgosi";
 
 async function secretKey() {
@@ -159,8 +160,7 @@ export async function pendingTwoStep(userId: string, email: string): Promise<Two
 }
 
 async function readKey(stored: string): Promise<string | null> {
-  const plain = await symmetricDecrypt({ key: await secretKey(), data: stored }).catch(() => "");
-  return plain.startsWith(BASE32_PREFIX) ? plain.slice(BASE32_PREFIX.length) : null;
+  return readTotpKey(await secretKey(), stored);
 }
 
 /** "Turn on" on OS-2fa-setup: a right 6-digit code turns two-step sign-in on
@@ -169,8 +169,8 @@ export async function confirmTwoStep(userId: string, code: string, now: Date = n
   if (!/^\d{6}$/.test(code)) return null;
   const tf = await prisma.twoFactor.findFirst({ where: { userId, verified: false } });
   if (!tf) return null;
-  const key = await readKey(tf.secret);
-  if (!key || !(await createOTP(keyBytes(key)).verify(code))) return null;
+  // A code works once (ASVS 2.8.4): its step is claimed here, atomically.
+  if ((await spendTotpCode(await secretKey(), tf, code)) !== "ok") return null;
   const codes = backupCodes();
   const stored = await symmetricEncrypt({ key: await secretKey(), data: JSON.stringify(codes) });
   await prisma.$transaction([
@@ -191,13 +191,24 @@ export async function newBackupCodes(userId: string): Promise<string[] | null> {
   return codes;
 }
 
+export type TurnOffResult = "off" | "wrong" | "locked";
+
 /** OS-2fa-off: with the right password, two-step sign-in goes off and the
- *  key and backup codes are deleted. */
-export async function turnOffTwoStep(userId: string, password: string): Promise<boolean> {
-  if (!(await passwordIsRight(userId, password))) return false;
+ *  key and backup codes are deleted. The password check counts against the
+ *  same per-account lock as signing in (lib/login-guard.ts, kept in
+ *  Postgres): ten wrong passwords in 15 minutes, here or at sign-in, and both
+ *  answer "too many tries" until the oldest ages out. */
+export async function turnOffTwoStep(userId: string, password: string): Promise<TurnOffResult> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  const lock = emailKey(user?.email);
+  if (!lock) return "wrong";
+  // If the count can't be checked in time, answer as if locked.
+  if (!(await reserveTry(lock).catch(() => false))) return "locked";
+  if (!(await passwordIsRight(userId, password))) return "wrong";
+  await clearFailures(lock);
   await prisma.$transaction([
     prisma.twoFactor.deleteMany({ where: { userId } }),
     prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } }),
   ]);
-  return true;
+  return "off";
 }

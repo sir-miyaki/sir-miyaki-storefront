@@ -130,7 +130,7 @@ describe("TwoStepOn (OS-2fa-on)", () => {
 });
 
 describe("TwoStepForm (KW-2fa)", () => {
-  const view = () => render(<TwoStepForm next="/dashboard/s" backupHref="/signin/two-step" signinHref="/signin?next=%2Fdashboard%2Fs" />);
+  const view = () => render(<TwoStepForm next="/dashboard/s" signinHref="/signin?next=%2Fdashboard%2Fs" />);
   const type = (v: string) => fireEvent.change(screen.getByLabelText("Code"), { target: { value: v } });
   const send = () => fireEvent.click(screen.getByRole("button", { name: /Sign in/ }));
 
@@ -138,7 +138,11 @@ describe("TwoStepForm (KW-2fa)", () => {
     fetchMock.mockResolvedValue(json(200, { token: "t" }));
     view();
     expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "/signin?next=%2Fdashboard%2Fs");
-    expect(screen.getByRole("link", { name: "Use a backup code instead" })).toHaveAttribute("href", "/signin/two-step");
+    // The one Code field takes a backup code too: the link puts the cursor there.
+    const backup = screen.getByRole("link", { name: "Use a backup code instead" });
+    expect(backup).toHaveAttribute("href", "#twostep-code");
+    fireEvent.click(backup);
+    expect(screen.getByLabelText("Code")).toHaveFocus();
     type("482 913");
     send();
     await waitFor(() => expect(goTo).toHaveBeenCalledWith("/dashboard/s"));

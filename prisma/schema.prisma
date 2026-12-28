@@ -304,6 +304,9 @@ model TwoFactor {
   lockedUntil             DateTime?
   /// When a right code turned it on ("Turned on 26 December").
   enabledAt               DateTime?
+  /// The 30-second step of the last authenticator code used, so a code
+  /// works once (lib/totp-step.ts, ASVS 2.8.4).
+  lastTotpStep            Int?
 
   @@index([userId])
   @@index([secret])

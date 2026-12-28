@@ -84,6 +84,8 @@ export type TurnOffState = { error: string | null };
 export async function turnOffTwoStepAction(slugArg: string, _prev: TurnOffState, form: FormData): Promise<TurnOffState> {
   const { viewer, tab } = await owner(slugArg);
   if (limited(viewer.id)) return { error: TOO_MANY };
-  if (!(await turnOffTwoStep(viewer.id, text(form, "password")))) return { error: PASSWORD_ERRORS.wrongCurrent };
+  const res = await turnOffTwoStep(viewer.id, text(form, "password"));
+  if (res === "locked") return { error: TOO_MANY };
+  if (res === "wrong") return { error: PASSWORD_ERRORS.wrongCurrent };
   redirect(tab);
 }
