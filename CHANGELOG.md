@@ -98,6 +98,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   match the drawing. In live PayFast mode the button opens PayFast's hosted
   update-card page for the plan's own token, coming back to the Plan tab; in
   sandbox (which has no such page) or off it goes to today's billing page.
+### Product page: the main photo starts loading with the page (fix/pdp-cold-lcp)
+
+- The phone speed check failed twice on /kgosi-demo-streetwear/p/meridian-tee,
+  only on the first of three runs (LCP 5704 and 5724 ms; the other runs
+  2.5-2.7 s). The photo is not resized by Next (plain `<img>` from the image
+  host), and the server is not slow cold: after the check's first request to
+  `/`, the product page answers in 53 ms on its first hit and 30-40 ms after.
+  The photo was found late: the page streams in after the loading outline,
+  and a lazy, low-priority thumbnail of the same photo came before the main
+  one. On a first run, when the image host's copy of that size is not yet
+  cached near the runner, that late start showed as seconds.
+- The product page's guard (app/[store]/p/[product]/layout.tsx), which
+  already reads the product before the outline streams, now preloads the main
+  photo at high priority, so it is in the first `<head>` and downloads with
+  the HTML. No visual change. Budget and runs unchanged.
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 
