@@ -13,6 +13,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - QR code file (SH-qr-print): 1200 x 1200, the code 940 wide in the middle (130 white each side, as redrawn 28 Dec), never less than the four-square white edge a code needs.
 - Story picture for a light main colour (SH-story-light, approved 28 Dec): when the cream text on the band would read below 4.5 to 1 on the store's main colour (the colour engine's check in lib/shop/readable.ts), the band's text turns dark #1E2A24.
 - Review fixes: the phone share ticks "Share your store" only after the sheet says it was shared (Cancel ticks nothing); any other share failure copies the link instead. The story picture is drawn in full before answering, so a drawing failure is a 500, not a broken picture, and only [a-z0-9-] of the slug goes in its file name. The address keeps word-break: break-all, since the picture drawer has no overflow-wrap.
+### Product page: less router work after load (fix/pdp-blocking-time)
+
+- The phone speed check sometimes failed total blocking time on the demo
+  product page (321 ms against 300 ms). The one long task behind it was 301 ms
+  in Next's app-router chunk at about 4.8 s, after load: Next prefetches every
+  `<Link>` that comes within 200 px of the screen, and for these dynamic store
+  routes each prefetch fetches and parses that page's router data on the main
+  thread. The product page has 15 or more such links (header nav strip,
+  category bar, related products, footer).
+- The long link lists now render with `prefetch={false}`: product cards, the
+  category bar, the header's nav strip and the footer's site links. The logo,
+  the header icons and "Back to shop" (the same shop page as the nav's Shop)
+  keep Next's prefetch. Links still go to the same pages, and hovering or
+  tapping one works as before; nothing a shopper sees changes. Tests in
+  `__tests__/link-prefetch.test.tsx`.
 
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
 
