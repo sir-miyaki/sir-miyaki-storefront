@@ -5,3 +5,10 @@ b73480741eeda8972b3e52d959f3172d73a67b1d:__tests__/payfast-itn.test.ts:generic-a
 # A made-up PayFast subscription token in the cancel test (merge of PR 20);
 # the next commit swaps it for an obviously fake value.
 a02c439ff4476ecde80aba26ab601a7757914932:__tests__/dashboard-more.test.ts:generic-api-key:313
+# A made-up Paystack test key in two Settings, Payments tests (commit on the
+# Paystack settings branch, PR 104). It is twenty characters long, where a
+# real Paystack key is forty, and a later commit on that branch uses the
+# obviously fake keys from __tests__/support/fake-keys.ts instead. The scan
+# on develop reads every branch, so the old commit made develop's scan fail.
+5d64840d5493719df26037dc305907cc58e6572e:__tests__/settings-payments.test.tsx:stripe-access-token:29
+5d64840d5493719df26037dc305907cc58e6572e:__tests__/settings-payments.test.ts:stripe-access-token:39

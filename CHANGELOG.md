@@ -5,6 +5,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The secrets scan passes on develop again (fix/gitleaks-paystack-test-key)
+
+- From Dec 28 the secrets scan (gitleaks) failed on every push to develop.
+  It reads every branch, and an older commit on the Paystack settings branch
+  (PR 104) had a made-up Paystack test key typed into two tests. It is not a
+  real key (half the length of one), so nothing needs rotating, and that
+  branch already uses the obviously fake keys from
+  `__tests__/support/fake-keys.ts` in its later commits.
+- `.gitleaksignore` lists those two findings by fingerprint, with the reason,
+  as for the earlier PayFast test values. Any other finding still fails the
+  scan.
+
 ### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
 
 - TH-look-uploading-first (phone and computer), built from design file 3: while a store's first logo uploads, the row shows the accent circle, the file name, "Uploading… N%" and the bar, with no Change logo or Remove button (the stand-in showed Change logo); the text column uses the drawing's 6px gap and 160px basis.
