@@ -5,6 +5,76 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Store details and Delivery tabs (feature/settings-details)
+
+- Build plan step 4. The owner's Store details tab (OS-details-full, with
+  OS-details-saved and OS-details-error) and Delivery tab (OS-delivery),
+  phone and computer, at /dashboard/<store>/settings/details and /delivery.
+  Store details has the store name, the web address (read-only), tagline,
+  what you sell, about, contact email (now required, as drawn), WhatsApp
+  number, Instagram and Facebook page (typed with or without https://).
+- New "Free delivery from" (Store.freeDeliveryFromCents, migration
+  20261228120000_free_delivery_from): the cart and checkout charge no
+  delivery once the order reaches it.
+- The Settings tabs and the phone's More rows for Store details and Delivery
+  now go to the new tabs. Payments still goes to the older settings page.
+- 28 Dec, after Tshepo's "Approve all": Delivery now follows the approved
+  18 Dec main-canvas OS-delivery and OS-delivery-saved (the canvas-2 copy is
+  gone): "How your orders reach shoppers.", Delivery fee (rand) and Free
+  delivery from (rand) side by side on the computer (typed as 95 and 1,500),
+  Delivery time shown to shoppers, a Collection panel (Shoppers can collect
+  their order, Where, When), "What shoppers see at checkout", Save delivery
+  with no Cancel, and "Delivery saved. Checkout shows the new fee now."
+  New Store columns deliveryTime, collectionOn, collectionWhere and
+  collectionWhen (migration 20261228130000_delivery_time_collection).
+  Set up collection and its disabled stand-in are gone.
+- OS-delivery-error (design file 3): free delivery at or below the fee isn't
+  saved, with "Delivery wasn’t saved" above the panels and "Set this above
+  your delivery fee of R95, or leave it empty." OS-details-error-name: an
+  empty store name gives "Add your store’s name." and "Add your store’s name,
+  then press Save again."
+- What you sell uses the approved list: Clothes and shoes, Groceries, Bakery
+  and food, Beauty, Home and décor, Gifts, Something else. A store with an
+  older kind shows the nearest one; today's older settings page still saves
+  either list.
+- The cart's summary (under Shipping) and checkout's summary (under Delivery)
+  show "Free delivery · On orders of R1,500 or more" when the store sets Free
+  delivery from, worded as OS-delivery's checkout lines.
+- Free delivery from still refuses amounts above R9,999,999.99 with the fee's
+  "too high" line until the new wording gets its yes.
+- New tests: Paystack is sent 38000 then 60000 for the two orders, a sent
+  deliveryCents of 0 is ignored, the cart at R599.99 and R600, and Facebook
+  look-alike hosts are refused.
+- Fix: after a save, the Store details and Delivery pages no longer remount
+  their forms on the new saved values, which threw away the "Store details
+  saved" and "Delivery saved" notes (the e2e owner journey failed on it).
+- Fix: a good save on Store details or Delivery now goes back to the same
+  page with `?saved=1`, which shows the drawn note (OS-details-saved,
+  OS-delivery-saved) with or without scripts, as Settings > Look does. Errors
+  still come back on the form with what was typed. The form starts fresh after
+  a good save (keyed on the store's updatedAt), so no old error stays.
+
+- "Free delivery from" over R9,999,999.99 now says the approved line "That amount is too high. Use R9,999,999.99 or less." (approved 28 Dec).
+- 28 Dec, after "I approve all screens" (second batch):
+  - OS-delivery-collect-error: collection ticked with Where or When empty
+    gives "Add the address shoppers collect from." and "Add the days and times
+    shoppers can collect.", with "Add where and when shoppers can collect, then
+    press Save delivery again." in the banner.
+  - OS-delivery-nocollect: with collection unticked, Where, When and the
+    address note hide (CSS only), the empty box is drawn in #3A4740, and
+    checkout's preview drops the Collect line.
+  - GR-cart-free: the cart and checkout put "Free on orders of R1,500 or more"
+    under Delivery (Shipping in the cart) in 12px muted text, and the row reads
+    Free once the order reaches it. The separate Free delivery row is gone.
+  - "Make this shorter." under a Store details or Delivery field past its
+    limit (store name 80, tagline 140, about 2,000, delivery time 80, where
+    200, when 120 characters).
+  - The store's delivery line (product page rows and Shipping & returns) reads
+    "Delivery is R95, free on orders of R1,500 or more." with the store's own
+    amounts when Free delivery from is set; otherwise today's line.
+  - Sign-up's "What do you sell?" offers the same 7 kinds as Store details and
+    stores them as shown. Stores made with the older kinds keep them, and
+    Store details shows the nearest new one.
 ### Settings, Payments: linking PayFast (feature/settings-payfast)
 
 - PayFast's own Payments screens, as approved on 28 Dec: FC-start, FC-form

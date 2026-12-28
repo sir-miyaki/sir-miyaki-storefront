@@ -165,10 +165,10 @@ describe("the store's frame until each section's screen is built", () => {
   it("shows the Settings tabs today's settings page covers, the Plan tab current", () => {
     const tabs = settingsTabs("streetwear");
     expect(tabs).toEqual([
-      { label: "Store details", href: "/dashboard/streetwear/settings" },
+      { label: "Store details", href: "/dashboard/streetwear/settings/details" },
       { label: "Look", href: "/dashboard/streetwear/settings/look" },
       { label: "Payments", href: "/dashboard/streetwear/settings/payments" },
-      { label: "Delivery", href: "/dashboard/streetwear/settings" },
+      { label: "Delivery", href: "/dashboard/streetwear/settings/delivery" },
       { label: "Plan", href: "/dashboard/streetwear/settings/plan" },
     ]);
     render(<SettingsTabs tabs={tabs} current="Plan" />);

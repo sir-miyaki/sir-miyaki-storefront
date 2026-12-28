@@ -150,6 +150,22 @@ lesson changes how work is done, also update the matching playbook file.
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
 
+- 28 Dec (Settings details, step 4): a client form run through
+  useActionState renders with a placeholder action until scripts load, so it
+  doesn't post without them; don't write "works without scripts" in its
+  comment unless the server action is passed to the form directly. Also, in
+  render tests, match links by href and text with a pattern, not by the
+  attribute order React happens to print.
+
+- A drawn control whose page isn't built yet is still drawn: don't leave it
+  out. Link it to the nearest existing page, or show it as drawn but
+  disabled (aria-disabled), and list it as temporary in the report.
+
+- 28 Dec (settings-details): Delivery was first built from a canvas-2 copy of a screen the main canvas already had approved (18 Dec OS-delivery). Before building any screen, search the main canvas for the same name and build the approved one; a later copy is never the source.
+
+- 28 Dec (settings-details, e2e): a form that shows a note from useActionState must not be keyed on the saved values. A real save revalidates the page, the key changes, the form remounts with fresh state and the note vanishes. A jsdom test with a stand-in action never sees this, so add a rerender-with-new-values test.
+
+- 28 Dec (settings-details, e2e): a saved note kept only in useActionState state is lost when a save refreshes or remounts the page, or when the form posts before hydration. Show a saved note from the address instead: redirect to `?saved=1` after a good save and have the page read searchParams; e2e waits for the URL, then checks the note.
 - 26 Dec, after PR 103: small values filled in where a drawing was silent
   (font names, a focus ring, a swatch colour) went into develop before the
   owner approved their drawings. Rule: anything that matches or comes near an
@@ -257,6 +273,7 @@ lesson changes how work is done, also update the matching playbook file.
 - Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
 
+- 28 Dec (settings-details): after resolving a merge conflict in one file, `git add -A` committed another file (CHANGELOG.md) that still held conflict markers. Before committing a merge, grep the whole tree for `^<<<<<<<` and `^>>>>>>>`, not only the files you fixed.
 - 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
 
 - 28 Dec (feature/look-states): Look's server-action redirects returned 303 with x-action-redirect every time, but the client router sometimes didn't move, failing e2e at a different step each run. When a press must land on a page, have a fetched action return the address and load it with window.location.assign; keep redirect() only for native posts.

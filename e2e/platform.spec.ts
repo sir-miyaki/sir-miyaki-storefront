@@ -64,7 +64,7 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   const address = page.getByLabel("Web address", { exact: true });
   await address.fill(slug);
   await expect(address).toHaveValue(slug);
-  await page.getByLabel("What do you sell?", { exact: true }).selectOption("Home");
+  await page.getByLabel("What do you sell?", { exact: true }).selectOption("Home and décor");
   const setup = wholePageLoad(page, (url) => url.pathname === "/signup/setup" && url.searchParams.get("store") === slug);
   await page.getByRole("button", { name: "Create my store" }).click();
 
@@ -209,6 +209,37 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await page.getByRole("button", { name: "Remove" }).click();
   await removed;
   await expect(page.getByRole("button", { name: "Choose logo" })).toBeVisible();
+
+  // Settings, Store details (OS-details-error, OS-details-saved): a wrong
+  // email isn't saved and is marked; fixed, Save shows the saved note.
+  await page.goto(`/dashboard/${slug}/settings/details`);
+  await waitForHydration(page);
+  await expect(page.getByLabel("Web address")).toHaveValue(`kgosi.shop/${slug}`);
+  await page.getByLabel("Contact email").fill("hello@example");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Fix the email address, then press Save again.")).toBeVisible();
+  await expect(page.getByLabel("Contact email")).toHaveValue("hello@example");
+  await page.getByLabel("Contact email").fill("hello@example.com");
+  await page.getByLabel("Tagline").fill("Hand-poured in Joburg");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/[?&]saved=1/);
+  await expect(page.getByRole("status")).toHaveText(/Store details saved/);
+  await page.goto(`/dashboard/${slug}/settings/details`);
+  await expect(page.getByLabel("Tagline")).toHaveValue("Hand-poured in Joburg");
+
+  // Settings, Delivery (OS-delivery, OS-delivery-saved): the fee and Free
+  // delivery from are kept, shown in rand as drawn ("80", "600"). A good save
+  // comes back with ?saved=1 and the note; the plain address shows the values.
+  await page.goto(`/dashboard/${slug}/settings/delivery`);
+  await waitForHydration(page);
+  await page.getByLabel("Delivery fee").fill("80");
+  await page.getByLabel("Free delivery from").fill("600");
+  await page.getByRole("button", { name: "Save delivery" }).click();
+  await expect(page).toHaveURL(/[?&]saved=1/);
+  await expect(page.getByRole("status")).toHaveText(/Delivery saved\. Checkout shows the new fee now\./);
+  await page.goto(`/dashboard/${slug}/settings/delivery`);
+  await expect(page.getByLabel("Delivery fee")).toHaveValue("80");
+  await expect(page.getByLabel("Free delivery from")).toHaveValue("600");
 
   // Cancel before any card went on: needs the box ticked, nothing is charged
   // and the store doesn't start taking orders.

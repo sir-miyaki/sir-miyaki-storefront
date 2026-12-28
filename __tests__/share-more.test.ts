@@ -312,10 +312,10 @@ describe("More (OS-more)", () => {
       [
         "Settings",
         [
-          ["Store details", "/dashboard/streetwear/settings", "storefront"],
+          ["Store details", "/dashboard/streetwear/settings/details", "storefront"],
           ["Look", "/dashboard/streetwear/settings/look", "palette"],
           ["Payments", "/dashboard/streetwear/settings/payments", "credit_card"],
-          ["Delivery", "/dashboard/streetwear/settings", "local_shipping"],
+          ["Delivery", "/dashboard/streetwear/settings/delivery", "local_shipping"],
           ["Plan", "/dashboard/streetwear/settings/plan", "workspace_premium"],
         ],
       ],

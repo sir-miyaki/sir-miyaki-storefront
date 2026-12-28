@@ -37,6 +37,9 @@ export interface CartMeta {
   freeShipThreshold?: number | null;
   /** Small print under the drawer's checkout button. */
   drawerNote?: string;
+  /** "On orders of R1,500 or more" when a Kgosi store gives free delivery
+   *  from an amount (Settings > Delivery, OS-delivery); shown under Shipping. */
+  freeDeliveryLine?: string;
   /** Small print under the order summary. */
   summaryNote?: string;
   /** Largest quantity a line may have. */
