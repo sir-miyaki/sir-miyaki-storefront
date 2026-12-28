@@ -107,13 +107,17 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await lookSaved;
   // The POST's headers come before the page it sends back, so wait until the
   // browser is on the saved page before going on (a reload sooner stops it).
-  await page.waitForURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
+  // A server action's redirect is a client-router move, so no "load" fires:
+  // poll the address instead.
+  await expect(page).toHaveURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
   // TH-look-saved: back from Save look, "Look saved" shows, and the panel and
   // the picked swatch still show Clay.
   await expect(page.getByRole("status").filter({ hasText: "Look saved" })).toBeVisible();
   await expect(page.getByText("#8C5A3C", { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
-  await page.reload();
+  // Opened again without ?saved=1, so the custom save below has a fresh
+  // address to wait for.
+  await page.goto(`/dashboard/${slug}/settings/look`);
   await expect(page.getByRole("radio", { name: "Clay" })).toBeChecked();
   await expect(page.getByRole("radio", { name: /your colour/ })).toHaveCount(0);
 
@@ -130,6 +134,10 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await page.getByRole("option", { name: "Archivo", exact: true }).click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Save look" }).click();
+  // Wait for the saved page (TH-look-saved) before checking the swatch: until
+  // then the old form, with Custom colours picked, is still on screen.
+  await expect(page).toHaveURL((url) => url.pathname === `/dashboard/${slug}/settings/look` && url.searchParams.get("saved") === "1");
+  await expect(page.getByRole("status").filter({ hasText: "Look saved" })).toBeVisible();
   await expect(page.getByRole("radio", { name: /your colour/ })).toBeChecked();
   await expect(page.getByText("#7A2E4A", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Fonts/ })).toHaveText(/^Archivo/);
@@ -151,7 +159,7 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   expect(served.headers()["content-security-policy"]).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
   await waitForHydration(page);
   await page.locator('input[name="logo"]').setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
-  await expect(page.getByRole("alert")).toHaveText("errorThat file can’t be used. Choose a PNG or SVG under 1 MB.");
+  await expect(page.getByRole("alert").filter({ hasText: "That file can’t be used" })).toHaveText("errorThat file can’t be used. Choose a PNG or SVG under 1 MB.");
   await page.goto(`/${slug}`);
   const storeLogo = page.getByRole("banner").locator(`img[src="${logoSrc}"]`).first();
   await expect.poll(() => storeLogo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);

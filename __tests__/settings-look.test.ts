@@ -338,6 +338,20 @@ describe("Save look", () => {
     expect(after.colorBackground).toBe("#F5F2E8");
   });
 
+  it("TH-look-custom: saves three codes, lower case too, and comes back with the your-colour swatch picked", async () => {
+    const u = await makeUser("custom");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const values = { primary: "custom", customPrimary: "#7a2e4a", customAccent: "#D9A441", customBackground: "#FBF6EE", font: "modern" };
+    expect(await outcome(() => saveLookAction(store.slug, NONE, form(values)))).toBe(`REDIRECT /dashboard/${store.slug}/settings/look?saved=1`);
+    const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+    expect([after.colorPrimary, after.colorAccent, after.colorBackground, after.fontPairing]).toEqual(["#7A2E4A", "#D9A441", "#FBF6EE", "modern"]);
+    // The saved page: the store's own colour leads the swatches, picked.
+    const markup = await html(LookPage({ ...params(store.slug), searchParams: Promise.resolve({ saved: "1" }) } as never));
+    expect(markup).toMatch(/type="radio" aria-label="[A-Z][a-z]+, your colour" class="[^"]+" name="primary" checked="" value="#7A2E4A"/);
+    expect(text(markup)).toContain("Look saved");
+  });
+
   it("saves nothing that isn't a swatch or a font on the list", async () => {
     const u = await makeUser("bad");
     const store = await makeStore(u.id, GROCERY);

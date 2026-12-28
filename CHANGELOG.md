@@ -8,6 +8,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
 
 - End-to-end test: after Save look it now waits until the browser is on the saved page (`?saved=1`) and checks "Look saved" there, before the reload. It used to reload as soon as the POST's headers came back, which could stop the redirect to the saved page, so the toast never showed.
+- End-to-end test, three fixes: the saved-page wait polls the address (`toHaveURL`), since a server action's redirect is a client-router move with no "load" event; after the Custom colours save it waits for `?saved=1` and "Look saved" before checking the "<Hue>, your colour" swatch (the page is opened again without `?saved=1` first, so that wait means something); the logo error is found by its text, as Next's route announcer is a second alert. A new unit test saves three codes (one in lower case) and renders the saved page with the your-colour swatch picked.
 
 - Build plan step 3, the Look tab's states approved on 28 Dec, phone and
   computer: TH-look-off (the "Your dashboard" switch now works; off, the

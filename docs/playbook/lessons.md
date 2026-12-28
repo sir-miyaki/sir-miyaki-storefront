@@ -180,3 +180,5 @@ lesson changes how work is done, also update the matching playbook file.
   (last good input, saved record) before reusing the nearest state.
 
 - Dec 28, Look e2e: the test reloaded as soon as `waitForResponse` saw the Save look POST, but a server action's redirect only moves the browser once the whole response is read, so the reload stopped it and "Look saved" (shown on `?saved=1`) never appeared. Rule: after a server action that redirects, wait for the redirected URL (`waitForURL`) before reloading or checking what the redirected page shows.
+
+- Dec 28, Look e2e again: `waitForURL` waits for "load", which a server action's redirect (a soft navigation) never fires; the custom-save check ran before the redirect landed; and `getByRole("alert")` also matched Next's empty route announcer. Rules: after a server-action redirect use `expect(page).toHaveURL(...)` (or `waitUntil: "commit"`); wait for a URL that is new, not one the page already had; scope alert locators by text.
