@@ -3,7 +3,7 @@
 // TH-look-logo, TH-look-logo-error, TH-look-fonts, TH-look-save-error and
 // TH-look-focus, TH-look-code-error, TH-look-logo-error-shown,
 // TH-look-uploading and TH-look-saving, phone and computer.
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,6 +13,15 @@ import { previewItems, savedLook, swatches } from "@/lib/dashboard/look-shared";
 const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 afterEach(cleanup);
+// A kept logo loads the Look page afresh (window.location.assign).
+const assign = vi.fn();
+const realLocation = window.location;
+beforeAll(() => {
+  Object.defineProperty(window, "location", { configurable: true, value: { ...realLocation, assign } });
+});
+afterAll(() => {
+  Object.defineProperty(window, "location", { configurable: true, value: realLocation });
+});
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 const rule = (src: string, sel: string) =>
@@ -219,8 +228,11 @@ describe("TH-look-logo and TH-look-logo-error", () => {
     act(() => xhr.progress(5, 0));
     expect(screen.getByRole("status").textContent).toBe("Uploading… 60%");
     await act(async () => xhr.finish());
-    expect(router.replace).toHaveBeenCalledWith("/dashboard/grocery/settings/look");
-    expect(router.refresh).toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledWith("/dashboard/grocery/settings/look");
+    expect(router.replace).not.toHaveBeenCalled();
+    // TH-look-uploading stays until the fresh page arrives.
+    expect(screen.getByText("my logo.svg")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Uploading… 60%");
     expect(screen.queryByRole("alert")).toBeNull();
     vi.unstubAllGlobals();
   });

@@ -23,7 +23,9 @@ export const test = base.extend({
     const goto = page.goto.bind(page);
     page.goto = async (url, options) => {
       const response = await goto(url, options);
-      await waitForHydration(page);
+      // Only an HTML page has React to wait for: a plain answer, like the
+      // logo's 404 when it's opened as a page, never sets data-hydrated.
+      if ((response?.headers()["content-type"] ?? "text/html").includes("text/html")) await waitForHydration(page);
       return response;
     };
     await use(page);

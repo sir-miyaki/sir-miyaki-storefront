@@ -11,8 +11,7 @@
 //
 // Only pure helpers are imported here (look-shared, logo-check): nothing that
 // pulls server code into the browser.
-import { startTransition, useActionState, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useActionState, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import { COLOUR_CODE_ERROR, colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
@@ -92,8 +91,10 @@ export function LookForm(props: LookFormProps) {
   const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
   const [badFile, setBadFile] = useState(false);
   const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
-  const [saveState, saveAction, saving] = useActionState(props.action, NO_ERROR);
-  const router = useRouter();
+  const [saveState, formAction, saving] = useActionState(props.action, NO_ERROR);
+  // Set as Save look sends, so the reset React does after a form action
+  // leaves the picks on the page (TH-look-save-error); Reset still resets.
+  const sentSave = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
 
@@ -120,13 +121,14 @@ export function LookForm(props: LookFormProps) {
     if (!ok) return;
     setUpload({ name: file.name, percent: 0 });
     const kept = await sendLogoFile(props.logoUploadUrl, file, (percent) => setUpload({ name: file.name, percent }));
-    setUpload(null);
     if (!kept) {
+      setUpload(null);
       setBadFile(true);
       return;
     }
-    router.replace(props.lookPath);
-    router.refresh();
+    // Kept: the Look page loads afresh, so TH-look-logo comes from the server.
+    // The uploading row stays until it does.
+    window.location.assign(props.lookPath);
   };
 
   const pickFont = (id: FontPairing) => {
@@ -212,24 +214,32 @@ export function LookForm(props: LookFormProps) {
       <div className={styles.grid}>
         <section className={styles.panel} aria-labelledby="look-colour" style={pagePanel}>
           <form
-            action={saveAction}
+            action={formAction}
             noValidate
             style={{ display: "contents" }}
             onSubmit={(e) => {
-              // Sent by hand so a failed save keeps every pick on the page
-              // (a form action would reset the form).
-              e.preventDefault();
-              if (saving) return;
+              // A second press while saving sends nothing more.
+              if (saving) {
+                e.preventDefault();
+                return;
+              }
               const first = custom ? FIELDS.find((f) => wrong(f.key)) : undefined;
               if (first) {
+                // TH-look-code-error: nothing is sent.
+                e.preventDefault();
                 setShown({ primary: true, accent: true, background: true });
                 e.currentTarget.querySelector<HTMLInputElement>(`input[name="${first.name}"]`)?.focus();
                 return;
               }
-              const data = new FormData(e.currentTarget);
-              startTransition(() => saveAction(data));
+              sentSave.current = true;
             }}
-            onReset={() => {
+            onReset={(e) => {
+              if (sentSave.current) {
+                // React's reset after Save look: the picks stay.
+                sentSave.current = false;
+                e.preventDefault();
+                return;
+              }
               setPrimary(saved.primary);
               setCodes({ primary: saved.primary, accent: saved.accent, background: saved.background });
               setGood({ primary: saved.primary, accent: saved.accent, background: saved.background });
@@ -250,7 +260,7 @@ export function LookForm(props: LookFormProps) {
                     type="radio"
                     name="primary"
                     value={s.hex}
-                    defaultChecked={s.hex === saved.primary}
+                    checked={primary === s.hex}
                     aria-label={s.label}
                     className={styles.swatchInput}
                     onChange={() => setPrimary(s.hex)}
@@ -259,7 +269,7 @@ export function LookForm(props: LookFormProps) {
                 </label>
               ))}
               <label className={styles.swatch}>
-                <input type="radio" name="primary" value={CUSTOM} aria-label="Custom colours" className={styles.swatchInput} onChange={() => setPrimary(CUSTOM)} />
+                <input type="radio" name="primary" value={CUSTOM} checked={custom} aria-label="Custom colours" className={styles.swatchInput} onChange={() => setPrimary(CUSTOM)} />
                 <span aria-hidden="true" className={styles.swatchDot} style={{ background: customDot }} />
               </label>
             </div>
