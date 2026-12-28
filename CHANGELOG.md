@@ -14,6 +14,36 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Story picture for a light main colour (SH-story-light, approved 28 Dec): when the cream text on the band would read below 4.5 to 1 on the store's main colour (the colour engine's check in lib/shop/readable.ts), the band's text turns dark #1E2A24.
 - Review fixes: the phone share ticks "Share your store" only after the sheet says it was shared (Cancel ticks nothing); any other share failure copies the link instead. The story picture is drawn in full before answering, so a drawing failure is a 500, not a broken picture, and only [a-z0-9-] of the slug goes in its file name. The address keeps word-break: break-all, since the picture drawer has no overflow-wrap.
 
+### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
+
+- The cancel request sent its time in UTC without saying so, and PayFast
+  reads a time with no offset as South African time, two hours ahead. A
+  signed request with a time two hours off can be refused, which would leave
+  a cancelled plan still charging. It now ends in +00:00. Found while
+  building PayFast's linking check.
+
+### Store home loads its first picture sooner (fix/store-home-lcp)
+
+- The phone speed check's LCP on the demo store home sat at 3008-3108 ms
+  against a 3000 ms budget. Nothing looks different; the budget and checks
+  are unchanged.
+- The store layout now preloads the hero photo in the first `<head>` on the
+  store's home page only (same src, srcset and sizes as the hero, high
+  priority). Before, the photo was found only once the page streamed in
+  after the loading skeleton.
+- `activeProducts` is cached for the request, so the store layout and the
+  page share one product read: one database round trip less before the
+  hero streams.
+- The hero `<img>` states `loading="eager"` next to `fetchPriority="high"`;
+  tests pin both, plus the preload matching the picture.
+
+- The phone speed check now measures through a small gzip stand-in
+  (scripts/gzip-proxy.mjs) for the production reverse proxy, because the app
+  itself runs with compression off (next.config.ts). Uncompressed, the main
+  stylesheet alone was 69 KB on a throttled phone line, so every page's first
+  paint came late (2.3 to 2.8 s). The budget and its limits are unchanged.
+- The speed check's log now says, for each page, when it first drew and what
+  it downloaded before that (scripts/lcp-report.mjs).
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 
 - Build plan step 3. The owner's new Look tab in Settings, phone and computer,
