@@ -33,6 +33,8 @@ export function isSitePath(href: string): boolean {
   return href.startsWith("/") && !href.startsWith("//") && !href.includes("\\");
 }
 
+// prefetch off: a long link list in view would each fetch and parse its page's
+// router data on the phone's main thread after load (fix/pdp-blocking-time).
 export function CategoryBar({ kind, allHref, items, current }: CategoryBarProps) {
   const words = groupWords(kind);
   const here = pagePath(current);
@@ -40,12 +42,12 @@ export function CategoryBar({ kind, allHref, items, current }: CategoryBarProps)
   const links = items.filter((item) => isSitePath(item.href));
   return (
     <nav className={styles.bar} aria-label={words.plural}>
-      <Link href={allHref} className={styles.link} aria-current={isCurrent(allHref)}>
+      <Link href={allHref} prefetch={false} className={styles.link} aria-current={isCurrent(allHref)}>
         <SMIcon name="menu" size={16} />
         {words.all}
       </Link>
       {links.map((item, i) => (
-        <Link key={`${i}-${item.href}`} href={item.href} className={styles.link} aria-current={isCurrent(item.href)}>
+        <Link key={`${i}-${item.href}`} href={item.href} prefetch={false} className={styles.link} aria-current={isCurrent(item.href)}>
           {item.label}
         </Link>
       ))}

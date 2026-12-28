@@ -46,6 +46,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   "3 orders to send", "Same as November", the 12-month table's "Month"
   column, hover on every date, the 48-hour unpaid window, the trial row from
   3 days before, the privacy line word for word, no Need-attention sparkline.
+### Product page: less router work after load (fix/pdp-blocking-time)
+
+- The phone speed check sometimes failed total blocking time on the demo
+  product page (321 ms against 300 ms). The one long task behind it was 301 ms
+  in Next's app-router chunk at about 4.8 s, after load: Next prefetches every
+  `<Link>` that comes within 200 px of the screen, and for these dynamic store
+  routes each prefetch fetches and parses that page's router data on the main
+  thread. The product page has 15 or more such links (header nav strip,
+  category bar, related products, footer).
+- The long link lists now render with `prefetch={false}`: product cards, the
+  category bar, the header's nav strip and the footer's site links. The logo,
+  the header icons and "Back to shop" (the same shop page as the nav's Shop)
+  keep Next's prefetch. Links still go to the same pages, and hovering or
+  tapping one works as before; nothing a shopper sees changes. Tests in
+  `__tests__/link-prefetch.test.tsx`.
+
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
 
 - The cancel request sent its time in UTC without saying so, and PayFast

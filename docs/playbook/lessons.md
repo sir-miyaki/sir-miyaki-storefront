@@ -179,3 +179,7 @@ lesson changes how work is done, also update the matching playbook file.
 - The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
 - Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
 - Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
+
+## 28 Dec: a late long task on a page with many links is Next's prefetch
+- The product page's blocking time failed in one run of three, from one 301 ms task in Next's app-router chunk at 4.8 s, after load. Next prefetches every `<Link>` near the screen, and each prefetch of a dynamic route is a fetch plus a router-data parse on the main thread; under phone throttling they bunch into one long task.
+- Lesson: long link lists (cards, category bars, nav strips, footers) get `prefetch={false}`; keep prefetch only on the one or two links a shopper most likely presses next. When a long task comes after load, read which chunk owns it before guessing.
