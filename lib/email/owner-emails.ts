@@ -49,6 +49,10 @@ const NOT_YOU_PAYMENTS = "Didn’t link it? Someone may be trying to take your s
 
 const trim = (url: string) => url.replace(/\/+$/, "");
 export const securityPath = (slug: string) => `/dashboard/${slug}/settings/security`;
+/** KW-forgot, the owner's forgot-password form. */
+export const FORGOT_PATH = "/signin/forgot";
+/** KW-reset: where Better Auth's reset link lands, with ?token=. */
+export const RESET_PATH = "/signin/reset";
 export const paymentsPath = (slug: string) => `/dashboard/${slug}/settings/payments`;
 
 function account(siteUrl: string, subject: string, heading: string, parts: EmailPart[]): RenderedEmail {
@@ -70,7 +74,8 @@ export function ownerPasswordEmail(o: { name: string; email: string; at: Date; d
     { type: "paragraph", size: 15, text: `The password for ${o.email} was changed on ${dayAt(o.at)}. Other phones and computers signed in to your store were signed out.` },
     { type: "detail", label: "Changed from", value: o.device },
     { type: "paragraph", size: 14, text: "Wasn’t you? Set a new password now, then check where you’re signed in." },
-    { type: "button", label: "Set a new password", href: `${trim(o.siteUrl)}${securityPath(o.slug)}` },
+    // Approved 28 Dec: this button opens KW-forgot.
+    { type: "button", label: "Set a new password", href: `${trim(o.siteUrl)}${FORGOT_PATH}` },
   ]);
 }
 

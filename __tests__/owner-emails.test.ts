@@ -67,7 +67,7 @@ describe("the account emails", () => {
         "The password for amahle@example.com was changed on 28 December at 14:05. Other phones and computers signed in to your store were signed out.",
         "Changed from\nSafari on iPhone",
         "Wasn’t you? Set a new password now, then check where you’re signed in.",
-        `Set a new password: ${SITE}/dashboard/${SLUG}/settings/security`,
+        `Set a new password: ${SITE}/signin/forgot`,
         ACCOUNT_FOOTER,
       ].join("\n\n"),
     );

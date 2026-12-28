@@ -32,6 +32,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   passphrase, secret key or code; Paystack shows only the public key's last
   three characters. Nothing is queued on a failed check or refused password.
 - EM-plan-changed isn't built: an owner can't change plan after sign-up yet.
+- The owner's forgot-password steps (KW-forgot, KW-forgot-sent, KW-reset,
+  KW-reset-done, phone and computer, approved 28 Dec) at /signin/forgot,
+  /signin/reset and /signin/reset/done, with "Forgot your password?" on the
+  sign-in page as KW-signin draws it. They use Better Auth's own reset request
+  and reset (token 30 minutes, used once). The sent answer is the same for
+  every address and stays on the page, never in the address bar. Asks are
+  counted per IP and per address (over the address limit it still reads as
+  sent, but nothing more goes out); saves are counted per IP. Better Auth's
+  own reset endpoints now answer only the server; the email's link stays
+  open. Saving ends every sign-in, clears the account lock, then signs in here
+  (or asks for the code first when two-step sign-in is on). A used, old or
+  missing link goes back to KW-forgot.
+- EM-owner-reset's link opens KW-reset; EM-owner-password's "Set a new
+  password" opens KW-forgot. EM-new-signin with no name reads "A new sign-in
+  to your store."
+- Tests build Paystack keys with fakeKey() in place of key-shaped text.
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 

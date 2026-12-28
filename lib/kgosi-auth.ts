@@ -40,6 +40,14 @@ export const SERVER_ONLY_PATHS = new Set([
   "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
+  // The forgot-password steps (KW-forgot, KW-reset) go only through their
+  // own server actions (lib/password-reset.ts), which add per-address and
+  // per-IP limits and sign the person in afterwards. The email's link
+  // (GET /reset-password/<token>) stays open: it only checks the token and
+  // passes it on to /signin/reset.
+  "/request-password-reset",
+  "/forget-password",
+  "/reset-password",
 ]);
 
 const VERIFY_TOTP = "/two-factor/verify-totp";
@@ -115,6 +123,8 @@ export const auth = betterAuth({
     // for it (the extra lookup adds no time to the answer), and a queue
     // failure never shows.
     resetPasswordTokenExpiresIn: 30 * 60,
+    // KW-reset-done: "we signed you out on your other devices".
+    revokeSessionsOnPasswordReset: true,
     sendResetPassword: async ({ user, url }) => {
       void queueOwnerReset(user.id, url).catch(() => undefined);
     },
@@ -173,6 +183,7 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 3 },
+      "/reset-password/*": { window: 60, max: 10 },
     },
   },
   // Per-account lock on top of the per-IP limits above (lib/login-guard.ts).

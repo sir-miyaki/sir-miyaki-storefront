@@ -336,3 +336,6 @@ lesson changes how work is done, also update the matching playbook file.
 - **Miss (step 4 emails):** EM-new-signin was queued from Better Auth's session.create.after hook on /sign-in/email. For an owner with two-step sign-in on, that step makes a session that the two-factor plugin deletes while the code is pending, so the password alone sent "Someone signed in…" and used up the device's once-only email.
   - **Rule:** a session hook must not treat every created session as a sign-in. Count the password step only for someone without two-step sign-in, and the code step (verify-totp, verify-backup-code) for someone with it.
   - **Also:** decide "new device" and "first sign-in" from a stored record of devices, not from which sessions are live now, and never let a failed email queue turn a finished change into an error.
+
+- **Miss (forgot password):** app/signin/reset/actions.ts exported a plain string constant beside its server action. tsc, lint and the tests all passed, but `npx next build` failed: a "use server" file may export only async functions.
+  - **Rule:** keep constants and helpers out of "use server" files (put them in lib or keep them unexported), and always run `npx next build` before calling a branch done.

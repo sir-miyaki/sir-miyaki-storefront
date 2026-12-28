@@ -72,6 +72,7 @@ import {
   lastUsed,
   passwordErrors,
 } from "@/lib/dashboard/security-text";
+import { requestReset } from "@/lib/password-reset";
 import { readSignedValue, waitingSignIn } from "@/lib/two-step-signin";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { moreSections } from "@/lib/dashboard/more";
@@ -137,6 +138,9 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
     }),
   );
 }
+
+/** "Send reset link" (KW-forgot), through its own server step. */
+const askReset = (email: string) => requestReset(email, new Headers({ "x-real-ip": nextIp() }));
 
 /** The cookies a response sets, as one Cookie header. */
 function cookieHeader(res: Response, prior = ""): string {
@@ -954,7 +958,7 @@ describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-
       );
       const signed = await signInAs(u.email, UA.windows, NEW_PASSWORD);
       expect(signed.res.status).toBe(200);
-      expect((await post("/request-password-reset", { email: u.email, redirectTo: `${BASE}/signin` })).status).toBe(200);
+      expect((await askReset(u.email)).ok).toBe(true);
       await vi.waitFor(() => expect(err.mock.calls.some((c) => (c[1] as { kind?: string })?.kind === "owner_reset")).toBe(true));
       for (const call of err.mock.calls) {
         expect(call).toEqual(["[owner-email] not queued", { kind: expect.any(String), status: "failed" }]);
@@ -968,8 +972,7 @@ describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-
 
   it("emails a reset link (Better Auth's own, 30 minutes) to an owner only", async () => {
     const { u, store } = await ownerAt("rs");
-    const res = await post("/request-password-reset", { email: u.email, redirectTo: `${BASE}/signin` });
-    expect(res.status).toBe(200);
+    expect((await askReset(u.email)).ok).toBe(true);
     // Queued without holding up the answer.
     await vi.waitFor(async () => expect(await mails(store.id, "owner_reset")).toHaveLength(1));
     const [m] = await mails(store.id, "owner_reset");
@@ -984,8 +987,8 @@ describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-
     // A staff member, or an address with no account: same answer, no email.
     const staff = await makeUser("rsstaff");
     await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
-    expect((await post("/request-password-reset", { email: staff.email, redirectTo: `${BASE}/signin` })).status).toBe(200);
-    expect((await post("/request-password-reset", { email: `nobody-${RUN}@example.test`, redirectTo: `${BASE}/signin` })).status).toBe(200);
+    expect((await askReset(staff.email)).ok).toBe(true);
+    expect((await askReset(`nobody-${RUN}@example.test`)).ok).toBe(true);
     expect(await prisma.emailOutbox.count({ where: { to: { in: [staff.email, `nobody-${RUN}@example.test`] } } })).toBe(0);
   });
 });

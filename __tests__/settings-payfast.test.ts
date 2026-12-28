@@ -267,7 +267,7 @@ describe("the PayFast screens", () => {
   it("FC-switch, and FC-switch-linked once Paystack is linked", async () => {
     const u = await makeUser("fcsw");
     const only = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY });
-    const both = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: "pk_test_8f3c21a9d04e6b7f5c1e", paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
+    const both = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "pubkey"), paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
     signIn(u);
     const rest =
       "From now on, shoppers pay on Paystack’s page. Orders already paid with PayFast stay as they are, and their refunds still go through PayFast. Your PayFast details stay saved, so you can switch back. Switch to Paystack Keep PayFast";
@@ -404,7 +404,7 @@ describe("linking PayFast", () => {
     const owner = await makeUser("own");
     const staff = await makeUser("staff");
     const other = await makeUser("other");
-    const store = await makeStore(owner.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: "pk_test_8f3c21a9d04e6b7f5c1e", paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
+    const store = await makeStore(owner.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "pubkey"), paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
     await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
     payfastAnswers(200);
     for (const who of [staff, other]) {
