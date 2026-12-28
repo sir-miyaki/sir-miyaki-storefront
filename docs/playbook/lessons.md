@@ -150,6 +150,27 @@ lesson changes how work is done, also update the matching playbook file.
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
 
+- 28 Dec, search and alerts: once the frame's pages read a cookie (the
+  alerts' read time), every test that mocks `next/headers` with `headers`
+  alone broke, and a frame test still expected no search or bell. Rule: when
+  a shared frame starts reading cookies, give every page test's
+  `next/headers` mock a `cookies()` too, and update the frame's "not built
+  yet" tests in the same change.
+
+- Owner search and alerts review (28 Dec): the first-visit Overview built its
+  frame without the bell's count, "Earlier this month" took paid orders of
+  any month, LIKE wildcards in search weren't escaped, and the search and
+  alerts pages left the drawn current menu item (Overview) unmarked. Rule:
+  test that every storeFrame caller passes role and count, bound every
+  "this month" list by date in the query, escape `\`, `%` and `_` before a
+  `contains`, and check the side menu and tab current state against each
+  drawing, not only the page body.
+
+- Owner search and alerts, approved gaps (28 Dec): the plain tag used
+  #3A4740 where every drawing has #1E2A24, and the owner's low stock reused
+  the shop's figure (5) instead of the owner's own approved one. Rule: read
+  each tag's colour from the drawing, not from a neighbouring style, and
+  keep owner-side figures in their own constant when the shop has another.
 - 28 Dec, Look states: the Look form, a client component, imported
   lib/dashboard/look.ts, which imports Prisma, so the browser bundle carried
   server code. Rule: keep a feature's pure helpers in their own file with no

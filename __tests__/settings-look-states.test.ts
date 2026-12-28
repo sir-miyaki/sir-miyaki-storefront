@@ -13,7 +13,10 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
 });
 // fetched: the call came from scripts, so Next set its next-action header.
 const call = { fetched: false };
-vi.mock("next/headers", () => ({ headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}) }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}),
+  cookies: async () => ({ get: () => undefined }),
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {

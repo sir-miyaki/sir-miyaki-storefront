@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { PageHead } from "@/components/owner/OwnerPage";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { facebookShare, shareLinks, shareProducts, shownAddress, storeUrl } from "@/lib/dashboard/share";
 import { qrModules, qrPath } from "@/lib/dashboard/qr";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 export default async function SharePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const page = `/dashboard/${slug}/share`;
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], page);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], page);
   const links = shareLinks(store.name, store.slug);
   const url = storeUrl(store.slug);
   const products = (await shareProducts(store.id)).map((p) => ({
@@ -42,7 +43,7 @@ export default async function SharePage({ params }: { params: Promise<{ slug: st
   return (
     <AppFrame
       // OS-share marks no side menu item as current; on a phone, More (OS-share-p).
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, "", "Share store")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, "", "Share store", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead

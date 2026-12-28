@@ -47,12 +47,18 @@ export interface FrameSearch {
   action: string;
   /** "Search products, orders and customers". */
   label: string;
+  /** The words already searched for, shown in the box (TH-overview-search). */
+  value?: string;
+  /** The longest search the box takes. */
+  maxLength?: number;
 }
 
 export interface FrameAlerts {
   href: string;
   /** New alerts; the bell shows a red dot when there are any. */
   count: number;
+  /** On the alerts page itself (TH-overview-alerts): the bell is the current page. */
+  current?: boolean;
 }
 
 export interface AppFrameProps {
@@ -193,6 +199,7 @@ export function AppFrame({
             className={`${styles.btn} ${styles.phoneBtn}${search ? "" : ` ${styles.phoneSearch}`}`}
             href={alerts.href}
             aria-label={alertsLabel(alerts.count)}
+            aria-current={alerts.current ? "page" : undefined}
           >
             <SMIcon name="notifications" />
           </a>
@@ -206,7 +213,15 @@ export function AppFrame({
             <form role="search" action={search.action} method="get" className={styles.searchForm}>
               <label className={styles.search}>
                 <SMIcon name="search" />
-                <input type="search" name="q" aria-label={search.label} placeholder={search.label} className={styles.searchInput} />
+                <input
+                  type="search"
+                  name="q"
+                  aria-label={search.label}
+                  placeholder={search.label}
+                  defaultValue={search.value}
+                  maxLength={search.maxLength}
+                  className={styles.searchInput}
+                />
               </label>
             </form>
           ) : null}
@@ -216,6 +231,7 @@ export function AppFrame({
               className={`${styles.btn} ${styles.bell}${right("bell")}`}
               href={alerts.href}
               aria-label={alertsLabel(alerts.count)}
+              aria-current={alerts.current ? "page" : undefined}
             >
               <SMIcon name="notifications" />
               {alerts.count > 0 ? <span className={styles.bellDot} aria-hidden="true" /> : null}

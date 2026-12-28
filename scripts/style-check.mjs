@@ -115,6 +115,7 @@ export const ICON_EXPRESSION_FILES = new Set([
   "components/platform/AppFrame.tsx",
   "app/dashboard/[slug]/more/MoreList.tsx",
   "app/dashboard/[slug]/_overview/FirstVisit.tsx",
+  "components/owner/ResultList.tsx",
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",
 ]);
 

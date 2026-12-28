@@ -5,6 +5,49 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Owner frame: search and alerts (feature/owner-search-alerts)
+
+- Build plan step 3, as TH-overview-search and TH-overview-alerts (phone and
+  computer) draw them. The owner frame's search box and bell now show on
+  every owner page that uses the frame (not the Kgosi CRM).
+- Search (/dashboard/<slug>/search): a plain GET form; results for the
+  owner's own products, orders and customers, with All / Products / Orders /
+  Customers filter links. Words are trimmed and capped at 80 characters;
+  every query is scoped to the store and parameterised.
+- Alerts (/dashboard/<slug>/alerts): real alerts from the store's data:
+  orders waiting for PayFast or Paystack, paid orders to send, low stock,
+  payments not linked, a trial ending within 7 days. "Mark all as read" is a
+  plain form that keeps the read time in a per-store, http-only cookie; the
+  bell's dot and count show the new ones.
+- Temporary links (build plan): orders open today's order page, products
+  today's edit page, customers their newest order, PayFast today's settings.
+- Review fixes: the first-visit Overview's bell now gets its new-alert
+  count; search and bell show for owners only; "Earlier this month" holds
+  only this month's alerts (paid orders limited to this month; still-true
+  alerts from before stay under "New"); LIKE wildcards in search are
+  escaped; customers group by email without case; the raw words are cut to
+  1000 characters first; a read time more than a day ahead is ignored; the
+  search and alerts pages mark Overview as current, as the drawings do.
+- Approved 28 Dec gaps, replacing the stand-ins: search before typing
+  (TH-overview-search-empty: "Find products, orders and customers in …" and
+  the hint line; the phone keeps its page search box), nothing matches
+  (TH-overview-search-none: "No results in …", "No products match …",
+  "No orders match …", customers keep "Search by name or email."), customers
+  with the person icon, Sold out as a tag beside the price, and the order
+  tags Paid, Sent, Waiting for payment (TH-overview-search-more); alerts with
+  nothing new (TH-overview-alerts-none: "Nothing new." with the bell, no Mark
+  all as read); the not-linked alert reads "Payments aren’t linked yet" /
+  "Link Paystack or PayFast so shoppers can pay you"; the trial alert starts
+  3 days before the trial ends; low stock on the owner's pages means 3 or
+  fewer left (the shop's own "Only N left" is unchanged). Plain tags now use
+  the drawn text colour #1E2A24.
+- Approved 28 Dec second batch, replacing the stand-ins: order tags Payment
+  failed (error icon, #8C2F23 with #F3EEE4 text), Cancelled (cancel icon,
+  outlined) and Not paid (TH-overview-search-tags); an order still waiting
+  for payment 48 hours after it was placed shows "Not paid". The phone
+  search box now also sits under the heading on the results pages, holding
+  the words, and matches the drawing: #F5F2E8 fill, #CBBC9E border, 15px
+  text. Refunded waits until refunds exist.
 ### Settings, Look: the switch, custom colours, the logo and the save states (feature/look-states)
 
 - TH-look-uploading-first (phone and computer), built from design file 3: while a store's first logo uploads, the row shows the accent circle, the file name, "Uploading… N%" and the bar, with no Change logo or Remove button (the stand-in showed Change logo); the text column uses the drawing's 6px gap and 160px basis.

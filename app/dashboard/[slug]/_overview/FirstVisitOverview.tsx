@@ -34,11 +34,14 @@ export function FirstVisitOverview({
   viewer,
   store,
   products,
+  newAlerts,
   search,
 }: {
   viewer: { name: string; email: string };
   store: OverviewStore;
   products: number;
+  /** The bell's count (newAlertCount in lib/dashboard/alerts-seen.ts). */
+  newAlerts: number;
   search: { welcome?: string | string[]; tour?: string | string[] };
 }) {
   const base = `/dashboard/${store.slug}`;
@@ -53,7 +56,7 @@ export function FirstVisitOverview({
     { label: "Store visits", icon: "visibility", href: null },
   ];
   return (
-    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview")} ringNav={stop === 3}>
+    <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview", { role: "owner", newAlerts })} ringNav={stop === 3}>
       {welcome ? (
         <WelcomeNote address={shownAddress(storeUrl(store.slug))} tourHref={`${base}?tour=1#tour`} closeHref={base} metal={colours.metal} centre={colours.primary} />
       ) : null}

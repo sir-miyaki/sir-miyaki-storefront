@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { isOwnLogoPath, logoInfo, lookPreviewProducts, previewItems, savedLook, swatches } from "@/lib/dashboard/look";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
@@ -26,7 +27,7 @@ export default async function LookPage({
 }) {
   const { slug } = await params;
   const query = (await searchParams) ?? {};
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/look`);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/look`);
   const saved = savedLook(store);
   const items = previewItems(await lookPreviewProducts(store.id));
   const info = isOwnLogoPath(store.id, store.logoUrl) ? await logoInfo(store.id) : null;
@@ -34,7 +35,7 @@ export default async function LookPage({
 
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <PageHead title="Look" />
