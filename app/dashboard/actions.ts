@@ -136,6 +136,8 @@ export async function switchToPayfastAction(slugArg: string): Promise<void> {
   const payfast = storeMerchant(store);
   if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) redirect(links.payfastStart);
   await switchProvider(store, "payfast");
+  // EM-payfast-linked goes once PayFast is what shoppers pay with.
+  await queuePayfastLinked(store, payfast.creds.merchantId, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
   redirect(links.tab);
 }
@@ -160,10 +162,11 @@ export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState
     return { merchantId, merchantKey, problem: "unavailable" };
   const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
   if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
-  await queuePayfastLinked(store, merchantId, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
-  // Still on Paystack: the drawn switch screen asks before shoppers move.
+  // Still on Paystack: the drawn switch screen asks before shoppers move, and
+  // EM-payfast-linked waits for that switch (switchToPayfastAction).
   if (!res.switched) redirect(paymentsLinks(slug).switch);
+  await queuePayfastLinked(store, merchantId, new Date());
   redirect(`/dashboard/${slug}/settings/payments?linked=payfast`);
 }
 

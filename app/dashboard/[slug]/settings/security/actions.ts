@@ -81,10 +81,10 @@ export async function twoStepPasswordAction(slugArg: string, _prev: PasswordStep
 
 /** "Check code" on OS-2fa-setup: the backup codes come back this once. */
 export async function confirmTwoStepAction(slugArg: string, _prev: CodesState, form: FormData): Promise<CodesState> {
-  const { slug, viewer, h } = await owner(slugArg);
+  const { slug, viewer } = await owner(slugArg);
   if (limited(viewer.id)) return { codes: null, error: TOO_MANY };
   const codes = await confirmTwoStep(viewer.id, cleanCode(form.get("code")));
-  if (codes) await queueTwoStepOn(viewer.id, slug, h.get("user-agent"));
+  if (codes) await queueTwoStepOn(viewer.id, slug);
   return codes ? { codes, error: null } : { codes: null, error: WRONG_SETUP_CODE };
 }
 

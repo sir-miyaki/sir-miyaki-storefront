@@ -238,8 +238,22 @@ model User {
   accounts        Account[]
   memberships     StoreMember[]
   twoFactors      TwoFactor[]
+  signinDevices   SigninDevice[]
 
   @@map("kgosi_user")
+}
+
+/// Every device (browser and system, as Settings, Security lists it) a person
+/// has completed a sign-in on, so EM-new-signin goes once per new device and
+/// never for their very first sign-in, whatever sessions are live now.
+model SigninDevice {
+  userId    String
+  label     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, label])
+  @@map("kgosi_signin_device")
 }
 
 model Session {

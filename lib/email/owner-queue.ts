@@ -45,65 +45,90 @@ async function queue(to: string, storeId: string | null, kind: string, email: Re
   });
 }
 
+/** Every email here follows a change that has already happened (a password
+ *  saved, two-step turned on, a store linked) or a sign-in. A failed queue
+ *  never turns that into an error for the owner: it is caught here and
+ *  recorded by its kind and status only, never its address or content (no
+ *  outbox row exists to name). */
+async function guarded(kind: string, work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch {
+    console.error("[owner-email] not queued", { kind, status: "failed" });
+  }
+}
+
 /** EM-owner-reset, from Better Auth's sendResetPassword: `url` is its own
  *  link, with its token and expiry. Nobody but an owner gets one. */
 export async function queueOwnerReset(userId: string, url: string): Promise<void> {
-  const o = await ownerOf(userId);
-  if (!o) return;
-  await queue(o.email, o.store.id, "owner_reset", ownerResetEmail({ email: o.email, resetUrl: url, siteUrl: publicUrl() }));
+  await guarded("owner_reset", async () => {
+    const o = await ownerOf(userId);
+    if (!o) return;
+    await queue(o.email, o.store.id, "owner_reset", ownerResetEmail({ email: o.email, resetUrl: url, siteUrl: publicUrl() }));
+  });
 }
 
 /** EM-owner-password, after Settings, Security saved a new password. */
 export async function queueOwnerPassword(userId: string, slug: string, userAgent: string | null, at = new Date()): Promise<void> {
-  const o = await ownerOf(userId);
-  if (!o) return;
-  const email = ownerPasswordEmail({ name: o.name, email: o.email, at, device: deviceFrom(userAgent).label, slug, siteUrl: publicUrl() });
-  await queue(o.email, o.store.id, "owner_password", email);
+  await guarded("owner_password", async () => {
+    const o = await ownerOf(userId);
+    if (!o) return;
+    const email = ownerPasswordEmail({ name: o.name, email: o.email, at, device: deviceFrom(userAgent).label, slug, siteUrl: publicUrl() });
+    await queue(o.email, o.store.id, "owner_password", email);
+  });
 }
 
-/** The marker the 2fa-on email carries: which device turned it on, so that
- *  device's next sign-in isn't called new. */
-const twoStepOnKey = (userId: string, label: string, at: Date) => `owner_2fa_on:${userId}:${label}:${at.getTime()}`;
-
 /** EM-2fa-on, once two-step sign-in is confirmed. */
-export async function queueTwoStepOn(userId: string, slug: string, userAgent: string | null, at = new Date()): Promise<void> {
-  const o = await ownerOf(userId);
-  if (!o) return;
-  const label = deviceFrom(userAgent).label;
-  await queue(o.email, o.store.id, "owner_2fa_on", twoStepOnEmail({ name: o.name, email: o.email, at, slug, siteUrl: publicUrl() }), twoStepOnKey(userId, label, at));
+export async function queueTwoStepOn(userId: string, slug: string, at = new Date()): Promise<void> {
+  await guarded("owner_2fa_on", async () => {
+    const o = await ownerOf(userId);
+    if (!o) return;
+    await queue(o.email, o.store.id, "owner_2fa_on", twoStepOnEmail({ name: o.name, email: o.email, at, slug, siteUrl: publicUrl() }));
+  });
 }
 
 /** EM-2fa-off, once two-step sign-in is off. */
 export async function queueTwoStepOff(userId: string, slug: string, at = new Date()): Promise<void> {
-  const o = await ownerOf(userId);
-  if (!o) return;
-  await queue(o.email, o.store.id, "owner_2fa_off", twoStepOffEmail({ name: o.name, email: o.email, at, slug, siteUrl: publicUrl() }));
+  await guarded("owner_2fa_off", async () => {
+    const o = await ownerOf(userId);
+    if (!o) return;
+    await queue(o.email, o.store.id, "owner_2fa_off", twoStepOffEmail({ name: o.name, email: o.email, at, slug, siteUrl: publicUrl() }));
+  });
 }
 
-/** The sign-in steps that make a session: the password, or the code after it. */
+/** The steps that can complete a sign-in: the password (only for someone
+ *  without two-step sign-in: with it on, the session this step makes is
+ *  deleted by Better Auth's two-factor plugin while the code is pending), or
+ *  the code after it. */
 export const SIGN_IN_PATHS = new Set(["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code"]);
+const PASSWORD_STEP = "/sign-in/email";
+
+/** Whether a session made on `path` completes a sign-in. */
+export async function completesSignIn(path: string | undefined, userId: string): Promise<boolean> {
+  if (!path || !SIGN_IN_PATHS.has(path)) return false;
+  if (path !== PASSWORD_STEP) return true;
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
+  return !!user && !user.twoFactorEnabled;
+}
 
 /**
- * EM-new-signin, when a sign-in made a session. A device is its browser and
- * system (as Settings, Security lists it). It counts as new when none of the
- * person's other sessions is on it, the person has signed in before (their
- * very first device gets no email), and it isn't the device that turned
- * two-step sign-in on. Each new device is emailed once, ever.
+ * EM-new-signin, after a completed sign-in. A device is its browser and system
+ * (as Settings, Security lists it). Every device a person completes a sign-in
+ * on is kept (SigninDevice), so a device counts as new the first time it is
+ * seen, whatever sessions are live now. The person's very first sign-in gets
+ * no email; each later new device is emailed once, ever.
  */
-export async function queueNewSignin(session: { id: string; userId: string; userAgent?: string | null; createdAt: Date }): Promise<void> {
-  const o = await ownerOf(session.userId);
-  if (!o) return;
-  const label = deviceFrom(session.userAgent).label;
-  const others = await prisma.session.findMany({ where: { userId: session.userId, NOT: { id: session.id } }, select: { userAgent: true } });
-  if (others.length === 0) return;
-  if (others.some((s) => deviceFrom(s.userAgent).label === label)) return;
-  const turnedOnHere = await prisma.emailOutbox.findFirst({
-    where: { kind: "owner_2fa_on", dedupeKey: { startsWith: `owner_2fa_on:${session.userId}:${label}:` } },
-    select: { id: true },
+export async function queueNewSignin(session: { userId: string; userAgent?: string | null; createdAt: Date }): Promise<void> {
+  await guarded("owner_new_signin", async () => {
+    const label = deviceFrom(session.userAgent).label;
+    const before = await prisma.signinDevice.count({ where: { userId: session.userId } });
+    const added = await prisma.signinDevice.createMany({ data: [{ userId: session.userId, label }], skipDuplicates: true });
+    if (added.count === 0 || before === 0) return;
+    const o = await ownerOf(session.userId);
+    if (!o) return;
+    const email = newSigninEmail({ name: o.name, email: o.email, at: session.createdAt, device: label, slug: o.store.slug, siteUrl: publicUrl() });
+    await queue(o.email, o.store.id, "owner_new_signin", email, `owner_new_signin:${session.userId}:${label}`);
   });
-  if (turnedOnHere) return;
-  const email = newSigninEmail({ name: o.name, email: o.email, at: session.createdAt, device: label, slug: o.store.slug, siteUrl: publicUrl() });
-  await queue(o.email, o.store.id, "owner_new_signin", email, `owner_new_signin:${session.userId}:${label}`);
 }
 
 async function storeOwners(storeId: string) {
@@ -113,16 +138,20 @@ async function storeOwners(storeId: string) {
 
 /** EM-payfast-linked, to every owner of the store, after a passed check. */
 export async function queuePayfastLinked(store: { id: string; slug: string; name: string }, merchantId: string, at: Date): Promise<void> {
-  for (const u of await storeOwners(store.id)) {
-    const email = payfastLinkedEmail({ name: u.name, storeName: store.name, merchantId, at, slug: store.slug, siteUrl: publicUrl() });
-    await queue(u.email, store.id, "payfast_linked", email);
-  }
+  await guarded("payfast_linked", async () => {
+    for (const u of await storeOwners(store.id)) {
+      const email = payfastLinkedEmail({ name: u.name, storeName: store.name, merchantId, at, slug: store.slug, siteUrl: publicUrl() });
+      await queue(u.email, store.id, "payfast_linked", email);
+    }
+  });
 }
 
 /** EM-paystack-linked, to every owner of the store, after a passed check. */
 export async function queuePaystackLinked(store: { id: string; slug: string; name: string }, publicKey: string, at: Date): Promise<void> {
-  for (const u of await storeOwners(store.id)) {
-    const email = paystackLinkedEmail({ name: u.name, storeName: store.name, publicKey, at, slug: store.slug, siteUrl: publicUrl() });
-    await queue(u.email, store.id, "paystack_linked", email);
-  }
+  await guarded("paystack_linked", async () => {
+    for (const u of await storeOwners(store.id)) {
+      const email = paystackLinkedEmail({ name: u.name, storeName: store.name, publicKey, at, slug: store.slug, siteUrl: publicUrl() });
+      await queue(u.email, store.id, "paystack_linked", email);
+    }
+  });
 }

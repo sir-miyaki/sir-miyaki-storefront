@@ -27,7 +27,7 @@ import { prisma } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { fakeKey } from "./support/fake-keys";
 import PaymentsPage from "@/app/dashboard/[slug]/settings/payments/page";
-import { linkPayfastAction, linkPaystackAction, switchToPaystackAction } from "@/app/dashboard/actions";
+import { linkPayfastAction, linkPaystackAction, switchToPayfastAction, switchToPaystackAction } from "@/app/dashboard/actions";
 import { payfastProblemText } from "@/lib/dashboard/payments-tab";
 import { apiHeaders, apiSignature, pingPayfast, PING_URL } from "@/lib/payfast";
 import { createHash } from "node:crypto";
@@ -313,6 +313,15 @@ describe("linking PayFast", () => {
     expect([after.paymentProvider, after.payfastMerchantId, after.payfastMerchantKey]).toEqual(["paystack", MID, MKEY]);
     // The drawn PS-switch-linked screen asks before shoppers move.
     expect(text(await html(page(store.slug, "switch")))).toContain("Switch shoppers to PayFast? PayFast is already linked");
+    // Shoppers still pay with Paystack, so EM-payfast-linked waits.
+    const linked = () => prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "payfast_linked" } });
+    expect(await linked()).toHaveLength(0);
+    // "Switch to PayFast": now shoppers pay with PayFast, and it goes once.
+    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments`);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
+    const mails = await linked();
+    expect(mails).toHaveLength(1);
+    expect(mails[0].body).toMatch(new RegExp(`PayFast merchant ID\n${MID}, linked on`));
   });
 
   it("never logs the passphrase while linking", async () => {

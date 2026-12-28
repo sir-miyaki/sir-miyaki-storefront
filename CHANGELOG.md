@@ -16,9 +16,17 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Queued in the EmailOutbox at their real moments: Better Auth's password
   reset request (its own token, now 30 minutes, used once), a saved password
   on Settings, Security, two-step sign-in confirmed or turned off, a sign-in
-  that made a session on a device none of the owner's other sessions is on
-  (once per device, never the first device or the one that turned two-step
-  on), and a PayFast or Paystack link that passed its check.
+  that completed a sign-in on a device the owner has never signed in on
+  before (kept in a new kgosi_signin_device table; once per device, never
+  the very first sign-in), and a PayFast or Paystack link that passed its
+  check. EM-payfast-linked goes only once shoppers pay with PayFast, so a
+  store still on Paystack gets it when it switches.
+- With two-step sign-in on, only the code step counts as a sign-in: the
+  password step's session is deleted by the two-factor plugin, so a password
+  alone, or a missing or wrong code, sends nothing.
+- A failed queue never turns an already-made change, a sign-in or a reset
+  request into an error; it is logged by kind and status only. The reset
+  email is queued without holding up the answer.
 - Only store owners get them; staff and unknown addresses get nothing, and
   a reset request answers the same either way. No email holds a password,
   passphrase, secret key or code; Paystack shows only the public key's last

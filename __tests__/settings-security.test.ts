@@ -868,14 +868,14 @@ describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-
     for (const c of done.codes!) expect(on.body + on.html).not.toContain(c);
     expect(on.body + on.html).not.toContain(row.key);
 
-    // That device signs out and back in with its code: not new.
+    // The device that turned it on signs out and back in with its code: it
+    // is a device this owner has signed in on before, so not new.
     await prisma.session.deleteMany({ where: { userId: u.id } });
-    await signInAs(u.email, UA.windows);
     const waiting = await signInAs(u.email, UA.iphone);
     const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(row.key) }, { cookie: waiting.cookie, "user-agent": UA.iphone });
-    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    expect(ok.status).toBe(200);
     expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.iphone } })).toBe(1);
-
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
     useBrowser(cookieHeader(ok, waiting.cookie));
     const turnOff = turnOffTwoStepAction.bind(null, store.slug);
     await turnOff({ error: null }, form({ password: "wrong password" }));
@@ -886,10 +886,92 @@ describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-
     expect(off.body).toContain("Turn it back on:");
   });
 
+  /** An owner with two-step sign-in on, signed in on the iPhone. */
+  async function twoStepOwner(tag: string) {
+    const { u, store } = await ownerAt(tag);
+    const row = await begin(u);
+    await confirmTwoStepAction.bind(null, store.slug)({ codes: null, error: null }, form({ code: await totpFor(row.key) }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).twoFactorEnabled).toBe(true);
+    return { u, store, key: row.key };
+  }
+
+  it("sends nothing for a password alone, or a missing or wrong code, with two-step on", async () => {
+    const { u, store } = await twoStepOwner("tfpw");
+    // The iPhone session stays live. Windows gives the right password only.
+    const waiting = await signInAs(u.email, UA.windows);
+    expect(waiting.res.status).toBe(200);
+    // The plugin deleted the password step's session: nothing is signed in.
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.windows } })).toBe(0);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // No code, then a wrong code: still nothing.
+    expect((await post("/two-factor/verify-totp", {}, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect((await post("/two-factor/verify-totp", { code: "000000" }, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect((await post("/two-factor/verify-backup-code", { code: "AAAAAAAA" }, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.windows } })).toBe(0);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // Windows isn't remembered as a device either, so it still counts as new.
+    expect(await prisma.signinDevice.count({ where: { userId: u.id, label: "Chrome on Windows" } })).toBe(0);
+  });
+
+  it("emails the verified sign-in on a new device once, with another session live", async () => {
+    const { u, store, key } = await twoStepOwner("tfnew");
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.iphone } })).toBeGreaterThan(0);
+    const waiting = await signInAs(u.email, UA.windows);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(key) }, { cookie: waiting.cookie, "user-agent": UA.windows });
+    expect(ok.status).toBe(200);
+    const sent = await mails(store.id, "owner_new_signin");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatch(/Signed in on\nChrome on Windows/);
+    // Windows signs out and back in with a backup code: no second email.
+    await prisma.session.deleteMany({ where: { userId: u.id, userAgent: UA.windows } });
+    const again = await signInAs(u.email, UA.windows);
+    const codes = await newBackupCodesAction.bind(null, store.slug)({ codes: null, error: null });
+    const back = await post("/two-factor/verify-backup-code", { code: codes.codes![0] }, { cookie: again.cookie, "user-agent": UA.windows });
+    expect(back.status).toBe(200);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(1);
+  });
+
+  it("emails a new device after the owner signed out everywhere (a stored record, not live sessions)", async () => {
+    const { u, store } = await ownerAt("nsall");
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await signInAs(u.email, UA.ipad);
+    const [m] = await mails(store.id, "owner_new_signin");
+    expect(m.body).toMatch(/Signed in on\nSafari on iPad/);
+    // And the very first device, signed in again with nothing live: no email.
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await signInAs(u.email, UA.iphone);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(1);
+  });
+
+  it("never fails a change, a sign-in or a reset when the email can't be queued, and records no content", async () => {
+    const { u, store } = await ownerAt("qfail");
+    const spy = vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await outcome(() => changePasswordAction.bind(null, store.slug)({ errors: {} }, form({ current: PASSWORD, next: NEW_PASSWORD, again: NEW_PASSWORD })))).toBe(
+        `REDIRECT /dashboard/${store.slug}/settings/security?done=password`,
+      );
+      const signed = await signInAs(u.email, UA.windows, NEW_PASSWORD);
+      expect(signed.res.status).toBe(200);
+      expect((await post("/request-password-reset", { email: u.email, redirectTo: `${BASE}/signin` })).status).toBe(200);
+      await vi.waitFor(() => expect(err.mock.calls.some((c) => (c[1] as { kind?: string })?.kind === "owner_reset")).toBe(true));
+      for (const call of err.mock.calls) {
+        expect(call).toEqual(["[owner-email] not queued", { kind: expect.any(String), status: "failed" }]);
+        expect(JSON.stringify(call)).not.toContain(u.email);
+      }
+    } finally {
+      spy.mockRestore();
+      err.mockRestore();
+    }
+  });
+
   it("emails a reset link (Better Auth's own, 30 minutes) to an owner only", async () => {
     const { u, store } = await ownerAt("rs");
     const res = await post("/request-password-reset", { email: u.email, redirectTo: `${BASE}/signin` });
     expect(res.status).toBe(200);
+    // Queued without holding up the answer.
+    await vi.waitFor(async () => expect(await mails(store.id, "owner_reset")).toHaveLength(1));
     const [m] = await mails(store.id, "owner_reset");
     expect(m.subject).toBe("Reset your Kgosi password");
     const token = (await prisma.verification.findFirstOrThrow({ where: { value: u.id, identifier: { startsWith: "reset-password:" } } }));

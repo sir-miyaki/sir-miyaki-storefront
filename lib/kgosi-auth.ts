@@ -7,7 +7,7 @@ import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 import { spendTotpCode } from "@/lib/totp-step";
-import { SIGN_IN_PATHS, queueNewSignin, queueOwnerReset } from "@/lib/email/owner-queue";
+import { completesSignIn, queueNewSignin, queueOwnerReset } from "@/lib/email/owner-queue";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -109,12 +109,14 @@ export const auth = betterAuth({
     autoSignIn: true,
     // EM-owner-reset: "The link works for 30 minutes and only once." Better
     // Auth makes the token, keeps it for 30 minutes and deletes it when it is
-    // used. Only a store owner gets the email (lib/email/owner-queue.ts); the
+    // used. Only a store owner gets the email (lib/email/owner-queue.ts). The
     // answer to the request is the same either way, so it tells nobody
-    // whether an address has an account.
+    // whether an address has an account: the email is queued without waiting
+    // for it (the extra lookup adds no time to the answer), and a queue
+    // failure never shows.
     resetPasswordTokenExpiresIn: 30 * 60,
     sendResetPassword: async ({ user, url }) => {
-      await queueOwnerReset(user.id, url);
+      void queueOwnerReset(user.id, url).catch(() => undefined);
     },
   },
   user: {
@@ -129,11 +131,15 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
-        // EM-new-signin: only a session a sign-in made (the password, or the
-        // code after it), never one from a password change.
+        // EM-new-signin: only a session that completes a sign-in. That is
+        // the password step for someone without two-step sign-in, or the code
+        // step for someone with it. With two-step on, the password step's
+        // session is deleted by the two-factor plugin while the code is
+        // pending, so it is no sign-in: nothing goes out on a password alone,
+        // or on a missing or wrong code. Never one from a password change.
         after: async (session, ctx) => {
-          if (!ctx?.path || !SIGN_IN_PATHS.has(ctx.path)) return;
           // A sign-in never fails because its email couldn't be queued.
+          if (!(await completesSignIn(ctx?.path, session.userId).catch(() => false))) return;
           await queueNewSignin(session).catch(() => undefined);
         },
       },

@@ -332,3 +332,7 @@ lesson changes how work is done, also update the matching playbook file.
   - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+- **Miss (step 4 emails):** EM-new-signin was queued from Better Auth's session.create.after hook on /sign-in/email. For an owner with two-step sign-in on, that step makes a session that the two-factor plugin deletes while the code is pending, so the password alone sent "Someone signed in…" and used up the device's once-only email.
+  - **Rule:** a session hook must not treat every created session as a sign-in. Count the password step only for someone without two-step sign-in, and the code step (verify-totp, verify-backup-code) for someone with it.
+  - **Also:** decide "new device" and "first sign-in" from a stored record of devices, not from which sessions are live now, and never let a failed email queue turn a finished change into an error.
