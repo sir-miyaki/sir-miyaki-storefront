@@ -5,6 +5,7 @@ import type { StoreSubscription } from "@prisma/client";
 import type { SettingsTab } from "@/components/platform/SettingsTabs";
 import { failHoldDay, firstFailedTry, trialEndsAt } from "@/lib/billing";
 import { formatRand, getPlan } from "@/lib/plans";
+import { payfastHost, type PayfastMode } from "@/lib/payfast";
 import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers } from "@/lib/plan-documents";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -40,10 +41,17 @@ export function settingsTabs(slug: string): SettingsTab[] {
  *  screen: today's billing page, where the plan is shown and cancelled. */
 export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
 
-/** Where "Pay now on PayFast" goes. Kgosi has no PayFast step yet that pays a
- *  failed charge or changes the card of a running plan, so it goes to today's
- *  billing page, where the plan and its PayFast card are managed. */
-export const payNowHref = (slug: string) => `/dashboard/${slug}/billing`;
+/** Where "Update card on PayFast" goes (OS-plan-failed, approved 28 Dec).
+ *  In live mode: PayFast's hosted update-card page for the plan's token, as
+ *  the PayFast PHP SDK's createCardUpdateLink builds it, coming back to the
+ *  Plan tab. PayFast's sandbox has no such page, and with PayFast off or no
+ *  token there is nothing to update, so those go to today's billing page. */
+export function updateCardHref(slug: string, token: string | null, mode: PayfastMode, site: string): string {
+  const billing = `/dashboard/${slug}/billing`;
+  if (mode !== "live" || !token || !/^[A-Za-z0-9-]{1,64}$/.test(token)) return billing;
+  const back = `${site.replace(/\/+$/, "")}/dashboard/${slug}/settings/plan`;
+  return `${payfastHost("live")}/eng/recurring/update/${encodeURIComponent(token)}?return=${encodeURIComponent(back)}`;
+}
 
 export type PlanSub = Pick<StoreSubscription, "plan" | "status" | "amountCents" | "trialEndsAt" | "createdAt" | "paidUntil" | "cardAddedAt" | "complimentary">;
 
@@ -179,7 +187,7 @@ export function planFailed(sub: FailedSub, now = new Date()): PlanFailed | null 
   const amount = formatRand(sub.amountCents);
   return {
     title: `Your ${amount} plan payment didn't go through`,
-    text: `PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(next)}. Your store stays open until then.`,
+    text: `PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(next)}, and your store stays open until then. If your card has changed, update it on PayFast first.`,
     heading: `${getPlan(sub.plan).name} plan`,
     rows: [
       { label: "Amount", value: `${amount} a month`, mono: true },

@@ -140,11 +140,11 @@ describe("the words, as drawn", () => {
       "Kgosi · Plan payment",
       "Your plan payment didn’t go through, Amahle.",
       "PayFast couldn’t take R1,035 for your Middle plan on 30 January.",
-      "Your store is still open. PayFast tries again on 2 February. To fix it now, pay on PayFast or add another card there.",
-      "Pay now",
+      "Your store is still open. PayFast tries again on 2 February. If your card has changed, update it on PayFast before then.",
+      "Update your card",
       "If it still fails on 9 February, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.",
     ]);
-    expect(e.html).toContain(`${FOOT} We never ask for your card number by email. Pay only on PayFast’s own page.`);
+    expect(e.html).toContain(`${FOOT} We never ask for your card number by email. Enter card details only on PayFast’s own page.`);
     // The button lands on the Plan tab (OS-plan-failed), as cardAdded's links do.
     expect(e.html).toContain('href="https://kgosi.shop/dashboard/streetwear/settings/plan"');
   });

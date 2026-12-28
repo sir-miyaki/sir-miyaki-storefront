@@ -168,12 +168,12 @@ export function planFailedEmail(
       {
         type: "paragraph",
         size: 15,
-        text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. To fix it now, pay on PayFast or add another card there.`,
+        text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. If your card has changed, update it on PayFast before then.`,
       },
-      { type: "button", label: "Pay now", href: planTab(site, p.slug) },
+      { type: "button", label: "Update your card", href: planTab(site, p.slug) },
       { type: "paragraph", size: 14, text: `If it still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.` },
     ],
-    footer: `${PLAN_FOOTER} We never ask for your card number by email. Pay only on PayFast’s own page.`,
+    footer: `${PLAN_FOOTER} We never ask for your card number by email. Enter card details only on PayFast’s own page.`,
     siteUrl: site,
   });
 }

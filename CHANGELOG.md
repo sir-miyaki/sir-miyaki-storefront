@@ -82,6 +82,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The owner's own cancel with a paid month left queues EM-plan-cancelled.
 - queueRefundAsked is ready for the refund request; nothing calls it yet.
 - All of these are queued only; nothing is sent from the app yet.
+- "Update card on PayFast" (approved 28 Dec 21:19): EM-plan-failed now reads
+  "If your card has changed, update it on PayFast before then.", its button
+  is "Update your card" (to the Plan tab) and its footer ends "Enter card
+  details only on PayFast’s own page." OS-plan-failed's lead line and button
+  match the drawing. In live PayFast mode the button opens PayFast's hosted
+  update-card page for the plan's own token, coming back to the Plan tab; in
+  sandbox (which has no such page) or off it goes to today's billing page.
 
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 

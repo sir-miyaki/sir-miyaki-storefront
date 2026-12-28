@@ -14,9 +14,11 @@ import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { DocumentPage } from "@/components/documents/DocumentPage";
 import { trialEndsAt } from "@/lib/billing";
 import { requireStoreAccess } from "@/lib/platform";
+import { payfastMode } from "@/lib/payfast";
+import { publicUrl } from "@/lib/secret";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
-import { changePlanHref, dayMonth, drawerText, parseDocParam, payNowHref, planFailed, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
+import { changePlanHref, dayMonth, drawerText, parseDocParam, planFailed, updateCardHref, planSummary, planTabShows, settingsTabs } from "@/lib/dashboard/plan-tab";
 import { loadPlanDocument, planInvoiceSpec, planReceiptSpec } from "@/lib/plan-documents";
 import { emailPlanReceiptAction } from "../../../actions";
 import { PlanDrawer } from "./PlanDrawer";
@@ -53,7 +55,7 @@ export default async function PlanPage({ params, searchParams }: { params: Promi
       <PageHead title="Plan" />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Plan" />
       {failed ? (
-        <PlanFailedCard failed={failed} payHref={payNowHref(store.slug)} />
+        <PlanFailedCard failed={failed} payHref={updateCardHref(store.slug, sub.payfastToken, payfastMode(), publicUrl())} />
       ) : (
         <>
           <PlanCard summary={summary} changeHref={changePlanHref(store.slug)} />

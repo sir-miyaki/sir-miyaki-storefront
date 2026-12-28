@@ -20,7 +20,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { dayMonth, dayShort, planFailed, payNowHref, type FailedSub } from "@/lib/dashboard/plan-tab";
+import { dayMonth, dayShort, planFailed, updateCardHref, type FailedSub } from "@/lib/dashboard/plan-tab";
 import PlanPage from "@/app/dashboard/[slug]/settings/plan/page";
 
 const ACTIVE: FailedSub = {
@@ -40,7 +40,7 @@ describe("planFailed: the words and dates", () => {
     const f = planFailed(ACTIVE, new Date("2027-01-01T10:00:00Z"));
     expect(f).toEqual({
       title: "Your R1,035 plan payment didn't go through",
-      text: "PayFast tried your card on 31 December. It tries again on 3 January. Your store stays open until then.",
+      text: "PayFast tried your card on 31 December. It tries again on 3 January, and your store stays open until then. If your card has changed, update it on PayFast first.",
       heading: "Middle plan",
       rows: [
         { label: "Amount", value: "R1,035 a month", mono: true },
@@ -67,11 +67,17 @@ describe("planFailed: the words and dates", () => {
 
   it("counts a charge that never came in from its due date, as the hold does", () => {
     const f = planFailed({ ...ACTIVE, chargeFailedAt: null }, new Date("2027-01-01T10:00:00Z"));
-    expect(f?.text).toBe("PayFast tried your card on 31 December. It tries again on 3 January. Your store stays open until then.");
+    expect(f?.text).toBe("PayFast tried your card on 31 December. It tries again on 3 January, and your store stays open until then. If your card has changed, update it on PayFast first.");
   });
 
-  it("sends Pay now to the billing page", () => {
-    expect(payNowHref("abc")).toBe("/dashboard/abc/billing");
+  it("sends Update card to PayFast's live update-card page, and to the billing page otherwise", () => {
+    expect(updateCardHref("abc", "tok-1", "live", "https://kgosi.shop/")).toBe(
+      "https://www.payfast.co.za/eng/recurring/update/tok-1?return=https%3A%2F%2Fkgosi.shop%2Fdashboard%2Fabc%2Fsettings%2Fplan",
+    );
+    expect(updateCardHref("abc", "tok-1", "sandbox", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
+    expect(updateCardHref("abc", "tok-1", "off", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
+    expect(updateCardHref("abc", null, "live", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
+    expect(updateCardHref("abc", "../x?y", "live", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
   });
 });
 
@@ -141,8 +147,8 @@ describe("the Plan tab with a failed charge", () => {
     const html = await page(s.slug);
     expect(html).toContain('role="alert"');
     expect(html).toContain("Your R1,035 plan payment didn&#x27;t go through");
-    expect(html).toContain(`PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(new Date(first.getTime() + 3 * 86_400_000))}.`);
-    expect(html).toContain(`>Pay now on PayFast</a>`);
+    expect(html).toContain(`PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(new Date(first.getTime() + 3 * 86_400_000))}, and your store stays open until then. If your card has changed, update it on PayFast first.`);
+    expect(html).toContain(`>Update card on PayFast</a>`);
     expect(html).toContain(`href="/dashboard/${s.slug}/billing"`);
     expect(html).toContain("<dt>Last try</dt>");
     expect(html).toContain(`${dayShort(first)} · Didn’t go through`);
@@ -159,8 +165,34 @@ describe("the Plan tab with a failed charge", () => {
     session.current = { user: owner };
     for (const s of [paid, late]) {
       const html = await page(s.slug);
-      expect(html).not.toContain("Pay now on PayFast");
+      expect(html).not.toContain("Update card on PayFast");
       expect(html).toContain("Change plan");
+    }
+  });
+
+  it("links each owner's own plan token: PayFast's live page in live mode, the billing page in sandbox", async () => {
+    const before = process.env.PAYFAST_MODE;
+    const owner = await makeUser("owner3");
+    const other = await makeUser("owner4");
+    const first = new Date(Date.now() - 86_400_000);
+    const mine = await makeStore("mine", owner.id, { chargeFailedAt: first, payfastToken: "tok-mine" });
+    const theirs = await makeStore("theirs", other.id, { chargeFailedAt: first, payfastToken: "tok-theirs" });
+    try {
+      process.env.PAYFAST_MODE = "live";
+      session.current = { user: owner };
+      const html = await page(mine.slug);
+      expect(html).toContain('href="https://www.payfast.co.za/eng/recurring/update/tok-mine?return=');
+      expect(html).toContain(encodeURIComponent(`/dashboard/${mine.slug}/settings/plan`));
+      expect(html).not.toContain("tok-theirs");
+      expect(html).not.toContain("sandbox.payfast");
+      expect(await outcome(() => page(theirs.slug))).toBe("NOT_FOUND");
+      process.env.PAYFAST_MODE = "sandbox";
+      const sandbox = await page(mine.slug);
+      expect(sandbox).toContain(`href="/dashboard/${mine.slug}/billing"`);
+      expect(sandbox).not.toContain("payfast.co.za/eng/recurring");
+    } finally {
+      if (before === undefined) delete process.env.PAYFAST_MODE;
+      else process.env.PAYFAST_MODE = before;
     }
   });
 });

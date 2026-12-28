@@ -75,8 +75,8 @@ export function PlanCard({ summary, changeHref }: { summary: PlanSummary; change
   );
 }
 
-/** OS-plan-failed (computer and phone): the red alert with "Pay now on
- *  PayFast", then the plan card with its tries and the hold line. */
+/** OS-plan-failed (computer and phone): the red alert with "Update card
+ *  on PayFast", then the plan card with its tries and the hold line. */
 export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHref: string }) {
   return (
     <>
@@ -87,7 +87,7 @@ export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHre
           <span style={{ fontSize: 14, lineHeight: 1.5 }}>{failed.text}</span>
         </div>
         <a style={{ ...btn, background: "#1F4D3A", color: "#F3EEE4", border: "1px solid #1F4D3A" }} href={payHref}>
-          Pay now on PayFast
+          Update card on PayFast
         </a>
       </div>
       <section style={{ ...card, padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
