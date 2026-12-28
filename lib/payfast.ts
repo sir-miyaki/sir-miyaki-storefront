@@ -192,7 +192,9 @@ export async function cancelSubscription(
   const headers: Record<string, string> = {
     "merchant-id": creds.merchantId,
     version: "v1",
-    timestamp: new Date().toISOString().slice(0, 19),
+    // PayFast reads a time with no offset as South African time (GMT+2), so
+    // say it is UTC.
+    timestamp: `${new Date().toISOString().slice(0, 19)}+00:00`,
   };
   const signature = apiSignature(headers, creds.passphrase);
   const testing = creds.mode === "sandbox" ? "?testing=true" : "";
