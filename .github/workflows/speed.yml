@@ -89,9 +89,13 @@ jobs:
         run: |
           AUTH_SECRET="$(openssl rand -hex 32)"
           echo "::add-mask::$AUTH_SECRET"
-          NODE_ENV=production PORT=3100 HOSTNAME=127.0.0.1 AUTH_SECRET="$AUTH_SECRET" \
+          # The app runs on 3101 with compression off (next.config.ts), and a
+          # gzip proxy on 3100 stands in for the production reverse proxy, so
+          # the budget is measured on the bytes a phone really downloads.
+          NODE_ENV=production PORT=3101 HOSTNAME=127.0.0.1 AUTH_SECRET="$AUTH_SECRET" \
             BETTER_AUTH_URL="$BASE_URL" APP_ENV=staging \
             nohup node .next/standalone/server.js > server.log 2>&1 &
+          nohup node scripts/gzip-proxy.mjs 3100 3101 > proxy.log 2>&1 &
           for i in $(seq 1 60); do
             curl -fsS -o /dev/null "$BASE_URL/" && exit 0
             sleep 1
@@ -100,6 +104,10 @@ jobs:
 
       - name: Measure against the budget
         run: npx --yes @lhci/cli@0.14.0 autorun
+
+      - name: Where the main picture's time went
+        if: always()
+        run: node scripts/lcp-report.mjs lighthouse-report
 
       - name: Server log
         if: failure()
