@@ -12,7 +12,7 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -131,18 +131,18 @@ afterAll(async () => {
 });
 
 describe("the tabs and the More rows", () => {
-  it("Store details and Delivery go to their own tabs; Payments stays on today's page", () => {
+  it("Store details, Payments and Delivery go to their own tabs", () => {
     expect(settingsTabs("s")).toEqual([
       { label: "Store details", href: "/dashboard/s/settings/details" },
       { label: "Look", href: "/dashboard/s/settings/look" },
-      { label: "Payments", href: "/dashboard/s/settings" },
+      { label: "Payments", href: "/dashboard/s/settings/payments" },
       { label: "Delivery", href: "/dashboard/s/settings/delivery" },
       { label: "Plan", href: "/dashboard/s/settings/plan" },
     ]);
     const rows = moreSections("s")[1].rows;
     expect(rows.find((r) => r.label === "Store details")?.href).toBe("/dashboard/s/settings/details");
     expect(rows.find((r) => r.label === "Delivery")?.href).toBe("/dashboard/s/settings/delivery");
-    expect(rows.find((r) => r.label === "Payments")?.href).toBe("/dashboard/s/settings");
+    expect(rows.find((r) => r.label === "Payments")?.href).toBe("/dashboard/s/settings/payments");
   });
 });
 
@@ -296,7 +296,7 @@ describe("the rules kept from today's settings", () => {
   });
   it("today's older settings page still saves a store whose kind is from the new list", () => {
     const errs = (kind: string) => {
-      const r = parseSettings({ name: "A", kind }, false);
+      const r = parseSettings({ name: "A", kind }, false, "store_1");
       return r.ok ? {} : r.errors;
     };
     expect(errs("Home and décor").kind).toBeUndefined();

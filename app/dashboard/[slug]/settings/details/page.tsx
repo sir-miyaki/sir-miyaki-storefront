@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { requireStoreAccess } from "@/lib/platform";
+import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { detailsView, SELL_KINDS, webAddress } from "@/lib/dashboard/details";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
@@ -24,11 +25,11 @@ export default async function DetailsPage({
 }) {
   const { slug } = await params;
   const showSaved = (await searchParams)?.saved === "1";
-  const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/details`);
+  const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/details`);
   const saved = detailsView(store);
   return (
     <AppFrame
-      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings")}
+      {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `/dashboard/${store.slug}/settings`, "Settings", { role, newAlerts: await newAlertCount(store) })}
       phoneCurrent={`/dashboard/${store.slug}/more`}
     >
       <Head title="Store details" line="Name, address and how shoppers reach you." />

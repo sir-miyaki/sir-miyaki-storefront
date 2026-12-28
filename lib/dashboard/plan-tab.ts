@@ -16,9 +16,8 @@ export function dayMonth(d: Date): string {
   return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
 }
 
-/** The Settings tabs. Payments goes to today's older settings page, where
- *  PayFast is set, until its screens are built; Store details and Delivery
- *  have their own tabs (step 4), and the ones with no page yet (Discounts, Staff,
+/** The Settings tabs. Store details, Payments and Delivery have their own
+ *  pages (step 4), and the ones with no page yet (Discounts, Staff,
  *  Security) are left out (decided 23 Dec 2026; listed under "Temporary
  *  links" in the build plan). */
 export function settingsTabs(slug: string): SettingsTab[] {
@@ -26,7 +25,7 @@ export function settingsTabs(slug: string): SettingsTab[] {
   return [
     { label: "Store details", href: `${old}/details` },
     { label: "Look", href: `/dashboard/${slug}/settings/look` },
-    { label: "Payments", href: old },
+    { label: "Payments", href: `/dashboard/${slug}/settings/payments` },
     { label: "Delivery", href: `${old}/delivery` },
     { label: "Plan", href: `/dashboard/${slug}/settings/plan` },
   ];

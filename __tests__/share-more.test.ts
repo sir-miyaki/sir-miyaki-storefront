@@ -10,7 +10,7 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -27,6 +27,9 @@ import { prisma } from "@/lib/db";
 import SharePage from "@/app/dashboard/[slug]/share/page";
 import MorePage from "@/app/dashboard/[slug]/more/page";
 import { GET as qrFile } from "@/app/dashboard/[slug]/share/qr/route";
+import { GET as storyFile } from "@/app/dashboard/[slug]/share/story/route";
+import { STORY_HEIGHT, STORY_WIDTH, storyColours } from "@/lib/dashboard/story";
+import { contrastRatio } from "@/lib/shop/readable";
 import { markSharedAction } from "@/app/dashboard/actions";
 import { facebookShare, markShared, shareProducts, shownAddress } from "@/lib/dashboard/share";
 import { qrModules, qrPath, qrSvg } from "@/lib/dashboard/qr";
@@ -139,6 +142,7 @@ describe("Share your store (OS-share)", () => {
       expect(await outcome(() => SharePage(params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => MorePage(params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => qrFile(new Request("https://kgosi.shop/x"), params(store.slug)))).toBe("NOT_FOUND");
+      expect(await outcome(() => storyFile(new Request("https://kgosi.shop/x"), params(store.slug)))).toBe("NOT_FOUND");
       expect(await outcome(() => markSharedAction(store.slug))).toBe("NOT_FOUND");
     }
     signIn(null);
@@ -156,6 +160,79 @@ describe("Share your store (OS-share)", () => {
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(await res.text()).toBe(qrSvg(`https://kgosi.shop/${store.slug}`));
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
+  });
+
+  it("gives the Instagram story picture as a 1080 x 1920 PNG, without ticking the to-do list (SH-story-kgosi)", async () => {
+    const u = await makeUser("story");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+    expect(res.headers.get("content-type")).toBe("image/png");
+    expect(res.headers.get("content-disposition")).toBe(`attachment; filename="${store.slug}-instagram-story.png"`);
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    const png = Buffer.from(await res.arrayBuffer());
+    expect(png.subarray(1, 4).toString("ascii")).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([STORY_WIDTH, STORY_HEIGHT]);
+    expect([STORY_WIDTH, STORY_HEIGHT]).toEqual([1080, 1920]);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
+  });
+
+  it("draws a long, non-Latin store name with markup characters as a valid 1080 x 1920 PNG", async () => {
+    const u = await makeUser("story-long");
+    const store = await makeStore(u.id);
+    const name = "ኢትዮጵያ 東京 Ελλάδα <b>&\"Ubuntu'</b> ".repeat(4).trim().slice(0, 120);
+    await prisma.store.update({ where: { id: store.id }, data: { name } });
+    signIn(u);
+    const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    const png = Buffer.from(await res.arrayBuffer());
+    expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+    expect(png.subarray(png.length - 8, png.length - 4).toString("ascii")).toBe("IEND");
+  });
+
+  it("answers 500, not a broken picture, when the story can't be drawn", async () => {
+    const u = await makeUser("story-fail");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const og = await import("next/og");
+    const spy = vi.spyOn(og.ImageResponse.prototype, "arrayBuffer").mockRejectedValueOnce(new Error("draw failed"));
+    try {
+      const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+      expect(res.status).toBe(500);
+      expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(res.headers.get("content-disposition")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("colours the story picture with the store's own colours, Kgosi's where one is missing or broken", () => {
+    // SH-story-grocery: the Grocery demo's colours.
+    expect(storyColours({ colorPrimary: "#3e5a1e", colorAccent: "#E0892B", colorBackground: "#F5F2E8" })).toEqual({
+      background: "#F5F2E8",
+      primary: "#3E5A1E",
+      accent: "#E0892B",
+      bandText: "#F3EEE4",
+    });
+    // SH-story-kgosi: Kgosi's own.
+    expect(storyColours({ colorPrimary: null, colorAccent: "red", colorBackground: null })).toEqual({ background: "#F3EEE4", primary: "#1F4D3A", accent: "#B8954F", bandText: "#F3EEE4" });
+    // SH-story-light: the Beauty demo's light main colour, where cream would read 1.3 to 1, takes the dark text.
+    expect(storyColours({ colorPrimary: "#F2C9B8", colorAccent: "#9A4E3A", colorBackground: "#FBF6EE" })).toEqual({
+      background: "#FBF6EE",
+      primary: "#F2C9B8",
+      accent: "#9A4E3A",
+      bandText: "#1E2A24",
+    });
+    // The switch follows the colour engine's 4.5 to 1 line exactly.
+    for (const hex of ["#7A7A7A", "#6E6E6E", "#E7B83A", "#1F4D3A"]) {
+      expect(storyColours({ colorPrimary: hex, colorAccent: null, colorBackground: null }).bandText).toBe(
+        contrastRatio("#F3EEE4", hex) >= 4.5 ? "#F3EEE4" : "#1E2A24",
+      );
+    }
   });
 
   it("marks the store as shared the first time, and keeps that first time", async () => {
@@ -206,7 +283,15 @@ describe("the QR code", () => {
     // A link with other letters is kept as its UTF-8 bytes, so it differs from its plain-letter look-alike.
     expect(qrModules("https://kgosi.shop/café")).not.toEqual(qrModules("https://kgosi.shop/cafe"));
     const svg = qrSvg("https://kgosi.shop/x");
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 (\d+) \1"/);
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 ([\d.]+) \1" width="1200" height="1200"/);
+    // SH-qr-print: the code is 940 of the 1200, with at least four white squares round it.
+    const long = "https://kgosi.shop/streetwear-amahle/product/shadow-hoodie";
+    const amahle = qrModules(long).length;
+    expect(amahle).toBeGreaterThanOrEqual(32);
+    const side = Number(qrSvg(long).match(/viewBox="0 0 ([\d.]+)/)![1]);
+    expect(amahle / side).toBeCloseTo(940 / 1200, 5);
+    const tiny = qrModules("x").length;
+    expect(Number(qrSvg("x").match(/viewBox="0 0 ([\d.]+)/)![1])).toBe(tiny + 8);
     expect(svg).toContain('<rect width="');
     expect(svg).toContain('fill="#FFFFFF"');
     expect(svg).toContain('fill="#000000"');
@@ -229,7 +314,7 @@ describe("More (OS-more)", () => {
         [
           ["Store details", "/dashboard/streetwear/settings/details", "storefront"],
           ["Look", "/dashboard/streetwear/settings/look", "palette"],
-          ["Payments", "/dashboard/streetwear/settings", "credit_card"],
+          ["Payments", "/dashboard/streetwear/settings/payments", "credit_card"],
           ["Delivery", "/dashboard/streetwear/settings/delivery", "local_shipping"],
           ["Plan", "/dashboard/streetwear/settings/plan", "workspace_premium"],
         ],

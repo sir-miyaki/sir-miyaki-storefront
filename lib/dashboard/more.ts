@@ -15,7 +15,7 @@ export interface MoreSection {
 
 export function moreSections(slug: string): MoreSection[] {
   const base = `/dashboard/${slug}`;
-  // Today's settings page still holds payments (PayFast).
+  // Payments and Delivery have their own pages under settings.
   const settings = `${base}/settings`;
   return [
     {
@@ -30,7 +30,7 @@ export function moreSections(slug: string): MoreSection[] {
       rows: [
         { label: "Store details", href: `${settings}/details`, icon: "storefront" },
         { label: "Look", href: `${settings}/look`, icon: "palette" },
-        { label: "Payments", href: settings, icon: "credit_card" },
+        { label: "Payments", href: `${settings}/payments`, icon: "credit_card" },
         { label: "Delivery", href: `${settings}/delivery`, icon: "local_shipping" },
         { label: "Plan", href: `${base}/settings/plan`, icon: "workspace_premium" },
       ],

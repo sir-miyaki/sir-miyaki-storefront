@@ -310,72 +310,94 @@ model LoginFailure {
 
 // A store on Kgosi, served at kgosi.shop/<slug>.
 model Store {
-  id                 String             @id @default(cuid())
-  slug               String             @unique
-  name               String
-  kind               String             @default("Other")
-  tagline            String             @default("")
-  about              String             @default("")
-  isDemo             Boolean            @default(false)
+  id                    String             @id @default(cuid())
+  slug                  String             @unique
+  name                  String
+  kind                  String             @default("Other")
+  tagline               String             @default("")
+  about                 String             @default("")
+  isDemo                Boolean            @default(false)
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
-  status             String             @default("open")
+  status                String             @default("open")
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
-  pendingOwnerEmail  String?
-  colorPrimary       String             @default("#1F4D3A")
-  colorAccent        String             @default("#B8954F")
-  colorBackground    String             @default("#F3EEE4")
+  pendingOwnerEmail     String?
+  colorPrimary          String             @default("#1F4D3A")
+  colorAccent           String             @default("#B8954F")
+  colorBackground       String             @default("#F3EEE4")
   /// "classic" | "modern" | "mono"
-  fontPairing        String             @default("classic")
-  logoUrl            String?
+  fontPairing           String             @default("classic")
+  logoUrl               String?
+  /// Settings, Look's "Your dashboard" switch: the owner dashboard uses the
+  /// store's colours (on) or Kgosi's own (off). The store keeps its colours.
+  dashboardStoreColours Boolean            @default(true)
   /// Wide photo behind the store's home page hero.
-  heroImageUrl       String?
-  contactEmail       String?
-  whatsapp           String?
-  instagram          String?
-  facebook           String?
-  deliveryCents      Int                @default(0)
+  heroImageUrl          String?
+  contactEmail          String?
+  whatsapp              String?
+  instagram             String?
+  facebook              String?
+  deliveryCents         Int                @default(0)
   /// Orders worth this much or more get free delivery (Settings > Delivery); null = always charge.
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
-  deliveryTime       String             @default("")
+  deliveryTime          String             @default("")
   /// Shoppers may collect for free (Settings > Delivery, Collection).
-  collectionOn       Boolean            @default(false)
+  collectionOn          Boolean            @default(false)
   /// Where shoppers collect; shown to them only after they pay.
-  collectionWhere    String             @default("")
+  collectionWhere       String             @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
-  collectionWhen     String             @default("")
-  payfastMerchantId  String?
-  payfastMerchantKey String?
+  collectionWhen        String             @default("")
+  payfastMerchantId     String?
+  payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
-  payfastPassphrase  String?
+  payfastPassphrase     String?
+  /// When the owner last linked PayFast on the Payments tab (FC-linked).
+  payfastLinkedAt       DateTime?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
-  usePlatformSandbox Boolean            @default(false)
+  usePlatformSandbox    Boolean            @default(false)
   /// Which payment company the store's checkout uses: "payfast" | "paystack".
-  paymentProvider    String             @default("payfast")
+  paymentProvider       String             @default("payfast")
   /// The store's own Paystack secret key, encrypted with lib/crypto
   /// (never stored or shown in plain text).
-  paystackSecretKey  String?
+  paystackSecretKey     String?
   /// The store's Paystack public key (pk_test_… or pk_live_…), shown to the owner.
-  paystackPublicKey  String?
+  paystackPublicKey     String?
   /// When the owner linked Paystack (keys checked with Paystack and saved).
-  paystackLinkedAt   DateTime?
+  paystackLinkedAt      DateTime?
   /// When a notice signed with the store's own key last reached its Kgosi
   /// webhook link, so the owner can see Paystack reached Kgosi.
-  paystackWebhookAt  DateTime?
+  paystackWebhookAt     DateTime?
   /// When the owner first used a share tool (Share your store, OS-share):
   /// ticks "Share your store" on the dashboard's to-do list.
-  sharedAt           DateTime?
-  createdAt          DateTime           @default(now())
-  updatedAt          DateTime           @updatedAt
-  members            StoreMember[]
-  subscription       StoreSubscription?
-  planPayments       PlanPayment[]
-  products           StoreProduct[]
-  orders             StoreOrder[]
-  subscribers        StoreSubscriber[]
+  sharedAt              DateTime?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  members               StoreMember[]
+  subscription          StoreSubscription?
+  planPayments          PlanPayment[]
+  products              StoreProduct[]
+  orders                StoreOrder[]
+  subscribers           StoreSubscriber[]
+  logo                  StoreLogo?
+  visitDays             StoreVisitDay[]
+  visitTags             StoreVisitTag[]
 
   @@index([pendingOwnerEmail])
+}
+
+/// A logo the owner chose on Settings, Look: a PNG or a checked SVG under
+/// 1 MB, served from /api/logos/<storeId> to <img> only.
+model StoreLogo {
+  storeId   String   @id
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "image/png" | "image/svg+xml"
+  mime      String
+  /// The file's name as the owner chose it (cleaned), shown on Settings, Look.
+  name      String
+  size      Int
+  bytes     Bytes
+  updatedAt DateTime @updatedAt
 }
 
 model StoreMember {
@@ -608,4 +630,33 @@ model EmailOutbox {
   createdAt   DateTime  @default(now())
 
   @@index([storeId])
+}
+
+// ─────────────────────────── Store visits ───────────────────────────
+// A visit is one person opening a store on one day (FO-visits). Counted
+// without cookies: each page view gets a tag, HMAC-SHA256 of the day's
+// random secret over the store, IP address and browser. Only the day's tags
+// and secret are kept, to tell repeat visits apart, and both are deleted once
+// the day is over. The IP address is never stored; owners see a daily total.
+
+/// How many people opened one store on one day (a South African day).
+model StoreVisitDay {
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  count   Int      @default(0)
+
+  @@id([storeId, day])
+}
+
+/// Today's scrambled visit tags. Deleted once their day is over.
+model StoreVisitTag {
+  /// HMAC-SHA256 (hex) of the day's secret over store, IP and browser.
+  tag     String   @id
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+
+  @@index([day])
+  @@index([storeId, day])
 }

@@ -28,6 +28,14 @@ for (const f of files.sort()) {
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }
+  // Main-thread time: total blocking time, and the scripts that cost most.
+  console.log(`  TBT ${ms(a["total-blocking-time"]?.numericValue)}  main thread ${ms(a["mainthread-work-breakdown"]?.numericValue)}`);
+  for (const it of (a["bootup-time"]?.details?.items ?? []).slice(0, 5)) {
+    console.log(`    script ${ms(it.total)} (run ${ms(it.scripting)}) ${String(it.url).replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
+  }
+  for (const it of (a["long-tasks"]?.details?.items ?? []).slice(0, 5)) {
+    console.log(`    long task ${ms(it.duration)} at ${ms(it.startTime)} ${String(it.url ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
+  }
   // What the page fetched before it first drew anything, biggest first.
   const fcp = a["first-contentful-paint"]?.numericValue ?? 0;
   const reqs = a["network-requests"]?.details?.items ?? [];

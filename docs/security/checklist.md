@@ -94,5 +94,9 @@ checked Kgosi against the OWASP Top 10 (2021) and ASVS 4.0 level 2.
 
 ## Before launch
 
+- On the new host, check which proxy sets `X-Real-IP` / `X-Forwarded-For`
+  and that clients can't set them: `clientIp` in `lib/rate-limit.ts` trusts
+  them for rate limits and the visit count's per-address limit.
+
 An independent human penetration test before kgosi.shop opens to paying
 owners. See `docs/security/pen-test.md`.

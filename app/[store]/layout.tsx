@@ -9,13 +9,14 @@ import { notFound } from "next/navigation";
 import { preload } from "react-dom";
 import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
-import { activeProducts, loadStore, type StorefrontStore } from "@/lib/shop/store";
+import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
 import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { holdEndedPlans, planEnded } from "@/lib/billing";
+import { recordStoreView } from "@/lib/visits";
 
 type Params = Promise<{ store: string }>;
 
@@ -42,11 +43,16 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) notFound();
+  // One person opening the store today counts as a visit (no cookie; see lib/visits.ts).
+  // The layout runs once per full page load (not on in-store client
+  // navigation), and that is intended: visits are counted per person per day,
+  // so repeat loads by the same person that day add nothing.
+  await recordStoreView(store.id);
   // A cancelled plan that has run out puts the store on hold (it is never
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
   if (ended) await holdEndedPlans(store.id);
-  const open = store.status !== "on_hold" && !ended;
+  const open = !ended && storefrontShows(store);
   const products = open ? await activeProducts(store.id) : [];
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")
