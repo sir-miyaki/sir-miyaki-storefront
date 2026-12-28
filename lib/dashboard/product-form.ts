@@ -7,15 +7,18 @@
 // is at or above it (the sale is over).
 //
 // Sizes are typed as a list ("S, M, L, XL") with one Stock for the product.
-// Each size keeps its own stock while neither the list nor the Stock box
-// changes; otherwise the Stock is shared out across the sizes, as evenly as
-// it goes, the first sizes taking any remainder.
+// Per-size stock is never re-split (the per-size design is still waiting):
+// - a product with no per-size stock yet shares its Stock out evenly across
+//   the sizes, the first sizes taking any remainder;
+// - a product that has per-size stock keeps each size's amount (a size added
+//   to the list starts at 0, a size taken off goes); a changed Stock total is
+//   refused with the form's red banner and nothing is saved.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { centsToInput, checked, parseRandToCents, str, type Raw } from "./forms";
 import { createProduct, getProduct, parseProduct, MAX_GALLERY, MAX_SIZES, updateProduct, type ProductResult, type SizeInput } from "./products";
-import { ownPhotoIds } from "./product-photos";
+import { cleanUnsavedPhotos, dropUnusedPhotos, ownPhotoIds } from "./product-photos";
 import { photoIdOf } from "./photo-check";
-import { PRODUCT_WORDS } from "./product-words";
+import { fixCount, PRODUCT_WORDS } from "./product-words";
 
 type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "plan"> | null };
 type Existing = NonNullable<Awaited<ReturnType<typeof getProduct>>>;
@@ -41,11 +44,15 @@ export function parseSizeList(text: string): { ok: true; labels: string[] } | { 
   return { ok: true, labels };
 }
 
-/** Each size's stock: kept when nothing changed, else the total shared out. */
-export function shareStock(labels: string[], total: number, before: SizeInput[]): SizeInput[] {
-  const beforeTotal = before.reduce((s, z) => s + z.stock, 0);
-  const same = before.length === labels.length && before.every((z, i) => z.label === labels[i]);
-  if (same && beforeTotal === total) return before.map((z) => ({ ...z }));
+/** Each size's stock. With per-size history the amounts are kept as they are
+ *  (null when the typed total differs: that change is refused). With none,
+ *  the total is shared out evenly. */
+export function shareStock(labels: string[], total: number, before: SizeInput[]): SizeInput[] | null {
+  if (before.length > 0) {
+    const kept = labels.map((label) => ({ label, stock: before.find((z) => z.label === label)?.stock ?? 0 }));
+    const beforeTotal = before.reduce((s, z) => s + z.stock, 0);
+    return total === beforeTotal ? kept : null;
+  }
   const each = Math.floor(total / labels.length);
   const extra = total % labels.length;
   return labels.map((label, i) => ({ label, stock: each + (i < extra ? 1 : 0) }));
@@ -102,6 +109,11 @@ export async function saveDrawnProduct(store: StoreRef, id: string | null, raw: 
     return pid ? ownIds.has(pid) : keep.has(u);
   });
 
+  const shared = sizeList.ok && sizeList.labels.length > 0 && stockOk ? shareStock(sizeList.labels, Number(stockText), existing?.sizes ?? []) : [];
+  // Changing the total of a product with per-size stock would wipe each
+  // size's amount: refuse that one change, keep what was typed, save nothing.
+  if (shared === null) return { ok: false, values, message: fixCount(1) };
+
   const priceCents = parseRandToCents(str(raw, "price"));
   const compareAt = existing?.compareAtCents ?? null;
   const productRaw: Raw = {
@@ -115,12 +127,7 @@ export async function saveDrawnProduct(store: StoreRef, id: string | null, raw: 
     galleryUrls: photos.slice(1).join("\n"),
     tag: existing?.tag ?? "",
     stock: stockText,
-    sizes:
-      sizeList.ok && sizeList.labels.length > 0 && stockOk
-        ? shareStock(sizeList.labels, Number(stockText), existing?.sizes ?? [])
-            .map((z) => `${z.label}: ${z.stock}`)
-            .join("\n")
-        : "",
+    sizes: shared.map((z) => `${z.label}: ${z.stock}`).join("\n"),
     active: checked(raw, "active") ? "on" : "",
   };
 
@@ -131,7 +138,13 @@ export async function saveDrawnProduct(store: StoreRef, id: string | null, raw: 
     return { ok: false, errors: { ...others, ...errors }, values };
   }
   const res = id === null ? await createProduct(store, productRaw) : await updateProduct(store, id, productRaw);
-  if (res.ok) return res;
+  if (res.ok) {
+    // Photos taken off the product go, and so do the store's day-old uploads
+    // that were never saved on a product.
+    await dropUnusedPhotos(store.id, [existing?.imageUrl, existing?.hoverImageUrl, ...(existing?.galleryUrls ?? [])]);
+    await cleanUnsavedPhotos(new Date(), store.id);
+    return res;
+  }
   if (res.errors) return { ok: false, errors: drawnErrors(raw, res.errors), values };
   return { ok: false, values, message: res.message };
 }

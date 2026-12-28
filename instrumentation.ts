@@ -27,5 +27,15 @@ export async function register(): Promise<void> {
     } catch (err) {
       console.error("store visits: clearing old tags skipped:", err instanceof Error ? err.name : "error");
     }
+    if (process.env.NODE_ENV !== "test" && !process.env.VITEST) {
+      // Product photos never saved on a product go after a day.
+      const { cleanUnsavedPhotos, PHOTO_CLEANUP_EVERY_MS } = await import("./lib/dashboard/product-photos");
+      const sweep = () =>
+        cleanUnsavedPhotos().catch((err: unknown) => {
+          console.error("product photos: cleanup skipped:", err instanceof Error ? err.name : "error");
+        });
+      void sweep();
+      setInterval(sweep, PHOTO_CLEANUP_EVERY_MS).unref();
+    }
   }
 }

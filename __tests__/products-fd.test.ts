@@ -15,12 +15,13 @@ import type { Viewer } from "@/lib/platform";
 import { publicUrl } from "@/lib/secret";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { isJpeg, isWebp, photoIdOf, photoPath, photoType, PHOTO_MAX_BYTES } from "@/lib/dashboard/photo-check";
-import { ownPhotoIds, readPhoto, savePhoto } from "@/lib/dashboard/product-photos";
+import { cleanUnsavedPhotos, dropUnusedPhotos, ownPhotoIds, PHOTO_CLEANUP_EVERY_MS, readPhoto, savePhoto, UNSAVED_PHOTO_MS } from "@/lib/dashboard/product-photos";
 import { parseSizeList, photoList, saveDrawnProduct, shareStock } from "@/lib/dashboard/product-form";
 import { fixCount, priceInput, productCount, savedShowing, showingLine, wasPrice, deleteTitle } from "@/lib/dashboard/product-words";
-import { LOW_STOCK, ownerStockEmail, queueStockEmail, sastDay, stockAfterOrder, stockLabel } from "@/lib/dashboard/stock-email";
+import { LOW_STOCK, OWNER_STOCK_EMAIL_ON, ownerStockEmail, queueStockEmail, sastDay, stockAfterOrder, stockLabel } from "@/lib/dashboard/stock-email";
 import { markOrderPaid } from "@/lib/shop/paid";
 import { deleteProductAction, saveProductAction, setProductActiveAction } from "@/app/dashboard/actions";
+import { deleteProduct } from "@/lib/dashboard/products";
 import { POST as postPhoto } from "@/app/dashboard/[slug]/products/photos/route";
 import { GET as getPhoto } from "@/app/api/product-photos/[id]/route";
 
@@ -169,9 +170,71 @@ describe("POST /dashboard/<slug>/products/photos", () => {
     expect((await fetchPhoto(id, "document")).status).toBe(404);
     expect((await fetchPhoto("BAD ID")).status).toBe(404);
     expect((await fetchPhoto("nosuchphoto")).status).toBe(404);
-    // A store on hold has its photos hidden too.
+    // A store on hold has its photos hidden from shoppers, but its own
+    // signed-in owner and staff still see them, never from a shared cache.
     await prisma.store.update({ where: { id: store.id }, data: { status: "on_hold" } });
+    const team = await fetchPhoto(id, "image");
+    expect(team.status).toBe(200);
+    expect(team.headers.get("cache-control")).toBe("private, no-store");
+    signIn(owner);
+    expect((await fetchPhoto(id, "image")).status).toBe(200);
+    signIn(other);
     expect((await fetchPhoto(id, "image")).status).toBe(404);
+    signIn(null);
+    expect((await fetchPhoto(id, "image")).status).toBe(404);
+    expect(got.headers.get("cache-control")).toContain("public");
+  });
+
+  it("cleans up photos never saved after a day, and photos taken off a product", async () => {
+    const store = await makeStore("clean", owner);
+    const keep = await savePhoto(store.id, PNG);
+    const stale = await savePhoto(store.id, PNG);
+    const fresh = await savePhoto(store.id, PNG);
+    const dropped = await savePhoto(store.id, PNG);
+    const shared = await savePhoto(store.id, PNG);
+    if (!keep.ok || !stale.ok || !fresh.ok || !dropped.ok || !shared.ok) throw new Error("not saved");
+    const old = new Date(Date.now() - UNSAVED_PHOTO_MS - 60_000);
+    await prisma.storeProductPhoto.updateMany({ where: { id: { in: [keep.url, stale.url, dropped.url, shared.url].map((u) => photoIdOf(u)!) } }, data: { createdAt: old } });
+    const added = await saveDrawnProduct(store, null, { name: "Tee", price: "10", photos: [keep.url, dropped.url, shared.url].join("\n") });
+    if (!added.ok) throw new Error("not saved");
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: "other", name: "Other", priceCents: 100, hoverImageUrl: shared.url } });
+    // On save: the day-old upload never saved goes; the fresh one stays.
+    const left = async () => new Set((await prisma.storeProductPhoto.findMany({ where: { storeId: store.id }, select: { id: true } })).map((p) => p.id));
+    expect(await left()).toEqual(new Set([keep, fresh, dropped, shared].map((p) => photoIdOf(p.url)!)));
+    // Taken off on save: goes at once, unless another product shows it.
+    expect((await saveDrawnProduct(store, added.id, { name: "Tee", price: "10", photos: keep.url })).ok).toBe(true);
+    expect(await left()).toEqual(new Set([keep, fresh, shared].map((p) => photoIdOf(p.url)!)));
+    // The interval's sweep: the fresh one goes once it is a day old.
+    expect(await cleanUnsavedPhotos(new Date(Date.now() + UNSAVED_PHOTO_MS + 60_000))).toBeGreaterThanOrEqual(1);
+    expect(await left()).toEqual(new Set([keep, shared].map((p) => photoIdOf(p.url)!)));
+    expect(await dropUnusedPhotos(store.id, [null, "https://img.example.test/a.jpg"])).toBe(0);
+    expect(await dropUnusedPhotos(store.id, [shared.url])).toBe(0);
+    // Deleting the product takes its photos with it.
+    expect(await deleteProduct(store, added.id)).toBe(true);
+    expect(await left()).toEqual(new Set([photoIdOf(shared.url)!]));
+    expect(await deleteProduct(store, added.id)).toBe(false);
+  });
+
+  it("runs the photo sweep from the server's start, never in tests", async () => {
+    const spy = vi.spyOn(globalThis, "setInterval");
+    await (await import("@/instrumentation")).register();
+    expect(spy).not.toHaveBeenCalled();
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("VITEST", "");
+    vi.stubEnv("NODE_ENV", "production");
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(prisma.storeProductPhoto, "findMany").mockRejectedValue(new Error("db down"));
+    await (await import("@/instrumentation")).register();
+    expect(spy).toHaveBeenCalledWith(expect.any(Function), PHOTO_CLEANUP_EVERY_MS);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(err).toHaveBeenCalledWith("product photos: cleanup skipped:", "Error");
+    vi.spyOn(prisma.storeProductPhoto, "findMany").mockRejectedValue("odd");
+    (spy.mock.calls[0][0] as () => void)();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(err).toHaveBeenCalledWith("product photos: cleanup skipped:", "error");
+    for (const r of spy.mock.results) clearInterval(r.value as ReturnType<typeof setInterval>);
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it("refuses anything that isn't a JPG, PNG or WebP under 5 MB", async () => {
@@ -230,11 +293,14 @@ describe("the drawn form's save", () => {
     expect(parseSizeList("<b>")).toMatchObject({ ok: false, error: expect.stringContaining("letters, numbers") });
     expect(parseSizeList(Array.from({ length: 21 }, (_, i) => `S${i}`).join(","))).toEqual({ ok: false, error: "Add up to 20 sizes." });
     expect(shareStock(["S", "M", "L", "XL"], 24, [])).toEqual(["S", "M", "L", "XL"].map((label) => ({ label, stock: 6 })));
-    expect(shareStock(["S", "M"], 5, []).map((z) => z.stock)).toEqual([3, 2]);
-    // Nothing changed: each size keeps its own stock.
-    const before = [{ label: "S", stock: 1 }, { label: "M", stock: 9 }];
-    expect(shareStock(["S", "M"], 10, before)).toEqual(before);
-    expect(shareStock(["S", "M"], 12, before).map((z) => z.stock)).toEqual([6, 6]);
+    expect(shareStock(["S", "M"], 5, [])?.map((z) => z.stock)).toEqual([3, 2]);
+    // Per-size history is never re-split: amounts stay, a changed total is refused.
+    const before = [{ label: "S", stock: 0 }, { label: "M", stock: 9 }];
+    expect(shareStock(["S", "M"], 9, before)).toEqual(before);
+    expect(shareStock(["S", "M"], 12, before)).toBeNull();
+    expect(shareStock(["S", "M"], 18, before)).toBeNull();
+    // A size added starts at 0, a size taken off goes; the other amounts stay.
+    expect(shareStock(["M", "L"], 9, before)).toEqual([{ label: "M", stock: 9 }, { label: "L", stock: 0 }]);
     expect(photoList({ photos: " a \n\n b " })).toEqual(["a", "b"]);
   });
 
@@ -320,6 +386,13 @@ describe("the drawn form's save", () => {
       galleryUrls: ["https://img.example.test/1.jpg"],
     });
     expect(p.sizes.map((z) => z.stock)).toEqual([1, 9]);
+    // A changed Stock total on per-size stock: refused with the red banner,
+    // everything typed kept, nothing saved, no sold-out size brought back.
+    const refused = await saveDrawnProduct(store, prod.id, { name: "Renamed", price: "R300", stock: "20", sizes: "S, M", active: "on" });
+    expect(refused).toEqual({ ok: false, message: "1 thing to fix before saving", values: expect.objectContaining({ name: "Renamed", price: "R300", stock: "20", sizes: "S, M", active: "on" }) });
+    const still = await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
+    expect(still).toMatchObject({ name: "Tee", priceCents: 35000, stock: 10 });
+    expect(still.sizes.map((z) => [z.label, z.stock])).toEqual([["S", 1], ["M", 9]]);
     // A price at or above the was-price ends the sale; no sizes means one stock.
     await saveDrawnProduct(store, prod.id, { name: "Tee", price: "500", stock: "4", sizes: "" });
     expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: prod.id }, include: { sizes: true } })).toMatchObject({
@@ -414,42 +487,42 @@ describe("EM-owner-stock", () => {
       { productId: null, size: "", qty: 1 },
     ];
     expect(await markOrderPaid({ id: order.id, storeId: store.id, lines }, {})).toBe(true);
+    // Off until the Stock page's setting is built: a paid order queues nothing.
+    expect(OWNER_STOCK_EMAIL_ON).toBe(false);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "owner_stock" } })).toBe(0);
+    expect(await queueStockEmail(store.id, lines)).toBe(0);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "owner_stock" } })).toBe(0);
+    // With the flag on, the rest still works as drawn.
+    expect(await queueStockEmail(store.id, lines, new Date(), true)).toBe(1);
     const sent = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "owner_stock" } });
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: owner.email, subject: `1 size sold out in Store stock` });
     expect(sent[0].body).toContain("Meridian Tee, XL: Sold out");
     expect(sent[0].body).not.toContain("Carry Tote");
     // A second order the same day queues nothing more.
-    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "XL" }])).toBe(0);
+    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "XL" }], new Date(), true)).toBe(0);
     // Only running low: that email isn't drawn, so nothing goes.
     expect(await stockAfterOrder(store.id, [{ productId: tee.id, size: "L" }])).toEqual([{ label: "Meridian Tee, L", left: 2 }]);
-    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "L" }], new Date(Date.now() + 2 * 86_400_000))).toBe(0);
+    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "L" }], new Date(Date.now() + 2 * 86_400_000), true)).toBe(0);
     expect(await stockAfterOrder(store.id, [])).toEqual([]);
     expect(await stockAfterOrder(store.id, [{ productId: "missing", size: "" }])).toEqual([]);
-    expect(await queueStockEmail(`nostore-${SUFFIX}`, [{ productId: tee.id, size: "XL" }])).toBe(0);
+    expect(await queueStockEmail(`nostore-${SUFFIX}`, [{ productId: tee.id, size: "XL" }], new Date(), true)).toBe(0);
   });
 
-  it("never lets a mail problem undo a payment", async () => {
+  it("never lets a mail problem undo a payment, and passes queue errors on", async () => {
     const store = await makeStore("stock-err", owner);
     const tee = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "tee", name: "Tee", priceCents: 100, stock: 1 } });
     const order = await prisma.storeOrder.create({
       data: { reference: `KG-${SUFFIX}B`, storeId: store.id, email: "s@example.test", name: "S", subtotalCents: 100, totalCents: 100 },
     });
-    const err = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(prisma.emailOutbox, "create").mockRejectedValueOnce(new Error("db down"));
+    vi.spyOn(prisma.emailOutbox, "create").mockRejectedValue(new Error("db down"));
     expect(await markOrderPaid({ id: order.id, storeId: store.id, lines: [{ productId: tee.id, size: "", qty: 1 }] }, {})).toBe(true);
-    expect(err).toHaveBeenCalledWith("owner stock email not queued", "db down");
     expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
-    err.mockImplementation(() => {});
-    vi.spyOn(prisma.emailOutbox, "create").mockRejectedValueOnce("odd");
-    const order2 = await prisma.storeOrder.create({
-      data: { reference: `KG-${SUFFIX}C`, storeId: store.id, email: "s@example.test", name: "S", subtotalCents: 100, totalCents: 100 },
-    });
-    await prisma.storeProduct.update({ where: { id: tee.id }, data: { stock: 1 } });
-    expect(await markOrderPaid({ id: order2.id, storeId: store.id, lines: [{ productId: tee.id, size: "", qty: 1 }] }, {})).toBe(true);
-    expect(err).toHaveBeenCalledWith("owner stock email not queued", "unknown");
+    await expect(queueStockEmail(store.id, [{ productId: tee.id, size: "" }], new Date(), true)).rejects.toThrow("db down");
     // A repeated day only skips the duplicate.
     vi.spyOn(prisma.emailOutbox, "create").mockRejectedValueOnce(new Prisma.PrismaClientKnownRequestError("dup", { code: "P2002", clientVersion: "t" }));
-    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "" }], new Date(Date.now() + 5 * 86_400_000))).toBe(0);
+    expect(await queueStockEmail(store.id, [{ productId: tee.id, size: "" }], new Date(Date.now() + 5 * 86_400_000), true)).toBe(0);
+    vi.restoreAllMocks();
   });
+
 });

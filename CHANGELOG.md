@@ -6,6 +6,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Review fixes: EM-owner-stock is no longer queued (OWNER_STOCK_EMAIL_ON, off)
+  because its footer names a Stock page setting that isn't built yet; per-size
+  stock is never re-split (a changed Stock total on a product with per-size
+  stock is refused with the form's banner, nothing saved); uploaded photos
+  never saved go after 24 hours and photos taken off a product go on save or
+  delete; a store's owner and staff still see its photos while it is hidden.
 
 - Build plan step 5, part 1. The owner's Products screens, phone and
   computer, inside the owner frame (with the bell's new alerts): FD-empty (no

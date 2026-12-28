@@ -1,5 +1,6 @@
 // A store's products. Every query is scoped by storeId, so a product id from
 // another store simply isn't found.
+import { dropUnusedPhotos } from "./product-photos";
 import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
@@ -278,6 +279,12 @@ export async function setProductActive(store: Pick<Store, "id">, id: string, act
 }
 
 export async function deleteProduct(store: Pick<Store, "id">, id: string): Promise<boolean> {
+  const before = await prisma.storeProduct.findFirst({
+    where: { id, storeId: store.id },
+    select: { imageUrl: true, hoverImageUrl: true, galleryUrls: true },
+  });
   const res = await prisma.storeProduct.deleteMany({ where: { id, storeId: store.id } });
+  // Its uploaded photos go too, unless another of the store's products shows them.
+  if (res.count > 0 && before) await dropUnusedPhotos(store.id, [before.imageUrl, before.hoverImageUrl, ...before.galleryUrls]);
   return res.count > 0;
 }

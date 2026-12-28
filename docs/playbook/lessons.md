@@ -336,3 +336,7 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: a field's error inside its <label> changed the field's name
 - **What went wrong:** the Products form first wrapped each input, its hint and its error in one <label>, as the drawing nests them. Once an error showed, the field's accessible name became "Name Add a name so shoppers know what this is.", so screen readers and the tests lost the field.
 - **Rule:** keep the drawn nesting with a <div> for the field and a <label htmlFor> around the field's name only; the error is tied by aria-describedby.
+
+### 28 Dec: an email promised a setting that didn't exist, and a stock change wiped per-size stock
+- **What went wrong:** EM-owner-stock's footer said a Stock page setting was ticked, but no such setting exists, and it went to every owner. Changing the Stock total re-split every size evenly, so a sold-out size could come back in stock.
+- **Rule:** never send an email whose words aren't true yet: keep the template, turn the trigger off with a named flag that defaults off, and test that nothing is queued. Never overwrite data the owner set per item with a derived value; refuse the change until the design says how to edit it.

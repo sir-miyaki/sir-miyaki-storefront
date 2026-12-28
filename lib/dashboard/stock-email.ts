@@ -77,12 +77,25 @@ export async function stockAfterOrder(storeId: string, lines: Array<{ productId:
   return rows;
 }
 
-/** Queue EM-owner-stock for each owner, once a day each, when something sold out. */
+/**
+ * OFF until the design question is answered. EM-owner-stock's footer says
+ * "Email me when something sells out is ticked on your Stock page", but that
+ * setting and the Stock page aren't drawn or built yet, so every owner would
+ * get an email stating something untrue. Waiting design question: the Stock
+ * page with its "Email me when something sells out" setting. Turn this on
+ * only once that setting is built and queueStockEmail honours it.
+ */
+export const OWNER_STOCK_EMAIL_ON = false;
+
+/** Queue EM-owner-stock for each owner, once a day each, when something sold out.
+ *  Queues nothing while OWNER_STOCK_EMAIL_ON is off (tests pass `on` to check the rest). */
 export async function queueStockEmail(
   storeId: string,
   lines: Array<{ productId: string | null; size: string }>,
   now = new Date(),
+  on: boolean = OWNER_STOCK_EMAIL_ON,
 ): Promise<number> {
+  if (!on) return 0;
   const rows = await stockAfterOrder(storeId, lines);
   if (!rows.some((r) => r.left === 0)) return 0;
   const store = await prisma.store.findUnique({ where: { id: storeId }, select: { name: true, slug: true } });
