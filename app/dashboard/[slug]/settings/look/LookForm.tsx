@@ -79,19 +79,22 @@ const FIELDS = [
   { key: "background", name: "customBackground", label: "Background" },
 ] as const;
 
+interface Presses {
+  saveState: LookActionState;
+  formAction: (form: FormData) => void;
+  saving: boolean;
+  switchAction: (form: FormData) => void;
+  kgosiAction: (form: FormData) => void;
+  removeAction: (form: FormData) => void;
+}
+
+/** Holds the four presses' answers. A press that works revalidates the page,
+ *  and the saved look it then shows gives the form below a new key, so the
+ *  form starts again from what's saved. The answers live here, outside that
+ *  key, so the next address they name survives the remount and is loaded. */
 export function LookForm(props: LookFormProps) {
-  const { saved, swatches, storeName, items, dashboardOn, logo, justSaved } = props;
-  const [primary, setPrimary] = useState(saved.primary);
-  const [codes, setCodes] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
-  const [font, setFont] = useState<FontPairing>(saved.font);
-  const [fontsOpen, setFontsOpen] = useState(false);
-  // The last right code in each field, which the panels keep showing while
-  // the field reads wrong (TH-look-code-error).
-  const [good, setGood] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
-  // Fields whose wrong code shows its error: after leaving the field, or Save look.
-  const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
-  const [badFile, setBadFile] = useState(false);
-  const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
+  const { saved, dashboardOn, logo } = props;
+  const seen = useRef(new WeakSet<LookActionState>());
   const [saveState, formAction, savePending] = useActionState(props.action, NO_ERROR);
   const [switchState, switchAction] = useActionState(props.switchAction.bind(null, !dashboardOn), NO_ERROR);
   const [kgosiState, kgosiAction] = useActionState(props.switchAction.bind(null, false), NO_ERROR);
@@ -109,10 +112,29 @@ export function LookForm(props: LookFormProps) {
     }
   }, [saveState, switchState, kgosiState, removeState]);
   const saving = savePending || saveState.target !== undefined;
+  const presses: Presses = { saveState, formAction, saving, switchAction, kgosiAction, removeAction };
+  // A new key after each save starts the form from the saved look.
+  const resetKey = `${saved.primary}|${saved.accent}|${saved.background}|${saved.font}|${dashboardOn}|${logo?.src ?? ""}`;
+  return <LookFormBody key={resetKey} {...props} presses={presses} />;
+}
+
+function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses }) {
+  const { saved, swatches, storeName, items, dashboardOn, logo, justSaved } = props;
+  const [primary, setPrimary] = useState(saved.primary);
+  const [codes, setCodes] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
+  const [font, setFont] = useState<FontPairing>(saved.font);
+  const [fontsOpen, setFontsOpen] = useState(false);
+  // The last right code in each field, which the panels keep showing while
+  // the field reads wrong (TH-look-code-error).
+  const [good, setGood] = useState<LookColours>({ primary: saved.primary, accent: saved.accent, background: saved.background });
+  // Fields whose wrong code shows its error: after leaving the field, or Save look.
+  const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
+  const [badFile, setBadFile] = useState(false);
+  const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
+  const { saveState, formAction, saving, switchAction, kgosiAction, removeAction } = presses;
   // Set as Save look sends, so the reset React does after a form action
   // leaves the picks on the page (TH-look-save-error); Reset still resets.
   const sentSave = useRef(false);
-  const seen = useRef(new WeakSet<LookActionState>());
   const fileRef = useRef<HTMLInputElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
 

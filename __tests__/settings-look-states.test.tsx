@@ -478,6 +478,36 @@ describe("each Look press opens its next page as a whole page", () => {
     expect(assign).toHaveBeenCalledWith(look);
   });
 
+  it("the saved look that comes back with the answer starts the form again, and the address still loads", async () => {
+    // A save revalidates the page: its new saved look gives the form a new key
+    // in the same render as the answer. The answer is kept above that key.
+    const look = "/dashboard/grocery/settings/look";
+    let view: ReturnType<typeof render> | null = null;
+    const clay = savedLook({ colorPrimary: "#8C5A3C", colorAccent: "#8C5A3C", colorBackground: "#F5F2E8", fontPairing: "classic" });
+    const props: LookFormProps = {
+      saved: grocery,
+      swatches: swatches(grocery),
+      storeName: "Kgosi demo: Grocery",
+      items: previewItems([]),
+      dashboardOn: true,
+      logo: null,
+      justSaved: false,
+      action: vi.fn(async () => {
+        view!.rerender(<LookForm {...props} saved={clay} swatches={swatches(clay)} />);
+        return { error: null, target: `${look}?saved=1` };
+      }),
+      switchAction: vi.fn(async () => ({ error: null })),
+      logoUploadUrl: `${look}/logo`,
+      lookPath: look,
+      removeLogoAction: vi.fn(async () => ({ error: null })),
+    };
+    view = render(<LookForm {...props} />);
+    assign.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
+    expect(assign).toHaveBeenCalledWith(`${look}?saved=1`);
+    expect(screen.getByRole("button", { name: /Saving…/ })).toBeTruthy();
+  });
+
   it("TH-look-save-error: a failed save names no page, so nothing loads and the picks stay", async () => {
     renderLook({ action: vi.fn(async () => ({ error: "save" as const })) });
     assign.mockClear();

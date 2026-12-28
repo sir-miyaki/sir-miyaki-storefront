@@ -39,9 +39,7 @@ export default async function LookPage({
     >
       <PageHead title="Look" />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Look" />
-      {/* A new key after each save starts the form from the saved look. */}
       <LookForm
-        key={`${saved.primary}|${saved.accent}|${saved.background}|${saved.font}|${store.dashboardStoreColours}|${store.logoUrl ?? ""}`}
         saved={saved}
         swatches={swatches(saved)}
         storeName={store.name}

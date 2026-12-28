@@ -202,3 +202,5 @@ lesson changes how work is done, also update the matching playbook file.
 - 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
 
 - 28 Dec (feature/look-states): Look's server-action redirects returned 303 with x-action-redirect every time, but the client router sometimes didn't move, failing e2e at a different step each run. When a press must land on a page, have a fetched action return the address and load it with window.location.assign; keep redirect() only for native posts.
+
+- 28 Dec (feature/look-states): a `key` that depends on data a server action revalidates remounts the component in the same render as the action's answer, so useActionState's result is lost and its effect never runs. Keep action state above any key the action's own revalidation can change, and test with a re-render during the press.
