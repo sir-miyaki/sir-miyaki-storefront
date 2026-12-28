@@ -32,7 +32,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
             bottom: 0,
             height: 420,
             background: c.primary,
-            color: "#F3EEE4",
+            color: c.bandText,
             display: "flex",
             flexDirection: "column",
             justifyContent: "center",

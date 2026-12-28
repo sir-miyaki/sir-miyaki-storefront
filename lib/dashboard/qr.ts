@@ -26,11 +26,11 @@ export function qrPath(modules: boolean[][], margin = 0): string {
 }
 
 /** The printable file (SH-qr-print): 1200 x 1200, black squares on white, the
- *  code 960 wide in the middle. The white edge is never under the four
- *  squares the code needs. */
+ *  code 940 wide in the middle (130 white each side). The white edge is never
+ *  under the four squares the code needs, so a small code draws narrower. */
 export function qrSvg(text: string): string {
   const modules = qrModules(text);
-  const margin = Math.max(4, modules.length / 8);
+  const margin = Math.max(4, (modules.length * 130) / 940);
   const size = modules.length + margin * 2;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="1200" height="1200" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#FFFFFF"/><path fill="#000000" d="${qrPath(modules, margin)}"/></svg>`;
 }
