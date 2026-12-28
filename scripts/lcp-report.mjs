@@ -8,7 +8,7 @@ import { join } from "node:path";
 const dir = process.argv[2] ?? "lighthouse-report";
 let files = [];
 try {
-  files = readdirSync(dir).filter((f) => f.startsWith("lhr-") && f.endsWith(".json"));
+  files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== "manifest.json");
 } catch {
   console.log(`No reports in ${dir}`);
   process.exit(0);
