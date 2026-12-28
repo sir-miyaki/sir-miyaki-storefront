@@ -41,16 +41,32 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           }}
         >
           <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 28, letterSpacing: 5.6, textTransform: "uppercase", opacity: 0.8 }}>Find us at</span>
+          {/* The design wraps with overflow-wrap: anywhere. Satori has no
+              overflowWrap (it keeps only wordBreak), so break-all is the
+              nearest it draws: a long address still breaks inside the band. */}
           <span style={{ fontFamily: MONO, fontWeight: 500, fontSize: 56, wordBreak: "break-all" }}>{shownAddress(storeUrl(store.slug))}</span>
         </div>
       </div>
     ),
     { width: STORY_WIDTH, height: STORY_HEIGHT, fonts: storyFonts() },
   );
-  return new Response(picture.body, {
+  // Drawn in full before answering, so a drawing failure is a 500, not a
+  // broken 200 that has already started.
+  let png: ArrayBuffer;
+  try {
+    png = await picture.arrayBuffer();
+  } catch {
+    return new Response("The story picture could not be drawn.", {
+      status: 500,
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+    });
+  }
+  // Defence in depth: the slug is checked on save, but only [a-z0-9-] reaches the header.
+  const fileSlug = store.slug.toLowerCase().replace(/[^a-z0-9-]/g, "");
+  return new Response(png, {
     headers: {
       "Content-Type": "image/png",
-      "Content-Disposition": `attachment; filename="${store.slug}-instagram-story.png"`,
+      "Content-Disposition": `attachment; filename="${fileSlug}-instagram-story.png"`,
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
     },

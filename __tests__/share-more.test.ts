@@ -177,6 +177,38 @@ describe("Share your store (OS-share)", () => {
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).sharedAt).toBeNull();
   });
 
+  it("draws a long, non-Latin store name with markup characters as a valid 1080 x 1920 PNG", async () => {
+    const u = await makeUser("story-long");
+    const store = await makeStore(u.id);
+    const name = "ኢትዮጵያ 東京 Ελλάδα <b>&\"Ubuntu'</b> ".repeat(4).trim().slice(0, 120);
+    await prisma.store.update({ where: { id: store.id }, data: { name } });
+    signIn(u);
+    const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/png");
+    const png = Buffer.from(await res.arrayBuffer());
+    expect(png.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1920]);
+    expect(png.subarray(png.length - 8, png.length - 4).toString("ascii")).toBe("IEND");
+  });
+
+  it("answers 500, not a broken picture, when the story can't be drawn", async () => {
+    const u = await makeUser("story-fail");
+    const store = await makeStore(u.id);
+    signIn(u);
+    const og = await import("next/og");
+    const spy = vi.spyOn(og.ImageResponse.prototype, "arrayBuffer").mockRejectedValueOnce(new Error("draw failed"));
+    try {
+      const res = await storyFile(new Request("https://kgosi.shop/x"), params(store.slug));
+      expect(res.status).toBe(500);
+      expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+      expect(res.headers.get("content-disposition")).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("colours the story picture with the store's own colours, Kgosi's where one is missing or broken", () => {
     // SH-story-grocery: the Grocery demo's colours.
     expect(storyColours({ colorPrimary: "#3e5a1e", colorAccent: "#E0892B", colorBackground: "#F5F2E8" })).toEqual({

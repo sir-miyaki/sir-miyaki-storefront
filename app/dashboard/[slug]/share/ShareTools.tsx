@@ -109,12 +109,16 @@ export function ShareTools({
   const shareProduct = useCallback(
     async (p: ShareProduct) => {
       if (!phoneShare()) return copyLink(p.url, false);
-      shared();
       try {
         await navigator.share({ title: p.name, url: p.url });
-      } catch {
-        // The owner closed the sheet (Cancel): nothing more to do.
+      } catch (err) {
+        // The owner closed the sheet (Cancel): nothing shared, nothing ticked.
+        if ((err as { name?: unknown } | null)?.name === "AbortError") return;
+        // Any other failure (not allowed, sheet broken): copy the link instead.
+        return copyLink(p.url, false);
       }
+      // Ticked only once the sheet says it was shared.
+      shared();
     },
     [copyLink, shared],
   );

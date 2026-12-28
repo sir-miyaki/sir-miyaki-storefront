@@ -11,6 +11,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Share your store, Instagram (SH-story-grocery, SH-story-kgosi): the tile now saves a 1080 x 1920 PNG story picture in the store's own colours (new owner-only route /dashboard/<slug>/share/story) and copies the link. JetBrains Mono 500 added to lib/documents/fonts for it.
 - Share one product on a phone (SH-product-share-p): opens the phone's own share sheet; the computer still copies the link.
 - QR code file (SH-qr-print): 1200 x 1200, the code 960 wide in the middle, never less than the four-square white edge a code needs.
+- Review fixes: the phone share ticks "Share your store" only after the sheet says it was shared (Cancel ticks nothing); any other share failure copies the link instead. The story picture is drawn in full before answering, so a drawing failure is a 500, not a broken picture, and only [a-z0-9-] of the slug goes in its file name. The address keeps word-break: break-all, since the picture drawer has no overflow-wrap.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

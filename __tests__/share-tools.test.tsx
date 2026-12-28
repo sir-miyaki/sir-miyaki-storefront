@@ -1,7 +1,7 @@
 // Build plan step 3: Share your store's buttons (OS-share, OS-share-done) and
 // the styles of the new owner pages, value by value against the designs.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { ShareTools } from "@/app/dashboard/[slug]/share/ShareTools";
@@ -124,11 +124,56 @@ describe("Share your store's buttons", () => {
       expect(onShare).toHaveBeenCalledTimes(1);
       expect(screen.getByRole("status")).toBeEmptyDOMElement();
       // Cancel on the sheet: nothing else happens.
-      share.mockRejectedValueOnce(new Error("AbortError"));
+      share.mockRejectedValueOnce(new DOMException("Share canceled", "AbortError"));
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
       });
       expect(write).not.toHaveBeenCalled();
+      expect(onShare).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(window, "matchMedia");
+    }
+  });
+
+  it("doesn't tick Share your store when the owner cancels the phone's share sheet", async () => {
+    const write = clipboard(true);
+    const share = vi.fn(async () => {
+      throw new DOMException("Share canceled", "AbortError");
+    });
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(window, "matchMedia", { value: vi.fn((q: string) => ({ matches: q === "(max-width: 799px)" })), configurable: true });
+    try {
+      const onShare = setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      });
+      expect(share).toHaveBeenCalledTimes(1);
+      expect(onShare).not.toHaveBeenCalled();
+      expect(write).not.toHaveBeenCalled();
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    } finally {
+      Reflect.deleteProperty(navigator, "share");
+      Reflect.deleteProperty(window, "matchMedia");
+    }
+  });
+
+  it("copies the product link instead when the share sheet fails for another reason", async () => {
+    const write = clipboard(true);
+    const share = vi.fn(async () => {
+      throw new DOMException("Not allowed", "NotAllowedError");
+    });
+    Object.defineProperty(navigator, "share", { value: share, configurable: true });
+    Object.defineProperty(window, "matchMedia", { value: vi.fn((q: string) => ({ matches: q === "(max-width: 799px)" })), configurable: true });
+    try {
+      const onShare = setup();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Share Shadow Hoodie" }));
+      });
+      expect(write).toHaveBeenCalledWith("https://kgosi.shop/s/p/shadow-hoodie");
+      expect(onShare).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Link copied. Paste it anywhere."));
+      expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
     } finally {
       Reflect.deleteProperty(navigator, "share");
       Reflect.deleteProperty(window, "matchMedia");
