@@ -128,5 +128,8 @@ describe("the Payments styles", () => {
     expect(rule(css, ".facts")).toBe("margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px;");
     expect(rule(css, ".fact")).toBe("margin: 0; color: #1E2A24;");
     expect(rule(css, ".factMono")).toBe("font-family: var(--font-mono);");
+    expect(rule(css, ".factStack")).toBe("display: flex; flex-direction: column; gap: 4px;");
+    expect(rule(css, ".waiting")).toBe("display: inline-flex; align-items: center; gap: 6px;");
+    expect(rule(css, ".waitingNote")).toBe("font-size: 13px; color: #3A4740;");
   });
 });

@@ -78,3 +78,7 @@
 .facts { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 10px 16px; font-size: 14px; }
 .fact { margin: 0; color: #1E2A24; }
 .factMono { font-family: var(--font-mono); }
+/* PS-linked-test-waiting: the Webhook row before Paystack has reached Kgosi. */
+.factStack { display: flex; flex-direction: column; gap: 4px; }
+.waiting { display: inline-flex; align-items: center; gap: 6px; }
+.waitingNote { font-size: 13px; color: #3A4740; }

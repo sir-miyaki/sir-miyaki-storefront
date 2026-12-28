@@ -85,13 +85,13 @@ export function problemText(problem: PaystackProblem): ProblemText {
     case "bad_public_key":
       return {
         title: NOT_ACCEPTED,
-        text: "Copy the public key from Paystack and paste it again. Nothing was saved.",
+        text: "Nothing was saved.",
         field: { name: "publicKey", text: "That doesn’t look like a public key. It starts with pk_test_ or pk_live_." },
       };
     case "bad_secret_key":
       return {
         title: NOT_ACCEPTED,
-        text: "Copy the secret key from Paystack and paste it again. Nothing was saved.",
+        text: "Nothing was saved.",
         field: { name: "secretKey", text: "That doesn’t look like a secret key. It starts with sk_test_ or sk_live_." },
       };
     case "wrong_mode":
@@ -109,7 +109,7 @@ export function problemText(problem: PaystackProblem): ProblemText {
     case "mixed_modes":
       return {
         title: NOT_ACCEPTED,
-        text: "Copy both keys from the same row on Paystack and paste them again. Nothing was saved.",
+        text: "Nothing was saved.",
         field: { name: "secretKey", text: "One key is for testing and the other for real payments. Use two of the same kind." },
       };
     case "open_payments":

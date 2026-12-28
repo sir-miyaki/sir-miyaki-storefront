@@ -1,7 +1,8 @@
 // /dashboard/<slug>/settings/payments (owner only): how shoppers pay the
 // store (build plan step 4; designs PS-choose, PS-start, PS-form,
 // PS-checking, PS-error, PS-linked-test, PS-linked, PS-switch, phone and
-// computer). See lib/dashboard/payments-tab.ts for which screen shows.
+// computer, and PS-linked-test-waiting and PS-switch-linked, approved 28
+// Dec). See lib/dashboard/payments-tab.ts for which screen shows.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -160,10 +161,23 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
               <dd className={styles.fact}>{test ? "Test" : "Live"}</dd>
               <dt>Linked on</dt>
               <dd className={styles.fact}>{view.linkedAt ? linkedOn(view.linkedAt) : ""}</dd>
-              {test && view.webhookReached ? (
+              {test ? (
                 <>
                   <dt>Webhook</dt>
-                  <dd className={styles.fact}>Paystack reached Kgosi</dd>
+                  {view.webhookReached ? (
+                    <dd className={styles.fact}>Paystack reached Kgosi</dd>
+                  ) : (
+                    <dd className={`${styles.fact} ${styles.factStack}`}>
+                      <span className={styles.waiting}>
+                        <SMIcon name="progress_activity" size={16} color="#A8874A" />
+                        Waiting for Paystack’s first notice
+                      </span>
+                      <span className={styles.waitingNote}>
+                        Kgosi hears from Paystack once a shopper pays, or when you send a test notice from Paystack, under Settings, then API Keys &amp;
+                        Webhooks.
+                      </span>
+                    </dd>
+                  )}
                 </>
               ) : null}
             </dl>
@@ -200,7 +214,11 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
       body = (
         <Panel
           title="Switch shoppers to PayFast?"
-          lead={screen.payfastLinked ? undefined : "PayFast needs to be linked first. Switching takes you to its linking steps."}
+          lead={
+            screen.payfastLinked
+              ? "PayFast is already linked, so shoppers pay there as soon as you switch."
+              : "PayFast needs to be linked first. Switching takes you to its linking steps."
+          }
           labelledBy="pay-switch"
         >
           <ul className={styles.steps}>

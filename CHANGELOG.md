@@ -21,19 +21,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   so shoppers can pay you" now open Payments. "Link PayFast", and a store
   whose shoppers pay with PayFast, go to today's settings page until
   PayFast's own screens (FC-*) are built.
-- Waiting for the owner's yes before this goes into develop (asked of the
-  design thread): the words for the other ways a check can fail, the
-  Webhook row before Paystack has reached Kgosi (hidden until then), the
-  "Test payment" row on PS-linked (left out), the switch screen when PayFast
-  is already linked (its first line left out), and where "I don't have
-  Paystack yet" goes (Paystack's sign-up page, in a new tab).
+- Approved by the owner on 28 Dec and built: the other ways a check can fail,
+  word for word (each shows like the drawn error: the banner, and the line
+  under the field); the Webhook row while Kgosi waits for Paystack's first
+  notice (PS-linked-test-waiting); the switch screen when PayFast is already
+  linked (PS-switch-linked); no "Test payment" row; "I don't have Paystack
+  yet" opens Paystack's own sign-up page in a new tab; test keys on staging
+  only, live keys only on the real site.
 - Review fixes: the last error no longer shows while a new check runs; one
   person can check keys at most 10 times in 15 minutes; switching to PayFast
   needs PayFast able to take payments (its saved passphrase readable); the
   secret key's box asks browsers not to fill or keep it as a password; keys
   that don't match how Kgosi runs (test or live) get their own line.
-- Raised for the owner: test keys on the real site (PS-linked-test), and a
-  way back from PayFast to Paystack, which no drawing has yet.
+- The way back from PayFast to Paystack (FC-linked-switch) comes with
+  PayFast's own screens.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

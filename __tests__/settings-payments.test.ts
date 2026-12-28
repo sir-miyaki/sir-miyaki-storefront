@@ -158,7 +158,16 @@ describe("the words for a check that didn't pass", () => {
   });
 
   it("names the field for each kind of key problem, and none when Paystack can't be reached", () => {
-    expect(problemText("bad_public_key").field?.name).toBe("publicKey");
+    expect(problemText("bad_public_key")).toEqual({
+      title: "Paystack didn’t accept these details",
+      text: "Nothing was saved.",
+      field: { name: "publicKey", text: "That doesn’t look like a public key. It starts with pk_test_ or pk_live_." },
+    });
+    expect(problemText("bad_secret_key").field?.text).toBe("That doesn’t look like a secret key. It starts with sk_test_ or sk_live_.");
+    expect(problemText("open_payments")).toEqual({
+      title: "A shopper may still be paying with your old Paystack account",
+      text: "Try again in 24 hours, once those payments are done. Nothing was saved.",
+    });
     expect(problemText("bad_secret_key").field?.name).toBe("secretKey");
     expect(problemText("mixed_modes").field?.text).toBe("One key is for testing and the other for real payments. Use two of the same kind.");
     expect(problemText("wrong_mode").field?.text).toBe("These keys are for real payments. Use your test keys, which start with pk_test_ and sk_test_.");
@@ -233,9 +242,15 @@ describe("the Payments page", () => {
     );
     // The test payment row waits for its drawing.
     expect(liveText).not.toContain("Test payment");
-    // Before Paystack has reached Kgosi, the Webhook row waits for its drawing.
+    // PS-linked-test-waiting: before Paystack has reached Kgosi.
     await prisma.store.update({ where: { id: test.id }, data: { paystackWebhookAt: null } });
-    expect(text(await html(page(test.slug)))).not.toContain("Webhook");
+    const waiting = await html(page(test.slug));
+    expect(text(waiting)).toContain(
+      "Linked on 23 December 2026 Webhook progress_activity Waiting for Paystack’s first notice Kgosi hears from Paystack once a shopper pays, or when you send a test notice from Paystack, under Settings, then API Keys & Webhooks. Add live keys Back to overview",
+    );
+    expect(waiting).toContain("font-size:16px;color:#A8874A");
+    // A live store shows no Webhook row, as PS-linked draws.
+    expect(liveText).not.toContain("Webhook");
   });
 
   it("PS-switch, with PayFast not linked yet", async () => {
@@ -247,14 +262,15 @@ describe("the Payments page", () => {
     );
   });
 
-  it("sends a store paid with PayFast to today's settings page, and drops the switch screen's first line once PayFast is linked", async () => {
+  it("sends a store paid with PayFast to today's settings page, and PS-switch-linked once PayFast is linked", async () => {
     const u = await makeUser("pf");
     const payfast = await makeStore(u.id, { payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     const both = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     signIn(u);
     expect(await outcome(() => page(payfast.slug))).toBe(`REDIRECT /dashboard/${payfast.slug}/settings`);
     const t = text(await html(page(both.slug, "switch")));
-    expect(t).toContain("Switch shoppers to PayFast? From now on, shoppers pay on PayFast’s page.");
+    // PS-switch-linked.
+    expect(t).toContain("Switch shoppers to PayFast? PayFast is already linked, so shoppers pay there as soon as you switch. From now on, shoppers pay on PayFast’s page.");
     expect(t).not.toContain("PayFast needs to be linked first");
   });
 
