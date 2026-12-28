@@ -25,9 +25,12 @@ export function qrPath(modules: boolean[][], margin = 0): string {
   return parts.join("");
 }
 
-/** A printable SVG: black squares on white, with the four-square quiet zone the code needs. */
+/** The printable file (SH-qr-print): 1200 x 1200, black squares on white, the
+ *  code 940 wide in the middle (130 white each side). The white edge is never
+ *  under the four squares the code needs, so a small code draws narrower. */
 export function qrSvg(text: string): string {
   const modules = qrModules(text);
-  const size = modules.length + 8;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 10}" height="${size * 10}" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#FFFFFF"/><path fill="#000000" d="${qrPath(modules, 4)}"/></svg>`;
+  const margin = Math.max(4, (modules.length * 130) / 940);
+  const size = modules.length + margin * 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="1200" height="1200" shape-rendering="crispEdges"><rect width="${size}" height="${size}" fill="#FFFFFF"/><path fill="#000000" d="${qrPath(modules, margin)}"/></svg>`;
 }

@@ -16,6 +16,7 @@ import { StoreShell, type StoreContact } from "@/components/storefront/StoreShel
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { holdEndedPlans, planEnded } from "@/lib/billing";
+import { recordStoreView } from "@/lib/visits";
 
 type Params = Promise<{ store: string }>;
 
@@ -42,6 +43,11 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) notFound();
+  // One person opening the store today counts as a visit (no cookie; see lib/visits.ts).
+  // The layout runs once per full page load (not on in-store client
+  // navigation), and that is intended: visits are counted per person per day,
+  // so repeat loads by the same person that day add nothing.
+  await recordStoreView(store.id);
   // A cancelled plan that has run out puts the store on hold (it is never
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);

@@ -5,11 +5,14 @@
 // OB-tour3, phone and computer): the welcome after sign-up (?welcome=1), the
 // to-do list, the store so far and the quick tour (?tour=1 to 3).
 //
+// Once the store has a paid order, its owner gets the Overview with figures
+// (build plan step 3; TH-overview and its versions): sales, orders, visits,
+// what needs them today and the sales chart (?range=7d|30d|12m, ?view=table).
+//
 // Everyone else sees today's older overview until their screen is built
-// (build plan, "Temporary links"): a store with paid orders (its figures,
-// TH-overview), staff, a store on hold, and a plan waiting for a card or
-// cancelled, whose next step (add the card, or the date the store closes)
-// only the older page shows.
+// (build plan, "Temporary links"): staff, a store on hold, and a plan waiting
+// for a card or cancelled, whose next step (add the card, or the date the
+// store closes) only the older page shows.
 import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { formatDay, openUntil, shownTrialEnd } from "@/lib/billing";
@@ -28,12 +31,15 @@ function cancelledLine(until: Date | null): string {
     : "Your plan is cancelled, and your store doesn't take orders.";
 }
 import { CopyButton } from "../_components/CopyButton";
-import { FirstVisitOverview, showsFirstVisit } from "./_overview/FirstVisitOverview";
+import { FirstVisitOverview, showsFigures, showsFirstVisit } from "./_overview/FirstVisitOverview";
+import { FiguresOverview } from "./_overview/FiguresOverview";
+import { loadFigures } from "@/lib/dashboard/figures-data";
+import { rangeOf, viewOf } from "@/lib/dashboard/figures";
 
 export const metadata: Metadata = { title: "Store overview · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = { welcome?: string | string[]; tour?: string | string[] };
+type Search = { welcome?: string | string[]; tour?: string | string[]; range?: string | string[]; view?: string | string[] };
 
 export default async function StoreOverview({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams?: Promise<Search> }) {
   const { slug } = await params;
@@ -43,6 +49,10 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   const counts = await storeCounts(store.id);
   if (showsFirstVisit(role, store, counts.paidOrders)) {
     return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} newAlerts={await newAlertCount(store)} search={sp} />;
+  }
+  if (showsFigures(role, store, counts.paidOrders)) {
+    const { inputs, facts } = await loadFigures(store);
+    return <FiguresOverview viewer={viewer} store={store} inputs={inputs} facts={facts} range={rangeOf(sp.range)} view={viewOf(sp.view)} />;
   }
   const share = shareLinks(store.name, store.slug);
   const badge = subscriptionBadge(sub);

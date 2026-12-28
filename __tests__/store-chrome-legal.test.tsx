@@ -433,6 +433,12 @@ describe("Privacy notice page", () => {
     expect(screen.getAllByText(/Newsletter sign-ups:/, { selector: "li" })).toHaveLength(2);
     expect(screen.getAllByText(/PayFast/).length).toBeGreaterThan(0);
     expect(screen.getByText(/hosting provider/)).toBeInTheDocument();
+    // How store visits are counted (build plan step 3, lib/visits.ts).
+    expect(
+      screen.getByText(
+        "We count how many people open each store with a scrambled tag that is deleted every night. It keeps no cookie and no IP address, and store owners see only a daily total.",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText(/Last updated 17 December 2026/)).toBeInTheDocument();
   });
 
@@ -446,6 +452,13 @@ describe("Privacy notice page", () => {
 
   it("names the Information Regulator as the complaints body, with a safe outside link", () => {
     render(<PrivacyPage />);
+    // The Paystack line approved word for word on 28 Dec, beside PayFast's.
+    const paystack = screen.getByText(/^Paystack takes payments/);
+    expect(paystack.tagName).toBe("LI");
+    expect(paystack.textContent?.replace(/\s+/g, " ").trim()).toBe(
+      "Paystack takes payments for stores that choose it: what shoppers pay those stores. You enter your card on Paystack’s own page, so card details never reach Kgosi.",
+    );
+    expect(paystack.previousElementSibling?.textContent).toMatch(/^\s*PayFast takes payments/);
     const regulator = screen.getByRole("link", { name: "inforegulator.org.za" });
     expect(regulator).toHaveAttribute("href", "https://inforegulator.org.za");
     expect(regulator).toHaveAttribute("rel", "noopener noreferrer");
