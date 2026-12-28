@@ -150,6 +150,23 @@ lesson changes how work is done, also update the matching playbook file.
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
 
+- 26 Dec, after PR 103: small values filled in where a drawing was silent
+  (font names, a focus ring, a swatch colour) went into develop before the
+  owner approved their drawings. Rule: anything that matches or comes near an
+  unapproved drawing is raised first and waits for his yes, however small.
+
+- 26 Dec, Payments review: a form's last error stayed on screen while the
+  next check ran (the drawn checking state has none), and the key check had
+  no limit, so it could be used to try stolen keys. Rules: clear errors while
+  a form is pending; every action that calls an outside service for an owner
+  gets a per-person rate limit and a test for it.
+
+- 28 Dec, PR 104 CI: a client form imported a helper from a module that also
+  pulls in server code (node:crypto), so the app failed to build, and the unit
+  tests couldn't see it. Gitleaks also flagged fake keys written as literals.
+  Rules: keep words and pure helpers a browser component needs in a file with
+  no server imports; run `npx next build` before every push that adds a
+  client component; build fake keys with __tests__/support/fake-keys.ts.
 - 28 Dec, search and alerts: once the frame's pages read a cookie (the
   alerts' read time), every test that mocks `next/headers` with `headers`
   alone broke, and a frame test still expected no search or bell. Rule: when

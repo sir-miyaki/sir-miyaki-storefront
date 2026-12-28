@@ -5,6 +5,36 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
+
+- Build plan step 4. The owner's new Payments tab in Settings, phone and
+  computer, as PS-choose, PS-start, PS-form, PS-checking, PS-error,
+  PS-linked-test, PS-linked and PS-switch draw it: the choice between PayFast
+  and Paystack, Paystack's linking steps with the store's own webhook link
+  and a Copy button, the keys form with "Checking with Paystack" while it
+  checks, the error when Paystack doesn't accept the keys, Paystack linked
+  in test or live mode, and switching shoppers to PayFast.
+- The keys are checked with Paystack before anything is saved; the secret
+  key is stored encrypted and never sent back to the browser. A store's
+  shoppers use one company at a time, and the other's details stay saved.
+- The Settings tabs, the phone's More list and the Overview's "Link PayFast
+  so shoppers can pay you" now open Payments. "Link PayFast", and a store
+  whose shoppers pay with PayFast, go to today's settings page until
+  PayFast's own screens (FC-*) are built.
+- Approved by the owner on 28 Dec and built: the other ways a check can fail,
+  word for word (each shows like the drawn error: the banner, and the line
+  under the field); the Webhook row while Kgosi waits for Paystack's first
+  notice (PS-linked-test-waiting); the switch screen when PayFast is already
+  linked (PS-switch-linked); no "Test payment" row; "I don't have Paystack
+  yet" opens Paystack's own sign-up page in a new tab; test keys on staging
+  only, live keys only on the real site.
+- Review fixes: the last error no longer shows while a new check runs; one
+  person can check keys at most 10 times in 15 minutes; switching to PayFast
+  needs PayFast able to take payments (its saved passphrase readable); the
+  secret key's box asks browsers not to fill or keep it as a password; keys
+  that don't match how Kgosi runs (test or live) get their own line.
+- The way back from PayFast to Paystack (FC-linked-switch) comes with
+  PayFast's own screens.
 ### Owner frame: search and alerts (feature/owner-search-alerts)
 
 - Build plan step 3, as TH-overview-search and TH-overview-alerts (phone and
