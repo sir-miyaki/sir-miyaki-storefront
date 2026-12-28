@@ -6,6 +6,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Plan: cancel and refund steps (feature/cancel-refund)
+- FH-done says "We emailed you a note of this." whenever any cancel email was
+  queued (EM-plan-cancelled, -trial or -payfast), not only for a paid month.
+  The billing page keeps calling CancelFlow (awaited) so its redirects happen
+  before any markup; the reason is noted in the page.
 - Billing's older cancel step (the tick box) is replaced by the approved FH screens, phone and computer, in the Plan page's frame: FH-start (what happens), FH-reason (optional answer and note, kept for the Kgosi team), FH-confirm (the dialog), FH-done (with "Changed your mind?" and the refund box), FH-refund and FH-refund-sent. The cancel rules are unchanged: PayFast's cancel is called as before, the store stays open to the end of the month paid for (or the trial), then goes on hold, and is never deleted.
 - A refund request for a plan payment from the last 30 days is recorded (new `PlanRefundRequest`, one per payment) and queues EM-refund-asked to the owner who asked. No money moves; a Kgosi admin sends refunds later.
 - The Plan tab shows FP-billing's "Ask for a refund" box while a payment can still be refunded.

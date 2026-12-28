@@ -345,3 +345,7 @@ lesson changes how work is done, also update the matching playbook file.
 - **What went wrong:** `prisma migrate diff --shadow-database-url` was pointed at the helper's own test database. Prisma resets a shadow database, so the migrations table went and the database had to be dropped and made again.
 - **Rule:** never pass a database with data in it as the shadow database. Check a new migration with `migrate deploy` on a fresh database and `migrate status`, or use a throwaway shadow database.
 - **Also:** a server page that hands off to another async component must call it (`return Flow({...})`), not return `<Flow />`, or the page tests render an empty body.
+
+### 28 Dec: FH-done missed the new cancel email kinds
+- **What went wrong:** cancelEmailQueued looked only for `plan_cancelled`, so after the trial and PayFast cancel emails arrived, a trial cancel's FH-done left out "We emailed you a note of this." though an email was queued.
+- **Rule:** when a new email kind joins a family, search for every query on the old kind name and keep the kinds in one shared list.

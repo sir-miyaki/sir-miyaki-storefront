@@ -80,12 +80,19 @@ export function doneText(sub: FlowSub, emailed: boolean, now = new Date()): stri
     : `No card was added, so nothing was charged, and your store doesn't take orders.${mail}`;
 }
 
-/** Whether this cancel's EM-plan-cancelled was queued (lib/billing.ts
- *  queues it only for an owner's cancel with a paid month still running). */
+/** The outbox kinds of the cancel emails: EM-plan-cancelled (an owner's
+ *  cancel with a paid month running), EM-plan-cancelled-trial (an owner's
+ *  cancel in the free trial) and EM-plan-cancelled-payfast (a verified
+ *  PayFast notice). */
+export const CANCEL_EMAIL_KINDS = ["plan_cancelled", "plan_cancelled_trial", "plan_cancelled_payfast"] as const;
+
+/** Whether any cancel email was queued for this cancel (lib/billing.ts
+ *  queues one through queuePlanCancelled), so FH-done can say so. */
 export async function cancelEmailQueued(storeId: string, cancelledAt: Date | null): Promise<boolean> {
   if (!cancelledAt) return false;
+  const at = cancelledAt.toISOString();
   const row = await prisma.emailOutbox.findFirst({
-    where: { storeId, kind: "plan_cancelled", dedupeKey: { startsWith: `plan_cancelled:${storeId}:${cancelledAt.toISOString()}:` } },
+    where: { storeId, OR: CANCEL_EMAIL_KINDS.map((kind) => ({ kind, dedupeKey: { startsWith: `${kind}:${storeId}:${at}:` } })) },
     select: { id: true },
   });
   return row !== null;

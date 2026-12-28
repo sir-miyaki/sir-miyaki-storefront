@@ -274,8 +274,11 @@ describe("cancelling, step by step", () => {
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).status).toBe("open");
     // The cancel steps are gone once cancelled.
     for (const step of ["start", "reason", "confirm"]) expect(await outcome(() => html(s.slug, { step }))).toBe(`REDIRECT /dashboard/${s.slug}/billing`);
+    // A trial cancel queues EM-plan-cancelled-trial, so FH-done says so too.
+    expect(await cancelEmailQueued(s.id, sub.cancelledAt)).toBe(true);
+    expect(await prisma.emailOutbox.count({ where: { storeId: s.id, kind: "plan_cancelled_trial" } })).toBeGreaterThan(0);
     await show(s.slug, { step: "done", pf: "1" });
-    expect(screen.getByRole("status")).toHaveTextContent(/Your plan is cancelledYour store stays open until \d+ \w+, then goes on hold\.$/);
+    expect(screen.getByRole("status")).toHaveTextContent(/Your plan is cancelledYour store stays open until \d+ \w+, then goes on hold\. We emailed you a note of this\.$/);
     expect(screen.getByRole("heading", { name: "Changed your mind?" })).toBeInTheDocument();
     expect(screen.getByText("You can reopen your store with the same products and orders at any time.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reopen my store" })).toBeInTheDocument();

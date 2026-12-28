@@ -41,9 +41,13 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const until = sub ? openUntil(sub) : null;
   const canCancel = sub && !sub.complimentary && sub.status !== "cancelled";
 
-  // The cancel and refund steps (FH-*), in the Plan page's frame.
+  // The cancel and refund steps (FH-*), in the Plan page's frame. CancelFlow
+  // is awaited here as a call, not rendered as <CancelFlow/>, on purpose: it
+  // redirects (a cancelled plan, a step that no longer applies) before any
+  // markup exists, so the redirect is a real HTTP redirect rather than one
+  // thrown mid-stream, and the page's tests can render its result directly.
   const step = parseStep(sp.step);
-  if (step) return CancelFlow({ step, store, sub, viewer, role, pf: sp.pf });
+  if (step) return await CancelFlow({ step, store, sub, viewer, role, pf: sp.pf });
 
   return (
     <AppShell area={store.name || "Your new store"} nav={storeNav(store.slug, role)} who={viewer.email}>
