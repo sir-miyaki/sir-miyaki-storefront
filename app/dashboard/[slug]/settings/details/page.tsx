@@ -27,7 +27,6 @@ export default async function DetailsPage({ params }: { params: Promise<{ slug: 
       <Head title="Store details" line="Name, address and how shoppers reach you." />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Store details" />
       <DetailsForm
-        key={Object.values(saved).join("|")}
         saved={{ ...saved }}
         webAddress={webAddress(store.slug)}
         kinds={SELL_KINDS}

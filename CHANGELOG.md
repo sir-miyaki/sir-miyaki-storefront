@@ -45,6 +45,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - New tests: Paystack is sent 38000 then 60000 for the two orders, a sent
   deliveryCents of 0 is ignored, the cart at R599.99 and R600, and Facebook
   look-alike hosts are refused.
+- Fix: after a save, the Store details and Delivery pages no longer remount
+  their forms on the new saved values, which threw away the "Store details
+  saved" and "Delivery saved" notes (the e2e owner journey failed on it).
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

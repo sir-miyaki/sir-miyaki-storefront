@@ -27,7 +27,6 @@ export default async function DeliveryPage({ params }: { params: Promise<{ slug:
       <Head title="Delivery" line="How your orders reach shoppers." />
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Delivery" />
       <DeliveryForm
-        key={Object.values(saved).join("|")}
         saved={saved}
         action={saveDeliveryAction.bind(null, store.slug)}
       />

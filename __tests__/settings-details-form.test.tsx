@@ -58,6 +58,27 @@ describe("Store details form", () => {
     await submit(container);
     expect((await screen.findByRole("status")).textContent).toContain("Store details saved");
   });
+
+  it("OS-details-saved: the note stays when the saved page comes back with the new details", async () => {
+    // After a real save the server sends the page again with the new values.
+    // The form must not be remounted then (it was keyed on the saved values,
+    // which threw the note away and failed the e2e journey).
+    const props = { webAddress: "kgosi.shop/streetwear", kinds: ["Clothing"], cancelHref: "/x", action: async () => ({ ok: true }) };
+    const { container, rerender } = render(<DetailsForm saved={SAVED} {...props} />);
+    await submit(container);
+    await screen.findByRole("status");
+    rerender(<DetailsForm saved={{ ...SAVED, tagline: "Hand-poured in Joburg" }} {...props} />);
+    expect(await screen.findByText("Store details saved")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Store details saved");
+  });
+
+  it("neither settings page remounts its form on the saved values", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const tab of ["details", "delivery"]) {
+      const src = readFileSync(`app/dashboard/[slug]/settings/${tab}/page.tsx`, "utf8");
+      expect(src).not.toMatch(/key=\{Object\.values\(saved\)/);
+    }
+  });
 });
 
 const DELIVERY = { delivery: "95", freeFrom: "1,500", deliveryTime: "2 to 4 working days", collectionOn: "on", collectionWhere: "12 Example Street, Johannesburg", collectionWhen: "Saturdays, 09:00 to 12:00" };
@@ -94,6 +115,15 @@ describe("Delivery form", () => {
     await submit(container);
     expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
     expect(container.querySelector('button[type="submit"]')!.textContent).toBe("Save delivery");
+  });
+
+  it("OS-delivery-saved: the note stays when the page comes back with the new fee", async () => {
+    const action = async () => ({ ok: true });
+    const { container, rerender } = render(<DeliveryForm saved={DELIVERY} action={action} />);
+    await submit(container);
+    await screen.findByText("Delivery saved. Checkout shows the new fee now.");
+    rerender(<DeliveryForm saved={{ ...DELIVERY, delivery: "80" }} action={action} />);
+    expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
   });
 });
 
