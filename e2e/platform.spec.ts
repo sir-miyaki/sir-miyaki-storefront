@@ -15,6 +15,20 @@ import {
 const PASSWORD = "e2e owner password 1";
 
 test("an owner starts a free trial, adds a product, sees it in the store and cancels", async ({ page }) => {
+  // When this test fails on CI, the job log is all there is (the trace upload
+  // can't be read back here), so print what the browser saw: page errors,
+  // console errors, failed requests and every server-action answer.
+  page.on("pageerror", (e) => console.log(`[page error] ${e.message}`));
+  page.on("console", (m) => {
+    if (m.type() === "error" || m.type() === "warning") console.log(`[console ${m.type()}] ${m.text().slice(0, 300)}`);
+  });
+  page.on("requestfailed", (r) => console.log(`[request failed] ${r.method()} ${new URL(r.url()).pathname} ${r.failure()?.errorText ?? ""}`));
+  page.on("response", (r) => {
+    const req = r.request();
+    if (req.method() !== "POST" || !req.headers()["next-action"]) return;
+    const h = r.headers();
+    console.log(`[action] ${r.status()} ${new URL(r.url()).pathname} redirect=${h["x-action-redirect"] ?? "-"} revalidated=${h["x-action-revalidated"] ?? "-"}`);
+  });
   // Step 1: the plan (design FA-plan).
   await page.goto("/signup?plan=starter");
   await waitForHydration(page);

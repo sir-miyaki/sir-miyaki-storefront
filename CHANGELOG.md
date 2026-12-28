@@ -65,6 +65,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Look form no longer pulls Prisma into the browser. Look's actions moved to
   their own file.
 
+### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
+
+- The cancel request sent its time in UTC without saying so, and PayFast
+  reads a time with no offset as South African time, two hours ahead. A
+  signed request with a time two hours off can be refused, which would leave
+  a cancelled plan still charging. It now ends in +00:00. Found while
+  building PayFast's linking check.
+
 ### Store home loads its first picture sooner (fix/store-home-lcp)
 
 - The phone speed check's LCP on the demo store home sat at 3008-3108 ms
