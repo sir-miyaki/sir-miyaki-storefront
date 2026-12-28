@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-guard";
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 import { spendTotpCode } from "@/lib/totp-step";
+import { SIGN_IN_PATHS, queueNewSignin, queueOwnerReset } from "@/lib/email/owner-queue";
 
 // Kgosi sign-in for everyone who runs a store: the Kgosi team (role
 // kgosi_admin) and store owners and staff (role member). Shoppers never need
@@ -106,6 +107,15 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true,
+    // EM-owner-reset: "The link works for 30 minutes and only once." Better
+    // Auth makes the token, keeps it for 30 minutes and deletes it when it is
+    // used. Only a store owner gets the email (lib/email/owner-queue.ts); the
+    // answer to the request is the same either way, so it tells nobody
+    // whether an address has an account.
+    resetPasswordTokenExpiresIn: 30 * 60,
+    sendResetPassword: async ({ user, url }) => {
+      await queueOwnerReset(user.id, url);
+    },
   },
   user: {
     additionalFields: {
@@ -117,6 +127,17 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    session: {
+      create: {
+        // EM-new-signin: only a session a sign-in made (the password, or the
+        // code after it), never one from a password change.
+        after: async (session, ctx) => {
+          if (!ctx?.path || !SIGN_IN_PATHS.has(ctx.path)) return;
+          // A sign-in never fails because its email couldn't be queued.
+          await queueNewSignin(session).catch(() => undefined);
+        },
+      },
+    },
     user: {
       create: {
         // The sign-up form (FA-details) sends acceptTerms: true only when its

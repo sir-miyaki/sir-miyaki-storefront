@@ -5,6 +5,26 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Step 4 owner emails (feature/step4-emails)
+
+- Build plan step 4, emails approved 28 Dec: EM-owner-reset (replaces the
+  older EM-reset sample, without its "Kgosi · Johannesburg." line),
+  EM-owner-password, EM-2fa-on, EM-2fa-off, EM-new-signin, EM-payfast-linked
+  and EM-paystack-linked, word for word in the approved frame, each with a
+  plain-text part. The frame gains a bold-label detail line as the designs
+  draw it ("Changed from", "PayFast merchant ID").
+- Queued in the EmailOutbox at their real moments: Better Auth's password
+  reset request (its own token, now 30 minutes, used once), a saved password
+  on Settings, Security, two-step sign-in confirmed or turned off, a sign-in
+  that made a session on a device none of the owner's other sessions is on
+  (once per device, never the first device or the one that turned two-step
+  on), and a PayFast or Paystack link that passed its check.
+- Only store owners get them; staff and unknown addresses get nothing, and
+  a reset request answers the same either way. No email holds a password,
+  passphrase, secret key or code; Paystack shows only the public key's last
+  three characters. Nothing is queued on a failed check or refused password.
+- EM-plan-changed isn't built: an owner can't change plan after sign-up yet.
+
 ### Settings, Security: password, two-step sign-in and devices (feature/settings-security)
 
 - Build plan step 4, approved 28 Dec. The owner's new Security tab in

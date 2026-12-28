@@ -3,6 +3,7 @@
 // in and what they may touch (requireViewer / requireStoreAccess) before it
 // calls the logic in lib/dashboard. Store ids never come from the browser:
 // the store is looked up from the slug and the session.
+import { queuePayfastLinked, queuePaystackLinked } from "@/lib/email/owner-queue";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { cancelPlan } from "@/lib/billing";
@@ -120,6 +121,7 @@ export async function linkPaystackAction(slugArg: string, _prev: LinkFormState, 
   if (rateLimitEnabled() && !hit(`paystack-link:${viewer.id}`, LIMITS.paystackLink).ok) return { publicKey, problem: "unavailable" };
   const res = await linkPaystack(store.id, { publicKey, secretKey: field("secretKey") });
   if (!res.ok) return { publicKey, problem: res.reason };
+  await queuePaystackLinked(store, publicKey, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
   redirect(`/dashboard/${slug}/settings/payments`);
 }
@@ -158,6 +160,7 @@ export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState
     return { merchantId, merchantKey, problem: "unavailable" };
   const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
   if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
+  await queuePayfastLinked(store, merchantId, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
   // Still on Paystack: the drawn switch screen asks before shoppers move.
   if (!res.switched) redirect(paymentsLinks(slug).switch);
