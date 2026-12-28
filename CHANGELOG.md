@@ -76,10 +76,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   thread. The product page has 15 or more such links (header nav strip,
   category bar, related products, footer).
 - The long link lists now render with `prefetch={false}`: product cards, the
-  category bar, the header's nav strip and the footer's site links. The logo,
-  the header icons and "Back to shop" (the same shop page as the nav's Shop)
-  keep Next's prefetch. Links still go to the same pages, and hovering or
-  tapping one works as before; nothing a shopper sees changes. Tests in
+  category bar, the header's nav strip and the footer's site and legal links.
+  The logo, the header icons and "Back to shop" (the same shop page as the
+  nav's Shop) keep Next's prefetch. Pressing a link opens the same page as
+  before; hovering one no longer fetches it ahead. Nothing a shopper sees
+  changes. Tests in
   `__tests__/link-prefetch.test.tsx`.
 
 ### Cancelling a plan at PayFast: the request's time says it is UTC (fix/payfast-cancel-timestamp)
