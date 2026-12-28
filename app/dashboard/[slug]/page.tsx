@@ -52,7 +52,7 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   }
   if (showsFigures(role, store, counts.paidOrders)) {
     const { inputs, facts } = await loadFigures(store);
-    return <FiguresOverview viewer={viewer} store={store} inputs={inputs} facts={facts} range={rangeOf(sp.range)} view={viewOf(sp.view)} />;
+    return <FiguresOverview viewer={viewer} store={store} inputs={inputs} facts={facts} range={rangeOf(sp.range)} view={viewOf(sp.view)} newAlerts={await newAlertCount(store)} />;
   }
   const share = shareLinks(store.name, store.slug);
   const badge = subscriptionBadge(sub);

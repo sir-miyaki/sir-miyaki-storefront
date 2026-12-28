@@ -363,6 +363,7 @@ export function FiguresOverview({
   facts,
   range,
   view,
+  newAlerts,
 }: {
   viewer: { name: string; email: string };
   store: OverviewStore;
@@ -370,6 +371,7 @@ export function FiguresOverview({
   facts: NeedFacts;
   range: Range;
   view: View;
+  newAlerts: number;
 }) {
   const base = `/dashboard/${store.slug}`;
   const t = makeTiles(inputs);
@@ -377,7 +379,7 @@ export function FiguresOverview({
   const attention = attentionTile(rows);
   const colours = dashboardColours(store);
   const kick = `${todayKick(inputs.now)}${firstMonth(inputs) ? " · first month" : ""}`;
-  const frame = { ...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview"), sampleData: false };
+  const frame = { ...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview", { role: "owner", newAlerts }), sampleData: false };
   return (
     <AppFrame {...frame}>
       <div className={styles.head}>

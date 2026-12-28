@@ -115,11 +115,8 @@ export const ICON_EXPRESSION_FILES = new Set([
   "components/platform/AppFrame.tsx",
   "app/dashboard/[slug]/more/MoreList.tsx",
   "app/dashboard/[slug]/_overview/FirstVisit.tsx",
-<<<<<<< HEAD
   "components/owner/ResultList.tsx",
-=======
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",
->>>>>>> origin/develop
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */

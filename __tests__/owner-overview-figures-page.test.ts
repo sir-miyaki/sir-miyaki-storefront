@@ -10,7 +10,7 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -122,7 +122,9 @@ describe("the Overview with figures (TH-overview)", () => {
     expect(markup).not.toContain("<script");
     expect(t).not.toContain("SAMPLE DATA");
     expect(t).not.toMatch(/Sample data/i);
-    expect(markup).not.toContain('type="search"');
+    // The top bar's search (TH-overview-search) and the bell's new-alert count.
+    expect(markup).toContain('aria-label="Search products, orders and customers"');
+    expect(markup).toMatch(/aria-label="Alerts, \d+ new"/);
 
     const { inputs } = await loadFigures({ ...store, subscription: null });
     const s = series(inputs, "30d");
