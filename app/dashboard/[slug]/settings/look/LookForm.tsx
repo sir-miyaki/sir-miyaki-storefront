@@ -12,7 +12,7 @@
 //
 // Only pure helpers are imported here (look-shared, logo-check): nothing that
 // pulls server code into the browser.
-import { useActionState, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useActionState, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
 import { COLOUR_CODE_ERROR, colourCode, CUSTOM, dashboardPanel, LOOK_FONTS, type LookColours, type PreviewItem, type SavedLook, type Swatch } from "@/lib/dashboard/look-shared";
@@ -79,43 +79,91 @@ const FIELDS = [
   { key: "background", name: "customBackground", label: "Background" },
 ] as const;
 
+/** One press: the form it sends and the action that takes it. */
+type Press = (form: HTMLFormElement, submitter: HTMLElement | null) => void;
+
 interface Presses {
-  saveState: LookActionState;
-  formAction: (form: FormData) => void;
+  /** The forms' own actions, for a post made before scripts run (it gets the 303). */
+  native: { save: (form: FormData) => void; switch: (form: FormData) => void; kgosi: (form: FormData) => void; remove: (form: FormData) => void };
+  save: Press;
+  switch: Press;
+  kgosi: Press;
+  remove: Press;
+  saveError: boolean;
   saving: boolean;
-  switchAction: (form: FormData) => void;
-  kgosiAction: (form: FormData) => void;
-  removeAction: (form: FormData) => void;
 }
 
-/** Holds the four presses' answers. A press that works revalidates the page,
- *  and the saved look it then shows gives the form below a new key, so the
- *  form starts again from what's saved. The answers live here, outside that
- *  key, so the next address they name survives the remount and is loaded. */
+/** The form's fields, and the pressed button's name and value as a native post sends them. */
+export function pressData(form: HTMLFormElement, submitter: HTMLElement | null): FormData {
+  const data = new FormData(form);
+  if (submitter instanceof HTMLButtonElement && submitter.name) data.append(submitter.name, submitter.value);
+  return data;
+}
+
+/** Holds the four presses. With scripts, each press calls its server action
+ *  and loads the page the answer names straight away, in the same call: the
+ *  answer never goes through React state, so a revalidated page re-rendering
+ *  or remounting the form can't drop it. The pending looks and the save error
+ *  live here, above the form's key, so they last until the new page loads. */
 export function LookForm(props: LookFormProps) {
   const { saved, dashboardOn, logo } = props;
-  const seen = useRef(new WeakSet<LookActionState>());
-  const [saveState, formAction, savePending] = useActionState(props.action, NO_ERROR);
-  const [switchState, switchAction] = useActionState(props.switchAction.bind(null, !dashboardOn), NO_ERROR);
-  const [kgosiState, kgosiAction] = useActionState(props.switchAction.bind(null, false), NO_ERROR);
-  const [removeState, removeAction] = useActionState(props.removeLogoAction, NO_ERROR);
-  // A press that worked names the page to open next: it loads as a whole page
-  // (as a kept logo does), and Saving… stays until it arrives.
-  // Each answer is a new object, so a press that names the same page as
-  // before still loads it.
-  useEffect(() => {
-    for (const state of [saveState, switchState, kgosiState, removeState]) {
-      if (state.target && !seen.current.has(state)) {
-        seen.current.add(state);
-        window.location.assign(state.target);
-      }
+  // Native posts only: useActionState gives the form action the (prev, form)
+  // shape the server actions take when the page posts without scripts.
+  const [, nativeSave] = useActionState(props.action, NO_ERROR);
+  const [, nativeSwitch] = useActionState(props.switchAction.bind(null, !dashboardOn), NO_ERROR);
+  const [, nativeKgosi] = useActionState(props.switchAction.bind(null, false), NO_ERROR);
+  const [, nativeRemove] = useActionState(props.removeLogoAction, NO_ERROR);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  // A press already on its way: a second one sends nothing more.
+  const busy = useRef(false);
+  const run = (send: (data: FormData) => Promise<LookActionState>, isSave: boolean): Press => (form, submitter) => {
+    if (busy.current) return;
+    busy.current = true;
+    const data = pressData(form, submitter);
+    if (isSave) {
+      setSaving(true);
+      setSaveError(false);
     }
-  }, [saveState, switchState, kgosiState, removeState]);
-  const saving = savePending || saveState.target !== undefined;
-  const presses: Presses = { saveState, formAction, saving, switchAction, kgosiAction, removeAction };
+    void (async () => {
+      let answer: LookActionState;
+      try {
+        answer = await send(data);
+      } catch {
+        answer = { error: "save" };
+      }
+      if (answer.target) {
+        // Saving… and busy stay until the new page arrives.
+        window.location.assign(answer.target);
+        return;
+      }
+      busy.current = false;
+      if (isSave) {
+        setSaving(false);
+        setSaveError(answer.error === "save");
+      }
+    })();
+  };
+  const presses: Presses = {
+    native: { save: nativeSave, switch: nativeSwitch, kgosi: nativeKgosi, remove: nativeRemove },
+    save: run((d) => props.action(NO_ERROR, d), true),
+    switch: run((d) => props.switchAction(!dashboardOn, NO_ERROR, d), false),
+    kgosi: run((d) => props.switchAction(false, NO_ERROR, d), false),
+    remove: run((d) => props.removeLogoAction(NO_ERROR, d), false),
+    saveError,
+    saving,
+  };
   // A new key after each save starts the form from the saved look.
   const resetKey = `${saved.primary}|${saved.accent}|${saved.background}|${saved.font}|${dashboardOn}|${logo?.src ?? ""}`;
   return <LookFormBody key={resetKey} {...props} presses={presses} />;
+}
+
+/** onSubmit for a press's form: with scripts the press is sent here, not by React's form action. */
+function submitWith(press: Press) {
+  return (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    press(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? null);
+  };
 }
 
 function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses }) {
@@ -131,10 +179,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
   const [shown, setShown] = useState<Partial<Record<keyof LookColours, boolean>>>({});
   const [badFile, setBadFile] = useState(false);
   const [upload, setUpload] = useState<{ name: string; percent: number } | null>(null);
-  const { saveState, formAction, saving, switchAction, kgosiAction, removeAction } = presses;
-  // Set as Save look sends, so the reset React does after a form action
-  // leaves the picks on the page (TH-look-save-error); Reset still resets.
-  const sentSave = useRef(false);
+  const { saving } = presses;
   const fileRef = useRef<HTMLInputElement>(null);
   const fontButton = useRef<HTMLButtonElement>(null);
 
@@ -191,7 +236,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
 
   return (
     <>
-      {saveState.error === "save" && (
+      {presses.saveError && (
         <div role="alert" className={styles.banner}>
           <SMIcon name="error" />
           <div className={styles.bannerText}>
@@ -213,7 +258,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
                 : "Your Kgosi dashboard uses Kgosi’s own colours. Turn this on to use your store’s colours instead."}
             </p>
           </div>
-          <form action={switchAction} className={styles.switchForm}>
+          <form action={presses.native.switch} onSubmit={submitWith(presses.switch)} className={styles.switchForm}>
             <button
               type="submit"
               role="switch"
@@ -244,7 +289,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
           </div>
         ))}
         {panel.adjusted && (
-          <form action={kgosiAction} className={styles.actions}>
+          <form action={presses.native.kgosi} onSubmit={submitWith(presses.kgosi)} className={styles.actions}>
             <button type="submit" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
               Use Kgosi colours instead
             </button>
@@ -254,32 +299,24 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
       <div className={styles.grid}>
         <section className={styles.panel} aria-labelledby="look-colour" style={pagePanel}>
           <form
-            action={formAction}
+            action={presses.native.save}
             noValidate
             style={{ display: "contents" }}
             onSubmit={(e) => {
+              // With scripts, the press is sent here (see LookForm).
+              e.preventDefault();
               // A second press while saving sends nothing more.
-              if (saving) {
-                e.preventDefault();
-                return;
-              }
+              if (saving) return;
               const first = custom ? FIELDS.find((f) => wrong(f.key)) : undefined;
               if (first) {
                 // TH-look-code-error: nothing is sent.
-                e.preventDefault();
                 setShown({ primary: true, accent: true, background: true });
                 e.currentTarget.querySelector<HTMLInputElement>(`input[name="${first.name}"]`)?.focus();
                 return;
               }
-              sentSave.current = true;
+              presses.save(e.currentTarget, (e.nativeEvent as SubmitEvent).submitter ?? null);
             }}
-            onReset={(e) => {
-              if (sentSave.current) {
-                // React's reset after Save look: the picks stay.
-                sentSave.current = false;
-                e.preventDefault();
-                return;
-              }
+            onReset={() => {
               setPrimary(saved.primary);
               setCodes({ primary: saved.primary, accent: saved.accent, background: saved.background });
               setGood({ primary: saved.primary, accent: saved.accent, background: saved.background });
@@ -492,7 +529,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
               if (file) void chooseLogo(file);
             }}
           />
-          <form id="look-logo-remove" action={removeAction} hidden />
+          <form id="look-logo-remove" action={presses.native.remove} onSubmit={submitWith(presses.remove)} hidden />
         </section>
         <section className={styles.panel} aria-labelledby="look-preview" style={pagePanel}>
           <div className={styles.panelHead}>
@@ -524,7 +561,7 @@ function LookFormBody({ presses, ...props }: LookFormProps & { presses: Presses 
           </div>
         </section>
       </div>
-      {justSaved && !saveState.error && (
+      {justSaved && !presses.saveError && (
         <div role="status" className={styles.toast}>
           <SMIcon name="check_circle" color="#D4B97A" />
           Look saved

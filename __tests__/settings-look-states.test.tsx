@@ -457,24 +457,34 @@ describe("each Look press opens its next page as a whole page", () => {
     const look = "/dashboard/grocery/settings/look";
     const sun = savedLook({ colorPrimary: "#E7B83A", colorAccent: "#E7B83A", colorBackground: "#FFFDF5", fontPairing: "classic" });
     const logo = { src: "/api/logos/s?v=1", name: "candle-logo.svg", size: 200, mime: "image/svg+xml" };
-    const { props } = renderLook({
+    const over = {
       saved: sun,
       swatches: swatches(sun),
       logo,
       action: vi.fn(async () => ({ error: null, target: `${look}?saved=1` })),
       switchAction: vi.fn(async () => ({ error: null, target: look })),
       removeLogoAction: vi.fn(async () => ({ error: null, target: look })),
-    });
+    };
+    // Each press on a fresh page: once one has its next page, the others wait for it.
+    renderLook(over);
     assign.mockClear();
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
     expect(assign).toHaveBeenLastCalledWith(`${look}?saved=1`);
     expect(screen.getByRole("button", { name: /Saving…/ }).getAttribute("aria-disabled")).toBe("true");
     await act(async () => fireEvent.click(screen.getByRole("switch")));
-    expect(props.switchAction).toHaveBeenCalledWith(false, expect.anything(), expect.any(FormData));
+    expect(over.switchAction).not.toHaveBeenCalled();
+    cleanup();
+    renderLook(over);
+    await act(async () => fireEvent.click(screen.getByRole("switch")));
+    expect(over.switchAction).toHaveBeenCalledWith(false, expect.anything(), expect.any(FormData));
+    cleanup();
+    renderLook(over);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Use Kgosi colours instead" })));
-    expect(props.switchAction).toHaveBeenCalledTimes(2);
+    expect(over.switchAction).toHaveBeenCalledTimes(2);
+    cleanup();
+    renderLook(over);
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove" })));
-    expect(props.removeLogoAction).toHaveBeenCalledTimes(1);
+    expect(over.removeLogoAction).toHaveBeenCalledTimes(1);
     expect(assign).toHaveBeenCalledWith(look);
   });
 
@@ -506,6 +516,79 @@ describe("each Look press opens its next page as a whole page", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
     expect(assign).toHaveBeenCalledWith(`${look}?saved=1`);
     expect(screen.getByRole("button", { name: /Saving…/ })).toBeTruthy();
+  });
+
+  it("the answer goes straight to the address, not through React state: re-renders and remounts while it runs don't drop it", async () => {
+    // CI: revalidation re-rendered the page while the answer sat in
+    // useActionState, and sometimes the next page never loaded.
+    const look = "/dashboard/grocery/settings/look";
+    const clay = savedLook({ colorPrimary: "#8C5A3C", colorAccent: "#8C5A3C", colorBackground: "#F5F2E8", fontPairing: "classic" });
+    const answers: Array<(v: { error: null; target: string }) => void> = [];
+    const pending = () => new Promise<{ error: null; target: string }>((r) => answers.push(r));
+    const base: LookFormProps = {
+      saved: grocery,
+      swatches: swatches(grocery),
+      storeName: "Kgosi demo: Grocery",
+      items: previewItems([]),
+      dashboardOn: false,
+      logo: null,
+      justSaved: false,
+      action: vi.fn(pending),
+      switchAction: vi.fn(pending),
+      logoUploadUrl: `${look}/logo`,
+      lookPath: look,
+      removeLogoAction: vi.fn(pending),
+    };
+    // Save look: the form remounts (new key) and the whole tree is put back
+    // while the press runs, then the answer lands.
+    const view = render(<LookForm {...base} />);
+    assign.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
+    expect(screen.getByRole("button", { name: /Saving…/ }).getAttribute("aria-disabled")).toBe("true");
+    view.rerender(<LookForm {...base} saved={clay} swatches={swatches(clay)} />);
+    expect(screen.getByRole("button", { name: /Saving…/ })).toBeTruthy();
+    view.rerender(<LookForm {...base} saved={clay} swatches={swatches(clay)} dashboardOn />);
+    await act(async () => answers[0]({ error: null, target: `${look}?saved=1` }));
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenLastCalledWith(`${look}?saved=1`);
+    expect(screen.getByRole("button", { name: /Saving…/ })).toBeTruthy();
+    view.unmount();
+
+    // The dashboard switch: the component is thrown away and drawn again
+    // before the answer comes; the address still loads.
+    const second = render(<LookForm {...base} />);
+    assign.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("switch")));
+    expect(base.switchAction).toHaveBeenLastCalledWith(true, { error: null }, expect.any(FormData));
+    second.rerender(<LookForm {...base} dashboardOn />);
+    await act(async () => answers[1]({ error: null, target: look }));
+    expect(assign).toHaveBeenCalledWith(look);
+  });
+
+  it("sends the pressed button's name and value with the form, as a native post does", async () => {
+    const { pressData } = await import("@/app/dashboard/[slug]/settings/look/LookForm");
+    const form = document.createElement("form");
+    form.innerHTML = '<input name="font" value="classic"><button name="go" value="now">Go</button><button>Plain</button>';
+    const [named, plain] = [...form.querySelectorAll("button")];
+    expect([...pressData(form, named).entries()]).toEqual([["font", "classic"], ["go", "now"]]);
+    expect([...pressData(form, plain).entries()]).toEqual([["font", "classic"]]);
+    expect([...pressData(form, null).entries()]).toEqual([["font", "classic"]]);
+  });
+
+  it("a press whose call fails shows the save error and frees Save look again", async () => {
+    renderLook({ action: vi.fn(async () => Promise.reject(new Error("offline"))) });
+    assign.mockClear();
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save look" })));
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("Your look wasn’t saved");
+    expect(screen.getByRole("button", { name: "Save look" }).getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("a switch press that names no page frees the presses again", async () => {
+    const { props } = renderLook({ switchAction: vi.fn(async () => ({ error: null })) });
+    await act(async () => fireEvent.click(screen.getByRole("switch")));
+    await act(async () => fireEvent.click(screen.getByRole("switch")));
+    expect(props.switchAction).toHaveBeenCalledTimes(2);
   });
 
   it("TH-look-save-error: a failed save names no page, so nothing loads and the picks stay", async () => {
