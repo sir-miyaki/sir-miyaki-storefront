@@ -41,7 +41,10 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
   const soldOut = !!product.soldOut;
   const fade = useImageFade();
   return (
+    // prefetch off: a grid or related rail of cards would each fetch and parse
+    // its product's router data after load (fix/pdp-blocking-time).
     <Link
+      prefetch={false}
       href={href ?? `/product/${encodeURIComponent(product.id)}`}
       onClick={(e) => {
         // With a handler (app-router push, wishlist) the caller navigates;
