@@ -165,3 +165,9 @@ lesson changes how work is done, also update the matching playbook file.
   "this month" list by date in the query, escape `\`, `%` and `_` before a
   `contains`, and check the side menu and tab current state against each
   drawing, not only the page body.
+
+- Owner search and alerts, approved gaps (28 Dec): the plain tag used
+  #3A4740 where every drawing has #1E2A24, and the owner's low stock reused
+  the shop's figure (5) instead of the owner's own approved one. Rule: read
+  each tag's colour from the drawing, not from a neighbouring style, and
+  keep owner-side figures in their own constant when the shop has another.

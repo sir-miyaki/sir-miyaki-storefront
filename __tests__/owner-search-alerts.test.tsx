@@ -39,7 +39,8 @@ import SearchPage from "@/app/dashboard/[slug]/search/page";
 import AlertsPage from "@/app/dashboard/[slug]/alerts/page";
 import { markAllReadAction } from "@/app/dashboard/[slug]/alerts/actions";
 import { ALERTS_COOKIE, alertWhen, groupAlerts, monthStart, parseSeen, providerName, shortName, storeAlerts } from "@/lib/dashboard/alerts";
-import { MAX_QUERY, RAW_QUERY_CAP, likeText, cleanKind, cleanQuery, linesText, searchStore, stockText } from "@/lib/dashboard/search";
+import { MAX_QUERY, RAW_QUERY_CAP, likeText, cleanKind, cleanQuery, linesText, orderTag, searchStore, stockText } from "@/lib/dashboard/search";
+import { OWNER_LOW_STOCK_AT } from "@/lib/dashboard/stock";
 import { storeFrame } from "@/lib/dashboard/frame";
 import { readdirSync, statSync } from "node:fs";
 import { TRIAL_ALERT_DAYS } from "@/lib/dashboard/alerts";
@@ -179,7 +180,16 @@ describe("search words", () => {
     expect(cleanKind("users")).toBeNull();
     expect(stockText(2)).toBe("2 left");
     expect(stockText(40)).toBe("In stock");
-    expect(stockText(0)).toBe("Sold out");
+    expect(stockText(0)).toBe("");
+    expect(OWNER_LOW_STOCK_AT).toBe(3);
+    expect(stockText(3)).toBe("3 left");
+    expect(stockText(4)).toBe("In stock");
+    expect(orderTag("paid")).toEqual({ label: "Paid", icon: "payments", tone: "solid" });
+    expect(orderTag("fulfilled")).toEqual({ label: "Sent", icon: "local_shipping", tone: "solid" });
+    expect(orderTag("pending_payment")).toEqual({ label: "Waiting for payment", icon: "schedule", tone: "soft" });
+    expect(orderTag("failed")).toEqual({ label: "Payment failed", tone: "soft" });
+    expect(orderTag("cancelled")).toEqual({ label: "Cancelled", tone: "soft" });
+    expect(orderTag("odd")).toEqual({ label: "odd", tone: "soft" });
     expect(linesText([])).toBe("");
     expect(linesText([{ name: "Milk" }])).toBe("Milk");
     expect(linesText([{ name: "A" }, { name: "B" }, { name: "C" }])).toBe("A and 2 more");
@@ -217,23 +227,34 @@ describe("Search results (TH-overview-search)", () => {
     expect(only).toContain("Orders 1");
 
     const people = text(await html(SearchPage(args(store.slug, { q: "lerato" }))));
-    expect(people).toContain(`Customers 1 group Lerato Mokoena lerato-s${SUFFIX}@example.test`);
-    expect(people).toContain("Products 0 No products match “lerato”. Search by name.");
+    expect(people).toContain(`Customers 1 person Lerato Mokoena lerato-s${SUFFIX}@example.test`);
+    expect(people).toContain("Products 0 No products match “lerato”. Orders");
 
     const none = text(await html(SearchPage(args(store.slug, { q: "zzqx" }))));
-    expect(none).toContain("0 results in Kgosi demo: Grocery.");
-    expect(none).toContain("Orders 0 No orders match “zzqx”. Search by order number, name or email.");
+    expect(none).toContain("Results for “zzqx” No results in Kgosi demo: Grocery.");
+    expect(none).toContain("All 0 Products 0 Orders 0 Customers 0");
+    expect(none).toContain("Orders 0 No orders match “zzqx”. Customers");
+    expect(none).toContain("Customers 0 No customers match “zzqx”. Search by name or email.");
+
+    // TH-overview-search-more: Sold out and the other order tags.
+    const bread = text(await html(SearchPage(args(store.slug, { q: "rye" }))));
+    expect(bread).toContain("inventory_2 Rye bread R40 block Sold out");
+    expect(bread).toContain(`receipt_long KS-1053-s${SUFFIX} · Sipho Rye bread · R40 schedule Waiting for payment`);
+    await prisma.storeOrder.update({ where: { id: paid.id }, data: { status: "fulfilled" } });
+    const sentMarkup = await html(SearchPage(args(store.slug, { q: "fruit", show: "orders" })));
+    expect(text(sentMarkup)).toContain("R780 local_shipping Sent");
 
     const one = text(await html(SearchPage(args(store.slug, { q: "dried" }))));
     expect(one).toContain("1 result in Kgosi demo: Grocery.");
   });
 
-  it("with no words shows a search box for a phone", async () => {
+  it("with no words shows the hint, and a search box for a phone", async () => {
     const u = await makeUser("empty");
     const store = await makeStore(u.id, { linked: true });
     signIn(u);
     const markup = await html(SearchPage(args(store.slug)));
-    expect(text(markup)).toContain("Search Search Search products, orders and customers in Kgosi demo: Grocery.");
+    expect(text(markup)).toContain("Search Search Find products, orders and customers in Kgosi demo: Grocery.");
+    expect(text(markup)).toContain("Type a product name, an order number like KS-1052, or a shopper’s name or email.");
     expect(markup.match(/role="search"/g)?.length).toBe(2);
   });
 
@@ -277,7 +298,7 @@ describe("Alerts (TH-overview-alerts)", () => {
     expect(t).toContain(`receipt_long New order ${waiting.reference} Waiting for PayFast to confirm payment · today,`);
     expect(t).toContain("inventory Seasonal fruit box is running low 2 left · today,");
     expect(t).toContain(`payments ${paid.reference} is paid Lerato M. paid R780 ·`);
-    expect(t).toContain("link PayFast isn’t linked yet Shoppers can’t pay you until it is · today,");
+    expect(t).toContain("link Payments aren’t linked yet Link Paystack or PayFast so shoppers can pay you · today,");
     expect(t).toMatch(/event Your free trial ends on \d{1,2} \w+ Your card is charged R1,035 unless you cancel ·/);
     expect(t).toContain("New 5");
     expect(t).not.toContain("Earlier this month");
@@ -294,7 +315,8 @@ describe("Alerts (TH-overview-alerts)", () => {
     const set = jar.get(ALERTS_COOKIE)!;
     expect(set.opts).toMatchObject({ path: `/dashboard/${store.slug}`, httpOnly: true, sameSite: "lax" });
     const after = text(await html(AlertsPage(args(store.slug))));
-    expect(after).toContain("New 0 Nothing new.");
+    expect(after).toContain("What happened in your store, newest first. notifications Nothing new. Earlier this month");
+    expect(after).not.toContain("Mark all as read");
     expect(after).toContain("Earlier this month 5");
   });
 
@@ -303,7 +325,7 @@ describe("Alerts (TH-overview-alerts)", () => {
     const store = await makeStore(u.id, { linked: true, trialDays: 20 });
     expect(await storeAlerts({ ...store, subscription: await prisma.storeSubscription.findUnique({ where: { storeId: store.id } }) })).toEqual([]);
     const paystack = { ...store, payfastMerchantId: null, payfastMerchantKey: null, paymentProvider: "paystack", subscription: null };
-    expect((await storeAlerts(paystack)).map((a) => a.title)).toEqual(["Paystack isn’t linked yet"]);
+    expect((await storeAlerts(paystack)).map((a) => a.title)).toEqual(["Payments aren’t linked yet"]);
     expect(providerName("payfast")).toBe("PayFast");
   });
 });
@@ -513,14 +535,15 @@ describe("alerts, as the review asked", () => {
     });
   });
 
-  it("shows the trial alert only from 7 days out until it ends, with a card and no cover", async () => {
+  it("shows the trial alert only from 3 days out until it ends, with a card and no cover", async () => {
     const u = await makeUser("trial");
     const store = await makeStore(u.id, { linked: true });
     const sub = (await prisma.storeSubscription.findUnique({ where: { storeId: store.id } }))!;
     const now = new Date();
     const at = (ms: number, extra: Partial<typeof sub> = {}) =>
       storeAlerts({ ...store, subscription: { ...sub, trialEndsAt: new Date(now.getTime() + ms), ...extra } }, now).then((list) => list.map((a) => a.key));
-    expect(await at(8 * DAY)).toEqual([]);
+    expect(TRIAL_ALERT_DAYS).toBe(3);
+    expect(await at(4 * DAY)).toEqual([]);
     expect(await at(TRIAL_ALERT_DAYS * DAY)).toEqual(["trial"]);
     expect(await at(DAY)).toEqual(["trial"]);
     expect(await at(-60_000)).toEqual([]);

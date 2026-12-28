@@ -10,9 +10,8 @@
 // order today's order page, a customer their newest order.
 import { prisma } from "@/lib/db";
 import { formatRand } from "@/lib/plans";
-import { LOW_STOCK_AT } from "@/lib/shop/view";
+import { OWNER_LOW_STOCK_AT } from "./stock";
 import { shortName } from "./alerts";
-import { orderBadge } from "./orders";
 
 import { MAX_QUERY } from "./search-limits";
 
@@ -26,13 +25,21 @@ const PEOPLE_SCAN = 200;
 export type SearchKind = "products" | "orders" | "customers";
 export const SEARCH_KINDS: SearchKind[] = ["products", "orders", "customers"];
 
+/** A row's tag, as TH-overview-search and TH-overview-search-more draw it:
+ *  "solid" in the store's colour, "soft" on #E5DCCB, "line" with a border
+ *  (the same shape as RowTag in components/owner/ResultList). */
+export interface SearchTag {
+  label: string;
+  icon?: "payments" | "local_shipping" | "schedule" | "block";
+  tone: "solid" | "soft" | "line";
+}
+
 export interface SearchRow {
   key: string;
   title: string;
   detail: string;
   href: string;
-  /** The order's status, for the tag. */
-  tag?: { label: string; paid: boolean };
+  tag?: SearchTag;
 }
 
 export interface SearchResults {
@@ -59,9 +66,33 @@ export function cleanKind(value: string | string[] | undefined): SearchKind | nu
   return SEARCH_KINDS.find((k) => k === v) ?? null;
 }
 
+/** "2 left" at 3 or fewer, else "In stock"; a sold-out product shows its
+ *  price alone, with the Sold out tag. */
 export function stockText(stock: number): string {
-  if (stock <= 0) return "Sold out";
-  return stock <= LOW_STOCK_AT ? `${stock} left` : "In stock";
+  if (stock <= 0) return "";
+  return stock <= OWNER_LOW_STOCK_AT ? `${stock} left` : "In stock";
+}
+
+export const SOLD_OUT_TAG: SearchTag = { label: "Sold out", icon: "block", tone: "soft" };
+
+/** The order's tag. Drawn: Paid, Sent (fulfilled) and Waiting for payment.
+ *  Payment failed and Cancelled have no drawing yet, so they keep the plain
+ *  tag with no icon. */
+export function orderTag(status: string): SearchTag {
+  switch (status) {
+    case "paid":
+      return { label: "Paid", icon: "payments", tone: "solid" };
+    case "fulfilled":
+      return { label: "Sent", icon: "local_shipping", tone: "solid" };
+    case "pending_payment":
+      return { label: "Waiting for payment", icon: "schedule", tone: "soft" };
+    case "failed":
+      return { label: "Payment failed", tone: "soft" };
+    case "cancelled":
+      return { label: "Cancelled", tone: "soft" };
+    default:
+      return { label: status, tone: "soft" };
+  }
 }
 
 export function linesText(lines: { name: string }[]): string {
@@ -117,15 +148,16 @@ export async function searchStore(store: { id: string; slug: string }, query: st
     products: products.map((p) => ({
       key: p.id,
       title: p.name,
-      detail: `${formatRand(p.priceCents)} · ${stockText(p.stock)}`,
+      detail: [formatRand(p.priceCents), stockText(p.stock)].filter(Boolean).join(" · "),
       href: `${base}/products/${encodeURIComponent(p.id)}`,
+      ...(p.stock <= 0 ? { tag: SOLD_OUT_TAG } : {}),
     })),
     orders: orders.map((o) => ({
       key: o.reference,
       title: `${o.reference} · ${shortName(o.name)}`,
       detail: [linesText(o.lines), formatRand(o.totalCents)].filter(Boolean).join(" · "),
       href: `${base}/orders/${encodeURIComponent(o.reference)}`,
-      tag: { label: o.status === "paid" ? "Paid" : orderBadge(o.status).label, paid: o.status === "paid" },
+      tag: orderTag(o.status),
     })),
     customers: byEmail(people).map((c) => ({
       key: c.email,

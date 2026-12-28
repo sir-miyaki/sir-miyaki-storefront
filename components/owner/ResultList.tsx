@@ -16,13 +16,23 @@ export function ListHead({ kick, title, lead }: { kick: string; title: string; l
   );
 }
 
+/** A row's tag (TH-overview-search, TH-overview-search-more): "solid" in the
+ *  store's colour, "soft" on #E5DCCB, "line" with a border. */
+export interface RowTag {
+  label: string;
+  icon?: (typeof ICON_NAMES)[number];
+  tone: "solid" | "soft" | "line";
+}
+
+const TAG_TONE: Record<RowTag["tone"], string> = { solid: styles.tagSolid, soft: styles.tagSoft, line: styles.tagLine };
+
 export interface ListRow {
   key: string;
   icon: (typeof ICON_NAMES)[number];
   title: string;
   detail: string;
   href: string;
-  tag?: { label: string; paid: boolean };
+  tag?: RowTag;
   isNew?: boolean;
 }
 
@@ -51,8 +61,8 @@ export function ListPanel({ id, title, rows, empty }: { id: string; title: strin
                 <span className={styles.detail}>{row.detail}</span>
               </span>
               {row.tag ? (
-                <span className={row.tag.paid ? `${styles.tag} ${styles.tagPaid}` : styles.tag}>
-                  {row.tag.paid ? <SMIcon name="payments" size={14} /> : null}
+                <span className={`${styles.tag} ${TAG_TONE[row.tag.tone]}`}>
+                  {row.tag.icon ? <SMIcon name={row.tag.icon} size={14} /> : null}
                   {row.tag.label}
                 </span>
               ) : null}
@@ -79,6 +89,26 @@ export function FilterLinks({ label, links }: { label: string; links: { href: st
 
 export function Actions({ children }: { children: ReactNode }) {
   return <div className={styles.actions}>{children}</div>;
+}
+
+/** A panel with one line and no heading: the search before anything is typed
+ *  (TH-overview-search-empty), and "Nothing new." with its bell
+ *  (TH-overview-alerts-none). */
+export function NoticePanel({ icon, text }: { icon?: (typeof ICON_NAMES)[number]; text: string }) {
+  return (
+    <section className={styles.panel}>
+      {icon ? (
+        <div className={styles.notice}>
+          <span className={styles.icon}>
+            <SMIcon name={icon} />
+          </span>
+          <span className={styles.noticeText}>{text}</span>
+        </div>
+      ) : (
+        <p className={styles.hint}>{text}</p>
+      )}
+    </section>
+  );
 }
 
 /** The search box on the page itself, for a phone, whose top bar has only a

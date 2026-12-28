@@ -28,6 +28,19 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   escaped; customers group by email without case; the raw words are cut to
   1000 characters first; a read time more than a day ahead is ignored; the
   search and alerts pages mark Overview as current, as the drawings do.
+- Approved 28 Dec gaps, replacing the stand-ins: search before typing
+  (TH-overview-search-empty: "Find products, orders and customers in …" and
+  the hint line; the phone keeps its page search box), nothing matches
+  (TH-overview-search-none: "No results in …", "No products match …",
+  "No orders match …", customers keep "Search by name or email."), customers
+  with the person icon, Sold out as a tag beside the price, and the order
+  tags Paid, Sent, Waiting for payment (TH-overview-search-more); alerts with
+  nothing new (TH-overview-alerts-none: "Nothing new." with the bell, no Mark
+  all as read); the not-linked alert reads "Payments aren’t linked yet" /
+  "Link Paystack or PayFast so shoppers can pay you"; the trial alert starts
+  3 days before the trial ends; low stock on the owner's pages means 3 or
+  fewer left (the shop's own "Only N left" is unchanged). Plain tags now use
+  the drawn text colour #1E2A24.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

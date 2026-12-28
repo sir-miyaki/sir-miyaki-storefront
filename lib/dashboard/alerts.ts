@@ -6,8 +6,8 @@
 //     payment, made this month.
 //   - "KS-1052 is paid": a paid order waiting to be sent.
 //   - "Seasonal fruit box is running low": an active product with
-//     LOW_STOCK_AT or fewer left (and more than none).
-//   - "PayFast isn't linked yet": shoppers can't pay the store.
+//     OWNER_LOW_STOCK_AT (3) or fewer left (and more than none).
+//   - "Payments aren’t linked yet": shoppers can't pay the store.
 //   - "Your free trial ends on 31 December": a trial with a card on file that
 //     ends within TRIAL_ALERT_DAYS.
 // What the owner has read is kept in a cookie per store (the time of their
@@ -22,11 +22,12 @@ import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatRand } from "@/lib/plans";
 import { shownTrialEnd } from "@/lib/billing";
-import { LOW_STOCK_AT } from "@/lib/shop/view";
+import { OWNER_LOW_STOCK_AT } from "./stock";
 import type { ICON_NAMES } from "@/app/fonts";
 import { paymentsLinked } from "./overview";
 
-export const TRIAL_ALERT_DAYS = 7;
+/** Approved 28 Dec: the trial alert starts 3 days before the trial ends. */
+export const TRIAL_ALERT_DAYS = 3;
 export const ALERTS_COOKIE = "kgosi_alerts_seen";
 /** At most this many alerts of each kind, so the page stays quick. */
 const PER_KIND = 20;
@@ -97,7 +98,6 @@ function dayMonth(d: Date): string {
 /** Every alert of this store, newest first. */
 export async function storeAlerts(store: AlertStore, now = new Date()): Promise<StoreAlert[]> {
   const base = `/dashboard/${store.slug}`;
-  const provider = providerName(store.paymentProvider);
   const [waiting, paid, low] = await Promise.all([
     prisma.storeOrder.findMany({
       where: { storeId: store.id, status: "pending_payment", createdAt: { gte: monthStart(now) } },
@@ -116,7 +116,7 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
       select: { reference: true, name: true, totalCents: true, paidAt: true, createdAt: true },
     }),
     prisma.storeProduct.findMany({
-      where: { storeId: store.id, active: true, stock: { gt: 0, lte: LOW_STOCK_AT } },
+      where: { storeId: store.id, active: true, stock: { gt: 0, lte: OWNER_LOW_STOCK_AT } },
       orderBy: { updatedAt: "desc" },
       take: PER_KIND,
       select: { id: true, name: true, stock: true, updatedAt: true },
@@ -158,8 +158,8 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
     alerts.push({
       key: "unlinked",
       icon: "link",
-      title: `${provider} isn’t linked yet`,
-      detail: "Shoppers can’t pay you until it is",
+      title: "Payments aren’t linked yet",
+      detail: "Link Paystack or PayFast so shoppers can pay you",
       href: `${base}/settings`,
       at: store.createdAt,
       standing: true,

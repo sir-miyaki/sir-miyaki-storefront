@@ -81,10 +81,14 @@
   border-radius: 2px;
   font: 500 12px var(--font-sans);
   white-space: nowrap;
-  background: #E5DCCB;
-  color: #3A4740;
+  color: #1E2A24;
 }
-.tagPaid { background: var(--frame-primary); color: var(--frame-text); }
+.tagSolid { background: var(--frame-primary); color: var(--frame-text); }
+.tagSoft { background: #E5DCCB; }
+.tagLine { background: transparent; border: 1px solid #CBBC9E; }
+.notice { display: flex; gap: 12px; align-items: center; }
+.noticeText { font-size: 15px; color: #1E2A24; }
+.hint { margin: 0; font-size: 14px; line-height: 1.5; }
 .newDot { width: 8px; height: 8px; border-radius: 50%; background: #8C2F23; flex: none; }
 
 .searchForm { margin: 0; }

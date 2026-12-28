@@ -58,6 +58,7 @@ export const ICON_NAMES = [
   "arrow_back",
   "arrow_forward",
   "auto_awesome",
+  "block",
   "bolt",
   "call",
   "chat",

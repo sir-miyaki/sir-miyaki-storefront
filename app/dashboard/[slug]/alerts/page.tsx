@@ -1,10 +1,11 @@
 // /dashboard/<slug>/alerts (owner only): what the bell opens (build plan
-// step 3; designs TH-overview-alerts and TH-overview-alerts-p). The alerts
+// step 3; designs TH-overview-alerts, TH-overview-alerts-none and their
+// phone versions; with nothing new there is no Mark all as read, as drawn). The alerts
 // come from the store's own data (lib/dashboard/alerts.ts); "Mark all as
 // read" is a plain form, so it works without scripts.
 import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
-import { Actions, ListHead, ListPanel, resultStyles } from "@/components/owner/ResultList";
+import { Actions, ListHead, ListPanel, NoticePanel, resultStyles } from "@/components/owner/ResultList";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
@@ -34,6 +35,8 @@ export default async function AlertsPage({ params }: { params: Promise<{ slug: s
   return (
     <AppFrame {...frame}>
       <ListHead kick="Alerts" title="Alerts" lead="What happened in your store, newest first." />
+      {groups.fresh.length > 0 ? (
+        <>
       <Actions>
         <form action={markAllReadAction.bind(null, store.slug)}>
           <button type="submit" className={resultStyles.btn}>
@@ -42,7 +45,11 @@ export default async function AlertsPage({ params }: { params: Promise<{ slug: s
           </button>
         </form>
       </Actions>
-      <ListPanel id="alerts-new" title="New" rows={rows(groups.fresh, true)} empty="Nothing new." />
+      <ListPanel id="alerts-new" title="New" rows={rows(groups.fresh, true)} />
+        </>
+      ) : (
+        <NoticePanel icon="notifications" text="Nothing new." />
+      )}
       {groups.earlier.length > 0 ? <ListPanel id="alerts-earlier" title="Earlier this month" rows={rows(groups.earlier, false)} /> : null}
     </AppFrame>
   );

@@ -4,7 +4,7 @@
 // links. Only this store's products, orders and customers are searched.
 import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
-import { FilterLinks, ListHead, ListPanel, PageSearch, type ListRow } from "@/components/owner/ResultList";
+import { FilterLinks, ListHead, ListPanel, NoticePanel, PageSearch, type ListRow } from "@/components/owner/ResultList";
 import { requireStoreAccess } from "@/lib/platform";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { MAX_QUERY, cleanKind, cleanQuery, searchStore, type SearchKind, type SearchRow } from "@/lib/dashboard/search";
@@ -14,11 +14,13 @@ export const metadata: Metadata = { title: "Search · Kgosi", robots: { index: f
 export const dynamic = "force-dynamic";
 
 const LABEL = "Search products, orders and customers";
+// TH-overview-search-empty: the line before anything is typed.
+const HINT = "Type a product name, an order number like KS-1052, or a shopper’s name or email.";
 
 const SECTIONS: { kind: SearchKind; title: string; icon: ListRow["icon"]; empty: (q: string) => string }[] = [
-  { kind: "products", title: "Products", icon: "inventory_2", empty: (q) => `No products match “${q}”. Search by name.` },
-  { kind: "orders", title: "Orders", icon: "receipt_long", empty: (q) => `No orders match “${q}”. Search by order number, name or email.` },
-  { kind: "customers", title: "Customers", icon: "group", empty: (q) => `No customers match “${q}”. Search by name or email.` },
+  { kind: "products", title: "Products", icon: "inventory_2", empty: (q) => `No products match “${q}”.` },
+  { kind: "orders", title: "Orders", icon: "receipt_long", empty: (q) => `No orders match “${q}”.` },
+  { kind: "customers", title: "Customers", icon: "person", empty: (q) => `No customers match “${q}”. Search by name or email.` },
 ];
 
 export default async function SearchPage({
@@ -48,7 +50,7 @@ export default async function SearchPage({
     <AppFrame {...frame}>
       {query ? (
         <>
-          <ListHead kick="Search" title={`Results for “${query}”`} lead={`${total} ${total === 1 ? "result" : "results"} in ${store.name}.`} />
+          <ListHead kick="Search" title={`Results for “${query}”`} lead={total === 0 ? `No results in ${store.name}.` : `${total} ${total === 1 ? "result" : "results"} in ${store.name}.`} />
           <FilterLinks
             label="Show"
             links={[
@@ -62,8 +64,9 @@ export default async function SearchPage({
         </>
       ) : (
         <>
-          <ListHead kick="Search" title="Search" lead={`Search products, orders and customers in ${store.name}.`} />
+          <ListHead kick="Search" title="Search" lead={`Find products, orders and customers in ${store.name}.`} />
           <PageSearch action={page} label={LABEL} maxLength={MAX_QUERY} />
+          <NoticePanel text={HINT} />
         </>
       )}
     </AppFrame>
