@@ -46,6 +46,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   "3 orders to send", "Same as November", the 12-month table's "Month"
   column, hover on every date, the 48-hour unpaid window, the trial row from
   3 days before, the privacy line word for word, no Need-attention sparkline.
+### Overview all done, Instagram story picture, phone product share, QR print file (feature/share-extras)
+
+- Overview (OO-first-done, OO-first-done-p): with all five to-do steps done before the first order, the line under the welcome reads "Your store is made. Your store is ready for shoppers. Your first order shows here."
+- Share your store, Instagram (SH-story-grocery, SH-story-kgosi): the tile now saves a 1080 x 1920 PNG story picture in the store's own colours (new owner-only route /dashboard/<slug>/share/story) and copies the link. JetBrains Mono 500 added to lib/documents/fonts for it.
+- Share one product on a phone (SH-product-share-p): opens the phone's own share sheet; the computer still copies the link.
+- QR code file (SH-qr-print): 1200 x 1200, the code 940 wide in the middle (130 white each side, as redrawn 28 Dec), never less than the four-square white edge a code needs.
+- Story picture for a light main colour (SH-story-light, approved 28 Dec): when the cream text on the band would read below 4.5 to 1 on the store's main colour (the colour engine's check in lib/shop/readable.ts), the band's text turns dark #1E2A24.
+- Review fixes: the phone share ticks "Share your store" only after the sheet says it was shared (Cancel ticks nothing); any other share failure copies the link instead. The story picture is drawn in full before answering, so a drawing failure is a 500, not a broken picture, and only [a-z0-9-] of the slug goes in its file name. The address keeps word-break: break-all, since the picture drawer has no overflow-wrap.
 ### Product page: less router work after load (fix/pdp-blocking-time)
 
 - The phone speed check sometimes failed total blocking time on the demo

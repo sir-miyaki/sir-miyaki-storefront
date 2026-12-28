@@ -167,6 +167,9 @@ lesson changes how work is done, also update the matching playbook file.
   midnight); hashing secrets never go in the same database as the hashes;
   anything a stranger can write gets a per-address limit and a size cap; a
   number shown to the owner comes from count(), never from a capped list.
+- 2026-12-28 (feature/share-extras): adding a font file to lib/documents/fonts broke the manifest test in __tests__/plan-documents.test.ts, caught by the full suite. When a font is added there, add it to that test's list in the same change.
+- 2026-12-28 (feature/share-extras): the product share ticked the to-do before navigator.share resolved, so Cancel still counted as shared, and a non-abort error did nothing. Mark an action done only after it succeeds, check AbortError by name (jsdom's DOMException isn't instanceof Error), and give every other failure a fallback. A streamed ImageResponse can fail after a 200 has started: await arrayBuffer() first.
+
 - 28 Dec, store home LCP: the demo store home passed the 3000 ms phone LCP
   budget only by a hair, so a 0.5 KB icon-font change elsewhere tipped it
   over. Cause: the hero photo was only found once the page streamed in after
