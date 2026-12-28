@@ -36,11 +36,16 @@ import { deliveryCharge } from "@/lib/shop/delivery";
 import { cartState } from "@/lib/shop/view";
 import { placeOrder } from "@/lib/shop/checkout";
 import { resetRateLimits } from "@/lib/rate-limit";
+import { encryptSecret } from "@/lib/crypto";
+import { startPaystackPayment } from "@/lib/shop/paystack";
+import type { Fetcher } from "@/lib/paystack";
+import { fakeKey } from "./support/fake-keys";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
 const storeIds: string[] = [];
 const savedMode = process.env.PAYFAST_MODE;
+const savedPaystack = process.env.PAYSTACK_MODE;
 
 async function makeUser(tag: string) {
   const id = `sd-${tag}-${SUFFIX}`;
@@ -108,6 +113,7 @@ const DETAILS = {
 
 beforeAll(() => {
   process.env.PAYFAST_MODE = "sandbox";
+  process.env.PAYSTACK_MODE = "sandbox";
 });
 beforeEach(() => {
   signIn(null);
@@ -119,6 +125,8 @@ afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
   if (savedMode === undefined) delete process.env.PAYFAST_MODE;
   else process.env.PAYFAST_MODE = savedMode;
+  if (savedPaystack === undefined) delete process.env.PAYSTACK_MODE;
+  else process.env.PAYSTACK_MODE = savedPaystack;
 });
 
 describe("the tabs and the More rows", () => {
@@ -162,6 +170,7 @@ describe("Store details (OS-details-full)", () => {
       ].join(" "),
     );
     expect(m).toContain(`value="kgosi.shop/${store.slug}"`);
+    expect(m).not.toContain('name="slug"');
     expect(m).toMatch(/readOnly=""|readonly=""/);
     expect(m).not.toContain('name="slug"');
     for (const v of ["Kgosi demo: Streetwear", "Made in Johannesburg, worn everywhere", "hello@example.com", "071 000 0000", "@kgosi.streetwear", "facebook.com/kgosistreetwear"]) {
@@ -252,6 +261,8 @@ describe("the rules kept from today's settings", () => {
     expect(bad({ whatsapp: "call me" }).whatsapp).toBe("Use numbers, + and spaces only (up to 20).");
     expect(bad({ instagram: "bad handle!" }).instagram).toMatch(/^Use your handle only/);
     expect(bad({ facebook: "evil.example/x" }).facebook).toBe("Use your page's facebook.com address.");
+    expect(bad({ facebook: "evilfacebook.com/x" }).facebook).toBe("Use your page's facebook.com address.");
+    expect(bad({ facebook: "facebook.com.evil.io/x" }).facebook).toBe("Use your page's facebook.com address.");
     expect(bad({ facebook: "http://facebook.com/x" }).facebook).toBeTruthy();
     expect(bad({ facebook: "javascript://facebook.com" }).facebook).toBeTruthy();
     expect(parseDetails({ ...DETAILS, facebook: "https://www.facebook.com/x" }).ok).toBe(true);
@@ -278,13 +289,15 @@ describe("Delivery (OS-delivery)", () => {
         "Delivery Shoppers see this fee at checkout.",
         "Delivery fee What shoppers pay for delivery on each order.",
         "Free delivery from Optional. Orders worth this much or more get free delivery. Leave it empty to always charge the fee.",
-        "Collection from your store Off Let shoppers pick up their order from you instead.",
+        "Collection from your store Off Let shoppers pick up their order from you instead. Set up collection",
         "Save Cancel",
       ].join(" "),
     );
     expect(m).toContain('value="R80"');
     expect(m).toContain('value="R600"');
-    expect(m).not.toContain("Set up collection");
+    // Drawn, but OC-settings isn't built yet: shown, and can't be pressed.
+    expect(m).toMatch(/<button type="button" aria-disabled="true"[^>]*>Set up collection<\/button>/);
+    expect(m).not.toMatch(/<a [^>]*>Set up collection/);
   });
 
   it("views and parses amounts", () => {
@@ -299,6 +312,12 @@ describe("Delivery (OS-delivery)", () => {
       ok: false,
       errors: { delivery: "That delivery fee is too high.", freeFrom: "Enter an amount in rand, like 600, or leave it empty." },
     });
+  });
+
+  it("refuses a free-from amount above R9,999,999.99, as it does a fee", () => {
+    expect(parseDelivery({ delivery: "80", freeFrom: "9999999.99" })).toEqual({ ok: true, data: { deliveryCents: 8000, freeDeliveryFromCents: 999_999_999 } });
+    expect(parseDelivery({ delivery: "80", freeFrom: "10000000" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
+    expect(parseDelivery({ delivery: "80", freeFrom: "R 12 000 000.50" })).toEqual({ ok: false, errors: { freeFrom: "That delivery fee is too high." } });
   });
 
   it("saves, and a wrong amount isn't saved", async () => {
@@ -322,6 +341,13 @@ describe("the delivery fee shoppers pay", () => {
     expect(cartState([], 8000, 60000).shipping).toBe(0);
   });
 
+  it("shows the cart's delivery at R599.99 and R600", () => {
+    const product = { id: "p1", slug: "cap", name: "Cap", priceCents: 1, compareAtCents: null, imageUrl: null, hoverImageUrl: null, galleryUrls: [], tag: "", category: "", stock: 99999, createdAt: new Date() };
+    const at = (cents: number) => cartState([{ line: { productId: "p1", size: "", qty: cents }, product, available: cents } as never], 8000, 60000);
+    expect(at(59999)).toMatchObject({ subtotal: 59999, shipping: 8000 });
+    expect(at(60000)).toMatchObject({ subtotal: 60000, shipping: 0 });
+  });
+
   it("checkout charges it, or not, from the store's settings", async () => {
     const store = await makeStore([], { payfastMerchantId: "10000100", payfastMerchantKey: "46f0cd694581a" });
     const cheap = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "cap", name: "Cap", priceCents: 30000, stock: 10 } });
@@ -332,5 +358,35 @@ describe("the delivery fee shoppers pay", () => {
     };
     expect(await order(1)).toMatchObject({ subtotalCents: 30000, deliveryCents: 8000, totalCents: 38000 });
     expect(await order(2)).toMatchObject({ subtotalCents: 60000, deliveryCents: 0, totalCents: 60000 });
+  });
+
+  it("ignores a delivery amount the shopper sends", async () => {
+    const store = await makeStore([], { payfastMerchantId: "10000100", payfastMerchantKey: "test-k-1" });
+    const cap = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "cap", name: "Cap", priceCents: 30000, stock: 10 } });
+    const sent = { name: "Sipho", email: `t-${SUFFIX}@example.test`, phone: "", address: "2 Test Road", lines: [{ productId: cap.id, qty: 1 }], deliveryCents: 0 };
+    const r = await placeOrder(store.slug, sent as never);
+    expect(r.ok).toBe(true);
+    const saved = await prisma.storeOrder.findUniqueOrThrow({ where: { reference: r.ok ? r.reference : "" } });
+    expect(saved).toMatchObject({ subtotalCents: 30000, deliveryCents: 8000, totalCents: 38000 });
+  });
+
+  it("sends Paystack the total with delivery, then without it", async () => {
+    const store = await makeStore([], { paymentProvider: "paystack", paystackSecretKey: encryptSecret(fakeKey("sk", "test", `fd${SUFFIX}`)) });
+    const cap = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "cap", name: "Cap", priceCents: 30000, stock: 10 } });
+    const amounts: unknown[] = [];
+    const fetcher: Fetcher = async (url, init) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      amounts.push(body.amount);
+      const data = { authorization_url: "https://checkout.paystack.com/x", access_code: "x", reference: body.reference };
+      return { ok: true, status: 200, json: async () => ({ status: true, data }) };
+    };
+    for (const qty of [1, 2]) {
+      const r = await placeOrder(store.slug, { name: "Sipho", email: `p-${SUFFIX}@example.test`, phone: "", address: "2 Test Road", lines: [{ productId: cap.id, qty }] });
+      expect(r.ok).toBe(true);
+      const order = await prisma.storeOrder.findUniqueOrThrow({ where: { reference: r.ok ? r.reference : "" } });
+      const full = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
+      expect(await startPaystackPayment(full, order, { fetcher })).toMatchObject({ ok: true });
+    }
+    expect(amounts).toEqual([38000, 60000]);
   });
 });

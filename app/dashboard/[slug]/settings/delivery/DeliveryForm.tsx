@@ -34,8 +34,6 @@ export function DeliveryForm({ saved, cancelHref, action }: DeliveryFormProps) {
               />
             </Panel>
             <Panel title="Collection from your store">
-              {/* "Set up collection" goes to OC-settings (step 11), not built yet,
-                  and there's no older page for it, so it stays hidden for now. */}
               <CollectionRow />
             </Panel>
           </>

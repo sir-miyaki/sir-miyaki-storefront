@@ -13,6 +13,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const FB_HOSTS = /(^|\.)facebook\.com$/i;
 /** Longest text taken from any one field before it is checked. */
 const MAX_FIELD = 5000;
+/** A rand amount past R9,999,999.99, the most "Free delivery from" takes. */
+const TOO_MANY_DIGITS = /^\d{8,}(\.\d{1,2})?$/;
 
 /** The fields each tab's form sends, in the order the design draws them. */
 export const DETAILS_FIELDS = ["name", "tagline", "kind", "about", "contactEmail", "whatsapp", "instagram", "facebook"] as const;
@@ -137,7 +139,11 @@ export function parseDelivery(raw: Raw) {
   let freeFrom: number | null = null;
   if (freeText) {
     freeFrom = parseRandToCents(freeText);
-    if (freeFrom === null || freeFrom === 0) errors.freeFrom = "Enter an amount in rand, like 600, or leave it empty.";
+    // Amounts take at most 7 rand digits (R9,999,999.99); a longer number
+    // gets the same "too high" line the fee does.
+    if (freeFrom === null && TOO_MANY_DIGITS.test(freeText.trim().replace(/^r\s*/i, "").replace(/[\s\u00a0]/g, ""))) {
+      errors.freeFrom = "That delivery fee is too high.";
+    } else if (freeFrom === null || freeFrom === 0) errors.freeFrom = "Enter an amount in rand, like 600, or leave it empty.";
   }
 
   if (Object.keys(errors).length > 0) return { ok: false as const, errors };

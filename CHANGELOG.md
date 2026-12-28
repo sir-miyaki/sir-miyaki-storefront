@@ -18,7 +18,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   delivery once the order reaches it.
 - The Settings tabs and the phone's More rows for Store details and Delivery
   now go to the new tabs. Payments still goes to the older settings page.
-- Set up collection (OC-settings, step 11) stays hidden until it's built.
+- Set up collection shows as drawn in Delivery's Collection row, but can't be
+  pressed (aria-disabled) until OC-settings (step 11) is built; no page today
+  covers collection. Temporary.
+- Free delivery from refuses amounts above R9,999,999.99 with the fee's
+  "too high" line. The read-only web address no longer has a field name.
+- New tests: Paystack is sent 38000 then 60000 for the two orders, a sent
+  deliveryCents of 0 is ignored, the cart at R599.99 and R600, and Facebook
+  look-alike hosts are refused.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

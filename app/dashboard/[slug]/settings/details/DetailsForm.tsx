@@ -26,7 +26,7 @@ export function DetailsForm({ saved, webAddress, kinds, cancelHref, action }: De
               banner={state.ok === false && state.message ? <Banner line={state.message} /> : undefined}
             >
               <Field label="Store name" name="name" value={v.name} error={e.name} maxLength={80} />
-              <Field label="Web address" name="slug" value={webAddress} mono readOnly hint="This can’t change once the store is open." />
+              <Field label="Web address" value={webAddress} mono readOnly hint="This can’t change once the store is open." />
               <Field label="Tagline" name="tagline" value={v.tagline} error={e.tagline} maxLength={140} hint="Optional. A short line under your store name." />
               <SelectField label="What you sell" name="kind" value={v.kind} options={kinds} error={e.kind} hint="We use this to suggest pages and sections." />
               <AreaField label="About your store" name="about" value={v.about} error={e.about} />

@@ -81,7 +81,8 @@ export function Panel({ title, lead, banner, children }: { title: string; lead?:
 
 interface FieldProps {
   label: string;
-  name: string;
+  /** Left out for a read-only field, which sends nothing. */
+  name?: string;
   value: string;
   hint?: string;
   error?: string;
@@ -106,6 +107,7 @@ function Hint({ hint, error }: { hint?: string; error?: string }) {
 }
 
 export function Field({ label, name, value, hint, error, type = "text", mono, readOnly, maxLength = 200 }: FieldProps) {
+  // A read-only field (the web address) sends nothing with the form.
   return (
     <label className={styles.field}>
       {label}
@@ -166,6 +168,11 @@ export function CollectionRow() {
     <div className={styles.row}>
       <span className={styles.tag}>Off</span>
       <span className={styles.rowText}>Let shoppers pick up their order from you instead.</span>
+      {/* Drawn as a link to OC-settings (build step 11), which isn't built yet
+          and has no older page, so it shows as drawn but can't be pressed. */}
+      <button type="button" aria-disabled="true" className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`}>
+        Set up collection
+      </button>
     </div>
   );
 }

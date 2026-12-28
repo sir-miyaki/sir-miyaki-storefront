@@ -156,3 +156,7 @@ lesson changes how work is done, also update the matching playbook file.
   comment unless the server action is passed to the form directly. Also, in
   render tests, match links by href and text with a pattern, not by the
   attribute order React happens to print.
+
+- A drawn control whose page isn't built yet is still drawn: don't leave it
+  out. Link it to the nearest existing page, or show it as drawn but
+  disabled (aria-disabled), and list it as temporary in the report.
