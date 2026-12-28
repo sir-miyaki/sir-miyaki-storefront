@@ -332,3 +332,5 @@ lesson changes how work is done, also update the matching playbook file.
   - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+- 28 Dec (fix/pdp-cold-lcp): the product page failed the phone LCP budget only on its first run, and the guess was Next's image optimizer. It doesn't use it: the photo is a plain `<img>` from the image host, and timing the standalone server showed no cold cost (53 ms first hit after `/`). The real gap was discovery: the photo was only in the streamed page, behind a lazy thumbnail of the same file. Rules: check how the LCP picture is actually served before blaming a layer, and every page whose content streams after a loading outline preloads its LCP picture from the guard or layout that already has the data.
