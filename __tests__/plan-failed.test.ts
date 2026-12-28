@@ -44,7 +44,7 @@ describe("planFailed: the words and dates", () => {
       heading: "Middle plan",
       rows: [
         { label: "Amount", value: "R1,035 a month", mono: true },
-        { label: "Last try", value: "31 Dec · Card declined" },
+        { label: "Last try", value: "31 Dec · Didn’t go through" },
         { label: "Next try", value: "3 Jan" },
         { label: "Card", value: "Kept by PayFast" },
       ],
@@ -54,7 +54,7 @@ describe("planFailed: the words and dates", () => {
 
   it("dates by South African day", () => {
     expect(dayShort(new Date("2026-12-31T22:30:00Z"))).toBe("1 Jan");
-    expect(planFailed({ ...ACTIVE, chargeFailedAt: new Date("2026-12-31T22:30:00Z") }, new Date("2027-01-02T00:00:00Z"))?.rows[1].value).toBe("1 Jan · Card declined");
+    expect(planFailed({ ...ACTIVE, chargeFailedAt: new Date("2026-12-31T22:30:00Z") }, new Date("2027-01-02T00:00:00Z"))?.rows[1].value).toBe("1 Jan · Didn’t go through");
   });
 
   it("is null for a paid plan, a comped or cancelled one, and once the hold day has come", () => {
@@ -145,7 +145,7 @@ describe("the Plan tab with a failed charge", () => {
     expect(html).toContain(`>Pay now on PayFast</a>`);
     expect(html).toContain(`href="/dashboard/${s.slug}/billing"`);
     expect(html).toContain("<dt>Last try</dt>");
-    expect(html).toContain(`${dayShort(first)} · Card declined`);
+    expect(html).toContain(`${dayShort(first)} · Didn’t go through`);
     expect(html).toContain("<dt>Next try</dt>");
     expect(html).toContain(`If the payment still fails on ${dayMonth(new Date(first.getTime() + 10 * 86_400_000))}, your store goes on hold.`);
     expect(html).not.toContain("Change plan");

@@ -1,6 +1,6 @@
 // Kgosi's own emails to a store owner about signing up, the free trial and
 // the plan (designs EM-owner-confirm, EM-owner-welcome, EM-trial-start,
-// EM-trial-reminder, EM-plan-failed, EM-plan-cancelled and EM-refund-asked,
+// EM-trial-reminder, EM-plan-failed, EM-plan-cancelled(-trial, -payfast) and EM-refund-asked,
 // approved 28 Dec 2026). Every one uses the approved frame (lib/email/frame.ts)
 // with only its own words.
 //
@@ -164,14 +164,13 @@ export function planFailedEmail(
     kicker: "Kgosi · Plan payment",
     heading: `Your plan payment didn’t go through, ${firstName(p.name, p.storeName)}.`,
     parts: [
-      { type: "paragraph", size: 15, text: `PayFast couldn’t take ${amount} for your ${getPlan(p.plan).name} plan on ${dayMonth(p.failedAt)}. Your bank declined the card.` },
+      { type: "paragraph", size: 15, text: `PayFast couldn’t take ${amount} for your ${getPlan(p.plan).name} plan on ${dayMonth(p.failedAt)}.` },
       {
         type: "paragraph",
         size: 15,
         text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. To fix it now, pay on PayFast or add another card there.`,
       },
-      // The Plan tab (OS-plan-failed) sends the owner on to PayFast's own card page.
-      { type: "button", label: "Pay now on PayFast", href: planTab(site, p.slug) },
+      { type: "button", label: "Pay now", href: planTab(site, p.slug) },
       { type: "paragraph", size: 14, text: `If it still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.` },
     ],
     footer: `${PLAN_FOOTER} We never ask for your card number by email. Pay only on PayFast’s own page.`,
@@ -196,6 +195,59 @@ export function planCancelledEmail(
         text: `You cancelled the ${getPlan(p.plan).name} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}. Your store stays open until ${dayMonth(p.openUntil)}, the end of the month you paid for, then goes on hold. No more money is taken.`,
       },
       { type: "paragraph", size: 15, text: "Changed your mind? You can reopen your store with the same products and orders at any time." },
+      { type: "button", label: "See your plan", href: planTab(site, p.slug) },
+      { type: "paragraph", size: 14, text: `Paid in the last ${REFUND_DAYS} days? You can ask for a refund of a plan charge within ${REFUND_DAYS} days of paying it.` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-cancelled-trial: the owner cancelled during the free trial, so
+ *  nothing was charged and the store goes on hold when the trial ends. */
+export function planCancelledTrialEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; trialEnd: Date },
+  site: string,
+): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan is cancelled",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan cancelled",
+    heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `You cancelled the ${getPlan(p.plan).name} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}, during your free trial. Nothing was charged, and nothing will be.`,
+      },
+      { type: "paragraph", size: 15, text: `Your store goes on hold on ${dayMonth(p.trialEnd)}, when the trial ends. Nothing is deleted.` },
+      { type: "paragraph", size: 15, text: "Changed your mind? You can reopen your store with the same products and orders at any time." },
+      { type: "button", label: "See your plan", href: planTab(site, p.slug) },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-plan-cancelled-payfast: a verified PayFast notice said the
+ *  subscription was cancelled at PayFast while a paid month is running. */
+export function planCancelledPayfastEmail(
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; openUntil: Date },
+  site: string,
+): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan is cancelled",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Plan cancelled",
+    heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `Your ${getPlan(p.plan).name} plan for ${p.storeName} was cancelled on PayFast on ${dayMonth(p.cancelledAt)}, so no more money is taken.`,
+      },
+      { type: "paragraph", size: 15, text: `Your store stays open until ${dayMonth(p.openUntil)}, the end of the month you paid for, then goes on hold. Nothing is deleted.` },
+      { type: "paragraph", size: 15, text: `Didn’t mean to cancel? Start your plan again before ${dayMonth(p.openUntil)} and your store stays open.` },
       { type: "button", label: "See your plan", href: planTab(site, p.slug) },
       { type: "paragraph", size: 14, text: `Paid in the last ${REFUND_DAYS} days? You can ask for a refund of a plan charge within ${REFUND_DAYS} days of paying it.` },
     ],
@@ -293,13 +345,24 @@ export async function queuePlanFailed(storeId: string): Promise<void> {
   await queueForOwners(storeId, "plan_failed", await storeOwners(storeId), (o) => planFailedEmail({ ...facts, name: o.name }, site), failedAt.toISOString());
 }
 
-/** The owner cancelled a plan whose paid month is still running. */
-export async function queuePlanCancelled(storeId: string, cancelledAt: Date, openUntil: Date): Promise<void> {
+export type CancelEmailKind = "paid" | "trial" | "payfast";
+
+/** A plan was cancelled: "paid" (the owner, paid month running), "trial"
+ *  (the owner, in the free trial) or "payfast" (a verified PayFast notice).
+ *  `until` is the day the store goes on hold. Once per cancel. */
+export async function queuePlanCancelled(storeId: string, cancelledAt: Date, until: Date, kind: CancelEmailKind = "paid"): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
   if (!sub) return;
   const site = publicUrl();
-  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, cancelledAt, openUntil };
-  await queueForOwners(storeId, "plan_cancelled", await storeOwners(storeId), (o) => planCancelledEmail({ ...facts, name: o.name }, site), cancelledAt.toISOString());
+  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, cancelledAt };
+  const render = (o: Owner): RenderedEmail =>
+    kind === "trial"
+      ? planCancelledTrialEmail({ ...facts, trialEnd: until, name: o.name }, site)
+      : kind === "payfast"
+        ? planCancelledPayfastEmail({ ...facts, openUntil: until, name: o.name }, site)
+        : planCancelledEmail({ ...facts, openUntil: until, name: o.name }, site);
+  const outboxKind = kind === "paid" ? "plan_cancelled" : `plan_cancelled_${kind}`;
+  await queueForOwners(storeId, outboxKind, await storeOwners(storeId), render, cancelledAt.toISOString());
 }
 
 /** An owner asked for a refund of one of the store's plan payments: the

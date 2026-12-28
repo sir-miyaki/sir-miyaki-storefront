@@ -172,8 +172,9 @@ export function PaymentsError({ retryHref }: { retryHref: string }) {
   );
 }
 
-/** FP-empty: nothing charged during the free trial. */
-export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
+/** FP-empty: nothing charged during the free trial. FP-paying-empty
+ *  (`waiting`): a paying plan whose first payment PayFast hasn't confirmed. */
+export function PaymentsEmpty({ firstPayment, waiting = false }: { firstPayment: string; waiting?: boolean }) {
   return (
     <>
       <PaymentsHeading intro={false} />
@@ -181,8 +182,9 @@ export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
         <SMIcon name="receipt_long" size={48} style={{ color: "#A8874A" }} />
         <h2 style={h2}>No payments yet</h2>
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, maxWidth: 440 }}>
-          Nothing has been charged during your free trial. After your first payment on {firstPayment}, its invoice and receipt show here and come to
-          your email.
+          {waiting
+            ? "PayFast hasn’t confirmed your first payment yet. Once it does, its invoice and receipt show here and come to your email."
+            : `Nothing has been charged during your free trial. After your first payment on ${firstPayment}, its invoice and receipt show here and come to your email.`}
         </p>
       </section>
     </>

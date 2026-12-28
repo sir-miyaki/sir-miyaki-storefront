@@ -3,8 +3,8 @@
 // the amount we expect, records it, and only then changes anything.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cardAdded, chargeFailed, chargeSucceeded } from "@/lib/billing";
-import { queuePlanFailed } from "@/lib/email/owner-emails";
+import { cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
+import { queuePlanCancelled, queuePlanFailed } from "@/lib/email/owner-emails";
 import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
@@ -164,10 +164,21 @@ async function handleSubscription(
     return { ...base, valid: true, reason: "ok", applied: "charge_failed" };
   }
   if (status === "CANCELLED") {
+    const cancelledAt = new Date();
     const cancelled = await prisma.storeSubscription.updateMany({
       where: { storeId, status: { not: "cancelled" } },
-      data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: "payfast" },
+      data: { status: "cancelled", cancelledAt, cancelledBy: "payfast" },
     });
+    // EM-plan-cancelled-payfast is drawn for a plan with a paid month still
+    // running; a PayFast cancel in the trial has no design, so sends nothing.
+    const until = cancelled.count ? openUntil(sub, cancelledAt) : null;
+    if (until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) {
+      try {
+        await queuePlanCancelled(storeId, cancelledAt, until, "payfast");
+      } catch {
+        console.error(`itn: couldn't queue the PayFast cancel email for store ${storeId}`);
+      }
+    }
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };

@@ -80,6 +80,18 @@ export function planSummary(sub: PlanSub): PlanSummary {
       ],
     };
   }
+  // FP-paying-empty: a paying plan with no payment recorded yet.
+  if (!sub.paidUntil) {
+    return {
+      heading: `${plan.name} plan`,
+      trial: false,
+      rows: [
+        { label: "Amount", value: `${formatRand(sub.amountCents)} a month` },
+        { label: "First payment", value: `${dayMonth(trialEndsAt(sub))}, waiting for PayFast to confirm` },
+        { label: "Card", value: "Kept by PayFast" },
+      ],
+    };
+  }
   return {
     heading: `${plan.name} plan`,
     trial: false,
@@ -171,7 +183,7 @@ export function planFailed(sub: FailedSub, now = new Date()): PlanFailed | null 
     heading: `${getPlan(sub.plan).name} plan`,
     rows: [
       { label: "Amount", value: `${amount} a month`, mono: true },
-      { label: "Last try", value: `${dayShort(first)} · Card declined` },
+      { label: "Last try", value: `${dayShort(first)} · Didn’t go through` },
       { label: "Next try", value: dayShort(next) },
       { label: "Card", value: "Kept by PayFast" },
     ],

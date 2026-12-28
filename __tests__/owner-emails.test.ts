@@ -15,6 +15,8 @@ import {
   ownerConfirmEmail,
   ownerWelcomeEmail,
   planCancelledEmail,
+  planCancelledPayfastEmail,
+  planCancelledTrialEmail,
   planFailedEmail,
   queueOwnerConfirm,
   queueOwnerWelcome,
@@ -137,9 +139,9 @@ describe("the words, as drawn", () => {
     expect(parts(e.html)).toEqual([
       "Kgosi · Plan payment",
       "Your plan payment didn’t go through, Amahle.",
-      "PayFast couldn’t take R1,035 for your Middle plan on 30 January. Your bank declined the card.",
+      "PayFast couldn’t take R1,035 for your Middle plan on 30 January.",
       "Your store is still open. PayFast tries again on 2 February. To fix it now, pay on PayFast or add another card there.",
-      "Pay now on PayFast",
+      "Pay now",
       "If it still fails on 9 February, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.",
     ]);
     expect(e.html).toContain(`${FOOT} We never ask for your card number by email. Pay only on PayFast’s own page.`);
@@ -155,6 +157,36 @@ describe("the words, as drawn", () => {
       "Your plan is cancelled, Amahle.",
       "You cancelled the Middle plan for Kgosi demo: Streetwear on 12 January. Your store stays open until 30 January, the end of the month you paid for, then goes on hold. No more money is taken.",
       "Changed your mind? You can reopen your store with the same products and orders at any time.",
+      "See your plan",
+      "Paid in the last 30 days? You can ask for a refund of a plan charge within 30 days of paying it.",
+    ]);
+    expect(e.html).toContain(FOOT);
+  });
+
+  it("EM-plan-cancelled-trial", () => {
+    const e = planCancelledTrialEmail({ ...SAMPLE, cancelledAt: at("2026-12-20"), trialEnd: at("2026-12-31") }, SITE);
+    expect(e.subject).toBe("Your Kgosi plan is cancelled");
+    expect(parts(e.html)).toEqual([
+      "Kgosi · Plan cancelled",
+      "Your plan is cancelled, Amahle.",
+      "You cancelled the Middle plan for Kgosi demo: Streetwear on 20 December, during your free trial. Nothing was charged, and nothing will be.",
+      "Your store goes on hold on 31 December, when the trial ends. Nothing is deleted.",
+      "Changed your mind? You can reopen your store with the same products and orders at any time.",
+      "See your plan",
+    ]);
+    expect(e.html).toContain(FOOT);
+    expect(e.html).toContain('href="https://kgosi.shop/dashboard/streetwear/settings/plan"');
+  });
+
+  it("EM-plan-cancelled-payfast", () => {
+    const e = planCancelledPayfastEmail({ ...SAMPLE, cancelledAt: at("2027-01-12"), openUntil: at("2027-01-30") }, SITE);
+    expect(e.subject).toBe("Your Kgosi plan is cancelled");
+    expect(parts(e.html)).toEqual([
+      "Kgosi · Plan cancelled",
+      "Your plan is cancelled, Amahle.",
+      "Your Middle plan for Kgosi demo: Streetwear was cancelled on PayFast on 12 January, so no more money is taken.",
+      "Your store stays open until 30 January, the end of the month you paid for, then goes on hold. Nothing is deleted.",
+      "Didn’t mean to cancel? Start your plan again before 30 January and your store stays open.",
       "See your plan",
       "Paid in the last 30 days? You can ask for a refund of a plan charge within 30 days of paying it.",
     ]);
@@ -183,7 +215,7 @@ describe("the words, as drawn", () => {
 });
 
 describe("when each email is queued", () => {
-  it("sign-up: Better Auth's link, signed and for 24 hours, lands on the store list", async () => {
+  it("sign-up: Better Auth's link, signed and for 24 hours, lands on email-confirmed", async () => {
     const opts = auth.options.emailVerification!;
     expect(opts.sendOnSignUp).toBe(true);
     expect(opts.expiresIn).toBe(86_400);
@@ -195,8 +227,8 @@ describe("when each email is queued", () => {
     const rows = await prisma.emailOutbox.findMany({ where: { to } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: "owner_confirm", subject: "Confirm your email for Kgosi", storeId: null });
-    expect(rows[0].html).toContain("token=abc&amp;callbackURL=%2Fdashboard");
-    expect(confirmLink(`${SITE}/x?token=1`)).toBe(`${SITE}/x?token=1&callbackURL=%2Fdashboard`);
+    expect(rows[0].html).toContain("token=abc&amp;callbackURL=%2Fdashboard%2Femail-confirmed");
+    expect(confirmLink(`${SITE}/x?token=1`)).toBe(`${SITE}/x?token=1&callbackURL=%2Fdashboard%2Femail-confirmed`);
     await queueOwnerConfirm({ email: to, name: "" }, `${SITE}/v`);
     expect(await prisma.emailOutbox.count({ where: { to } })).toBe(2);
   });
@@ -259,11 +291,29 @@ describe("when each email is queued", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].body).toContain(`Your store stays open until ${dayMonth(paidUntil)}, the end of the month you paid for`);
 
-    const trialing = await makeStore("cancel-trial", o.id, { status: "trialing", trialEndsAt: new Date(Date.now() + 9 * DAY) });
+    const trialEnd = new Date(Date.now() + 9 * DAY);
+    const trialing = await makeStore("cancel-trial", o.id, { status: "trialing", trialEndsAt: trialEnd });
     await cancelPlan(trialing.id, o.id);
+    const trialRows = await prisma.emailOutbox.findMany({ where: { storeId: trialing.id, kind: "plan_cancelled_trial" } });
+    expect(trialRows).toHaveLength(1);
+    expect(trialRows[0].body).toContain("during your free trial. Nothing was charged, and nothing will be.");
+    expect(trialRows[0].body).toContain(`Your store goes on hold on ${dayMonth(trialEnd)}, when the trial ends.`);
+    expect(await prisma.emailOutbox.count({ where: { storeId: trialing.id, kind: "plan_cancelled" } })).toBe(0);
+    // A cancel by the Kgosi team sends no email, paid month or trial.
     const byTeam = await makeStore("cancel-team", o.id, { paidUntil });
     await cancelPlan(byTeam.id, "kgosi:admin");
-    expect(await prisma.emailOutbox.count({ where: { storeId: { in: [trialing.id, byTeam.id] }, kind: "plan_cancelled" } })).toBe(0);
+    const teamTrial = await makeStore("cancel-team-trial", o.id, { status: "trialing", trialEndsAt: trialEnd });
+    await cancelPlan(teamTrial.id, "kgosi:admin");
+    expect(await prisma.emailOutbox.count({ where: { storeId: { in: [byTeam.id, teamTrial.id] } } })).toBe(0);
+    // A plan with no card, or whose trial and paid month are over, gets none.
+    const noCard = await makeStore("cancel-nocard", o.id, { status: "pending_card", cardAddedAt: null, trialEndsAt: trialEnd });
+    await cancelPlan(noCard.id, o.id);
+    expect(await prisma.emailOutbox.count({ where: { storeId: noCard.id } })).toBe(0);
+    // The same queue call twice keeps one email per owner.
+    const at1 = new Date();
+    await queuePlanCancelled(trialing.id, at1, trialEnd, "payfast");
+    await queuePlanCancelled(trialing.id, at1, trialEnd, "payfast");
+    expect(await prisma.emailOutbox.count({ where: { storeId: trialing.id, kind: "plan_cancelled_payfast" } })).toBe(1);
 
     // The plan is cancelled even if the email can't be queued.
     const err = vi.spyOn(console, "error").mockImplementation(() => {});

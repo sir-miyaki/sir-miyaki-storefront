@@ -9,10 +9,11 @@ import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 import { queueOwnerConfirm } from "@/lib/email/owner-emails";
 import { spendTotpCode } from "@/lib/totp-step";
 
-/** The confirm link lands on the owner's store list once it's done. */
+/** The confirm link lands on /dashboard/email-confirmed, which opens the
+ *  owner's Overview with TH-overview-email-confirmed's note. */
 export function confirmLink(url: string): string {
   const u = new URL(url);
-  u.searchParams.set("callbackURL", "/dashboard");
+  u.searchParams.set("callbackURL", "/dashboard/email-confirmed");
   return u.toString();
 }
 

@@ -100,8 +100,18 @@ describe("what the Plan tab shows", () => {
         { label: "Card", value: "Kept by PayFast" },
       ],
     });
-    // A plan just charged for the first time, before its paid month is kept.
-    expect(planSummary({ ...ACTIVE, paidUntil: null }).rows[1].value).toBe("31 December 2026");
+  });
+
+  it("fills a paying plan with no payment yet as FP-paying-empty does", () => {
+    expect(planSummary({ ...ACTIVE, paidUntil: null })).toEqual({
+      heading: "Middle plan",
+      trial: false,
+      rows: [
+        { label: "Amount", value: "R1,035 a month" },
+        { label: "First payment", value: "31 December, waiting for PayFast to confirm" },
+        { label: "Card", value: "Kept by PayFast" },
+      ],
+    });
   });
 
   it("writes each payment as the table does", () => {
@@ -242,6 +252,13 @@ describe("the Plan tab's parts, value by value", () => {
       "background: rgb(243, 238, 228); border: 1px solid rgb(221, 210, 190); border-radius: 2px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px;",
     );
     expect(docBtn).toMatchObject({ background: "#F3EEE4", border: "1px solid #CBBC9E", minHeight: 44, padding: "0 16px", gap: 8 });
+  });
+
+  it("says PayFast hasn't confirmed the first payment yet (FP-paying-empty)", () => {
+    const { container } = render(<PaymentsEmpty firstPayment="31 December" waiting />);
+    expect(container.textContent).toContain("PayFast hasn’t confirmed your first payment yet. Once it does, its invoice and receipt show here and come to your email.");
+    expect(container.textContent).not.toContain("free trial");
+    expect(screen.getByRole("heading", { name: "No payments yet" })).toBeTruthy();
   });
 
   it("says nothing was charged during the free trial (FP-empty), with no line under the heading", () => {

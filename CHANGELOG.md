@@ -7,6 +7,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
+- Approved 28 Dec (21:02): OS-plan-failed's Last try reads "Didn’t go
+  through"; EM-plan-failed drops "Your bank declined the card." and its button
+  reads "Pay now" (to the Plan tab); new EM-plan-cancelled-trial (the owner
+  cancels in the free trial) and EM-plan-cancelled-payfast (a verified PayFast
+  CANCELLED notice with a paid month running), once per cancel; a cancel by
+  the Kgosi team sends no email; the confirm link lands on
+  /dashboard/email-confirmed, which opens the owner's first open store's
+  Overview with the "Your email is confirmed" note
+  (TH-overview-email-confirmed, shown only once the address is verified);
+  the Plan tab for a paying plan with no payment yet follows FP-paying-empty.
+  Tests in `owner-emails.test.ts`, `payfast-itn.test.ts`, `plan-tab*.test.*`,
+  `plan-failed.test.ts` and `owner-overview-figures-page.test.ts`.
 - Review fixes (no wording changed): a store a Kgosi admin reopened after
   an unpaid-plan hold takes orders again; EM-plan-failed goes out once per
   charge, for the first failed try only, with its retry and hold dates from

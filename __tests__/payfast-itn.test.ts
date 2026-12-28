@@ -326,6 +326,14 @@ describe("subscription ITN", () => {
     expect(after.status).toBe("cancelled");
     expect(after.cancelledBy).toBe("payfast");
     expect(after.cancelledAt).toBeInstanceOf(Date);
+    // EM-plan-cancelled-payfast: once, with the end of the paid month.
+    const pfMails = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "plan_cancelled_payfast" } });
+    expect(pfMails).toHaveLength(1);
+    expect(pfMails[0]).toMatchObject({ to: user.email, subject: "Your Kgosi plan is cancelled" });
+    expect(pfMails[0].body).toContain(`Your Starter plan for ITN plan shop was cancelled on PayFast on ${dayMonth(after.cancelledAt!)}, so no more money is taken.`);
+    expect(pfMails[0].body).toContain(`Start your plan again before ${dayMonth(after.paidUntil!)} and your store stays open.`);
+    expect(await handleItn(subPairs("575.00", "CANCELLED"), { fetcher: valid })).toMatchObject({ applied: "none" });
+    expect(await prisma.emailOutbox.count({ where: { storeId: s.id, kind: { startsWith: "plan_cancelled" } } })).toBe(1);
 
     // A charge that still arrives for a cancelled plan doesn't bring it back.
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
