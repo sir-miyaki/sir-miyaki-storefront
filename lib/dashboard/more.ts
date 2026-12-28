@@ -33,6 +33,7 @@ export function moreSections(slug: string): MoreSection[] {
         { label: "Payments", href: `${settings}/payments`, icon: "credit_card" },
         { label: "Delivery", href: `${settings}/delivery`, icon: "local_shipping" },
         { label: "Plan", href: `${base}/settings/plan`, icon: "workspace_premium" },
+        { label: "Security", href: `${base}/settings/security`, icon: "lock" },
       ],
     },
   ];

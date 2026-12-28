@@ -317,6 +317,7 @@ describe("More (OS-more)", () => {
           ["Payments", "/dashboard/streetwear/settings/payments", "credit_card"],
           ["Delivery", "/dashboard/streetwear/settings/delivery", "local_shipping"],
           ["Plan", "/dashboard/streetwear/settings/plan", "workspace_premium"],
+          ["Security", "/dashboard/streetwear/settings/security", "lock"],
         ],
       ],
     ]);

@@ -131,13 +131,14 @@ afterAll(async () => {
 });
 
 describe("the tabs and the More rows", () => {
-  it("Store details, Payments and Delivery go to their own tabs", () => {
+  it("Store details, Payments, Delivery and Security go to their own tabs", () => {
     expect(settingsTabs("s")).toEqual([
       { label: "Store details", href: "/dashboard/s/settings/details" },
       { label: "Look", href: "/dashboard/s/settings/look" },
       { label: "Payments", href: "/dashboard/s/settings/payments" },
       { label: "Delivery", href: "/dashboard/s/settings/delivery" },
       { label: "Plan", href: "/dashboard/s/settings/plan" },
+      { label: "Security", href: "/dashboard/s/settings/security" },
     ]);
     const rows = moreSections("s")[1].rows;
     expect(rows.find((r) => r.label === "Store details")?.href).toBe("/dashboard/s/settings/details");
@@ -167,7 +168,7 @@ describe("Store details (OS-details-full)", () => {
     expect(text(m)).toContain(
       [
         "Settings Store details Name, address and how shoppers reach you.",
-        "Store details Look Payments Delivery Plan",
+        "Store details Look Payments Delivery Plan Security",
         "Your store Shoppers see these on your store and in their emails.",
         "Store name Web address This can’t change once the store is open.",
         "Tagline Optional. A short line under your store name.",
@@ -349,7 +350,7 @@ describe("Delivery (OS-delivery, 18 Dec)", () => {
     expect(text(m)).toContain(
       [
         "Settings Delivery How your orders reach shoppers.",
-        "Store details Look Payments Delivery Plan",
+        "Store details Look Payments Delivery Plan Security",
         "Delivery What shoppers pay to get their order.",
         "Delivery fee (rand) One fee for the whole of South Africa.",
         "Free delivery from (rand) Leave empty for no free delivery.",

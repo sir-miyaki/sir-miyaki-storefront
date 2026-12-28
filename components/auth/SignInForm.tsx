@@ -38,7 +38,8 @@ export function SignInForm({ next, signupHref }: { next: string; signupHref: str
         body: JSON.stringify({ email, password }),
       });
       if (res.ok) {
-        goTo(next);
+        // Two-step sign-in is on: nobody is signed in until the code (KW-2fa).
+        goTo((await needsCode(res)) ? twoStepHref(next) : next);
         return;
       }
       setError(await friendlyError(res, "signin"));
@@ -94,6 +95,20 @@ export function SignInForm({ next, signupHref }: { next: string; signupHref: str
       </p>
     </form>
   );
+}
+
+/** The code step, keeping where the person was going. */
+export function twoStepHref(next: string): string {
+  return `/signin/two-step?next=${encodeURIComponent(next)}`;
+}
+
+async function needsCode(res: Response): Promise<boolean> {
+  try {
+    const body: unknown = await res.json();
+    return !!body && typeof body === "object" && "twoFactorRedirect" in body && body.twoFactorRedirect === true;
+  } catch {
+    return false;
+  }
 }
 
 export default SignInForm;

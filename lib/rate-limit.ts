@@ -34,6 +34,8 @@ export const LIMITS = {
   paystackReturn: { limit: 20, windowMs: 10 * 60_000 },
   /** Pay-page loads that may start a trip to Paystack, per order. */
   paystackStart: { limit: 20, windowMs: 10 * 60_000 },
+  /** Settings, Security: password checks, two-step codes and sign-outs, per person. */
+  security: { limit: 5, windowMs: 60_000 },
   // An owner's Paystack key checks (Settings, Payments), per person, so the
   // check can't be used to try keys from elsewhere.
   paystackLink: { limit: 10, windowMs: 15 * 60_000 },

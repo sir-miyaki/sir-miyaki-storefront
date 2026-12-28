@@ -170,6 +170,7 @@ describe("the store's frame until each section's screen is built", () => {
       { label: "Payments", href: "/dashboard/streetwear/settings/payments" },
       { label: "Delivery", href: "/dashboard/streetwear/settings/delivery" },
       { label: "Plan", href: "/dashboard/streetwear/settings/plan" },
+      { label: "Security", href: "/dashboard/streetwear/settings/security" },
     ]);
     render(<SettingsTabs tabs={tabs} current="Plan" />);
     const nav = screen.getByRole("navigation", { name: "Settings" });

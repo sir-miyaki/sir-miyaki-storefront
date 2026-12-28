@@ -150,6 +150,30 @@ lesson changes how work is done, also update the matching playbook file.
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
 
+- 28 Dec, Security build: a "use server" file may export only async
+  functions; constants (error lines) exported from one break the build. Rule:
+  keep shared wording in a plain lib file. Also: in jsdom tests, a form with
+  `required` fields doesn't submit until they are filled, and React 19 clears
+  a form after each action, so fill it again before every submit. And never
+  point `prisma migrate diff --shadow-database-url` at a database that holds
+  data (it was aimed at the `postgres` database once; nothing was lost).
+
+- 28 Dec, Security review: TOTP codes could be used again inside their
+  90-second window, and the code step's layout was borrowed from the sign-in
+  page instead of read from KW-2fa. Rules: every one-time code needs a stored
+  "last used" mark claimed atomically (one conditional UPDATE), with a test
+  that sends the same code twice at once; and read every drawing a screen
+  claims, value by value, even when a similar page already exists. Also: a
+  shadow database for `prisma migrate diff` is wiped, so never give it your
+  test database either; use a throwaway one.
+
+- 28 Dec, Security rebuild: the first build followed the 26 Dec canvas-2
+  copies (ten 8-digit codes, "Turn on", a "Turned on … codes left" line)
+  where approved 18 Dec main-canvas screens already existed (eight
+  "7KQ2-M4PX" codes, steps 1-2-3, "Check code", the on-banner and toasts).
+  Rule: before building a screen, list every design file for that screen
+  name across all canvases and build the one the owner approved; when two
+  differ, ask, don't pick.
 - 28 Dec (Settings details, step 4): a client form run through
   useActionState renders with a placeholder action until scripts load, so it
   doesn't post without them; don't write "works without scripts" in its

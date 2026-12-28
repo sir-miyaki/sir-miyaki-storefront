@@ -16,10 +16,10 @@ export function dayMonth(d: Date): string {
   return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
 }
 
-/** The Settings tabs. Store details, Payments and Delivery have their own
- *  pages (step 4), and the ones with no page yet (Discounts, Staff,
- *  Security) are left out (decided 23 Dec 2026; listed under "Temporary
- *  links" in the build plan). */
+/** The Settings tabs. Store details, Payments, Delivery and Security have
+ *  their own pages (step 4), and the ones with no page yet (Discounts, Staff)
+ *  are left out (decided 23 Dec 2026; listed under "Temporary links" in the
+ *  build plan). */
 export function settingsTabs(slug: string): SettingsTab[] {
   const old = `/dashboard/${slug}/settings`;
   return [
@@ -28,6 +28,7 @@ export function settingsTabs(slug: string): SettingsTab[] {
     { label: "Payments", href: `/dashboard/${slug}/settings/payments` },
     { label: "Delivery", href: `${old}/delivery` },
     { label: "Plan", href: `/dashboard/${slug}/settings/plan` },
+    { label: "Security", href: `/dashboard/${slug}/settings/security` },
   ];
 }
 
