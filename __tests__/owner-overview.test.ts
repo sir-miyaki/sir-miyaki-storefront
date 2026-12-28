@@ -281,13 +281,13 @@ describe("the first-visit Overview (OO-first)", () => {
     signIn(staff);
     expect(text(await page(shared.slug))).not.toContain("Get your store ready");
 
-    // A plan covered by Kgosi with paid orders keeps the older page, which says so.
+    // A plan covered by Kgosi with paid orders gets the Overview with figures too (TH-overview).
     const coveredPaid = await makeStore(owner.id, {}, { status: "active", complimentary: true });
     await prisma.storeOrder.create({
       data: { reference: `OV${SUFFIX}2`, storeId: coveredPaid.id, email: "a@example.test", name: "A", address: "1 Road", subtotalCents: 100, deliveryCents: 0, totalCents: 100, status: "fulfilled" },
     });
     signIn(owner);
-    expect(text(await page(coveredPaid.slug))).toContain("Middle plan, covered by Kgosi.");
+    expect(text(await page(coveredPaid.slug))).toContain("Needs you today");
 
     const cancelled = await makeStore(owner.id, {}, { status: "cancelled" });
     const cancelledCovered = await makeStore(owner.id, {}, { status: "cancelled", complimentary: true });

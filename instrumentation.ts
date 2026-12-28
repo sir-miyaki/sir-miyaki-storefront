@@ -20,5 +20,12 @@ export async function register(): Promise<void> {
       // Never stop the server for this: it tries again at the next start.
       console.error("stored secrets: re-sealing skipped:", err instanceof Error ? err.name : "error");
     }
+    try {
+      // Yesterday's visit tags go even if nobody visits a store today.
+      const { pruneVisitTagsDaily } = await import("./lib/visits");
+      await pruneVisitTagsDaily();
+    } catch (err) {
+      console.error("store visits: clearing old tags skipped:", err instanceof Error ? err.name : "error");
+    }
   }
 }

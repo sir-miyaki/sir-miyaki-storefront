@@ -5,6 +5,47 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Overview with figures, and store visits counted without cookies (feature/overview-figures)
+
+- Build plan step 3. The owner of a store with paid orders now gets the
+  Overview with figures, phone and computer, as TH-overview and its Beauty,
+  fallback, 7-day, 12-month, table, first-month, down, no-sales, all-clear
+  and every-kind versions draw it: sales, orders, visits and what needs
+  attention this month, the sales chart with hover dots (the headline is the
+  sum of its points), 7 days / 30 days / 12 months and Table as links
+  (?range=, ?view=table; the phone stays 30 days), and "Needs you today"
+  from the store's real orders, payments, stock and trial, each row linking to
+  its page.
+- Approved 28 Dec (second batch): on the computer, Need attention reads
+  "Nothing to send, and 1 more thing" or "Nothing to send, and N more things"
+  when no order waits to be sent, in place of the stand-in. An order still
+  unpaid after 48 hours leaves Needs you today (covered by a test). The
+  privacy page's "Who else handles it" gets the approved Paystack line under
+  PayFast's.
+- Store visits: one person opening a store on one day. Each page view gets a
+  scrambled tag (HMAC-SHA256 of a random daily secret over the store, IP
+  address and browser); only today's tags and secret are kept and both are
+  deleted once the day is over; only a daily total per store is stored. No
+  cookie, nothing in the browser, the IP address never stored. Bots, link
+  prefetches and the store's own owner and staff aren't counted, and counting
+  runs after the page is sent. New tables StoreVisitDay and StoreVisitTag
+  (migration 20261228120000_store_visits).
+- Review fixes: the day's secret lives only in the server's memory, never in
+  the database; yesterday's tags are also deleted when an owner loads the
+  Overview and when the app starts, at most once a day. One address can add
+  at most 30 visits an hour and a store at most 50,000 tags a day; tags carry
+  the store, indexed. The tag and the day's total are written in one
+  transaction. "Send N paid orders" counts every paid order, not the first 50.
+  After a restart a repeat visit that day may count twice (accepted).
+- The privacy notice's "Cookies and your browser" says how visits are counted.
+- Approved 28 Dec, stand-ins replaced: "Nothing to send" when no paid order
+  waits ("Nothing to send, free trial ending"); visits with no last month say
+  "First month, nothing to compare yet"; a trial's last day says "Your card is
+  charged R1,035 tomorrow unless you cancel today."; low stock is 3 or fewer
+  left, sold out included. Unchanged and checked: "1 order to send",
+  "3 orders to send", "Same as November", the 12-month table's "Month"
+  column, hover on every date, the 48-hour unpaid window, the trial row from
+  3 days before, the privacy line word for word, no Need-attention sparkline.
 ### Overview all done, Instagram story picture, phone product share, QR print file (feature/share-extras)
 
 - Overview (OO-first-done, OO-first-done-p): with all five to-do steps done before the first order, the line under the welcome reads "Your store is made. Your store is ready for shoppers. Your first order shows here."

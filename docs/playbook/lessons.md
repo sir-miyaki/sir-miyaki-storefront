@@ -150,6 +150,23 @@ lesson changes how work is done, also update the matching playbook file.
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
 
+- 28 Dec, Overview figures build: the chart's curve was first written as the
+  textbook monotone curve (slope held to half the mean), but the drawings hold
+  it to three times the smaller slope, and draw 7 days and 12 months flat at
+  every point; the week labels also took one label too many. Rule: test a
+  drawn curve against the drawing's own path string, point for point, before
+  building on it. Also: run every vitest with the build's own DATABASE_URL;
+  without it the setup falls back to the shared test database.
+
+- 28 Dec, Overview figures review: the visit count kept its daily secret in
+  Postgres and pruned only on the next visit, so a quiet night left both the
+  secret and the tags in a dump, against the "deleted every night" promise;
+  it also had no per-address or per-store limit, and the paid-orders count
+  was capped by `take: 50`. Rules: a promise in the privacy notice needs a
+  test that the code keeps it, also when nothing happens (no visit after
+  midnight); hashing secrets never go in the same database as the hashes;
+  anything a stranger can write gets a per-address limit and a size cap; a
+  number shown to the owner comes from count(), never from a capped list.
 - 2026-12-28 (feature/share-extras): adding a font file to lib/documents/fonts broke the manifest test in __tests__/plan-documents.test.ts, caught by the full suite. When a font is added there, add it to that test's list in the same change.
 - 2026-12-28 (feature/share-extras): the product share ticked the to-do before navigator.share resolved, so Cancel still counted as shared, and a non-abort error did nothing. Mark an action done only after it succeeds, check AbortError by name (jsdom's DOMException isn't instanceof Error), and give every other failure a fallback. A streamed ImageResponse can fail after a 200 has started: await arrayBuffer() first.
 

@@ -364,6 +364,8 @@ model Store {
   products           StoreProduct[]
   orders             StoreOrder[]
   subscribers        StoreSubscriber[]
+  visitDays          StoreVisitDay[]
+  visitTags          StoreVisitTag[]
 
   @@index([pendingOwnerEmail])
 }
@@ -599,3 +601,33 @@ model EmailOutbox {
 
   @@index([storeId])
 }
+
+// ─────────────────────────── Store visits ───────────────────────────
+// A visit is one person opening a store on one day (FO-visits). Counted
+// without cookies: each page view gets a tag, HMAC-SHA256 of the day's
+// random secret over the store, IP address and browser. Only the day's tags
+// and secret are kept, to tell repeat visits apart, and both are deleted once
+// the day is over. The IP address is never stored; owners see a daily total.
+
+/// How many people opened one store on one day (a South African day).
+model StoreVisitDay {
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  count   Int      @default(0)
+
+  @@id([storeId, day])
+}
+
+/// Today's scrambled visit tags. Deleted once their day is over.
+model StoreVisitTag {
+  /// HMAC-SHA256 (hex) of the day's secret over store, IP and browser.
+  tag     String   @id
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+
+  @@index([day])
+  @@index([storeId, day])
+}
+

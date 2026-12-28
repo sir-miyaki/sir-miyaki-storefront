@@ -16,11 +16,18 @@ type OverviewStore = Store & { subscription: StoreSubscription | null };
 /** The owner of an open store whose plan runs (not cancelled, and still
  *  taking orders) and that has no paid order yet. */
 export function showsFirstVisit(role: StoreRole, store: OverviewStore, paidOrders: number, now = new Date()): boolean {
+  return role === "owner" && planRuns(store, now) && paidOrders === 0;
+}
+
+/** The store is open and its plan runs: not cancelled, and still taking orders. */
+export function planRuns(store: OverviewStore, now = new Date()): boolean {
   const sub = store.subscription;
-  const planRuns = Boolean(
-    sub && sub.status !== "cancelled" && (sub.complimentary || sub.status === "trialing" || sub.status === "active") && storeTakesOrders(store, sub, now),
-  );
-  return role === "owner" && planRuns && paidOrders === 0;
+  return Boolean(sub && sub.status !== "cancelled" && (sub.complimentary || sub.status === "trialing" || sub.status === "active") && storeTakesOrders(store, sub, now));
+}
+
+/** The owner of such a store once it has paid orders: the Overview with figures (TH-overview). */
+export function showsFigures(role: StoreRole, store: OverviewStore, paidOrders: number, now = new Date()): boolean {
+  return role === "owner" && planRuns(store, now) && paidOrders > 0;
 }
 
 export function FirstVisitOverview({
