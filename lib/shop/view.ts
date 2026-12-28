@@ -185,3 +185,10 @@ export function storeAccordions(store: { deliveryCents: number; contactEmail: st
   ];
 }
 
+
+/** True when the request path (set by middleware.ts) is this store's home page. */
+export function isStoreHome(slug: string, path: string | null): boolean {
+  if (!path) return false;
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return trimmed === `/${slug}`;
+}
