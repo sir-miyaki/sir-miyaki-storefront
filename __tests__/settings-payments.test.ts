@@ -131,17 +131,21 @@ describe("which Payments screen shows", () => {
     });
   });
 
-  it("sends a store paid with PayFast to today's settings page until PayFast's screens are built", () => {
-    expect(paymentsScreen(store({ payfastMerchantId: "10012345", payfastMerchantKey: "k" }), null).kind).toBe("payfast-older");
-    // Paystack linked but shoppers still on PayFast.
-    expect(paymentsScreen(store({ ...onPaystack, paymentProvider: "payfast", payfastMerchantId: "1", payfastMerchantKey: "k" }), null).kind).toBe(
-      "payfast-older",
-    );
+  it("shows PayFast linked (FC-linked) for a store paid with PayFast, and its switch", () => {
+    const pf = { payfastMerchantId: "10012345", payfastMerchantKey: "k", payfastLinkedAt: null };
+    expect(paymentsScreen(store(pf), null)).toEqual({ kind: "payfast-linked", view: { merchantId: "10012345", linkedAt: null } });
+    expect(paymentsScreen(store(pf), "switch")).toEqual({ kind: "payfast-switch", paystackLinked: false });
+    // Paystack linked but shoppers still on PayFast: FC-switch-linked.
+    const both = store({ ...onPaystack, ...pf, paymentProvider: "payfast" });
+    expect(paymentsScreen(both, null).kind).toBe("payfast-linked");
+    expect(paymentsScreen(both, "switch")).toEqual({ kind: "payfast-switch", paystackLinked: true });
+    expect(paymentsScreen(store(), "payfast").kind).toBe("payfast-start");
+    expect(paymentsScreen(store(), "payfast-details").kind).toBe("payfast-form");
   });
 
   it("reads only the known steps", () => {
-    for (const s of ["choose", "paystack", "paystack-details", "switch"]) expect(parseStep(s)).toBe(s);
-    for (const s of [undefined, "", "payfast", ["paystack"], "../x"]) expect(parseStep(s as string)).toBeNull();
+    for (const s of ["choose", "paystack", "paystack-details", "payfast", "payfast-details", "switch"]) expect(parseStep(s)).toBe(s);
+    for (const s of [undefined, "", "payfast-older", ["paystack"], "../x"]) expect(parseStep(s as string)).toBeNull();
   });
 
   it("dates the link in South Africa's time", () => {
@@ -194,8 +198,8 @@ describe("the Payments page", () => {
     );
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments" aria-current="page"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments?step=paystack"`);
-    // Link PayFast: today's settings page until FC-* is built.
-    expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/settings" class="[^"]+">Link PayFast`));
+    // Link PayFast opens FC-start.
+    expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/settings/payments\\?step=payfast" class="[^"]+">Link PayFast`));
   });
 
   it("PS-start: the steps and the webhook link", async () => {
@@ -265,12 +269,12 @@ describe("the Payments page", () => {
     );
   });
 
-  it("sends a store paid with PayFast to today's settings page, and PS-switch-linked once PayFast is linked", async () => {
+  it("shows a store paid with PayFast its own screen, and PS-switch-linked once PayFast is linked", async () => {
     const u = await makeUser("pf");
     const payfast = await makeStore(u.id, { payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     const both = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc" });
     signIn(u);
-    expect(await outcome(() => page(payfast.slug))).toBe(`REDIRECT /dashboard/${payfast.slug}/settings`);
+    expect(text(await html(page(payfast.slug)))).toContain("PayFast is linked");
     const t = text(await html(page(both.slug, "switch")));
     // PS-switch-linked.
     expect(t).toContain("Switch shoppers to PayFast? PayFast is already linked, so shoppers pay there as soon as you switch. From now on, shoppers pay on PayFast’s page.");
@@ -368,7 +372,7 @@ describe("switching to PayFast", () => {
     const u = await makeUser("sw3");
     const store = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date(), payfastMerchantId: "10012345", payfastMerchantKey: "abc", payfastPassphrase: "not-sealed" });
     signIn(u);
-    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings`);
+    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=payfast`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("paystack");
   });
 
@@ -376,7 +380,7 @@ describe("switching to PayFast", () => {
     const u = await makeUser("sw1");
     const store = await makeStore(u.id, { paymentProvider: "paystack", paystackPublicKey: PK, paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
     signIn(u);
-    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings`);
+    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments?step=payfast`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("paystack");
   });
 

@@ -5,6 +5,20 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Payments: linking PayFast (feature/settings-payfast)
+
+- PayFast's own Payments screens, as approved on 28 Dec: FC-start, FC-form
+  (with the merchant key hint), FC-checking, FC-linked (no test payment row,
+  with "Switch to Paystack"), FC-error-pass, FC-switch and FC-switch-linked.
+  "Link PayFast", switching to an unlinked PayFast and a store paid with
+  PayFast no longer go to the older settings page.
+- The merchant ID and passphrase are checked with PayFast's API ping before
+  anything is saved; the passphrase is stored encrypted and never sent back.
+  The approved error lines show for a short merchant ID, an ID PayFast
+  doesn't know, a missing merchant key and when PayFast can't be reached.
+- Checks are limited to 10 per person in 15 minutes (payfastLink).
+- New column Store.payfastLinkedAt for FC-linked's "Linked on".
+
 ### Settings, Payments: choosing PayFast or Paystack, and linking Paystack (feature/settings-payments)
 
 - Build plan step 4. The owner's new Payments tab in Settings, phone and

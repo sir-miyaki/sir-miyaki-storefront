@@ -2,9 +2,10 @@
 // store (build plan step 4; designs PS-choose, PS-start, PS-form,
 // PS-checking, PS-error, PS-linked-test, PS-linked, PS-switch, phone and
 // computer, and PS-linked-test-waiting and PS-switch-linked, approved 28
-// Dec). See lib/dashboard/payments-tab.ts for which screen shows.
+// Dec), and PayFast's FC-start, FC-form, FC-checking, FC-linked,
+// FC-error-pass, FC-linked-switch, FC-switch and FC-switch-linked (approved
+// 28 Dec). See lib/dashboard/payments-tab.ts for which screen shows.
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
@@ -14,18 +15,20 @@ import { requireStoreAccess } from "@/lib/platform";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { paystackWebhookUrl } from "@/lib/dashboard/paystack";
-import { linkedOn, parseStep, paymentsLinks, paymentsScreen } from "@/lib/dashboard/payments-tab";
+import { linkedOn, parseStep, PAYFAST_SIGNUP_URL, paymentsLinks, paymentsScreen } from "@/lib/dashboard/payments-tab";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
-import { linkPaystackAction, switchToPayfastAction } from "../../../actions";
+import { linkPayfastAction, linkPaystackAction, switchToPayfastAction, switchToPaystackAction } from "../../../actions";
 import { PageHead } from "../plan/ui";
 import { CopyLink } from "./CopyLink";
+import { PayfastForm } from "./PayfastForm";
 import { PaystackForm } from "./PaystackForm";
+import { Toast } from "../plan/Toast";
 import styles from "./Payments.module.css";
 
 export const metadata: Metadata = { title: "Payments · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = { step?: string | string[] };
+type Search = { step?: string | string[]; linked?: string | string[] };
 
 const main = `${ownerStyles.btn} ${ownerStyles.btnMain}`;
 const quiet = `${ownerStyles.btn} ${ownerStyles.btnQuiet}`;
@@ -49,7 +52,6 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/payments`);
   const links = paymentsLinks(store.slug);
   const screen = paymentsScreen(store, parseStep(sp.step));
-  if (screen.kind === "payfast-older") redirect(links.payfast);
   const webhookUrl = paystackWebhookUrl(store.slug);
 
   let body: ReactNode;
@@ -71,7 +73,7 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
                   <li>Shoppers pay on PayFast’s page.</li>
                   <li>You need your merchant ID, merchant key and passphrase.</li>
                 </ul>
-                <a href={links.payfast} className={`${main} ${styles.self}`}>
+                <a href={links.payfastStart} className={`${main} ${styles.self}`}>
                   Link PayFast
                 </a>
               </div>
@@ -233,6 +235,102 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
             </button>
             <a href={links.tab} className={quiet}>
               Keep Paystack
+            </a>
+          </form>
+        </Panel>
+      );
+      break;
+    case "payfast-start":
+      body = (
+        <>
+          <Notice tone="warn" icon="warning" title="PayFast is not linked">
+            Shoppers can browse your store but can’t pay yet.
+          </Notice>
+          <Panel
+            title="Link your PayFast account"
+            lead="Shoppers pay on PayFast’s page and the money goes straight to you. Kgosi takes nothing from your sales."
+            labelledBy="payfast-start"
+          >
+            <ol className={styles.steps}>
+              <li>Sign in to PayFast and open Settings, then Integration.</li>
+              <li>Copy your merchant ID, merchant key and passphrase.</li>
+              <li>Paste them here and check them.</li>
+            </ol>
+            <div className={styles.actions}>
+              <a href={links.payfastDetails} className={main}>
+                Start linking
+              </a>
+              <a href={PAYFAST_SIGNUP_URL} target="_blank" rel="noopener noreferrer" className={quiet}>
+                I don’t have PayFast yet
+              </a>
+            </div>
+          </Panel>
+        </>
+      );
+      break;
+    case "payfast-form":
+      body = (
+        <PayfastForm
+          action={linkPayfastAction.bind(null, store.slug)}
+          cancelHref={links.payfastStart}
+          merchantId={store.payfastMerchantId ?? ""}
+          merchantKey={store.payfastMerchantKey ?? ""}
+        />
+      );
+      break;
+    case "payfast-linked": {
+      const { view } = screen;
+      body = (
+        <>
+          <Notice tone="good" icon="check_circle" title="PayFast is linked">
+            Shoppers can now pay you by card on PayFast’s page. You keep all of it.
+          </Notice>
+          <Panel title="PayFast" labelledBy="payfast-linked">
+            <dl className={styles.facts}>
+              <dt>Merchant ID</dt>
+              <dd className={`${styles.fact} ${styles.factMono}`}>{view.merchantId}</dd>
+              <dt>Linked on</dt>
+              <dd className={styles.fact}>{view.linkedAt ? linkedOn(view.linkedAt) : ""}</dd>
+            </dl>
+            <div className={styles.actions}>
+              <a href={links.overview} className={main}>
+                Back to overview
+              </a>
+              <a href={links.payfastDetails} className={quiet}>
+                Change details
+              </a>
+              <a href={links.switch} className={quiet}>
+                Switch to Paystack
+              </a>
+            </div>
+          </Panel>
+          {sp.linked === "payfast" ? <Toast>PayFast linked</Toast> : null}
+        </>
+      );
+      break;
+    }
+    case "payfast-switch":
+      body = (
+        <Panel
+          title="Switch shoppers to Paystack?"
+          lead={
+            screen.paystackLinked
+              ? "Paystack is already linked, so shoppers pay there as soon as you switch."
+              : "Paystack needs to be linked first. Switching takes you to its linking steps."
+          }
+          labelledBy="payfast-switch"
+        >
+          <ul className={styles.steps}>
+            <li>From now on, shoppers pay on Paystack’s page.</li>
+            <li>Orders already paid with PayFast stay as they are, and their refunds still go through PayFast.</li>
+            <li>Your PayFast details stay saved, so you can switch back.</li>
+          </ul>
+          <form action={switchToPaystackAction.bind(null, store.slug)} className={styles.actions}>
+            <button type="submit" className={main}>
+              Switch to Paystack
+            </button>
+            <a href={links.tab} className={quiet}>
+              Keep PayFast
             </a>
           </form>
         </Panel>

@@ -266,3 +266,11 @@ lesson changes how work is done, also update the matching playbook file.
 - The product page's blocking time failed in one run of three, from one 301 ms task in Next's app-router chunk at 4.8 s, after load. Next prefetches every `<Link>` near the screen, and each prefetch of a dynamic route is a fetch plus a router-data parse on the main thread; under phone throttling they bunch into one long task.
 - Lesson: long link lists (cards, category bars, nav strips, footers) get `prefetch={false}`; keep prefetch only on the one or two links a shopper most likely presses next. When a long task comes after load, read which chunk owns it before guessing.
 - 28 Dec (feature/look-states): moving useActionState above the key wasn't enough; a revalidation re-render could still drop the answer. When a press's answer decides navigation, call the server action from onSubmit (preventDefault, FormData with the submitter), await it and act on the result in that same call; keep `<form action>` only for the no-script post.
+
+- 28 Dec, PayFast linking: PayFast reads an API timestamp with no offset as
+  South African time (GMT+2), but the subscription cancel call sends UTC with
+  no offset, so its signed time is two hours off. The drawn FC-error ("key
+  doesn't match the ID") also can't happen, because the ping doesn't check
+  the merchant key. Rules: send API timestamps with an explicit offset; check
+  each drawn error against what the outside API can actually answer before
+  building it, and raise the ones it can't.
