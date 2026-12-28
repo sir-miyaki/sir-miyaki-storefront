@@ -8,12 +8,14 @@ import { Banner, CheckRow, Field, FieldGrid, Lines, Note, Panel, SettingsForm } 
 
 export interface DeliveryFormProps {
   saved: DeliveryView;
+  /** Back from a good save (?saved=1). */
+  showSaved?: boolean;
   action: (prev: FormState, form: FormData) => Promise<FormState>;
 }
 
-export function DeliveryForm({ saved, action }: DeliveryFormProps) {
+export function DeliveryForm({ saved, showSaved, action }: DeliveryFormProps) {
   return (
-    <SettingsForm action={action} submitLabel="Save delivery" savedNote="Delivery saved. Checkout shows the new fee now.">
+    <SettingsForm action={action} submitLabel="Save delivery" showSaved={showSaved} savedNote="Delivery saved. Checkout shows the new fee now.">
       {(state) => {
         const failed = state.ok === false && state.values;
         // An unticked box sends nothing, so a failed save reads it from what was sent.

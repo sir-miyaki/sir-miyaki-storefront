@@ -9,12 +9,14 @@ export interface DetailsFormProps {
   webAddress: string;
   kinds: readonly string[];
   cancelHref: string;
+  /** Back from a good save (?saved=1). */
+  showSaved?: boolean;
   action: (prev: FormState, form: FormData) => Promise<FormState>;
 }
 
-export function DetailsForm({ saved, webAddress, kinds, cancelHref, action }: DetailsFormProps) {
+export function DetailsForm({ saved, webAddress, kinds, cancelHref, showSaved, action }: DetailsFormProps) {
   return (
-    <SettingsForm action={action} cancelHref={cancelHref} savedNote="Store details saved">
+    <SettingsForm action={action} cancelHref={cancelHref} showSaved={showSaved} savedNote="Store details saved">
       {(state) => {
         const v = state.ok === false && state.values ? { ...saved, ...state.values } : saved;
         const e = state.ok === false ? (state.errors ?? {}) : {};

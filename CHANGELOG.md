@@ -48,6 +48,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Fix: after a save, the Store details and Delivery pages no longer remount
   their forms on the new saved values, which threw away the "Store details
   saved" and "Delivery saved" notes (the e2e owner journey failed on it).
+- Fix: a good save on Store details or Delivery now goes back to the same
+  page with `?saved=1`, which shows the drawn note (OS-details-saved,
+  OS-delivery-saved) with or without scripts, as Settings > Look does. Errors
+  still come back on the form with what was typed. The form starts fresh after
+  a good save (keyed on the store's updatedAt), so no old error stays.
 
 ### Settings, Look: the store's main colour and fonts with the readability check (feature/settings-look)
 

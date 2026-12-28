@@ -164,3 +164,5 @@ lesson changes how work is done, also update the matching playbook file.
 - 28 Dec (settings-details): Delivery was first built from a canvas-2 copy of a screen the main canvas already had approved (18 Dec OS-delivery). Before building any screen, search the main canvas for the same name and build the approved one; a later copy is never the source.
 
 - 28 Dec (settings-details, e2e): a form that shows a note from useActionState must not be keyed on the saved values. A real save revalidates the page, the key changes, the form remounts with fresh state and the note vanishes. A jsdom test with a stand-in action never sees this, so add a rerender-with-new-values test.
+
+- 28 Dec (settings-details, e2e): a saved note kept only in useActionState state is lost when a save refreshes or remounts the page, or when the form posts before hydration. Show a saved note from the address instead: redirect to `?saved=1` after a good save and have the page read searchParams; e2e waits for the URL, then checks the note.

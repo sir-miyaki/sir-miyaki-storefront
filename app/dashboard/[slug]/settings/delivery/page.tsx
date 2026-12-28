@@ -15,8 +15,15 @@ import { DeliveryForm } from "./DeliveryForm";
 export const metadata: Metadata = { title: "Delivery · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function DeliveryPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function DeliveryPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const showSaved = (await searchParams)?.saved === "1";
   const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/delivery`);
   const saved = deliveryView(store);
   return (
@@ -28,6 +35,10 @@ export default async function DeliveryPage({ params }: { params: Promise<{ slug:
       <SettingsTabs tabs={settingsTabs(store.slug)} current="Delivery" />
       <DeliveryForm
         saved={saved}
+        // A good save changes updatedAt, so the form starts fresh from the
+        // saved values (no stale error); a failed one keeps what was typed.
+        key={store.updatedAt.getTime()}
+        showSaved={showSaved}
         action={saveDeliveryAction.bind(null, store.slug)}
       />
     </AppFrame>

@@ -15,8 +15,15 @@ import { Head } from "./ui";
 export const metadata: Metadata = { title: "Store details · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-export default async function DetailsPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function DetailsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { slug } = await params;
+  const showSaved = (await searchParams)?.saved === "1";
   const { viewer, store } = await requireStoreAccess(slug, ["owner"], `/dashboard/${slug}/settings/details`);
   const saved = detailsView(store);
   return (
@@ -31,6 +38,10 @@ export default async function DetailsPage({ params }: { params: Promise<{ slug: 
         webAddress={webAddress(store.slug)}
         kinds={SELL_KINDS}
         cancelHref={`/dashboard/${store.slug}/settings/details`}
+        // A good save changes updatedAt, so the form starts fresh from the
+        // saved values (no stale error); a failed one keeps what was typed.
+        key={store.updatedAt.getTime()}
+        showSaved={showSaved}
         action={saveDetailsAction.bind(null, store.slug)}
       />
     </AppFrame>

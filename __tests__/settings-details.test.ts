@@ -147,6 +147,18 @@ describe("the tabs and the More rows", () => {
 });
 
 describe("Store details (OS-details-full)", () => {
+  it("shows the drawn saved note only when the page comes back with ?saved=1", async () => {
+    const owner = await makeUser("svn");
+    const store = await makeStore([{ userId: owner.id, role: "owner" }]);
+    signIn(owner);
+    const back = (q: Record<string, string>) => ({ ...params(store.slug), searchParams: Promise.resolve(q) });
+    expect(await html(DetailsPage(back({ saved: "1" })))).toContain("Store details saved");
+    expect(await html(DeliveryPage(back({ saved: "1" })))).toContain("Delivery saved. Checkout shows the new fee now.");
+    expect(await html(DetailsPage(back({})))).not.toContain("Store details saved");
+    expect(await html(DetailsPage(params(store.slug)))).not.toContain("Store details saved");
+    expect(await html(DeliveryPage(back({ saved: "yes" })))).not.toContain("Delivery saved.");
+  });
+
   it("shows every field word for word, the web address read-only", async () => {
     const owner = await makeUser("own");
     const store = await makeStore([{ userId: owner.id, role: "owner" }]);
@@ -212,8 +224,10 @@ describe("Store details (OS-details-full)", () => {
     const owner = await makeUser("sv");
     const store = await makeStore([{ userId: owner.id, role: "owner" }], { colorPrimary: "#3E5A1E", payfastMerchantId: "10000100" });
     signIn(owner);
-    const res = await saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  New name ", slug: "hacked", kind: "Groceries", contactEmail: "SHOP@Example.com", whatsapp: "", instagram: "", facebook: "" }));
-    expect(res).toEqual({ ok: true });
+    // A good save goes back to the same page with ?saved=1 (OS-details-saved).
+    await expect(saveDetailsAction(store.slug, {}, form({ ...DETAILS, name: "  New name ", slug: "hacked", kind: "Groceries", contactEmail: "SHOP@Example.com", whatsapp: "", instagram: "", facebook: "" }))).rejects.toThrow(
+      `REDIRECT /dashboard/${store.slug}/settings/details?saved=1`,
+    );
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
     expect(after).toMatchObject({
       name: "New name",
@@ -227,7 +241,7 @@ describe("Store details (OS-details-full)", () => {
       payfastMerchantId: "10000100",
       deliveryCents: 8000,
     });
-    await saveDetailsAction(store.slug, {}, form(DETAILS));
+    await expect(saveDetailsAction(store.slug, {}, form(DETAILS))).rejects.toThrow(/REDIRECT/);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).facebook).toBe("https://facebook.com/kgosistreetwear");
   });
 
@@ -413,13 +427,13 @@ describe("Delivery (OS-delivery, 18 Dec)", () => {
     const owner = await makeUser("ds");
     const store = await makeStore([{ userId: owner.id, role: "owner" }]);
     signIn(owner);
-    expect(
-      await saveDeliveryAction(
+    await expect(
+      saveDeliveryAction(
         store.slug,
         {},
         form({ delivery: "95", freeFrom: "1,500", deliveryTime: " 2 to 4 working days ", collectionOn: "on", collectionWhere: "12 Example Street, Johannesburg", collectionWhen: "Saturdays, 09:00 to 12:00" }),
       ),
-    ).toEqual({ ok: true });
+    ).rejects.toThrow(`REDIRECT /dashboard/${store.slug}/settings/delivery?saved=1`);
     expect(await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).toMatchObject({
       deliveryCents: 9500,
       freeDeliveryFromCents: 150000,

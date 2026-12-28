@@ -2,7 +2,7 @@
 // The pieces of Settings > Store details and Delivery, copied from the
 // approved designs (OS-details-full, OS-details-saved, OS-details-error,
 // OS-details-error-name, OS-delivery, OS-delivery-saved and OS-delivery-error, phone and computer). A failed Save keeps what was typed and marks the field
-// (OS-details-error), and a saved one shows the note (OS-details-saved).
+// (OS-details-error), and a saved one comes back with ?saved=1 and shows the note (OS-details-saved).
 import { useActionState, type ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ownerStyles } from "@/components/owner/OwnerPage";
@@ -26,6 +26,7 @@ export function SettingsForm({
   action,
   cancelHref,
   savedNote,
+  showSaved = false,
   submitLabel = "Save",
   children,
 }: {
@@ -36,6 +37,8 @@ export function SettingsForm({
   submitLabel?: string;
   /** The note after a save, where one is drawn ("Store details saved"). */
   savedNote?: string;
+  /** True when the page came back from a good save (?saved=1). */
+  showSaved?: boolean;
   children: (state: FormState) => ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, {});
@@ -52,7 +55,7 @@ export function SettingsForm({
           </a>
         ) : null}
       </div>
-      {state.ok && savedNote ? <Toast>{savedNote}</Toast> : null}
+      {showSaved && state.ok !== false && savedNote ? <Toast>{savedNote}</Toast> : null}
     </form>
   );
 }

@@ -51,32 +51,30 @@ describe("Store details form", () => {
     expect((container.querySelector('input[name="name"]') as HTMLInputElement).value).toBe("Kgosi demo: Streetwear");
   });
 
-  it("OS-details-saved: the note after a save", async () => {
-    const { container } = render(
-      <DetailsForm saved={SAVED} webAddress="kgosi.shop/streetwear" kinds={["Clothing"]} cancelHref="/x" action={async () => ({ ok: true })} />,
-    );
-    await submit(container);
-    expect((await screen.findByRole("status")).textContent).toContain("Store details saved");
-  });
-
-  it("OS-details-saved: the note stays when the saved page comes back with the new details", async () => {
-    // After a real save the server sends the page again with the new values.
-    // The form must not be remounted then (it was keyed on the saved values,
-    // which threw the note away and failed the e2e journey).
-    const props = { webAddress: "kgosi.shop/streetwear", kinds: ["Clothing"], cancelHref: "/x", action: async () => ({ ok: true }) };
-    const { container, rerender } = render(<DetailsForm saved={SAVED} {...props} />);
-    await submit(container);
-    await screen.findByRole("status");
-    rerender(<DetailsForm saved={{ ...SAVED, tagline: "Hand-poured in Joburg" }} {...props} />);
+  it("OS-details-saved: the note when the page comes back with ?saved=1, and not before", async () => {
+    const props = { saved: SAVED, webAddress: "kgosi.shop/streetwear", kinds: ["Clothing"], cancelHref: "/x" };
+    const plain = render(<DetailsForm {...props} action={async () => ({})} />);
+    expect(plain.container.querySelector('[role="status"]')).toBeNull();
+    plain.unmount();
+    render(<DetailsForm {...props} showSaved action={async () => ({})} />);
     expect(await screen.findByText("Store details saved")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Store details saved");
   });
 
-  it("neither settings page remounts its form on the saved values", async () => {
+  it("OS-details-error after a save: the error replaces the saved note", async () => {
+    const action = async (): Promise<FormState> => ({ ok: false, message: "Fix the email address, then press Save again.", errors: {}, values: { contactEmail: "x" } });
+    const { container } = render(<DetailsForm saved={SAVED} webAddress="kgosi.shop/streetwear" kinds={["Clothing"]} cancelHref="/x" showSaved action={action} />);
+    await submit(container);
+    expect(await screen.findByText("Your changes weren't saved")).toBeTruthy();
+    expect(screen.queryByText("Store details saved")).toBeNull();
+  });
+
+  it("both settings pages start the form fresh after a good save only (keyed on updatedAt)", async () => {
     const { readFileSync } = await import("node:fs");
     for (const tab of ["details", "delivery"]) {
       const src = readFileSync(`app/dashboard/[slug]/settings/${tab}/page.tsx`, "utf8");
-      expect(src).not.toMatch(/key=\{Object\.values\(saved\)/);
+      expect(src).toContain("key={store.updatedAt.getTime()}");
+      expect(src).toContain('saved === "1"');
     }
   });
 });
@@ -110,20 +108,15 @@ describe("Delivery form", () => {
     expect(container.querySelector("dl")!.textContent).toContain("On orders of R1,500 or more");
   });
 
-  it("OS-delivery-saved: the note after a save", async () => {
-    const { container } = render(<DeliveryForm saved={DELIVERY} action={async () => ({ ok: true })} />);
-    await submit(container);
+  it("OS-delivery-saved: the note when the page comes back with ?saved=1", async () => {
+    const { container } = render(<DeliveryForm saved={DELIVERY} showSaved action={async () => ({})} />);
     expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
     expect(container.querySelector('button[type="submit"]')!.textContent).toBe("Save delivery");
   });
 
-  it("OS-delivery-saved: the note stays when the page comes back with the new fee", async () => {
-    const action = async () => ({ ok: true });
-    const { container, rerender } = render(<DeliveryForm saved={DELIVERY} action={action} />);
-    await submit(container);
-    await screen.findByText("Delivery saved. Checkout shows the new fee now.");
-    rerender(<DeliveryForm saved={{ ...DELIVERY, delivery: "80" }} action={action} />);
-    expect(await screen.findByText("Delivery saved. Checkout shows the new fee now.")).toBeTruthy();
+  it("no note on the plain page", () => {
+    const { container } = render(<DeliveryForm saved={DELIVERY} action={async () => ({})} />);
+    expect(container.querySelector('[role="status"]')).toBeNull();
   });
 });
 
