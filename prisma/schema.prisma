@@ -432,6 +432,7 @@ model Store {
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
+  recipes               StoreRecipe[]
 
   @@index([pendingOwnerEmail])
 }
@@ -598,6 +599,7 @@ model StoreProduct {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   sizes          StoreProductSize[]
+  recipeUses     StoreRecipeIngredient[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
@@ -828,4 +830,50 @@ model StoreProductPhoto {
   createdAt DateTime @default(now())
 
   @@index([storeId])
+}
+
+/// A recipe on a Grocery store's Recipes page (GN-recipes, GN-recipe).
+model StoreRecipe {
+  id          String                  @id @default(cuid())
+  storeId     String
+  store       Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug        String
+  title       String
+  summary     String                  @default("")
+  /// The filter it sits under: "Season" or "Quick".
+  tag         String                  @default("")
+  minutes     Int
+  serves      Int
+  /// "Easy" and the like, shown after the time on the recipe page.
+  difficulty  String                  @default("")
+  imageUrl    String?
+  /// The big card at the top of the Recipes page.
+  featured    Boolean                 @default(false)
+  /// The Method, one step per entry.
+  steps       String[]                @default([])
+  sortOrder   Int                     @default(0)
+  createdAt   DateTime                @default(now())
+  ingredients StoreRecipeIngredient[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, sortOrder])
+}
+
+/// One ingredient of a recipe, linked to a product of the same store when the
+/// shop sells it ("Not sold here" when not).
+model StoreRecipeIngredient {
+  id        String        @id @default(cuid())
+  recipeId  String
+  recipe    StoreRecipe   @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  name      String
+  /// How much the recipe uses, like "2 punnets, 500 g" or "To taste".
+  amount    String        @default("")
+  productId String?
+  product   StoreProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  /// How many of the product go in the bag.
+  qty       Int           @default(1)
+  sortOrder Int           @default(0)
+
+  @@index([recipeId, sortOrder])
+  @@index([productId])
 }

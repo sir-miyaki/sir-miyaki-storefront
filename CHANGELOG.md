@@ -5,6 +5,23 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery recipes (feature/grocery-recipes)
+- GN-recipes and GN-recipe (canvas 2) replace the journal in Grocery stores:
+  /<store>/recipes ("Cook this week", the All, Season, Quick and Under R150
+  chips with counts, the featured recipe, the rest two across, one on a
+  phone) and /<store>/recipes/<recipe> (title, facts, photo box, ingredients
+  linked to the store's products, Sold out and Not sold here rows, the note
+  under them, "Add N items to bag · R…", Method, More recipes). Every other
+  store kind gets not found, as does a recipe the store doesn't have.
+- The bag button adds each in-stock ingredient at the recipe's quantity
+  (useCart), never past stock or 20, then opens the bag. Sold-out ingredients
+  and ones the shop doesn't sell stay off it.
+- New tables StoreRecipe and StoreRecipeIngredient (one store each; an
+  ingredient links to a product or none). A data migration adds the three
+  drawn recipes to "Kgosi demo: Grocery" only where that store exists,
+  linking ingredients to its products by name. No photos (the drawings embed
+  theirs). No owner screen for recipes: none is drawn.
+
 ### Approved 29 Dec: the last stand-ins (feature/approved-29dec)
 - OO-first-email-confirmed: the green "Your email is confirmed" note now shows
   on the first-visit Overview too (under the heading, above Get your store
