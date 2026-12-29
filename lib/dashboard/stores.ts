@@ -10,6 +10,7 @@ export type StoreKind = (typeof STORE_KINDS)[number];
 
 /** "What you sell" in Store details, approved 28 Dec on the review page, in its order. */
 export const SELL_KINDS = ["Clothes and shoes", "Groceries", "Bakery and food", "Beauty", "Home and décor", "Gifts", "Something else"] as const;
+export type SellKind = (typeof SELL_KINDS)[number];
 
 /** Dashboard pages that sit beside /dashboard/<slug>; a store can't use these. */
 const DASHBOARD_PATHS = new Set(["new", "claim"]);

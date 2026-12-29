@@ -339,6 +339,20 @@ describe("Alerts (TH-overview-alerts)", () => {
     expect(after).toContain("Earlier this month 5");
   });
 
+  it("drops an order unpaid after 48 hours from the bell, as from Needs you today (approved 28 Dec)", async () => {
+    const u = await makeUser("unpaid48");
+    const store = await makeStore(u.id, { linked: true, trialDays: 20 });
+    const { waiting } = await fill(store.id, `u${SUFFIX}`);
+    const now = new Date();
+    const at = (h: number) => prisma.storeOrder.update({ where: { id: waiting.id }, data: { createdAt: new Date(now.getTime() - h * 3600_000) } });
+    const keys = async () => (await storeAlerts({ ...store, subscription: null }, now)).map((a) => a.key);
+    await at(47.9);
+    // Before 48 hours it stays (if still this month in South Africa).
+    if (new Date(now.getTime() - 47.9 * 3600_000) >= monthStart(now)) expect(await keys()).toContain(`waiting:${waiting.reference}`);
+    await at(48.1);
+    expect(await keys()).not.toContain(`waiting:${waiting.reference}`);
+  });
+
   it("leaves out what isn't true: linked payments, a long trial, plenty of stock", async () => {
     const u = await makeUser("quiet");
     const store = await makeStore(u.id, { linked: true, trialDays: 20 });

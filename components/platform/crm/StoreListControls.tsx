@@ -2,7 +2,7 @@
 // every view has its own address that can be bookmarked or shared in the team.
 import Link from "next/link";
 import { ui } from "@/components/platform/AppShell";
-import { STORE_KINDS } from "@/lib/dashboard/stores";
+import { SELL_KINDS } from "@/lib/dashboard/stores";
 import {
   DEMO_FILTERS,
   PLAN_FILTERS,
@@ -75,7 +75,7 @@ export function StoreListControls({ params }: { params: StoreListParams }) {
           label="What it sells"
           value={params.kind}
           anyLabel="Anything"
-          options={STORE_KINDS.map((k) => ({ id: k, label: k }))}
+          options={SELL_KINDS.map((k) => ({ id: k, label: k }))}
         />
         <Select
           id="crm-trial"

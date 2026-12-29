@@ -35,6 +35,26 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   (CT-product) and "Its 1 product stays … until you put it in another one."
   (CT-delete). No picture in e2e/visual.spec.ts changes.
 
+### Approved choices from 28 Dec on built pages (feature/approved-choices)
+
+- Settings, Security: "Turn off" (two-step sign-in) in the red style, as
+  OS-2fa-on and OS-session-out draw it. OS-2fa-codes-new starts unticked
+  (already so; now pinned by a test).
+- The bell: an order unpaid after 48 hours leaves the alerts, the same as
+  Needs you today, and shows "Not paid" in search.
+- The shopper's bag in a Kgosi store: "Order summary" and "Delivery", with
+  "Free on orders of R1,500 or more" under Delivery (GR-cart). The original
+  shop's bag is unchanged.
+- Settings, Delivery: with only one collection field empty, the red banner
+  names only that one ("Add where shoppers collect from, then press Save
+  delivery again.").
+- The store's announcement bar reads "Delivery R95, free from R1,500" when
+  free delivery is set, with the store's own amounts.
+- Kgosi CRM: the "What it sells" filter lists the same 7 kinds as Store
+  details and sign-up; stores kept under the older kinds match their nearest.
+- PS-form-reenter: Cancel back to Payments and the failed check (red error in
+  place of the amber note) pinned by a test. The phone search box was already
+  on every phone search page.
 ### Aisles and categories: order and sub-aisles (feature/aisles)
 - Merged feature/products (PR 127). The approved Products screens replace the
   older pages, and FD-saved and FD-edit draw no button into Aisles or Where it

@@ -138,7 +138,7 @@ export function TwoStepOnCard({ newCodes, turnOffHref, error }: { newCodes: Reac
       <Banner title="Two-step sign-in is on">Each new sign-in asks for a code from your authenticator app.</Banner>
       <div style={row}>
         {newCodes}
-        <a style={quietBtn} href={turnOffHref}>
+        <a style={redBtn} href={turnOffHref}>
           Turn off
         </a>
       </div>

@@ -25,7 +25,7 @@ export interface OrderSummaryProps {
   freeShipThreshold?: number | null;
   /** Small print under the summary. */
   note?: string;
-  /** "On orders of R1,500 or more", under Shipping (a Kgosi store's free delivery). */
+  /** "Free on orders of R1,500 or more", under Delivery (a Kgosi store's free delivery). */
   freeDeliveryLine?: string;
 }
 
@@ -47,9 +47,12 @@ export function OrderSummary({
   freeDeliveryLine,
 }: OrderSummaryProps) {
   const format = cents ? formatRand : formatZAR;
+  // A Kgosi store's bag (cents) follows GR-cart, approved 28 Dec: "Order
+  // summary" and "Delivery". The original shop keeps "Summary" and "Shipping".
+  const deliveryName = cents ? "Delivery" : "Shipping";
   const rows: Array<[string, number]> = [
     ["Subtotal", cart.subtotal],
-    ["Shipping", cart.shipping],
+    [deliveryName, cart.shipping],
   ];
   return (
     <aside
@@ -59,7 +62,7 @@ export function OrderSummary({
         borderRadius: "var(--radius-md)",
       }}
     >
-      <Kicker style={{ display: "block", marginBottom: 18 }}>Summary</Kicker>
+      <Kicker style={{ display: "block", marginBottom: 18 }}>{cents ? "Order summary" : "Summary"}</Kicker>
 
       {freeShipThreshold === null ? null : (
         <div style={{ marginBottom: 18 }}>
@@ -72,7 +75,7 @@ export function OrderSummary({
           key={k}
           style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}
         >
-          <DeliveryLabel label={k} rule={k === "Shipping" ? freeDeliveryLine : undefined} />
+          <DeliveryLabel label={k} rule={k === deliveryName ? freeDeliveryLine : undefined} />
           <span
             style={{ fontFamily: "var(--font-mono)", fontSize: 13, color: "var(--fg-heading)" }}
           >

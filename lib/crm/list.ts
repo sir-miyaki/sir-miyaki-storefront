@@ -3,7 +3,8 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { PLANS, isPlanId, type PlanId } from "@/lib/plans";
-import { STORE_KINDS, type StoreKind } from "@/lib/dashboard/stores";
+import { SELL_KINDS, type SellKind } from "@/lib/dashboard/stores";
+import { OLDER_KINDS } from "@/lib/dashboard/details";
 import { cleanQuery } from "@/lib/crm/queries";
 
 export const PAGE_SIZE = 50;
@@ -47,7 +48,7 @@ export type StoreListParams = {
   q: string;
   status: StatusFilter | "";
   plan: PlanId | "";
-  kind: StoreKind | "";
+  kind: SellKind | "";
   trial: TrialWindow | 0;
   demo: DemoFilter | "";
   sort: SortId;
@@ -86,7 +87,7 @@ export function parseListParams(raw: RawParams): StoreListParams {
     q: cleanQuery(first(raw, "q")),
     status: oneOf(first(raw, "status"), STATUS_FILTERS.map((s) => s.id)),
     plan: isPlanId(plan) ? plan : "",
-    kind: oneOf(first(raw, "kind"), STORE_KINDS),
+    kind: oneOf(first(raw, "kind"), SELL_KINDS),
     trial: (TRIAL_WINDOWS as readonly number[]).includes(trial) ? (trial as TrialWindow) : 0,
     demo: oneOf(first(raw, "demo"), DEMO_FILTERS.map((d) => d.id)),
     sort: oneOf(first(raw, "sort"), SORTS.map((s) => s.id)) || "newest",
@@ -145,7 +146,12 @@ export function storeWhere(p: StoreListParams, now = new Date()): Prisma.StoreWh
   }
   if (p.status) and.push(statusWhere(p.status));
   if (p.plan) and.push({ subscription: { is: { plan: p.plan } } });
-  if (p.kind) and.push({ kind: p.kind });
+  // The 7 kinds of Store details and sign-up (approved 28 Dec). A store kept
+  // under sign-up's older list counts as its nearest approved kind.
+  if (p.kind) {
+    const kind = p.kind;
+    and.push({ kind: { in: [kind, ...Object.keys(OLDER_KINDS).filter((k) => OLDER_KINDS[k] === kind)] } });
+  }
   if (p.trial) {
     and.push({
       subscription: {
