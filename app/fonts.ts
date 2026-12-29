@@ -56,6 +56,7 @@ export const ICON_NAMES = [
   "ac_unit",
   "add",
   "add_business",
+  "add_photo_alternate",
   "apparel",
   "arrow_back",
   "arrow_downward",

@@ -382,10 +382,13 @@ describe("Categories in every other store (CT-list-categories)", () => {
     expect(saved).toContain("Tops saved. Shoppers see it in your category bar with 1 product.");
   });
 
-  it("the temporary link on today's products page names them by the store's word", async () => {
+  it("the approved Products screen (FD-saved) draws no way into the aisles, so it shows none; the aisles open by address", async () => {
     signIn(owner);
-    expect(text(await html(ProductsPage({ params: Promise.resolve({ slug: street.slug }), searchParams: Promise.resolve({}) })))).toContain("Categories");
-    expect(await html(ProductsPage({ params: Promise.resolve({ slug: grocery.slug }), searchParams: Promise.resolve({}) }))).toContain(`/dashboard/${grocery.slug}/products/aisles`);
+    for (const store of [street, grocery]) {
+      const page = await html(ProductsPage({ params: Promise.resolve({ slug: store.slug }), searchParams: Promise.resolve({}) }));
+      expect(page).not.toContain(`/dashboard/${store.slug}/products/aisles`);
+    }
+    expect(text(await html(AislesPage({ params: Promise.resolve({ slug: street.slug }) })))).toContain("Categories");
   });
 });
 

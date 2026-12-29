@@ -1,11 +1,19 @@
 // A store's products. Every query is scoped by storeId, so a product id from
 // another store simply isn't found.
+import { dropUnusedPhotos } from "./product-photos";
 import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
 import { linkProductGroup } from "./aisles";
 import { checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
+import { photoIdOf } from "./photo-check";
+
+/** A photo address: an https one, or a photo uploaded to this site
+ *  (/api/product-photos/<id>; the save checks it is this store's). */
+function photoProblem(url: string): string | null {
+  return photoIdOf(url) ? null : httpsProblem(url);
+}
 
 type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "plan"> | null };
 
@@ -104,14 +112,14 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
   const imageText = str(raw, "imageUrl");
   const imageUrl = imageText || null;
   if (imageUrl) {
-    const problem = httpsProblem(imageUrl);
+    const problem = photoProblem(imageUrl);
     if (problem) errors.imageUrl = problem;
   }
 
   const hoverText = str(raw, "hoverImageUrl");
   const hoverImageUrl = hoverText || null;
   if (hoverImageUrl) {
-    const problem = httpsProblem(hoverImageUrl);
+    const problem = photoProblem(hoverImageUrl);
     if (problem) errors.hoverImageUrl = problem;
   }
 
@@ -122,7 +130,7 @@ export function parseProduct(raw: Raw): { ok: true; data: ProductInput } | { ok:
   if (galleryUrls.length > MAX_GALLERY) errors.galleryUrls = `Add up to ${MAX_GALLERY} more photos.`;
   else {
     for (const url of galleryUrls) {
-      const problem = httpsProblem(url);
+      const problem = photoProblem(url);
       if (problem) {
         errors.galleryUrls = `Each photo needs its own line. ${problem}`;
         break;
@@ -251,16 +259,70 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
   return { ok: false, values, message: "Something went wrong saving the product. Please try again." };
 }
 
+/**
+ * Stock as the edit form showed it when it opened. With it, a save changes
+ * only the stock the owner changed: an order that took stock while the form
+ * was open is never undone.
+ */
+export type StockBase = { sizes: SizeInput[]; stock: number };
+
+/** The hidden "as loaded" fields of the edit form, or null when absent or not readable. */
+export function parseStockBase(sizesText: string, stockText: string): StockBase | null {
+  const sizes = parseSizes(sizesText);
+  if (!sizes.ok) return null;
+  const t = stockText.trim() || "0";
+  if (!/^\d{1,6}$/.test(t)) return null;
+  return { sizes: sizes.sizes, stock: Number(t) };
+}
+
+/**
+ * The sizes to keep, from what the owner sent, what the form showed and what is
+ * saved now. A size the owner left as it was keeps its live stock (and stays
+ * gone if it went); a size whose number the owner changed, or newly ticked,
+ * takes the owner's number; a size the owner unticked goes; a size added
+ * elsewhere meanwhile stays.
+ */
+export function mergeSizes(sent: SizeInput[], base: SizeInput[], live: SizeInput[]): SizeInput[] {
+  const was = new Map(base.map((z) => [z.label, z.stock]));
+  const now = new Map(live.map((z) => [z.label, z.stock]));
+  const out: SizeInput[] = [];
+  for (const z of sent) {
+    const before = was.get(z.label);
+    if (before === undefined || before !== z.stock) out.push(z);
+    else if (now.has(z.label)) out.push({ label: z.label, stock: now.get(z.label)! });
+  }
+  const sentLabels = new Set(sent.map((z) => z.label));
+  for (const z of live) if (!sentLabels.has(z.label) && !was.has(z.label)) out.push(z);
+  return out;
+}
+
 /** Saves changes. The product's address (slug) stays the same so shared links keep working. */
-export async function updateProduct(store: Pick<Store, "id">, id: string, raw: Raw): Promise<ProductResult> {
+export async function updateProduct(store: Pick<Store, "id">, id: string, raw: Raw, base: StockBase | null = null): Promise<ProductResult> {
   const values = echo(raw);
   const parsed = parseProduct(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
-  const { sizes, ...fields } = parsed.data;
+  const { sizes: sent, ...fields } = parsed.data;
   // The product and its sizes change together, so stock never disagrees with its sizes.
   const found = await prisma.$transaction(async (tx) => {
-    const res = await tx.storeProduct.updateMany({ where: { id, storeId: store.id }, data: fields });
-    if (res.count === 0) return false;
+    // Lock the product and its sizes so an order can't take stock between this read and the write.
+    const locked = await tx.$queryRaw<{ stock: number }[]>`
+      SELECT "stock" FROM "StoreProduct" WHERE "id" = ${id} AND "storeId" = ${store.id} FOR UPDATE`;
+    if (locked.length === 0) return false;
+    let sizes = sent;
+    let stock = fields.stock;
+    if (base) {
+      const live = await tx.$queryRaw<{ label: string; stock: number }[]>`
+        SELECT "label", "stock" FROM "StoreProductSize" WHERE "productId" = ${id}
+        ORDER BY "sortOrder" ASC, "label" ASC FOR UPDATE`;
+      sizes = mergeSizes(sent, base.sizes, live);
+      if (sizes.length > 0) stock = sizes.reduce((sum, z) => sum + z.stock, 0);
+      // A product with no sizes whose Stock box the owner left alone keeps its live stock.
+      else if (base.sizes.length === 0 && stock === base.stock) stock = locked[0].stock;
+      // Every size the owner left alone was taken off meanwhile: nothing is left to sell.
+      else if (sent.length > 0) stock = 0;
+      if (stock > MAX_STOCK) stock = MAX_STOCK;
+    }
+    await tx.storeProduct.updateMany({ where: { id, storeId: store.id }, data: { ...fields, stock } });
     await tx.storeProductSize.deleteMany({ where: { productId: id } });
     if (sizes.length > 0) {
       await tx.storeProductSize.createMany({ data: sizeRows(sizes).map((r) => ({ ...r, productId: id })) });
@@ -278,6 +340,12 @@ export async function setProductActive(store: Pick<Store, "id">, id: string, act
 }
 
 export async function deleteProduct(store: Pick<Store, "id">, id: string): Promise<boolean> {
+  const before = await prisma.storeProduct.findFirst({
+    where: { id, storeId: store.id },
+    select: { imageUrl: true, hoverImageUrl: true, galleryUrls: true },
+  });
   const res = await prisma.storeProduct.deleteMany({ where: { id, storeId: store.id } });
+  // Its uploaded photos go too, unless another of the store's products shows them.
+  if (res.count > 0 && before) await dropUnusedPhotos(store.id, [before.imageUrl, before.hoverImageUrl, ...before.galleryUrls]);
   return res.count > 0;
 }
