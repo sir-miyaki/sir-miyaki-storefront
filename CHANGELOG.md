@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The server image and CI run on Node 26 (chore/node-26)
+
+- Node 26 is the current long-term release; the site ran on Node 22, which
+  gets only security fixes from here until April 2027.
+- The Docker image (both stages of `Dockerfile`) and every CI job that sets
+  up Node move to 26 together, so the tests run on the same Node the server
+  uses. This replaces Dependabot's PR 110, which moved only the image.
+- Node 26's release notes were read before the move: its removals (the old
+  `http` `writeHeader` and the `_stream_*` modules) aren't used by the site,
+  and every check runs on Node 26 in this pull request.
+- Node 26 defines its own `localStorage`, which is empty unless a file is
+  given, and it hid jsdom's, so the component tests that use it failed. The
+  test workers now run with Node's own Web Storage off
+  (`--no-experimental-webstorage` in `vitest.config.ts`); all 2614 tests pass
+  on Node 26 and on Node 22.
 ### Mutation tests run again after the Stryker 10.2 update (fix/stryker-typecheck-header)
 
 - Stryker 10.2 (merged with the Dec 28 Dependabot group) started putting
