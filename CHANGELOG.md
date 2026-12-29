@@ -15,6 +15,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Node 26's release notes were read before the move: its removals (the old
   `http` `writeHeader` and the `_stream_*` modules) aren't used by the site,
   and every check runs on Node 26 in this pull request.
+- Node 26 defines its own `localStorage`, which is empty unless a file is
+  given, and it hid jsdom's, so the component tests that use it failed. The
+  test workers now run with Node's own Web Storage off
+  (`--no-experimental-webstorage` in `vitest.config.ts`); all 2614 tests pass
+  on Node 26 and on Node 22.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
