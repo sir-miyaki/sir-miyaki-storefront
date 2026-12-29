@@ -16,6 +16,8 @@ export interface AisleWords {
   kick: string;
   /** CT-list's line under the title. */
   lead: string;
+  /** CT-list-move (approved 29 Dec): the line once the list has rows with arrows. */
+  leadArrows: string;
   /** "8 aisles", "1 category". */
   count: (n: number) => string;
   /** "Add an aisle" / "Add a category". */
@@ -74,6 +76,7 @@ export function aisleWords(kind: string | null | undefined): AisleWords {
     plural: w.plural,
     single: w.kicker,
     kick: `Products · ${w.plural}`,
+    leadArrows: `Your ${aisles} show in the bar under your store’s menu, in this order. Drag, or use the arrows, to change the order.${isAisles ? " Other store kinds call these categories." : ""}`,
     lead: `Your ${aisles} show in the bar under your store’s menu, in this order. Drag to change the order.${isAisles ? " Other store kinds call these categories." : ""}`,
     count: (n) => `${n} ${n === 1 ? w.one : aisles}`,
     add: `Add ${isAisles ? "an" : "a"} ${w.one}`,

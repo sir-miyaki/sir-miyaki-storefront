@@ -131,11 +131,11 @@ button.btn { font: 500 14px var(--font-sans); }
 
 /* Move up / Move down on each row (approved 28 Dec, no drawing): two 44px
    buttons beside the row's link. */
-.item { display: flex; align-items: center; gap: 4px; border-top: 1px solid #DDD2BE; }
-.item > .row { flex: 1; min-width: 0; border-top: 0; }
-.moves { display: flex; gap: 4px; }
+.item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #DDD2BE; }
+.item > .row { flex: 1; min-width: 0; border-top: 0; padding: 0; }
+.moves { display: flex; gap: 8px; flex: none; }
 .move { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 1px solid #CBBC9E; border-radius: 2px; color: #1E2A24; cursor: pointer; padding: 0; }
-.move:disabled { color: #CBBC9E; cursor: default; }
+.move:disabled { opacity: .4; cursor: default; }
 
 /* CT-product: the running-low tag (amber) and Sold out. */
 .tagLow { background: var(--frame-accent); color: #1E2A24; }

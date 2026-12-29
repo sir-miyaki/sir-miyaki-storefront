@@ -50,13 +50,13 @@ export default async function StoreOverview({ params, searchParams }: { params: 
   if (store.status === "open" && (await holdUnpaidPlans(store.id)) > 0) store.status = "on_hold";
   const sub = store.subscription;
   const counts = await storeCounts(store.id);
+  // TH-overview-email-confirmed and OO-first-email-confirmed: only once the address really is confirmed.
+  const confirmed = async () => sp.email === "confirmed" && (await prisma.user.findUnique({ where: { id: viewer.id }, select: { emailVerified: true } }))?.emailVerified === true;
   if (showsFirstVisit(role, store, counts.paidOrders)) {
-    return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} newAlerts={await newAlertCount(store)} search={sp} />;
+    return <FirstVisitOverview viewer={viewer} store={store} products={counts.products} newAlerts={await newAlertCount(store)} search={sp} emailConfirmed={await confirmed()} />;
   }
   if (showsFigures(role, store, counts.paidOrders)) {
     const { inputs, facts } = await loadFigures(store);
-    // TH-overview-email-confirmed: only once the address really is confirmed.
-    const confirmed = sp.email === "confirmed" && (await prisma.user.findUnique({ where: { id: viewer.id }, select: { emailVerified: true } }))?.emailVerified === true;
     return (
       <FiguresOverview
         viewer={viewer}
@@ -66,7 +66,7 @@ export default async function StoreOverview({ params, searchParams }: { params: 
         range={rangeOf(sp.range)}
         view={viewOf(sp.view)}
         newAlerts={await newAlertCount(store)}
-        emailConfirmed={confirmed}
+        emailConfirmed={await confirmed()}
       />
     );
   }

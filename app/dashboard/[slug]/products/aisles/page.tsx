@@ -63,7 +63,7 @@ export default async function AislesPage({
       <Head
         kick={w.kick}
         title={w.plural}
-        lead={w.lead}
+        lead={groups.length === 0 ? w.lead : w.leadArrows}
         tag={
           <span className={styles.tag}>
             <SMIcon name="view_list" size={14} />

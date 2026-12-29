@@ -520,6 +520,9 @@ describe("EM-owner-stock", () => {
     expect(low.subject).toBe("Running low in Kgosi demo: Streetwear");
     expect(low.text).toContain("Something is running low, Amahle.");
     expect(low.text).toContain("Meridian Tee, L: 3 left");
+    // Approved 29 Dec: the low-only line.
+    expect(low.text).toContain("After today’s paid orders, these are running low.");
+    expect(low.text).not.toContain("greyed out");
     expect(low.text).toContain("Update stock: https://kgosi.shop/dashboard/streetwear/products");
     expect(low.text).toContain("You get this email when something sells out or runs low, at most once a day. You keep 100% of your sales.");
     expect(low.html).toContain("Something is running low, Amahle.");

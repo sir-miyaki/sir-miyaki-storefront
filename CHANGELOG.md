@@ -5,6 +5,36 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Approved 29 Dec: the last stand-ins (feature/approved-29dec)
+- OO-first-email-confirmed: the green "Your email is confirmed" note now shows
+  on the first-visit Overview too (under the heading, above Get your store
+  ready), only once the address really is confirmed. One shared note for both
+  Overviews.
+- KW-reset-expired: an expired, used or missing reset link opens
+  /signin/reset/expired ("This link has expired"), whose Send a new link opens
+  Forgot password, in place of going straight back to KW-forgot.
+  KW-forgot-sent already has no "Open the email".
+- FD-saved-categories: a quiet Categories button (Aisles in Grocery, view_list
+  icon) beside Add product opens CT-list. FD-edit-where: a quiet Where it
+  shows button (category icon) beside the product's name opens CT-product.
+  Both for owners only; staff see neither, as the aisles pages refuse them.
+- CT-list-move: the list's line reads "Drag, or use the arrows, to change the
+  order." once it has rows (CT-empty keeps its line); arrows read "Move Fruit
+  & veg up" / "down", 8px apart, rows 8px top and bottom, the paused end
+  button at 40% opacity, as drawn.
+- FD-limit on Middle: "You’ve added 500 products, the most Middle allows" /
+  "To add more, delete products you no longer sell. Pro, with no product
+  limit, is coming soon." with no button.
+- Stock email with only sizes running low: "After today’s paid orders, these
+  are running low."
+- Settings, Delivery: the red line names only what's missing: "Add when
+  shoppers can collect, then press Save delivery again." (approved 29 Dec) or
+  "Add where shoppers collect from, then press Save delivery again."
+  (approved 28 Dec, missed until now).
+- Already built and checked: the amber "3 left" tag with its warning icon
+  (CT-product) and "Its 1 product stays … until you put it in another one."
+  (CT-delete). No picture in e2e/visual.spec.ts changes.
+
 ### Approved choices from 28 Dec on built pages (feature/approved-choices)
 
 - Settings, Security: "Turn off" (two-step sign-in) in the red style, as

@@ -7,6 +7,8 @@ export const PRODUCT_WORDS = {
   kick: "Your store",
   title: "Products",
   frameTitle: "Products",
+  /** FD-edit-where (approved 29 Dec): the quiet button into CT-product. */
+  whereItShows: "Where it shows",
   emptyTitle: "No products yet",
   emptyLine: "Add your first product with photos, a price and sizes. Shoppers see it straight away.",
   add: "Add product",
@@ -83,6 +85,8 @@ export const photoRefused = (fileName: string) => `${fileName} can’t be used. 
 export const limitTitle = (limit: number, plan: string) => `You’ve added ${limit} products, the most ${plan} allows`;
 export const limitLine = (nextPlan: string, nextLimit: number) =>
   `To add more, change to ${nextPlan} for up to ${nextLimit} products, or delete products you no longer sell.`;
+/** FD-limit on Middle (approved 29 Dec): no bigger plan to change to yet. */
+export const limitLineLast = "To add more, delete products you no longer sell. Pro, with no product limit, is coming soon.";
 /** FD-form-sizes: the sizes offered (FD-form-sizes draws S to XXL). */
 export const SIZE_CHOICES = ["S", "M", "L", "XL", "XXL"] as const;
 /** FD-edit's line under the product's name. */

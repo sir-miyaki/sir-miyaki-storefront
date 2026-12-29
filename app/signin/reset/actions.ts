@@ -4,7 +4,7 @@
 import { headers } from "next/headers";
 import { goTo } from "@/lib/dashboard/go-to";
 import { resetWithToken, type ResetErrors } from "@/lib/password-reset";
-import { FORGOT_PATH } from "@/lib/email/account-emails";
+import { EXPIRED_PATH } from "@/lib/email/account-emails";
 
 export type ResetState = { errors: ResetErrors };
 
@@ -18,7 +18,7 @@ function text(form: FormData, name: string): string {
 export async function resetAction(_prev: ResetState, form: FormData): Promise<ResetState | { target: string }> {
   const res = await resetWithToken(form.get("token"), text(form, "next"), text(form, "again"), await headers());
   if (!res.ok) {
-    if ("expired" in res) return goTo(FORGOT_PATH);
+    if ("expired" in res) return goTo(EXPIRED_PATH);
     return { errors: res.errors };
   }
   // Two-step sign-in is on: the code first (KW-2fa), then the done page.
