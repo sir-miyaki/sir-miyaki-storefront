@@ -3,7 +3,8 @@
 // the amount we expect, records it, and only then changes anything.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cardAdded, chargeSucceeded } from "@/lib/billing";
+import { cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
+import { queuePlanCancelled, queuePlanFailed } from "@/lib/email/owner-emails";
 import { amountToCents, platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { getPlan, isPlanId } from "@/lib/plans";
 import { storeMerchant } from "@/lib/store-pay";
@@ -175,11 +176,28 @@ async function handleSubscription(
     await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: chargedPlan, amountCents: expectedCents, late: !!late });
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
+  if (status === "FAILED" && sub.cardAddedAt) {
+    // The store stays open; it goes on hold 10 days after the first try.
+    // EM-plan-failed goes out for that first try only, not PayFast's retry.
+    if (await chargeFailed(storeId)) await queuePlanFailed(storeId);
+    return { ...base, valid: true, reason: "ok", applied: "charge_failed" };
+  }
   if (status === "CANCELLED") {
+    const cancelledAt = new Date();
     const cancelled = await prisma.storeSubscription.updateMany({
       where: { storeId, status: { not: "cancelled" } },
-      data: { status: "cancelled", cancelledAt: new Date(), cancelledBy: "payfast" },
+      data: { status: "cancelled", cancelledAt, cancelledBy: "payfast" },
     });
+    // EM-plan-cancelled-payfast is drawn for a plan with a paid month still
+    // running; a PayFast cancel in the trial has no design, so sends nothing.
+    const until = cancelled.count ? openUntil(sub, cancelledAt) : null;
+    if (until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) {
+      try {
+        await queuePlanCancelled(storeId, cancelledAt, until, "payfast");
+      } catch {
+        console.error(`itn: couldn't queue the PayFast cancel email for store ${storeId}`);
+      }
+    }
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };

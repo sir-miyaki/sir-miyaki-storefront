@@ -40,7 +40,10 @@ export type EmailPart =
   | { type: "button"; label: string; href: string }
   /** Label and amount rows with a line under each (EM-plan-changed). */
   | { type: "rows"; rows: { label: string; value: string }[] }
-  | { type: "attachments"; files: string[] };
+  | { type: "attachments"; files: string[] }
+  /** A bold label over one line of detail, 14px (EM-owner-password's
+   *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
+  | { type: "detail"; label: string; value: string };
 
 export interface EmailSpec {
   /** The subject line. */
@@ -120,6 +123,8 @@ function partHtml(part: EmailPart, base: string): string {
         .join("");
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}</table>`;
     }
+    case "detail":
+      return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b><br>${escapeHtml(part.value)}</p>`;
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
   }
@@ -133,6 +138,8 @@ function partText(part: EmailPart): string {
       return `${part.label}: ${safeHref(part.href)}`;
     case "rows":
       return part.rows.map((r) => `${r.label}: ${r.value}`).join("\n");
+    case "detail":
+      return `${part.label}\n${part.value}`;
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
   }

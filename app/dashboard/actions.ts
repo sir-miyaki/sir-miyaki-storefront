@@ -3,8 +3,10 @@
 // in and what they may touch (requireViewer / requireStoreAccess) before it
 // calls the logic in lib/dashboard. Store ids never come from the browser:
 // the store is looked up from the slug and the session.
+import { queuePayfastLinked, queuePaystackLinked } from "@/lib/email/owner-queue";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { goTo, type ActionTarget } from "@/lib/dashboard/go-to";
 import { cancelPlan } from "@/lib/billing";
 import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { formToRaw, type FormState } from "@/lib/dashboard/forms";
@@ -38,35 +40,35 @@ export async function saveProductAction(slugArg: string, idArg: string | null, _
   if (!res.ok) return res;
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  redirect(`/dashboard/${slug}/products?saved=1`);
+  return goTo(`/dashboard/${slug}/products?saved=1`);
 }
 
-export async function setProductActiveAction(slugArg: string, idArg: string, active: boolean): Promise<void> {
+export async function setProductActiveAction(slugArg: string, idArg: string, active: boolean): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
   await setProductActive(store, cleanId(idArg), active === true);
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  redirect(`/dashboard/${slug}/products/${cleanId(idArg)}`);
+  return goTo(`/dashboard/${slug}/products/${cleanId(idArg)}`);
 }
 
-export async function deleteProductAction(slugArg: string, idArg: string, form: FormData): Promise<void> {
+export async function deleteProductAction(slugArg: string, idArg: string, form: FormData): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
-  if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/products/${cleanId(idArg)}?delete=confirm`);
+  if (form.get("confirm") !== "on") return goTo(`/dashboard/${slug}/products/${cleanId(idArg)}?delete=confirm`);
   await deleteProduct(store, cleanId(idArg));
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  redirect(`/dashboard/${slug}/products?deleted=1`);
+  return goTo(`/dashboard/${slug}/products?deleted=1`);
 }
 
-export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<void> {
+export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const ref = cleanId(refArg);
   const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
   const ok = await fulfilOrder(store.id, ref);
   revalidatePath(`/dashboard/${slug}/orders`);
-  redirect(`/dashboard/${slug}/orders/${ref}?${ok ? "fulfilled=1" : "fulfil=refused"}`);
+  return goTo(`/dashboard/${slug}/orders/${ref}?${ok ? "fulfilled=1" : "fulfil=refused"}`);
 }
 
 export async function saveSettingsAction(slugArg: string, _prev: FormState, form: FormData): Promise<FormState> {
@@ -80,16 +82,16 @@ export async function saveSettingsAction(slugArg: string, _prev: FormState, form
   return { ok: true, message: "Settings saved." };
 }
 
-export async function cancelPlanAction(slugArg: string, form: FormData): Promise<void> {
+export async function cancelPlanAction(slugArg: string, form: FormData): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   // A store still in sign-up can be cancelled too (its card may be on).
   const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
-  if (form.get("confirm") !== "on") redirect(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
+  if (form.get("confirm") !== "on") return goTo(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
   const res = await cancelPlan(store.id, viewer.id);
   revalidatePath(`/dashboard/${slug}`, "layout");
-  if (!res.ok) redirect(`/dashboard/${slug}/billing?cancel=failed`);
+  if (!res.ok) return goTo(`/dashboard/${slug}/billing?cancel=failed`);
   const pf = res.payfastCancelled === false ? "0" : "1";
-  redirect(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
+  return goTo(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
 }
 
 /** "Email it to me" in the Plan tab's drawer (FP-sent): the receipt of one of
@@ -110,7 +112,7 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
 /** "Move to Starter" on FG-confirm (owner only). PayFast is told the new
  *  amount first; the plan changes from the next payment, and becomes the
  *  store's plan when PayFast's verified notice for it arrives. */
-export async function changeOwnerPlanAction(slugArg: string, form: FormData): Promise<void> {
+export async function changeOwnerPlanAction(slugArg: string, form: FormData): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
   const raw = form.get("plan");
@@ -119,11 +121,11 @@ export async function changeOwnerPlanAction(slugArg: string, form: FormData): Pr
   const base = `/dashboard/${slug}/settings/plan/change`;
   if (res.ok) {
     revalidatePath(`/dashboard/${slug}`, "layout");
-    redirect(`${base}/done`);
+    return goTo(`${base}/done`);
   }
   // The rate limit uses the site's own words on FG-plan. Any other refusal
   // has no approved screen yet, so it goes back to FG-plan with nothing changed.
-  redirect(res.reason === "too_many" ? `${base}?limit=1` : base);
+  return goTo(res.reason === "too_many" ? `${base}?limit=1` : base);
 }
 
 /** "Check and link" on Your Paystack details (PS-form): the keys are checked
@@ -140,22 +142,25 @@ export async function linkPaystackAction(slugArg: string, _prev: LinkFormState, 
   if (rateLimitEnabled() && !hit(`paystack-link:${viewer.id}`, LIMITS.paystackLink).ok) return { publicKey, problem: "unavailable" };
   const res = await linkPaystack(store.id, { publicKey, secretKey: field("secretKey") });
   if (!res.ok) return { publicKey, problem: res.reason };
+  await queuePaystackLinked(store, publicKey, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
-  redirect(`/dashboard/${slug}/settings/payments`);
+  return goTo(`/dashboard/${slug}/settings/payments`);
 }
 
 /** "Switch to PayFast" (PS-switch). Without PayFast linked it opens PayFast's
  *  linking steps and nothing changes; with it, shoppers pay with PayFast. */
-export async function switchToPayfastAction(slugArg: string): Promise<void> {
+export async function switchToPayfastAction(slugArg: string): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   const links = paymentsLinks(slug);
   // PayFast must be able to take a payment, its saved passphrase included.
   const payfast = storeMerchant(store);
-  if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) redirect(links.payfastStart);
+  if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) return goTo(links.payfastStart);
   await switchProvider(store, "payfast");
+  // EM-payfast-linked goes once PayFast is what shoppers pay with.
+  await queuePayfastLinked(store, payfast.creds.merchantId, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
-  redirect(links.tab);
+  return goTo(links.tab);
 }
 
 /** "Check and link" on Your PayFast details (FC-form): the merchant ID and
@@ -179,15 +184,17 @@ export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState
   const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
   if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
   revalidatePath(`/dashboard/${slug}`, "layout");
-  // Still on Paystack: the drawn switch screen asks before shoppers move.
-  if (!res.switched) redirect(paymentsLinks(slug).switch);
-  redirect(`/dashboard/${slug}/settings/payments?linked=payfast`);
+  // Still on Paystack: the drawn switch screen asks before shoppers move, and
+  // EM-payfast-linked waits for that switch (switchToPayfastAction).
+  if (!res.switched) return goTo(paymentsLinks(slug).switch);
+  await queuePayfastLinked(store, merchantId, new Date());
+  return goTo(`/dashboard/${slug}/settings/payments?linked=payfast`);
 }
 
 /** "Switch to Paystack" (FC-switch, FC-switch-linked). Without Paystack
  *  linked it opens Paystack's linking steps and nothing changes; with it,
  *  shoppers pay with Paystack. */
-export async function switchToPaystackAction(slugArg: string): Promise<void> {
+export async function switchToPaystackAction(slugArg: string): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner"]);
   const links = paymentsLinks(slug);
@@ -195,11 +202,11 @@ export async function switchToPaystackAction(slugArg: string): Promise<void> {
   // opened keeps shoppers where they are and asks for the keys again
   // (PS-form-reenter); nothing changes until new keys pass the check.
   const paystack = storePaystack(store);
-  if (paystack.unreadable) redirect(links.paystackReenter);
-  if (!paystackView(store).linked || paystack.source !== "own" || !paystack.creds) redirect(links.paystackStart);
+  if (paystack.unreadable) return goTo(links.paystackReenter);
+  if (!paystackView(store).linked || paystack.source !== "own" || !paystack.creds) return goTo(links.paystackStart);
   await switchProvider(store, "paystack");
   revalidatePath(`/dashboard/${slug}`, "layout");
-  redirect(links.tab);
+  return goTo(links.tab);
 }
 
 /** Share your store (OS-share): the owner used a share tool, which ticks

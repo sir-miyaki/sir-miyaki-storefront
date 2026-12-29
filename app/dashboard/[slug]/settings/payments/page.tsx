@@ -8,6 +8,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { AppFrame } from "@/components/platform/AppFrame";
+import { ActionForm } from "@/components/platform/serverForm";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import { Panel, ownerStyles } from "@/components/owner/OwnerPage";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -244,14 +245,14 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
             <li>Orders already paid with Paystack stay as they are, and their refunds still go through Paystack.</li>
             <li>Your Paystack details stay saved, so you can switch back.</li>
           </ul>
-          <form action={switchToPayfastAction.bind(null, store.slug)} className={styles.actions}>
+          <ActionForm action={switchToPayfastAction.bind(null, store.slug)} className={styles.actions}>
             <button type="submit" className={main}>
               Switch to PayFast
             </button>
             <a href={links.tab} className={quiet}>
               Keep Paystack
             </a>
-          </form>
+          </ActionForm>
         </Panel>
       );
       break;
@@ -347,14 +348,14 @@ export default async function PaymentsPage({ params, searchParams }: { params: P
             <li>Orders already paid with PayFast stay as they are, and their refunds still go through PayFast.</li>
             <li>Your PayFast details stay saved, so you can switch back.</li>
           </ul>
-          <form action={switchToPaystackAction.bind(null, store.slug)} className={styles.actions}>
+          <ActionForm action={switchToPaystackAction.bind(null, store.slug)} className={styles.actions}>
             <button type="submit" className={main}>
               Switch to Paystack
             </button>
             <a href={links.tab} className={quiet}>
               Keep PayFast
             </a>
-          </form>
+          </ActionForm>
         </Panel>
       );
       break;

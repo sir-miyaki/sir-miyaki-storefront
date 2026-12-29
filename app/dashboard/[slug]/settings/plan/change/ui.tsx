@@ -3,6 +3,7 @@
 // approved 28 Dec 2026), phone and computer. Server components: the plan
 // pick is a plain form, so it works without scripts.
 import type { CSSProperties, ReactNode } from "react";
+import { ActionForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import type { PickOption } from "@/lib/plan-change-words";
 import { btn, quietBtn } from "../ui";
@@ -133,7 +134,7 @@ export function ConfirmDialog(props: {
   move: string;
   keep: string;
   closeHref: string;
-  action: (form: FormData) => Promise<void>;
+  action: (form: FormData) => Promise<unknown>;
   plan: string;
 }) {
   return (
@@ -174,7 +175,7 @@ export function ConfirmDialog(props: {
             </div>
           </div>
         ) : null}
-        <form action={props.action} style={actions}>
+        <ActionForm action={props.action} style={actions}>
           <input type="hidden" name="plan" value={props.plan} />
           <button type="submit" style={primaryBtn}>
             {props.move}
@@ -182,7 +183,7 @@ export function ConfirmDialog(props: {
           <a style={quietBtn} href={props.closeHref}>
             {props.keep}
           </a>
-        </form>
+        </ActionForm>
       </div>
     </div>
   );

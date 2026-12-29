@@ -7,6 +7,8 @@ import { ERRORS, MAX_EMAIL, MAX_PASSWORD, friendlyError, looksLikeEmail } from "
 import { goTo } from "./navigate";
 import styles from "./auth.module.css";
 
+/** KW-forgot. */
+export const FORGOT_HREF = "/signin/forgot";
 export const SIGN_IN_URL = "/api/kauth/sign-in/email";
 
 export function SignInForm({ next, signupHref }: { next: string; signupHref: string }) {
@@ -87,6 +89,10 @@ export function SignInForm({ next, signupHref }: { next: string; signupHref: str
           className={styles.input}
         />
       </div>
+      {/* KW-signin: the link sits under the password, above the button. */}
+      <a href={FORGOT_HREF} className={styles.textLink}>
+        Forgot your password?
+      </a>
       <button type="submit" className={styles.submit} disabled={!ready || busy}>
         {busy ? "Signing in..." : "Sign in"}
       </button>

@@ -12,7 +12,9 @@ import { fakeKey } from "./support/fake-keys";
 
 const session: { current: null | { user: { id: string; email: string; name: string; role: string } } } = { current: null };
 vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
+// fetched: the press came from scripts, so Next set its next-action header.
+const call = { fetched: false };
+vi.mock("next/headers", () => ({ headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -242,6 +244,20 @@ describe("the screens", () => {
 });
 
 describe("the change", () => {
+  it("a fetched Move press answers with FG-done's address, so a remounted form still lands there", async () => {
+    const owner = await makeUser("fetched");
+    const s = await makeStore("fetched", owner.id);
+    as(owner);
+    const f = new FormData();
+    f.set("plan", "starter");
+    call.fetched = true;
+    try {
+      expect(await changeOwnerPlanAction(s.slug, f)).toEqual({ target: `/dashboard/${s.slug}/settings/plan/change/done` });
+    } finally {
+      call.fetched = false;
+    }
+  });
+
   it("Move to Starter: PayFast first, then the change from the next payment, then FG-done and the email", async () => {
     const owner = await makeUser("move");
     const s = await makeStore("move", owner.id);
@@ -464,7 +480,8 @@ describe("a move up waits for its verified payment; a move down goes by date", (
   it("a move up whose payment fails keeps the old plan's limits; the verified payment then switches it", async () => {
     const owner = await makeUser("upfail");
     const s = await makeStore("upfail", owner.id, { plan: "starter", amountCents: 57500, status: "active", nextPlan: "middle", nextPlanFrom: new Date(Date.now() - DAY) });
-    expect(await handleItn(notice(s.id, "1035.00", pfId(), "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "none" });
+    // Since step 2, a failed notice is recorded as a failed charge (OS-plan-failed); it never moves the plan.
+    expect(await handleItn(notice(s.id, "1035.00", pfId(), "FAILED"), { fetcher: valid })).toMatchObject({ valid: true, applied: "charge_failed" });
     expect(await limitOf(s.id)).toBe(150);
     expect(await sub(s.id)).toMatchObject({ plan: "starter", nextPlan: "middle" });
     expect(await prisma.planPayment.count({ where: { storeId: s.id } })).toBe(0);

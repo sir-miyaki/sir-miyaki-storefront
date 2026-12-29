@@ -89,7 +89,7 @@ afterAll(async () => {
 
 describe("who may open the Plan tab", () => {
   it("is the store's owners only; staff and strangers get the same not found, the signed-out are asked to sign in", async () => {
-    const owner = await makeUser("w-owner");
+    const owner = await makeUser("pw-owner");
     const staff = await makeUser("w-staff");
     const stranger = await makeUser("w-stranger");
     const s = await makeStore("who", owner.id, {}, staff.id);
@@ -189,6 +189,14 @@ describe("the payments part", () => {
     const html = await render(Payments({ storeId: s.id, slug: s.slug, trial: false, firstPayment: "" }) as Promise<ReactElement>);
     expect(html.indexOf("Middle plan, January")).toBeLessThan(html.indexOf("Middle plan, December"));
     expect(html).toContain(`/dashboard/${s.slug}/settings/plan?doc=KGB-`);
+  });
+
+  it("says a paying plan's first payment is waiting for PayFast (FP-paying-empty)", async () => {
+    const owner = await makeUser("fpw-owner");
+    const s = await makeStore("paywait", owner.id, { status: "active" });
+    const html = await render(Payments({ storeId: s.id, slug: s.slug, trial: false, firstPayment: "31 December" }) as Promise<ReactElement>);
+    expect(html).toContain("No payments yet");
+    expect(html).toContain("PayFast hasn’t confirmed your first payment yet.");
   });
 
   it("says nothing was charged yet in the free trial", async () => {

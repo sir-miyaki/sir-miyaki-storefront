@@ -148,6 +148,8 @@ describe("openUntil, storeTakesOrders and planEnded with a paid month", () => {
     previousPlan: null,
     previousAmountCents: null,
     previousPlanUntil: null,
+    chargeFailedAt: null as Date | null,
+    failHeldAt: null as Date | null,
     complimentary: false,
     createdAt: new Date("2026-03-18T10:00:00Z"),
     updatedAt: now,

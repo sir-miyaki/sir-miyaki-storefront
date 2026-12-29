@@ -219,27 +219,41 @@ model Newsletter {
 
 // Better Auth: one row per Kgosi account (team member, store owner or staff).
 model User {
-  id              String        @id
-  name            String
-  email           String        @unique
-  emailVerified   Boolean       @default(false)
-  image           String?
+  id               String         @id
+  name             String
+  email            String         @unique
+  emailVerified    Boolean        @default(false)
+  image            String?
   /// "member" or "kgosi_admin" (Kgosi team: full Kgosi CRM access).
-  role            String        @default("member")
+  role             String         @default("member")
   /// When this person ticked "I agree to the Kgosi terms and privacy policy"
   /// on sign-up (design FA-details). A store can't be started without it.
-  termsAcceptedAt DateTime?
+  termsAcceptedAt  DateTime?
   /// Two-step sign-in (Better Auth's two-factor plugin): true once the owner
   /// has scanned the code and typed a right one (Settings, Security).
-  twoFactorEnabled Boolean?     @default(false)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
-  sessions        Session[]
-  accounts        Account[]
-  memberships     StoreMember[]
-  twoFactors      TwoFactor[]
+  twoFactorEnabled Boolean?       @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  memberships      StoreMember[]
+  twoFactors       TwoFactor[]
+  signinDevices    SigninDevice[]
 
   @@map("kgosi_user")
+}
+
+/// Every device (browser and system, as Settings, Security lists it) a person
+/// has completed a sign-in on, so EM-new-signin goes once per new device and
+/// never for their very first sign-in, whatever sessions are live now.
+model SigninDevice {
+  userId    String
+  label     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, label])
+  @@map("kgosi_signin_device")
 }
 
 model Session {
@@ -351,6 +365,8 @@ model Store {
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
   status                String             @default("open")
+  /// Why the store is on hold: "plan_unpaid" | "plan_ended" | "kgosi"; null when open.
+  holdReason            String?
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
   pendingOwnerEmail     String?
   colorPrimary          String             @default("#1F4D3A")
@@ -447,41 +463,48 @@ model StoreMember {
 
 // The store's Kgosi plan: free trial, card on file (PayFast), then monthly.
 model StoreSubscription {
-  id            String    @id @default(cuid())
-  storeId       String    @unique
-  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  id                  String    @id @default(cuid())
+  storeId             String    @unique
+  store               Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// "starter" | "middle" | "pro"
-  plan          String    @default("starter")
+  plan                String    @default("starter")
   /// "pending_card" | "trialing" | "active" | "cancelled"
-  status        String    @default("pending_card")
-  amountCents   Int
-  trialEndsAt   DateTime?
-  cardAddedAt   DateTime?
-  payfastToken  String?
-  cancelledAt   DateTime?
-  cancelledBy   String?
+  status              String    @default("pending_card")
+  amountCents         Int
+  trialEndsAt         DateTime?
+  cardAddedAt         DateTime?
+  payfastToken        String?
+  cancelledAt         DateTime?
+  cancelledBy         String?
   /// First day after the month the owner last paid for (set by each charge).
   /// A cancelled plan keeps its store open until then, then it goes on hold.
-  paidUntil     DateTime?
+  paidUntil           DateTime?
   /// When this cancel's store was put on hold because the plan ran out. A
   /// store a Kgosi admin reopens after that is not put on hold again.
-  planEndHeldAt DateTime?
+  planEndHeldAt       DateTime?
+  /// The first failed plan charge since the last successful one (PayFast's
+  /// FAILED notice). The store stays open; 10 days on with no payment it goes
+  /// on hold (OS-plan-failed, EM-plan-failed). A successful charge clears it.
+  chargeFailedAt      DateTime?
+  /// When the store was put on hold for that unpaid charge. A store a Kgosi
+  /// admin reopens after that is not put on hold again for the same charge.
+  failHeldAt          DateTime?
   /// Set when Kgosi comps a store (no card needed), e.g. demo stores.
-  complimentary Boolean   @default(false)
+  complimentary       Boolean   @default(false)
   /// The plan the owner moved to (FG-confirm), taking effect on nextPlanFrom,
   /// the day of the next payment. Becomes plan once PayFast's verified notice
   /// for that payment arrives.
-  nextPlan      String?
-  nextPlanFrom  DateTime?
+  nextPlan            String?
+  nextPlanFrom        DateTime?
   /// When the owner asked for that change (EM-plan-changed).
-  planChangedAt DateTime?
+  planChangedAt       DateTime?
   /// The plan before the last switch, its price and the day it ended, so a
   /// late, verified notice at the old price is still kept for its month.
   previousPlan        String?
   previousAmountCents Int?
   previousPlanUntil   DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   @@index([status, trialEndsAt])
 }
@@ -654,25 +677,34 @@ model PaymentEvent {
 // Emails Kgosi would send (trial terms, trial reminders). On staging nothing
 // leaves the server: the Kgosi CRM lists them instead.
 model EmailOutbox {
-  id          String    @id @default(cuid())
-  to          String
-  subject     String
-  body        String
-  kind        String
-  storeId     String?
+  id           String    @id @default(cuid())
+  to           String
+  subject      String
+  body         String
+  kind         String
+  storeId      String?
   /// The designed email (lib/email/frame.ts); body is its plain-text copy.
-  html        String?
+  html         String?
   /// Documents to attach, by reference ({ kind, storeId, number }), made into
   /// PDFs when the email is sent; never the files themselves.
-  attachments Json?
+  attachments  Json?
   /// Set on an email that must go once only (e.g. a plan receipt to one
   /// owner), so a repeated payment notice can't queue it twice.
-  dedupeKey   String?   @unique
-  sendAfter   DateTime  @default(now())
-  sentAt      DateTime?
-  createdAt   DateTime  @default(now())
+  dedupeKey    String?   @unique
+  sendAfter    DateTime  @default(now())
+  sentAt       DateTime?
+  createdAt    DateTime  @default(now())
+  /// The sender (lib/email/send.ts): how often it tried, until when one
+  /// server process holds the row, the provider's id once sent, and when it
+  /// gave up. lastError is a short code (http_500, network), never a body.
+  sendAttempts Int       @default(0)
+  sendingUntil DateTime?
+  providerId   String?
+  failedAt     DateTime?
+  lastError    String?
 
   @@index([storeId])
+  @@index([sentAt, failedAt, sendAfter])
 }
 
 // ─────────────────────────── Store visits ───────────────────────────
