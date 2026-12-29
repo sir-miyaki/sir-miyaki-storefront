@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
-import { ADDRESS_MAX, MAX_EMAIL, MAX_NAME, MAX_PASSWORD, MAX_PHONE, PROVINCES } from "@/lib/shop/shopper-words";
+import { ADDRESS_MAX, CHANGE_MIN_PASSWORD, MAX_EMAIL, MAX_NAME, MAX_PASSWORD, MAX_PHONE, PROVINCES } from "@/lib/shop/shopper-words";
 import type { AddressState, DeleteState, DetailsState, EmailsState, PasswordState } from "@/app/[store]/account/account-actions";
 import { signOutFormAction } from "@/app/[store]/account/account-actions";
 import styles from "./Account.module.css";
@@ -83,6 +83,8 @@ export function SignOutButton({ slug }: { slug: string }) {
 export function DetailsForm({ action, values }: { action: Act<DetailsState>; values: { firstName: string; lastName: string; email: string; phone: string } }) {
   const { state, pending, formProps } = useServerForm(action, { errors: {} });
   const e = state.errors;
+  const [email, setEmail] = useState(values.email);
+  const emailChanged = email.trim().toLowerCase() !== values.email.trim().toLowerCase();
   return (
     <form {...formProps} className={styles.stack} noValidate>
       <ErrorLine id="details-form-error" text={e.form} />
@@ -90,7 +92,30 @@ export function DetailsForm({ action, values }: { action: Act<DetailsState>; val
         <Field id="details-first" name="firstName" label="First name" autoComplete="given-name" max={MAX_NAME} defaultValue={values.firstName} error={e.firstName} />
         <Field id="details-last" name="lastName" label="Last name" autoComplete="family-name" max={MAX_NAME} defaultValue={values.lastName} error={e.lastName} />
       </div>
-      <Field id="details-email" name="email" label="Email" type="email" autoComplete="email" max={MAX_EMAIL} defaultValue={values.email} hint="We send order updates and receipts here." error={e.email} />
+      <div className={styles.fld}>
+        <label htmlFor="details-email" className={styles.label}>
+          Email
+        </label>
+        <input
+          id="details-email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          maxLength={MAX_EMAIL}
+          defaultValue={values.email}
+          required
+          onChange={(ev) => setEmail(ev.currentTarget.value)}
+          aria-invalid={e.email ? true : undefined}
+          aria-describedby={e.email ? "details-email-error" : undefined}
+          className={e.email ? `${styles.inp} ${styles.wrong}` : styles.inp}
+        />
+        <span className={styles.hint}>We send order updates and receipts here.</span>
+        <ErrorLine id="details-email-error" text={e.email} />
+      </div>
+      {/* Approved in principle 29 Dec: only while the email differs from the saved one. */}
+      {emailChanged || e.current ? (
+        <Field id="details-current" name="current" label="Current password" type="password" autoComplete="current-password" max={MAX_PASSWORD} error={e.current} />
+      ) : null}
       <Field id="details-phone" name="phone" label="Phone (optional)" type="tel" autoComplete="tel" max={MAX_PHONE} defaultValue={values.phone} required={false} hint="Only for delivery drivers." error={e.phone} />
       <div className={styles.btns}>
         <button type="submit" className={`${styles.b} ${styles.solid}`} disabled={pending}>
@@ -109,7 +134,7 @@ export function PasswordForm({ action, cancelHref, forgotHref }: { action: Act<P
     <form {...formProps} className={styles.stack} noValidate>
       <ErrorLine id="password-form-error" text={e.form} />
       <Field id="password-current" name="current" label="Current password" type="password" autoComplete="current-password" max={MAX_PASSWORD} error={e.current} />
-      <Field id="password-next" name="next" label="New password" type="password" autoComplete="new-password" max={MAX_PASSWORD} hint="At least 10 characters." error={e.next} />
+      <Field id="password-next" name="next" label="New password" type="password" autoComplete="new-password" max={MAX_PASSWORD} hint={`At least ${CHANGE_MIN_PASSWORD} characters. A short sentence works well.`} error={e.next} />
       <Field id="password-again" name="again" label="New password again" type="password" autoComplete="new-password" max={MAX_PASSWORD} error={e.again} />
       <div className={styles.btns}>
         <button type="submit" className={`${styles.b} ${styles.solid}`} disabled={pending}>

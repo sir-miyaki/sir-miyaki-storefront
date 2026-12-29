@@ -31,6 +31,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   their sessions, reset links, addresses, list place and back-in-stock asks
   in that store only, and keeps order records.
 
+- Merged helper A's confirm-first sign-up: the news box joins the store's list and EM-welcome gets the store's Reply-To when the link is opened, not at sign-up.
+- GR-password needs 12 characters, as sign-up and reset, with sign-up's hint and error line.
+- GR-details (approved in principle 29 Dec): a new email asks for the current password (shown only while the email differs), checked through the sign-in login guard and per-IP limit; a change ends every other session and open reset links (this browser stays signed in) and sends EM-shop-email-changed to the old address. An email another shopper here has gets the generic "Too many tries" line, never "taken".
+
 ### Shopper accounts: sign-up, sign-in and reset (feature/shopper-auth)
 - Step 7, part one: a shopper's account belongs to one store only. New tables
   Shopper (store, email unique within the store, first and last name, bcrypt
@@ -47,6 +51,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Session API in lib/shop/shopper-auth.ts: getShopper, requireShopper,
   createShopper, signIn, signOut, requestShopperReset, resetShopperPassword,
   setShopperPassword, endShopperSessions; paths in lib/shop/shopper-paths.ts.
+- Review fixes: sign-up gives a new and an existing email the same answer
+  (GR-signup-done from the words typed, via a 10-minute HttpOnly cookie on the
+  welcome path); an existing email makes nothing, signs nobody in and queues
+  no email, and the password is hashed first so both cost the same. The
+  "already has an account" error is gone. Forgot-password does its lookup,
+  link and email after the answer (next/server after()) for every email.
+  Sign-up drops the browser's old token. Save new password has a per-store
+  limit beside the per-IP one. Expired sessions and reset links are deleted on
+  use, and a shopper's expired rows are swept at each sign-in. GR-signup's
+  name fields get the drawn placeholders Thandi and Mokoena.
 - Security: random session token, only its hash stored with its store; cookie
   HttpOnly, SameSite=Lax, Secure in production, Path /<store>; checked against
   the page's store on every read; new token on sign-in, deleted on sign-out,
@@ -55,6 +69,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   email; ten wrong passwords lock an email in that store for 15 minutes.
   Reset links: random, hashed, 30 minutes, single use, store-bound. Sign-in's
   return address is kept only when it is a path in the same store.
+- Email confirmation (owner approved 29 Dec, "Yes, all three"): after Create
+  account every sign-up shows "Check your email to finish" in place (built in
+  GR-forgot-sent's style) and signs nobody in. After the answer, a new email
+  gets an unconfirmed account and EM-shop-confirm (random link, stored hashed,
+  24 hours, single use, store-bound; a new one replaces the old); opening it
+  (/<store>/account/confirm) confirms, signs that browser in with a new
+  session, shows GR-signup-done and sends EM-welcome. An existing email gets
+  EM-shop-registered (same-store sign-in and reset links) and nothing changes;
+  an unconfirmed one gets the confirmation again. Unconfirmed accounts get the
+  wrong-details line at sign-in; a reset link confirms the email too. New
+  ShopperConfirmToken table and Shopper.confirmedAt (second migration); the
+  GR-signup-done cookie is gone. Passwords need 12 characters on sign-up too.
 
 ### Grocery product page, wishlist and bag (feature/grocery-product)
 - The Grocery bag drawer and search panel load as their own chunks, only

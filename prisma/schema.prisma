@@ -930,11 +930,14 @@ model Shopper {
   phone        String?
   /// GR-emails' "Back in stock" switch.
   backInStockOptIn Boolean @default(true)
+  /// Set when the confirmation link is opened; until then the account can't sign in.
+  confirmedAt  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   sessions     ShopperSession[]
   resetTokens  ShopperResetToken[]
   addresses    ShopperAddress[]
+  confirmTokens ShopperConfirmToken[]
 
   @@unique([storeId, email])
   @@map("shopper")
@@ -998,4 +1001,20 @@ model ShopperAddress {
 
   @@index([shopperId])
   @@map("shopper_address")
+}
+
+// A "finish setting up your account" link (approved 29 Dec): random, kept
+// hashed, 24 hours, used once, tied to the store and the shopper.
+model ShopperConfirmToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  shopperId String
+  shopper   Shopper   @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  storeId   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([shopperId])
+  @@map("shopper_confirm_token")
 }

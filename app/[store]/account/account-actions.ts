@@ -29,7 +29,7 @@ const field = (form: FormData, name: string) => {
 export async function detailsAction(slug: string, _prev: DetailsState, form: FormData): Promise<DetailsState | { target: string }> {
   const s = String(slug);
   const shopper = await requireShopper(s, detailsPath(s));
-  const res = await saveDetails(shopper, { firstName: field(form, "firstName"), lastName: field(form, "lastName"), email: field(form, "email"), phone: field(form, "phone") });
+  const res = await saveDetails(shopper, { firstName: field(form, "firstName"), lastName: field(form, "lastName"), email: field(form, "email"), phone: field(form, "phone"), current: field(form, "current") }, await headers());
   if (!res.ok) return { errors: res.errors };
   return goTo(detailsSavedPath(s));
 }

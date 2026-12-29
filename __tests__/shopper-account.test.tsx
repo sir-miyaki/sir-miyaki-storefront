@@ -39,7 +39,7 @@ import { ACCOUNT_SHOWN } from "@/lib/shop/account-shown";
 import { isAccountKind, isStreetwearKind } from "@/lib/shop/account-kinds";
 import { ACCOUNT_ERRORS, MAX_ADDRESSES, SHOPPER_ERRORS, looksLikePhone } from "@/lib/shop/shopper-words";
 import { addressSavedPath, detailsSavedPath } from "@/lib/shop/shopper-paths";
-import { shopDeletedEmail, shopPasswordEmail, welcomeEmail } from "@/lib/email/shopper-emails";
+import { shopDeletedEmail, shopEmailChangedEmail, shopPasswordEmail, welcomeEmail } from "@/lib/email/shopper-emails";
 import { resendRequest } from "@/lib/email/send";
 import { joinList, leaveList, unsubscribeToken } from "@/lib/shop/subscribers";
 import { accountMenu, AccountShell } from "@/components/storefront/account/AccountShell";
@@ -107,7 +107,11 @@ const has = (t: string) => expect(screen.getAllByText((_, el) => el?.textContent
 async function makeShopper(store: Store, tag: string, extra: Record<string, unknown> = {}) {
   browser.jar.clear();
   const res = await auth.createShopper(store.slug, { firstName: "Thandi", lastName: "Mokoena", email: emailOf(tag), password: PASSWORD, ...extra }, hdrs());
-  if (!res.ok) throw new Error(JSON.stringify(res.errors));
+  if (!res.ok) throw new Error(JSON.stringify(res));
+  // Sign-up only mails a link (helper A, 29 Dec): opening it confirms and signs in.
+  const mail = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: store.id, kind: "shopper_confirm", to: emailOf(tag) }, orderBy: { createdAt: "desc" } });
+  const done = await auth.confirmShopper(store.slug, mail.body.match(/confirm\?token=([A-Za-z0-9_-]{43})/)![1]);
+  if (!done.ok) throw new Error("not confirmed");
   return (await auth.getShopper(store.slug))!;
 }
 
@@ -239,7 +243,7 @@ describe("GR-details and GR-details-saved", () => {
 
   it("saves, then opens GR-details-saved", async () => {
     const s = await makeShopper(A, "dsave");
-    expect(await nextError(detailsAction(A.slug, { errors: {} }, form({ firstName: " Lerato ", lastName: "Dube", email: emailOf("DSAVE2").toUpperCase(), phone: "071 234 5678" })))).toContain(`;${detailsSavedPath(A.slug)};`);
+    expect(await nextError(detailsAction(A.slug, { errors: {} }, form({ firstName: " Lerato ", lastName: "Dube", email: emailOf("DSAVE2").toUpperCase(), phone: "071 234 5678", current: PASSWORD })))).toContain(`;${detailsSavedPath(A.slug)};`);
     const row = await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } });
     expect([row.firstName, row.lastName, row.email, row.phone]).toEqual(["Lerato", "Dube", emailOf("dsave2"), "071 234 5678"]);
     // Still signed in under the new email; an empty phone clears it.
@@ -251,7 +255,7 @@ describe("GR-details and GR-details-saved", () => {
   it("checks every field and its limit", async () => {
     const s = await makeShopper(A, "dcheck");
     const long = "x".repeat(81);
-    expect(await detailsAction(A.slug, { errors: {} }, form({ firstName: "", lastName: long, email: "nope", phone: "abc" }))).toEqual({
+    expect(await detailsAction(A.slug, { errors: {} }, form({ firstName: "", lastName: long, email: "nope", phone: "abc", current: PASSWORD }))).toEqual({
       errors: { firstName: SHOPPER_ERRORS.name, lastName: SHOPPER_ERRORS.tooLong, email: SHOPPER_ERRORS.badEmail, phone: ACCOUNT_ERRORS.phone },
     });
     expect(acct.detailsErrors({ firstName: long, lastName: "", email: `${"a".repeat(250)}@x.com`, phone: "1".repeat(21) })).toEqual({
@@ -266,9 +270,14 @@ describe("GR-details and GR-details-saved", () => {
     await makeShopper(A, "dother");
     browser.jar.clear();
     await auth.signIn(A.slug, { email: emailOf("dcheck"), password: PASSWORD }, hdrs());
-    expect(await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("dother"), phone: "" })).toEqual({ ok: false, errors: { email: SHOPPER_ERRORS.emailTaken } });
+    // Taken: the generic line, never "taken", and nothing changes.
+    expect(await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("dother"), phone: "", current: PASSWORD }, hdrs())).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+    expect((await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } })).email).toBe(emailOf("dcheck"));
+    expect(await prisma.emailOutbox.count({ where: { storeId: A.id, kind: "shopper_email_changed", to: emailOf("dcheck") } })).toBe(0);
     await makeShopper(B, "donly");
-    expect((await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("donly"), phone: "" })).ok).toBe(true);
+    browser.jar.clear();
+    await auth.signIn(A.slug, { email: emailOf("dcheck"), password: PASSWORD }, hdrs());
+    expect((await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("donly"), phone: "", current: PASSWORD }, hdrs())).ok).toBe(true);
   });
 
   it("only changes this shopper's own row, and is rate limited", async () => {
@@ -276,7 +285,7 @@ describe("GR-details and GR-details-saved", () => {
     const b = await makeShopper(A, "dvictim");
     // A forged view with another shopper's id but the wrong store changes nothing.
     const forged = { ...b, storeId: B.id };
-    expect(await acct.saveDetails(forged, { firstName: "Hacked", lastName: "M", email: emailOf("dh"), phone: "" })).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+    expect(await acct.saveDetails(forged, { firstName: "Hacked", lastName: "M", email: b.email, phone: "" })).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
     expect((await prisma.shopper.findUniqueOrThrow({ where: { id: b.id } })).firstName).toBe("Thandi");
     vi.stubEnv("RATE_LIMIT", "on");
     for (let i = 0; i < acct.ACCOUNT_LIMITS.savesPerShopper.limit; i++) await acct.saveDetails(a, { firstName: "T", lastName: "M", email: emailOf("downer"), phone: "" });
@@ -296,6 +305,87 @@ describe("GR-details and GR-details-saved", () => {
   });
 });
 
+describe("GR-details: changing the email (approved in principle 29 Dec)", () => {
+  const save = (s: Parameters<typeof acct.saveDetails>[0], email: string, current?: string) => acct.saveDetails(s, { firstName: "Thandi", lastName: "Mokoena", email, phone: "", current }, hdrs());
+
+  it("shows Current password only while the email differs from the saved one", async () => {
+    await makeShopper(A, "ecui");
+    await show(await DetailsPage({ params: params(A.slug), searchParams: sp() }));
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    const email = screen.getByLabelText("Email") as HTMLInputElement;
+    fireEvent.change(email, { target: { value: emailOf("ecui-new") } });
+    const cur = screen.getByLabelText("Current password") as HTMLInputElement;
+    expect(cur.type).toBe("password");
+    expect(cur.getAttribute("autocomplete")).toBe("current-password");
+    fireEvent.change(email, { target: { value: emailOf("ecui").toUpperCase() } });
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+  });
+
+  it("an unchanged email needs no password", async () => {
+    const s = await makeShopper(A, "ecsame");
+    expect(await save(s, emailOf("ecsame"))).toEqual({ ok: true });
+    expect(await prisma.emailOutbox.count({ where: { storeId: A.id, kind: "shopper_email_changed", to: emailOf("ecsame") } })).toBe(0);
+  });
+
+  it("a new email without the password, or a wrong one, changes nothing; wrong ones count toward the lock", async () => {
+    const s = await makeShopper(A, "ecwrong");
+    expect(await save(s, emailOf("ecwrong-new"))).toEqual({ ok: false, errors: { current: ACCOUNT_ERRORS.wrongPassword } });
+    expect(await save(s, emailOf("ecwrong-new"), "x".repeat(129))).toEqual({ ok: false, errors: { current: SHOPPER_ERRORS.tooLong } });
+    expect(await detailsAction(A.slug, { errors: {} }, form({ firstName: "Thandi", lastName: "Mokoena", email: emailOf("ecwrong-new"), phone: "", current: "not my password" }))).toEqual({ errors: { current: ACCOUNT_ERRORS.wrongPassword } });
+    expect((await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } })).email).toBe(emailOf("ecwrong"));
+    const key = auth.shopperLoginKey(A.id, s.email);
+    for (let i = 0; i < LOCK_AFTER; i++) await recordFailure(key);
+    expect(await save(s, emailOf("ecwrong-new"), PASSWORD)).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+    expect((await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } })).email).toBe(emailOf("ecwrong"));
+  });
+
+  it("is limited per IP like GR-password", async () => {
+    const s = await makeShopper(A, "ecip");
+    vi.stubEnv("RATE_LIMIT", "on");
+    browser.ip = `10.9.${randomBytes(1)[0]}.${randomBytes(1)[0]}`;
+    for (let i = 0; i < acct.ACCOUNT_LIMITS.passwordPerIp.limit; i++) await acct.changePassword(s, { current: "wrong wrong wrong", next: NEW_PASSWORD, again: NEW_PASSWORD }, hdrs());
+    expect(await save(s, emailOf("ecip-new"), PASSWORD)).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+  });
+
+  it("saves, ends every other session, keeps this browser signed in and emails the old address", async () => {
+    const s = await makeShopper(A, "ecok");
+    const mine = token();
+    browser.jar.clear();
+    await auth.signIn(A.slug, { email: emailOf("ecok"), password: PASSWORD }, hdrs());
+    const other = token()!;
+    await auth.requestShopperReset(A.slug, emailOf("ecok"), hdrs());
+    browser.jar.set(auth.SHOPPER_COOKIE, { value: mine!, opts: {} });
+    expect(await nextError(detailsAction(A.slug, { errors: {} }, form({ firstName: "Thandi", lastName: "Mokoena", email: emailOf("ecok-new").toUpperCase(), phone: "", current: PASSWORD })))).toContain(`;${detailsSavedPath(A.slug)};`);
+    expect((await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } })).email).toBe(emailOf("ecok-new"));
+    // This browser: a fresh session that still works. The other: ended.
+    expect(token()).not.toBe(mine);
+    expect((await auth.getShopper(A.slug))?.id).toBe(s.id);
+    browser.jar.set(auth.SHOPPER_COOKIE, { value: other, opts: {} });
+    expect(await auth.getShopper(A.slug)).toBeNull();
+    expect(await prisma.shopperSession.count({ where: { shopperId: s.id } })).toBe(1);
+    expect(await prisma.shopperResetToken.count({ where: { shopperId: s.id } })).toBe(0);
+    const mail = await prisma.emailOutbox.findFirstOrThrow({ where: { storeId: A.id, kind: "shopper_email_changed", to: emailOf("ecok") } });
+    expect(mail.subject).toBe(`Your email at ${A.name} was changed`);
+    expect(mail.body).toContain(`The email on your ${A.name} account was changed to ${emailOf("ecok-new")}. If this wasn't you, reset your password and contact the store.`);
+    expect(mail.html).toContain(`/${A.slug}/account/forgot`);
+    expect(mail.replyTo).toBe(`hello-${SUFFIX}@example.com`);
+    expect(await prisma.emailOutbox.count({ where: { storeId: A.id, kind: "shopper_email_changed", to: emailOf("ecok-new") } })).toBe(0);
+    // The new email signs in; the old one doesn't.
+    browser.jar.clear();
+    expect((await auth.signIn(A.slug, { email: emailOf("ecok-new"), password: PASSWORD }, hdrs())).ok).toBe(true);
+    expect((await auth.signIn(A.slug, { email: emailOf("ecok"), password: PASSWORD }, hdrs())).ok).toBe(false);
+  });
+
+  it("EM-shop-email-changed, words as approved in principle", () => {
+    const m = shopEmailChangedEmail({ storeName: "Fresh Fields", firstName: "Thandi", newEmail: "new@example.com", forgotUrl: "https://kgosi.shop/fresh/account/forgot" }, "https://kgosi.shop");
+    expect(m.subject).toBe("Your email at Fresh Fields was changed");
+    expect(m.text).toContain("Your email was changed, Thandi.");
+    expect(m.text).toContain("The email on your Fresh Fields account was changed to new@example.com. If this wasn't you, reset your password and contact the store.");
+    expect(m.html).toContain("Reset password");
+    expect(m.html).toContain("https://kgosi.shop/fresh/account/forgot");
+  });
+});
+
 describe("GR-password", () => {
   it("draws the words as drawn", async () => {
     await makeShopper(A, "ppage");
@@ -303,7 +393,7 @@ describe("GR-password", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Change your password");
     has("You’ll stay signed in here. Other phones and computers signed in to this account are signed out.");
     for (const l of ["Current password", "New password", "New password again"]) expect((screen.getByLabelText(l) as HTMLInputElement).type).toBe("password");
-    has("At least 10 characters.");
+    has("At least 12 characters. A short sentence works well.");
     expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe(`/${A.slug}/account/details`);
     expect(screen.getByRole("link", { name: "Forgot your current password?" }).getAttribute("href")).toBe(`/${A.slug}/account/forgot`);
@@ -314,7 +404,9 @@ describe("GR-password", () => {
     expect(acct.changePasswordErrors(PASSWORD, PASSWORD, PASSWORD)).toEqual({ next: ACCOUNT_ERRORS.sameAsCurrent });
     expect(acct.changePasswordErrors(PASSWORD, NEW_PASSWORD, "other words here")).toEqual({ again: SHOPPER_ERRORS.noMatch });
     expect(acct.changePasswordErrors("x".repeat(129), "y".repeat(129), "")).toEqual({ current: SHOPPER_ERRORS.tooLong, next: SHOPPER_ERRORS.tooLong });
-    expect(acct.changePasswordErrors(PASSWORD, "ten chars!", "ten chars!")).toEqual({});
+    // 12, as sign-up and reset (approved 29 Dec), with sign-up's line.
+    expect(acct.changePasswordErrors(PASSWORD, "eleven char", "eleven char")).toEqual({ next: SHOPPER_ERRORS.signupShort });
+    expect(acct.changePasswordErrors(PASSWORD, "twelve chars", "twelve chars")).toEqual({});
   });
 
   it("a wrong current password changes nothing and counts toward the lock", async () => {

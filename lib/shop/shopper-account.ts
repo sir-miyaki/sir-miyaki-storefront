@@ -7,7 +7,7 @@
 //
 // Security (OWASP ASVS L2):
 // - Every field is a string, trimmed, checked and capped (lib/shop/shopper-words.ts).
-// - The current password (GR-password, GR-delete) goes through the same login
+// - The current password (GR-password, GR-delete, a new email on GR-details) goes through the same login
 //   guard as sign-in, keyed by store and email: ten wrong tries in 15 minutes
 //   lock it, and per-IP limits stop a script.
 // - A password change ends every other session (setShopperPassword) and
@@ -23,12 +23,13 @@ import { verifyPassword } from "@/lib/auth";
 import { clearFailures, releaseTry, reserveTry } from "@/lib/login-guard";
 import { clientIp, hit, rateLimitEnabled, type Limit } from "@/lib/rate-limit";
 import { publicUrl } from "@/lib/secret";
-import { shopDeletedEmail, shopPasswordEmail } from "@/lib/email/shopper-emails";
+import { shopDeletedEmail, shopEmailChangedEmail, shopPasswordEmail } from "@/lib/email/shopper-emails";
 import { forgotPath } from "@/lib/shop/shopper-paths";
 import { joinListFromAccount, leaveListFromAccount } from "@/lib/shop/subscribers";
 import {
   VIEW,
   accountStore,
+  endOtherShopperSessions,
   queueShopperEmail,
   sessionCookie,
   setShopperPassword,
@@ -99,6 +100,8 @@ export interface DetailsInput {
   lastName: unknown;
   email: unknown;
   phone: unknown;
+  /** Only needed when the email changes (approved in principle 29 Dec). */
+  current?: unknown;
 }
 
 export function detailsErrors(i: { firstName: string; lastName: string; email: string; phone: string }): DetailsErrors {
@@ -116,12 +119,30 @@ export function detailsErrors(i: { firstName: string; lastName: string; email: s
 
 export type SaveResult<E> = { ok: true } | { ok: false; errors: E };
 
-/** GR-details' "Save details". */
-export async function saveDetails(shopper: ShopperView, input: DetailsInput): Promise<SaveResult<DetailsErrors>> {
+/** GR-details' "Save details". A new email needs the current password
+ *  (through the sign-in login guard, as GR-password), ends every other
+ *  session (this browser stays signed in) and emails the old address. An
+ *  email another shopper in this store already has gets the generic line,
+ *  never "taken". */
+export async function saveDetails(shopper: ShopperView, input: DetailsInput, headers: Headers = new Headers()): Promise<SaveResult<DetailsErrors>> {
   const f = { firstName: text(input.firstName).trim(), lastName: text(input.lastName).trim(), email: text(input.email).trim().toLowerCase(), phone: text(input.phone).trim() };
+  const current = text(input.current);
+  const emailChanged = f.email !== shopper.email;
   const errors = detailsErrors(f);
+  if (emailChanged) {
+    if (current.length > MAX_PASSWORD) errors.current = SHOPPER_ERRORS.tooLong;
+    else if (!current) errors.current = ACCOUNT_ERRORS.wrongPassword;
+  }
   if (Object.keys(errors).length) return { ok: false, errors };
   if (!allowed(`shopper-save:${shopper.id}`, ACCOUNT_LIMITS.savesPerShopper)) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+  let store: Awaited<ReturnType<typeof accountStore>> = null;
+  if (emailChanged) {
+    store = await accountStore((await storeSlug(shopper.storeId)) ?? "");
+    if (!store) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+    const check = await checkCurrentPassword(shopper, current, headers);
+    if (check === "locked") return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+    if (check === "wrong") return { ok: false, errors: { current: ACCOUNT_ERRORS.wrongPassword } };
+  }
   try {
     const n = await prisma.shopper.updateMany({
       where: { id: shopper.id, storeId: shopper.storeId },
@@ -129,11 +150,23 @@ export async function saveDetails(shopper: ShopperView, input: DetailsInput): Pr
     });
     if (n.count !== 1) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
   } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { ok: false, errors: { email: SHOPPER_ERRORS.emailTaken } };
+    // Taken by another shopper here: the same generic line, so GR-details
+    // can't be used to read the store's account list.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
     throw err;
   }
-  // A new email starts with a clean sign-in count; the old one's is dropped.
-  if (f.email !== shopper.email) await clearFailures(shopperLoginKey(shopper.storeId, shopper.email));
+  if (emailChanged && store) {
+    // A new email starts with a clean sign-in count; the old one's is dropped.
+    await clearFailures(shopperLoginKey(shopper.storeId, shopper.email));
+    await endOtherShopperSessions(shopper, store.slug);
+    await queueShopperEmail(
+      shopper.email,
+      store.id,
+      "shopper_email_changed",
+      shopEmailChangedEmail({ storeName: store.name, firstName: f.firstName, newEmail: f.email, forgotUrl: `${site()}${forgotPath(store.slug)}` }, publicUrl()),
+      store.contactEmail,
+    );
+  }
   return { ok: true };
 }
 

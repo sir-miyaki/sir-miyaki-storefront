@@ -3,7 +3,12 @@
 // The session API the account pages use:
 //   getShopper(slug)                 the signed-in shopper of this store, or null
 //   requireShopper(slug, next?)      the same, or a redirect to GR-signin
-//   createShopper(slug, input, hdrs) GR-signup: makes the account, signs in
+//   createShopper(slug, input, hdrs) GR-signup: "Check your email to finish";
+//                                    after the answer, a new email gets an
+//                                    unconfirmed account and EM-shop-confirm, an
+//                                    existing one EM-shop-registered (nothing made)
+//   confirmShopper(slug, token)      the confirmation link: confirms, signs in,
+//                                    sends EM-welcome (then GR-signup-done)
 //   signIn(slug, input, hdrs)        GR-signin
 //   signOut(slug)                    ends this browser's session (then GR-signedout)
 //   requestShopperReset(slug, email, hdrs)          GR-forgot's "Send reset link"
@@ -27,9 +32,14 @@
 //   session ends when the password changes. 30 days at most, and 7 days
 //   without a visit ends it sooner.
 // - Passwords: bcrypt through lib/auth.ts (the repo's one hash). Lengths as
-//   drawn: 10 on GR-signup, 12 on GR-reset, 128 at most.
-// - Sign-in and forgot-password answer the same whether or not the email has
-//   an account here (an unknown email still costs one bcrypt compare). Limits
+//   approved 29 Dec: 12 on GR-signup and GR-reset, 128 at most.
+// - Sign-up, sign-in and forgot-password answer the same whether or not the
+//   email has an account here. Sign-up hashes first and, like forgot, does
+//   its lookup, its rows and its email after the answer is sent; an unknown
+//   email at sign-in still costs one bcrypt compare. An unconfirmed account
+//   gets the same wrong-details line as a wrong password.
+// - Confirmation links: 32 random bytes, stored hashed, 24 hours, used once,
+//   tied to the store and the shopper; a new one replaces any older one. Limits
 //   per IP, per store and per email; ten wrong passwords for one email in 15
 //   minutes lock it (lib/login-guard.ts, with a key that includes the store).
 // - Reset links: 32 random bytes, stored hashed, 30 minutes, used once, tied
@@ -37,6 +47,7 @@
 // - Nothing here logs an email, a password, a token or a hash.
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth";
@@ -46,8 +57,8 @@ import { publicUrl } from "@/lib/secret";
 import { isAccountKind } from "@/lib/shop/account-kinds";
 import { joinListFromAccount } from "@/lib/shop/subscribers";
 import { safeEmail } from "@/lib/shop/theme";
-import { resetPath, signinPath } from "@/lib/shop/shopper-paths";
-import { shopResetEmail, welcomeEmail } from "@/lib/email/shopper-emails";
+import { confirmPath, forgotPath, resetPath, signinPath } from "@/lib/shop/shopper-paths";
+import { shopConfirmEmail, shopRegisteredEmail, shopResetEmail, welcomeEmail } from "@/lib/email/shopper-emails";
 import type { RenderedEmail } from "@/lib/email/frame";
 import {
   MAX_EMAIL,
@@ -69,17 +80,22 @@ export const SESSION_IDLE_MS = 7 * 24 * 3_600_000;
 export const TOUCH_EVERY_MS = 5 * 60_000;
 /** EM-shop-reset: "The link works for 30 minutes and only once." */
 export const RESET_TTL_MS = 30 * 60_000;
+/** EM-shop-confirm: "The link works for 24 hours and only once." */
+export const CONFIRM_TTL_MS = 24 * 3_600_000;
 
 export const SHOPPER_LIMITS = {
   signinPerIp: { limit: 30, windowMs: 15 * 60_000 },
   signinPerStore: { limit: 600, windowMs: 15 * 60_000 },
   signupPerIp: { limit: 20, windowMs: 60 * 60_000 },
   signupPerStore: { limit: 300, windowMs: 60 * 60_000 },
+  /** Sign-up emails to one address in one store: more asks still read as sent. */
+  signupPerEmail: { limit: 3, windowMs: 15 * 60_000 },
   forgotPerIp: { limit: 10, windowMs: 15 * 60_000 },
   forgotPerStore: { limit: 200, windowMs: 15 * 60_000 },
   /** Reset emails to one address in one store: more asks still read as sent. */
   forgotPerEmail: { limit: 3, windowMs: 15 * 60_000 },
   resetPerIp: { limit: 10, windowMs: 15 * 60_000 },
+  resetPerStore: { limit: 200, windowMs: 15 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /** What the account pages get: never the password hash. */
@@ -202,6 +218,15 @@ export async function requireShopper(slug: string, next?: string): Promise<Shopp
   return shopper;
 }
 
+/** Deletes this shopper's expired or idle sessions and spent or expired reset
+ *  links (run at sign-in; expired rows met on use are deleted there too). */
+export async function sweepShopper(shopperId: string, now = new Date()): Promise<void> {
+  await prisma.$transaction([
+    prisma.shopperSession.deleteMany({ where: { shopperId, OR: [{ expiresAt: { lte: now } }, { lastSeenAt: { lt: new Date(now.getTime() - SESSION_IDLE_MS) } }] } }),
+    prisma.shopperResetToken.deleteMany({ where: { shopperId, OR: [{ expiresAt: { lte: now } }, { usedAt: { not: null } }] } }),
+  ]);
+}
+
 /** Signs the shopper out everywhere (password changed, account deleted). */
 export async function endShopperSessions(shopperId: string): Promise<void> {
   await prisma.shopperSession.deleteMany({ where: { shopperId } });
@@ -276,8 +301,12 @@ export function signupErrors(i: { firstName: string; lastName: string; email: st
   return e;
 }
 
-/** GR-signup's "Create account": makes the account, queues EM-welcome and signs in. */
-export async function createShopper(slug: string, input: SignupInput, headers: Headers): Promise<AccountResult<SignupErrors>> {
+export type SignupResult = { ok: true; email: string } | { ok: false; errors: SignupErrors };
+
+/** GR-signup's "Create account". The same answer ("Check your email to
+ *  finish") and the same work before it for a new and an existing email: the
+ *  hash, then everything else after the answer is sent (sendSignupEmail). */
+export async function createShopper(slug: string, input: SignupInput, headers: Headers, now = new Date()): Promise<SignupResult> {
   const store = await accountStore(slug);
   if (!store) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
   const fields = { firstName: text(input.firstName).trim(), lastName: text(input.lastName).trim(), email: normEmail(input.email), password: text(input.password) };
@@ -286,25 +315,88 @@ export async function createShopper(slug: string, input: SignupInput, headers: H
   if (!allowed(`shopper-signup:${clientIp(headers)}`, SHOPPER_LIMITS.signupPerIp) || !allowed(`shopper-signup-store:${store.id}`, SHOPPER_LIMITS.signupPerStore)) {
     return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
   }
+  // Hashed first, on both paths.
   const passwordHash = await hashPassword(fields.password);
   const news = input.news === "on" || input.news === true;
-  let shopper: ShopperView;
-  try {
-    shopper = await prisma.shopper.create({
-      data: { storeId: store.id, email: fields.email, firstName: fields.firstName, lastName: fields.lastName, passwordHash, newsOptIn: news },
-      select: VIEW,
-    });
-  } catch (err) {
-    if ((err as { code?: string }).code === "P2002") return { ok: false, errors: { email: SHOPPER_ERRORS.emailTaken } };
-    throw err;
+  // Nobody is signed in by sign-up: any token this browser held is dropped.
+  await dropOldSession();
+  const signup = { email: fields.email, firstName: fields.firstName, lastName: fields.lastName, passwordHash, newsOptIn: news };
+  await later(() => sendSignupEmail(store, signup, now));
+  return { ok: true, email: fields.email };
+}
+
+export interface PendingSignup {
+  email: string;
+  firstName: string;
+  lastName: string;
+  passwordHash: string;
+  newsOptIn: boolean;
+}
+
+const base = () => publicUrl().replace(/\/+$/, "");
+
+/** The deferred half of "Create account": a new email gets an unconfirmed
+ *  account and EM-shop-confirm; an unconfirmed one gets EM-shop-confirm again
+ *  (nothing else changes); a confirmed one gets EM-shop-registered and nothing
+ *  is made or changed. */
+export async function sendSignupEmail(store: AccountStore, p: PendingSignup, now = new Date()): Promise<void> {
+  if (!allowed(`shopper-signup-email:${store.id}:${p.email}`, SHOPPER_LIMITS.signupPerEmail)) return;
+  let shopper = await prisma.shopper.findUnique({ where: { storeId_email: { storeId: store.id, email: p.email } }, select: { id: true, confirmedAt: true } });
+  if (!shopper) {
+    try {
+      shopper = await prisma.shopper.create({ data: { storeId: store.id, ...p }, select: { id: true, confirmedAt: true } });
+    } catch (err) {
+      if ((err as { code?: string }).code !== "P2002") throw err;
+      // Made by a sign-up at the same moment: answer as for an existing one.
+      shopper = await prisma.shopper.findUniqueOrThrow({ where: { storeId_email: { storeId: store.id, email: p.email } }, select: { id: true, confirmedAt: true } });
+    }
   }
-  await setCookie(store.slug, await startShopperSession(shopper));
-  // The news box joins the store's own list, as its list form does: the same
-  // consent, and never undoing someone's own unsubscribe.
-  if (news) await joinListFromAccount(store.id, shopper.email);
+  if (shopper.confirmedAt) {
+    await queueShopperEmail(p.email, store.id, "shopper_registered", shopRegisteredEmail({ storeName: store.name, email: p.email, signinUrl: `${base()}${signinPath(store.slug)}`, resetUrl: `${base()}${forgotPath(store.slug)}` }, publicUrl()));
+    return;
+  }
+  const token = newToken();
+  await prisma.$transaction([
+    // A new link replaces any older one.
+    prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } }),
+    prisma.shopperConfirmToken.create({ data: { tokenHash: hashToken(token), shopperId: shopper.id, storeId: store.id, expiresAt: new Date(now.getTime() + CONFIRM_TTL_MS), createdAt: now } }),
+  ]);
+  await queueShopperEmail(p.email, store.id, "shopper_confirm", shopConfirmEmail({ storeName: store.name, email: p.email, confirmUrl: `${base()}${confirmPath(store.slug, token)}` }, publicUrl()));
+}
+
+export type ConfirmResult = { ok: true; shopper: ShopperView } | { ok: false };
+
+/** The confirmation link: used once, in its 24 hours, in its own store only.
+ *  Confirms the account, signs this browser in with a new session and sends
+ *  EM-welcome. */
+export async function confirmShopper(slug: string, rawToken: unknown, now = new Date()): Promise<ConfirmResult> {
+  const store = await accountStore(slug);
+  const token = cleanToken(rawToken);
+  if (!store || !token) return { ok: false };
+  const row = await prisma.shopperConfirmToken.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, storeId: true, shopperId: true, expiresAt: true, usedAt: true, shopper: { select: { storeId: true } } } });
+  if (!row || row.storeId !== store.id || row.shopper.storeId !== store.id) return { ok: false };
+  if (row.usedAt || row.expiresAt <= now) {
+    await prisma.shopperConfirmToken.deleteMany({ where: { id: row.id } });
+    return { ok: false };
+  }
+  // Used once: only the update that marks it used goes on.
+  const used = await prisma.shopperConfirmToken.updateMany({ where: { id: row.id, usedAt: null }, data: { usedAt: now } });
+  if (used.count !== 1) return { ok: false };
+  const shopper = await prisma.shopper.update({ where: { id: row.shopperId }, data: { confirmedAt: now }, select: VIEW });
+  await prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } });
+  await dropOldSession();
+  await setCookie(store.slug, await startShopperSession(shopper, now));
+  // The news box (ticked at sign-up) joins the store's own list once the
+  // mailbox is proven, as its list form does: never undoing an unsubscribe.
+  if (shopper.newsOptIn) await joinListFromAccount(store.id, shopper.email);
   // EM-welcome's "Reply to this email" reaches the store when it has a contact email.
-  await queueShopperEmail(shopper.email, store.id, "shopper_welcome", welcomeEmail({ storeName: store.name, firstName: shopper.firstName, email: shopper.email, shopUrl: `${publicUrl().replace(/\/+$/, "")}/${store.slug}` }, publicUrl()), store.contactEmail);
+  await queueShopperEmail(shopper.email, store.id, "shopper_welcome", welcomeEmail({ storeName: store.name, firstName: shopper.firstName, email: shopper.email, shopUrl: `${base()}/${store.slug}` }, publicUrl()), store.contactEmail);
   return { ok: true, shopper };
+}
+
+async function dropOldSession(): Promise<void> {
+  const old = await readCookie();
+  if (old) await prisma.shopperSession.deleteMany({ where: { tokenHash: hashToken(old) } });
 }
 
 // ─────────────────────────── sign-in ───────────────────────────
@@ -329,16 +421,18 @@ export async function signIn(slug: string, input: { email: unknown; password: un
     place = false;
   }
   if (!place) return many;
-  const row = await prisma.shopper.findUnique({ where: { storeId_email: { storeId: store.id, email } }, select: { ...VIEW, passwordHash: true } });
+  const row = await prisma.shopper.findUnique({ where: { storeId_email: { storeId: store.id, email } }, select: { ...VIEW, passwordHash: true, confirmedAt: true } });
   const good = await verifyPassword(password, row?.passwordHash ?? (await timingHash()));
-  if (!row || !good) return wrong; // the place stays taken: a failure
+  // An unconfirmed account answers as a wrong password (no enumeration).
+  if (!row || !good || !row.confirmedAt) return wrong; // the place stays taken: a failure
   await releaseTry(key);
   await clearFailures(key);
-  const { passwordHash: _hash, ...shopper } = row;
+  const { passwordHash: _hash, confirmedAt: _at, ...shopper } = row;
   void _hash;
+  void _at;
   // A new token on every sign-in: any token the browser had before is dropped.
-  const old = await readCookie();
-  if (old) await prisma.shopperSession.deleteMany({ where: { tokenHash: hashToken(old) } });
+  await dropOldSession();
+  await sweepShopper(shopper.id, new Date());
   await setCookie(store.slug, await startShopperSession(shopper));
   return { ok: true, shopper };
 }
@@ -363,18 +457,42 @@ export async function requestShopperReset(slug: string, rawEmail: unknown, heade
   if (!allowed(`shopper-forgot:${clientIp(headers)}`, SHOPPER_LIMITS.forgotPerIp) || !allowed(`shopper-forgot-store:${store.id}`, SHOPPER_LIMITS.forgotPerStore)) {
     return { ok: false, error: SHOPPER_ERRORS.tooMany };
   }
-  if (!allowed(`shopper-forgot-email:${store.id}:${email}`, SHOPPER_LIMITS.forgotPerEmail)) return { ok: true, email };
+  // Both paths answer at once and do the same work after the answer is sent:
+  // the lookup, the link and the email never change how long the answer takes.
+  const work = () => sendResetLink(store, email, now);
+  await later(work);
+  return { ok: true, email };
+}
+
+/** Runs work after the response is sent; outside a request (tests, tools) it runs now. */
+export async function later(work: () => Promise<void>): Promise<void> {
+  const safe = async () => {
+    try {
+      await work();
+    } catch {
+      console.error("[shopper-email] not sent", { status: "failed" });
+    }
+  };
+  try {
+    after(safe);
+  } catch {
+    await safe();
+  }
+}
+
+/** The deferred half of "Send reset link": the per-email cap, the lookup, the link and EM-shop-reset. */
+export async function sendResetLink(store: AccountStore, email: string, now = new Date()): Promise<void> {
+  if (!allowed(`shopper-forgot-email:${store.id}:${email}`, SHOPPER_LIMITS.forgotPerEmail)) return;
   const shopper = await prisma.shopper.findUnique({ where: { storeId_email: { storeId: store.id, email } }, select: { id: true, email: true } });
-  if (!shopper) return { ok: true, email };
+  if (!shopper) return;
   const token = newToken();
   await prisma.$transaction([
     // A new link replaces any older one.
     prisma.shopperResetToken.deleteMany({ where: { shopperId: shopper.id } }),
     prisma.shopperResetToken.create({ data: { tokenHash: hashToken(token), shopperId: shopper.id, storeId: store.id, expiresAt: new Date(now.getTime() + RESET_TTL_MS), createdAt: now } }),
   ]);
-  const url = `${publicUrl().replace(/\/+$/, "")}${resetPath(store.slug, token)}`;
+  const url = `${base()}${resetPath(store.slug, token)}`;
   await queueShopperEmail(shopper.email, store.id, "shopper_reset", shopResetEmail({ storeName: store.name, email: shopper.email, resetUrl: url }, publicUrl()));
-  return { ok: true, email };
 }
 
 /** The shopper a reset token is for, in this store, while it is unused and in its 30 minutes. */
@@ -382,7 +500,11 @@ export async function resetTokenShopper(storeId: string, rawToken: unknown, now 
   const token = cleanToken(rawToken);
   if (!token) return null;
   const row = await prisma.shopperResetToken.findUnique({ where: { tokenHash: hashToken(token) }, select: { id: true, storeId: true, shopperId: true, expiresAt: true, usedAt: true, shopper: { select: { storeId: true } } } });
-  if (!row || row.storeId !== storeId || row.shopper.storeId !== storeId || row.usedAt || row.expiresAt <= now) return null;
+  if (!row || row.storeId !== storeId || row.shopper.storeId !== storeId) return null;
+  if (row.usedAt || row.expiresAt <= now) {
+    await prisma.shopperResetToken.deleteMany({ where: { id: row.id } });
+    return null;
+  }
   return { tokenId: row.id, shopperId: row.shopperId };
 }
 
@@ -403,12 +525,15 @@ export async function resetShopperPassword(slug: string, rawToken: unknown, next
   if (Object.keys(errors).length) return { ok: false, errors };
   if (!allowed(`shopper-reset:${clientIp(headers)}`, SHOPPER_LIMITS.resetPerIp)) return { ok: false, errors: { next: SHOPPER_ERRORS.tooMany } };
   const store = await accountStore(slug);
+  if (store && !allowed(`shopper-reset-store:${store.id}`, SHOPPER_LIMITS.resetPerStore)) return { ok: false, errors: { next: SHOPPER_ERRORS.tooMany } };
   const found = store ? await resetTokenShopper(store.id, rawToken, now) : null;
   if (!store || !found) return { ok: false, expired: true };
   // Used once: only the update that marks it used goes on.
   const used = await prisma.shopperResetToken.updateMany({ where: { id: found.tokenId, usedAt: null }, data: { usedAt: now } });
   if (used.count !== 1) return { ok: false, expired: true };
   const shopper = await prisma.shopper.findUniqueOrThrow({ where: { id: found.shopperId }, select: VIEW });
+  // The reset link reached the mailbox, so it confirms the email too.
+  await prisma.shopper.updateMany({ where: { id: shopper.id, confirmedAt: null }, data: { confirmedAt: now } });
   await setShopperPassword(shopper, next, store.slug);
   await prisma.shopperResetToken.deleteMany({ where: { shopperId: shopper.id, id: { not: found.tokenId } } });
   return { ok: true };
@@ -419,6 +544,18 @@ export async function resetShopperPassword(slug: string, rawToken: unknown, next
  * every session of this shopper, clears any sign-in lock, and signs this
  * browser in again with a new token. The caller checks the password's rules.
  */
+/** After a change of sign-in email (GR-details): every session of this
+ *  shopper ends, open reset and confirm links die, and this browser gets a
+ *  fresh session. */
+export async function endOtherShopperSessions(shopper: { id: string; storeId: string }, slug: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.shopperSession.deleteMany({ where: { shopperId: shopper.id } }),
+    prisma.shopperResetToken.deleteMany({ where: { shopperId: shopper.id } }),
+    prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } }),
+  ]);
+  await setCookie(slug, await startShopperSession(shopper));
+}
+
 export async function setShopperPassword(shopper: { id: string; storeId: string; email: string }, plain: string, slug: string): Promise<void> {
   const passwordHash = await hashPassword(plain);
   await prisma.$transaction([prisma.shopper.update({ where: { id: shopper.id }, data: { passwordHash } }), prisma.shopperSession.deleteMany({ where: { shopperId: shopper.id } })]);

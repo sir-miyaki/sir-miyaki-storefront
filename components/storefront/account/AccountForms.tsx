@@ -1,13 +1,13 @@
 "use client";
 // The forms of a Grocery store's shopper-account pages (step 7, canvas 2):
-// GR-signup, GR-signin, GR-forgot with GR-forgot-sent in place, and GR-reset.
+// GR-signup with "Check your email to finish" in place, GR-signin, GR-forgot with GR-forgot-sent in place, and GR-reset.
 // Words and values as drawn at 1440 and 390. Error lines are not drawn on a
 // GR screen; they use the owner's approved lines and wrong-field look.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
-import { MAX_EMAIL, MAX_NAME, MAX_PASSWORD } from "@/lib/shop/shopper-words";
+import { MAX_EMAIL, MAX_NAME, MAX_PASSWORD, SIGNUP_MIN_PASSWORD } from "@/lib/shop/shopper-words";
 import type { ForgotState, ResetState, SigninState, SignupState } from "@/app/[store]/account/actions";
 import styles from "./Account.module.css";
 
@@ -63,11 +63,37 @@ function Arrow() {
   return <SMIcon name="arrow_forward" style={{ fontSize: 16 }} />;
 }
 
-/** GR-signup's form: names, email, password, the news box and Create account. */
-export function SignupForm({ action, storeName, signinHref, termsHref, privacyHref }: { action: Act<SignupState>; storeName: string; signinHref: string; termsHref: string; privacyHref: string }) {
+/** GR-signup (its heading and form), then "Check your email to finish" in
+ *  place, for a new and an existing email alike (approved 29 Dec, in the
+ *  style of GR-forgot-sent; the email never goes in the address bar). */
+export function SignupScreen({ action, storeName, signinHref, termsHref, privacyHref }: { action: Act<SignupState>; storeName: string; signinHref: string; termsHref: string; privacyHref: string }) {
   const { state, pending, formProps } = useServerForm(action, { errors: {} });
+  if (state.sentTo) {
+    return (
+      <section className={styles.split}>
+        <div>
+          <span className={styles.kick}>Your account</span>
+          <h1 className={styles.disp}>Check your email to finish</h1>
+          <p className={styles.intro} role="status">
+            We&apos;ve sent a link to {state.sentTo}. Open it to finish setting up your account.
+          </p>
+        </div>
+        <div className={styles.form}>
+          <Link href={signinHref} prefetch={false} className={styles.textLink}>
+            Back to sign in
+          </Link>
+        </div>
+      </section>
+    );
+  }
   const e = state.errors;
   return (
+    <section className={`${styles.split} ${styles.splitWide}`}>
+      <div>
+        <span className={styles.kick}>Your account</span>
+        <h1 className={`${styles.disp} ${styles.disp40}`}>Create an account</h1>
+        <p className={styles.intro}>Check out faster, follow your orders and keep your delivery addresses. Your account here is for {storeName} only.</p>
+      </div>
     <form {...formProps} className={styles.form} noValidate>
       <div className={styles.tabs}>
         <Link href={signinHref} prefetch={false} className={styles.tab}>
@@ -79,12 +105,12 @@ export function SignupForm({ action, storeName, signinHref, termsHref, privacyHr
       </div>
       <ErrorLine id="signup-form-error" text={e.form} />
       <div className={styles.row2}>
-        <Field id="signup-first" name="firstName" label="First name" autoComplete="given-name" max={MAX_NAME} error={e.firstName} />
-        <Field id="signup-last" name="lastName" label="Last name" autoComplete="family-name" max={MAX_NAME} error={e.lastName} />
+        <Field id="signup-first" name="firstName" label="First name" autoComplete="given-name" max={MAX_NAME} placeholder="Thandi" error={e.firstName} />
+        <Field id="signup-last" name="lastName" label="Last name" autoComplete="family-name" max={MAX_NAME} placeholder="Mokoena" error={e.lastName} />
       </div>
       <Field id="signup-email" name="email" label="Email" type="email" autoComplete="email" max={MAX_EMAIL} error={e.email} />
       <Field id="signup-password" name="password" label="Password" type="password" autoComplete="new-password" max={MAX_PASSWORD} error={e.password}>
-        <span className={styles.hint}>At least 10 characters. A short sentence works well.</span>
+        <span className={styles.hint}>At least {SIGNUP_MIN_PASSWORD} characters. A short sentence works well.</span>
       </Field>
       <label className={styles.check}>
         <input type="checkbox" name="news" className={styles.box} />
@@ -106,6 +132,7 @@ export function SignupForm({ action, storeName, signinHref, termsHref, privacyHr
         <Arrow />
       </button>
     </form>
+    </section>
   );
 }
 

@@ -8,6 +8,7 @@
 //   /<store>/account/welcome      GR-signup-done
 //   /<store>/account/signed-out   GR-signedout
 //   /<store>/account/forgot       GR-forgot, then GR-forgot-sent in place
+//   /<store>/account/confirm      the EM-shop-confirm link (?token=…)
 //   /<store>/account/reset        GR-reset (?token=… from EM-shop-reset)
 //   /<store>/account/reset/done   GR-reset-done
 
@@ -17,6 +18,8 @@ export const welcomePath = (slug: string) => `/${slug}/account/welcome`;
 export const signedOutPath = (slug: string) => `/${slug}/account/signed-out`;
 export const forgotPath = (slug: string) => `/${slug}/account/forgot`;
 export const resetDonePath = (slug: string) => `/${slug}/account/reset/done`;
+/** EM-shop-confirm's link (approved 29 Dec): confirms, signs in, then GR-signup-done. */
+export const confirmPath = (slug: string, token: string) => `/${slug}/account/confirm?token=${encodeURIComponent(token)}`;
 export const resetPath = (slug: string, token: string) => `/${slug}/account/reset?token=${encodeURIComponent(token)}`;
 
 /** GR-signin, with the same-store page to go back to after signing in. */

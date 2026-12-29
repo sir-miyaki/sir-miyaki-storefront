@@ -85,6 +85,43 @@ export function shopPasswordEmail(p: { storeName: string; firstName: string; at:
   });
 }
 
+/** EM-shop-confirm (new, approved in principle 29 Dec; built in the style of
+ *  EM-shop-reset): the link that finishes a sign-up. `confirmUrl` carries the
+ *  one-time token. */
+export function shopConfirmEmail(p: { storeName: string; email: string; confirmUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Finish setting up your account at ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: "Finish setting up your account",
+    parts: [
+      { type: "paragraph", text: `Someone made an account for ${p.email} at ${p.storeName}. If it was you, confirm your email below. The link works for 24 hours and only once.` },
+      { type: "button", label: "Confirm my email", href: p.confirmUrl },
+      { type: "paragraph", text: "Didn’t make this account? Ignore this email. Nothing is set up without it.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-email-changed (new, approved in principle 29 Dec; built in the
+ *  style of EM-shop-password): goes to the OLD address after GR-details
+ *  changes the email. `forgotUrl` is the store's own GR-forgot page. */
+export function shopEmailChangedEmail(p: { storeName: string; firstName: string; newEmail: string; forgotUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your email at ${p.storeName} was changed`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: `Your email was changed, ${p.firstName}.`,
+    parts: [
+      { type: "paragraph", text: `The email on your ${p.storeName} account was changed to ${p.newEmail}. If this wasn't you, reset your password and contact the store.` },
+      { type: "button", label: "Reset password", href: p.forgotUrl },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
 /** EM-shop-deleted (design file 3, approved 28 Dec): after GR-delete. */
 export function shopDeletedEmail(p: { storeName: string; firstName: string; email: string; at: Date }, site: string): RenderedEmail {
   return renderEmail({
@@ -97,6 +134,26 @@ export function shopDeletedEmail(p: { storeName: string; firstName: string; emai
       { type: "paragraph", text: `Thank you for shopping with ${p.storeName}. You can still shop here as a guest, or make a new account any time.` },
     ],
     footer: `You get this email because you closed your account with ${p.storeName}. Store runs on Kgosi.`,
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-registered (new, approved in principle 29 Dec; built in the style
+ *  of EM-shop-reset): sign-up with an email that already has an account here.
+ *  Both links are this store's own pages; nothing in them is secret. */
+export function shopRegisteredEmail(p: { storeName: string; email: string; signinUrl: string; resetUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `You already have an account at ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: "You already have an account",
+    parts: [
+      { type: "paragraph", text: `Someone tried to make an account for ${p.email} at ${p.storeName}. This email already has one here, so nothing changed. Sign in, or reset your password if you’ve forgotten it.` },
+      { type: "button", label: "Sign in", href: p.signinUrl },
+      { type: "button", label: "Reset password", href: p.resetUrl },
+      { type: "paragraph", text: "Didn’t try this? Ignore this email. Your account stays the same.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
     siteUrl: site,
   });
 }

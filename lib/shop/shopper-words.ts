@@ -4,8 +4,8 @@
 // drawn on any GR screen, so they reuse the owner's approved lines word for
 // word (components/auth/errors.ts, lib/dashboard/security-text.ts).
 
-/** GR-signup: "At least 10 characters. A short sentence works well." */
-export const SIGNUP_MIN_PASSWORD = 10;
+/** GR-signup: "At least 12 characters. A short sentence works well." (12, approved 29 Dec) */
+export const SIGNUP_MIN_PASSWORD = 12;
 /** GR-reset: "Use at least 12 characters. …" */
 export const RESET_MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 128;
@@ -15,12 +15,11 @@ export const MAX_EMAIL = 254;
 export const SHOPPER_ERRORS = {
   /** Sign-in: the same line for an unknown email and a wrong password. */
   wrongDetails: "Wrong email or password. Check them and try again.",
-  emailTaken: "That email already has an account. Sign in instead.",
   tooMany: "Too many tries. Wait a minute, then try again.",
   badEmail: "That doesn't look like an email address. Check it and try again.",
   name: `Enter your name (up to ${MAX_NAME} characters).`,
   signupShort: `Use a password of at least ${SIGNUP_MIN_PASSWORD} characters.`,
-  resetShort: "Use at least 12 characters.",
+  resetShort: `Use at least ${RESET_MIN_PASSWORD} characters.`,
   noMatch: "These don’t match. Type the new password again.",
   /** Approved 28 Dec: under a field that is too long. */
   tooLong: "Make this shorter.",
@@ -37,8 +36,8 @@ export function looksLikeEmail(email: string): boolean {
 
 // ─────────── the account pages (GR-details, GR-password, GR-delete, GR-address-new) ───────────
 
-/** GR-password: "At least 10 characters." */
-export const CHANGE_MIN_PASSWORD = 10;
+/** GR-password: the same 12 as sign-up and reset (approved 29 Dec). */
+export const CHANGE_MIN_PASSWORD = SIGNUP_MIN_PASSWORD;
 export const MAX_PHONE = 20;
 /** Saved addresses one shopper may keep in one store. "Add an address" hides at this many. */
 export const MAX_ADDRESSES = 20;
@@ -68,7 +67,7 @@ export const ACCOUNT_ERRORS = {
   sameAsCurrent: "Use a new password, not your current one.",
 } as const;
 
-export type DetailsField = "firstName" | "lastName" | "email" | "phone";
+export type DetailsField = "firstName" | "lastName" | "email" | "phone" | "current";
 export type DetailsErrors = Partial<Record<DetailsField | "form", string>>;
 export type PasswordErrors = Partial<Record<"current" | "next" | "again" | "form", string>>;
 export type DeleteErrors = Partial<Record<"password" | "confirm" | "form", string>>;

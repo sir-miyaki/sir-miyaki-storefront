@@ -7,10 +7,10 @@
 import { headers } from "next/headers";
 import { goTo } from "@/lib/dashboard/go-to";
 import { createShopper, requestShopperReset, resetShopperPassword, signIn, signOut } from "@/lib/shop/shopper-auth";
-import { accountPath, forgotPath, resetDonePath, safeNext, signedOutPath, welcomePath } from "@/lib/shop/shopper-paths";
+import { accountPath, forgotPath, resetDonePath, safeNext, signedOutPath } from "@/lib/shop/shopper-paths";
 import type { ResetErrors, SigninErrors, SignupErrors } from "@/lib/shop/shopper-words";
 
-export type SignupState = { errors: SignupErrors };
+export type SignupState = { errors: SignupErrors; sentTo?: string | null };
 export type SigninState = { errors: SigninErrors };
 export type ForgotState = { sentTo: string | null; error: string | null };
 export type ResetState = { errors: ResetErrors };
@@ -27,7 +27,8 @@ export async function signupAction(slug: string, _prev: SignupState, form: FormD
     await headers(),
   );
   if (!res.ok) return { errors: res.errors };
-  return goTo(welcomePath(String(slug)));
+  // "Check your email to finish", in place, for a new and an existing email alike.
+  return { errors: {}, sentTo: res.email };
 }
 
 export async function signinAction(slug: string, _prev: SigninState, form: FormData): Promise<SigninState | { target: string }> {
