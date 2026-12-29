@@ -51,6 +51,13 @@ export const LIMITS = {
   photoUpload: { limit: 60, windowMs: 10 * 60_000 },
   // An owner's PayFast checks (Settings, Payments), per person, for the same reason.
   payfastLink: { limit: 10, windowMs: 15 * 60_000 },
+  /** The cancel steps on Billing (FH-reason's Continue, FH-confirm's Cancel my plan), per person. */
+  planCancel: { limit: 10, windowMs: 10 * 60_000 },
+  /** Refund requests on Billing (FH-refund's Send request), per person. */
+  refundRequest: { limit: 5, windowMs: 10 * 60_000 },
+  /** Plan changes (Settings, Plan), per person and per store: each one asks
+   *  PayFast to change the subscription. */
+  planChange: { limit: 5, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

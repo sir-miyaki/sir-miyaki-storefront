@@ -57,6 +57,8 @@ type SubData = {
   plan?: string;
   status?: string;
   amountCents?: number;
+  nextPlan?: string | null;
+  nextPlanFrom?: Date | null;
   trialEndsAt?: Date | null;
   cardAddedAt?: Date | null;
   complimentary?: boolean;
@@ -82,6 +84,8 @@ async function makeStore(tag: string, owner: Viewer, opts: { sub?: SubData; staf
               trialEndsAt: sub.trialEndsAt === undefined ? new Date(Date.now() + 14 * DAY) : sub.trialEndsAt,
               cardAddedAt: sub.cardAddedAt ?? null,
               complimentary: sub.complimentary ?? false,
+              nextPlan: sub.nextPlan ?? null,
+              nextPlanFrom: sub.nextPlanFrom ?? null,
             },
           }
         : undefined,
@@ -412,7 +416,7 @@ describe("/dashboard/<slug>/billing", () => {
     expect(screen.queryByRole("button", { name: "Add card with PayFast" })).toBeNull();
     // Cancel is offered as a link first, not the confirm form.
     expect(screen.getByText(`Cancel before ${end} and you won't be charged.`)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Cancel my plan" })).toHaveAttribute("href", `/dashboard/${store.slug}/billing?cancel=confirm`);
+    expect(screen.getByRole("link", { name: "Cancel my plan" })).toHaveAttribute("href", `/dashboard/${store.slug}/billing?step=start`);
     expect(screen.getByRole("link", { name: "Read the refund policy" })).toHaveAttribute("href", "/refunds");
   });
 
@@ -469,16 +473,13 @@ describe("/dashboard/<slug>/billing", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(/We couldn't cancel your plan/);
   });
 
-  it("asks to confirm a cancel, and nags when the box wasn't ticked", async () => {
+  it("asks to confirm a cancel in the FH-confirm dialog, with no box to tick", async () => {
     signIn(owner);
-    await show(bill("bl-pending", { cancel: "confirm" }));
-    expect(screen.getByRole("checkbox", { name: "Yes, cancel my plan" })).toBeInTheDocument();
+    await show(bill("bl-pending", { step: "confirm" }));
+    expect(screen.getByRole("dialog", { name: "Cancel your Middle plan?" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel my plan" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Keep my plan" })).toHaveAttribute("href", `/dashboard/${slug("bl-pending")}/billing`);
-    expect(screen.queryByText("Tick the box to confirm.")).toBeNull();
-    cleanup();
-    await show(bill("bl-pending", { cancel: "confirm", missing: "1" }));
-    expect(screen.getByText("Tick the box to confirm.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Keep my plan" })).toHaveAttribute("href", `/dashboard/${slug("bl-pending")}/settings/plan`);
   });
 
   it("shows a trial with a card on file: no card step, cancel still offered", async () => {
@@ -519,7 +520,7 @@ describe("/dashboard/<slug>/billing", () => {
     await makeStore("bl-nocard", owner, { sub: { status: "pending_card", trialEndsAt: new Date(Date.now() - DAY) } });
     signIn(owner);
     // The cancel step for a plan with no card says so, instead of a date.
-    await show(bill("bl-nocard", { cancel: "confirm" }));
+    await show(bill("bl-nocard", { step: "confirm" }));
     expect(screen.getByText(/No card is on file yet, so nothing has been charged/)).toBeInTheDocument();
     expect(screen.queryByText(/Your store stays open until/)).toBeNull();
     cleanup();
@@ -561,7 +562,7 @@ describe("/dashboard/<slug>/billing", () => {
     const past = new Date(Date.now() - 20 * DAY);
     await makeStore("bl-paid", owner, { sub: { status: "active", cardAddedAt: new Date(Date.now() - 40 * DAY), trialEndsAt: past } });
     signIn(owner);
-    await show(bill("bl-paid", { cancel: "confirm" }));
+    await show(bill("bl-paid", { step: "confirm" }));
     expect(screen.getByText("Cancelling stops all future charges, and shoppers can no longer order from your store.")).toBeInTheDocument();
     cleanup();
     await prisma.storeSubscription.updateMany({ where: { store: { slug: slug("bl-paid") } }, data: { status: "cancelled" } });
@@ -816,6 +817,21 @@ describe("/dashboard/<slug>/products", () => {
     await show(list("pr-cat"));
     expect(screen.queryByText("Aisles")).toBeNull();
     expect(screen.queryByText("Categories")).toBeNull();
+  });
+
+  it("FD-limit goes by the plan in force: a move down to Starter counts from its day, a move up waits for its payment", async () => {
+    const DAY = 86_400_000;
+    const down = await makeStore("pr-down", owner, { sub: { plan: "middle", amountCents: 103500, nextPlan: "starter", nextPlanFrom: new Date(Date.now() - DAY) } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ storeId: down.id, slug: `d-${i}`, name: `D ${i}`, priceCents: 100 })) });
+    const up = await makeStore("pr-up", owner, { sub: { plan: "starter", amountCents: 57500, nextPlan: "middle", nextPlanFrom: new Date(Date.now() - DAY) } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ storeId: up.id, slug: `u-${i}`, name: `U ${i}`, priceCents: 100 })) });
+    signIn(owner);
+    for (const tag of ["pr-down", "pr-up"]) {
+      await show(list(tag));
+      expect(screen.getByText("You’ve added 150 products, the most Starter allows")).toBeInTheDocument();
+      cleanup();
+      expect(await nextError(NewProductPage({ params: p({ slug: slug(tag) }) }))).toMatch(new RegExp(`/dashboard/${slug(tag)}/products;`));
+    }
   });
 
   it("guards the list", async () => {

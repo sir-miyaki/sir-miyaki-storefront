@@ -36,6 +36,12 @@ export default {
   // Report only for now. Once the first score is known, set `break` to it so
   // the score can only go up.
   thresholds: { high: 80, low: 60, break: null },
+  // Stryker puts "// @ts-nocheck" at the top of the files it copies so that
+  // mutants don't fail type checks. From Stryker 10.2 that reached app/ too,
+  // ahead of each server action's "use server" line, so the test that finds
+  // every server action by that line found none. Vitest doesn't type-check,
+  // so the header is only needed on the files Stryker mutates.
+  disableTypeChecks: "lib/**/*.{ts,tsx}",
   tempDirName: ".stryker-tmp",
   cleanTempDir: "always",
 };

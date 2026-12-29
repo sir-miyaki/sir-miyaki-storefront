@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { goTo, type ActionTarget } from "@/lib/dashboard/go-to";
 import { cancelPlan } from "@/lib/billing";
+import { cleanNote, cleanReason, requestRefund, saveCancelReason } from "@/lib/dashboard/cancel-refund";
 import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { formToRaw, type FormState } from "@/lib/dashboard/forms";
 import { fulfilOrder } from "@/lib/dashboard/orders";
@@ -15,6 +16,7 @@ import { deleteProduct, getProduct, setProductActive } from "@/lib/dashboard/pro
 import { saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
+import { ownerChangePlan, ownerKeepPlan } from "@/lib/plan-change";
 import { markShared } from "@/lib/dashboard/share";
 import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/paystack";
 import { linkPayfast } from "@/lib/dashboard/payfast";
@@ -90,16 +92,43 @@ export async function saveSettingsAction(slugArg: string, _prev: FormState, form
   return { ok: true, message: "Settings saved." };
 }
 
-export async function cancelPlanAction(slugArg: string, form: FormData): Promise<ActionTarget> {
+/** FH-reason's "Continue": keeps the optional answer and note, then opens
+ *  FH-confirm. */
+export async function cancelReasonAction(slugArg: string, form: FormData): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
+  const confirm = `/dashboard/${slug}/billing?step=confirm`;
+  if (rateLimitEnabled() && !hit(`plan-cancel:${viewer.id}`, LIMITS.planCancel).ok) return goTo(confirm);
+  await saveCancelReason(store.id, cleanReason(form.get("reason")), cleanNote(form.get("note")));
+  return goTo(confirm);
+}
+
+/** FH-confirm's "Cancel my plan". The cancel itself (PayFast's cancel, the
+ *  store open to the end of the paid month, then on hold) is cancelPlan. */
+export async function cancelPlanAction(slugArg: string, _form?: FormData): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   // A store still in sign-up can be cancelled too (its card may be on).
   const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
-  if (form.get("confirm") !== "on") return goTo(`/dashboard/${slug}/billing?cancel=confirm&missing=1`);
+  if (rateLimitEnabled() && !hit(`plan-cancel:${viewer.id}`, LIMITS.planCancel).ok) return goTo(`/dashboard/${slug}/billing?cancel=failed`);
   const res = await cancelPlan(store.id, viewer.id);
   revalidatePath(`/dashboard/${slug}`, "layout");
   if (!res.ok) return goTo(`/dashboard/${slug}/billing?cancel=failed`);
   const pf = res.payfastCancelled === false ? "0" : "1";
-  return goTo(`/dashboard/${slug}/billing?cancelled=1&pf=${pf}`);
+  return goTo(`/dashboard/${slug}/billing?step=done&pf=${pf}`);
+}
+
+/** FH-refund's "Send request": records the request for one of the store's
+ *  plan payments and emails the owner a receipt of it (EM-refund-asked). */
+export async function requestRefundAction(slugArg: string, form: FormData): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"], undefined, { allowDraft: true });
+  const back = `/dashboard/${slug}/billing?step=refund`;
+  if (rateLimitEnabled() && !hit(`refund-request:${viewer.id}`, LIMITS.refundRequest).ok) return goTo(back);
+  const raw = form.get("payment");
+  const number = typeof raw === "string" && /^\d{1,9}$/.test(raw) ? Number(raw) : 0;
+  const res = await requestRefund(store.id, number, viewer, cleanNote(form.get("reason")));
+  if (!res.ok) return goTo(back);
+  return goTo(`/dashboard/${slug}/billing?step=refund-sent`);
 }
 
 /** "Email it to me" in the Plan tab's drawer (FP-sent): the receipt of one of
@@ -115,6 +144,38 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
   // The note shows with the drawer closed, as FP-sent does, so it can be seen.
   if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
   redirect(tab);
+}
+
+/** "Move to Starter" on FG-confirm (owner only). PayFast is told the new
+ *  amount first; the plan changes from the next payment, and becomes the
+ *  store's plan when PayFast's verified notice for it arrives. */
+export async function changeOwnerPlanAction(slugArg: string, form: FormData): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const raw = form.get("plan");
+  const plan = typeof raw === "string" ? raw.slice(0, 20) : "";
+  const res = await ownerChangePlan(store.id, plan, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) {
+    revalidatePath(`/dashboard/${slug}`, "layout");
+    return goTo(`${base}/done`);
+  }
+  // The rate limit uses the site's own words on FG-plan. PayFast refusing, or
+  // the change failing, shows FG-confirm-error with nothing changed.
+  if (res.reason === "too_many") return goTo(`${base}?limit=1`);
+  return goTo(`${base}/confirm?plan=${encodeURIComponent(plan)}&error=1`);
+}
+
+/** "Keep Middle instead" on FG-plan-waiting (owner only): the waiting change
+ *  is taken back, PayFast first. Its failure has no drawn screen, so every
+ *  answer lands on FG-plan, which shows the plan as it now is. */
+export async function keepOwnerPlanAction(slugArg: string): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const res = await ownerKeepPlan(store.id, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) revalidatePath(`/dashboard/${slug}`, "layout");
+  return goTo(!res.ok && res.reason === "too_many" ? `${base}?limit=1` : base);
 }
 
 /** "Check and link" on Your Paystack details (PS-form): the keys are checked

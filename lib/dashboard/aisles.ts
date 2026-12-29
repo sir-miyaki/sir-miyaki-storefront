@@ -7,7 +7,7 @@ import { Prisma, type Store } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { isGroupIcon, iconChoices } from "./aisle-words";
 import type { FormState } from "./forms";
-import { getPlan } from "@/lib/plans";
+import { planInForce } from "@/lib/plan-change-words";
 
 export const MAX_GROUPS = 60;
 export const MAX_SUBS = 20;
@@ -141,7 +141,7 @@ export async function saveGroup(store: StoreRef & { subscription?: { plan: strin
   }
   const d = parsed.data;
   // A store can't hold more products than its plan allows, so no save needs more ids.
-  const limit = Math.min(getPlan(store.subscription?.plan).productLimit ?? MAX_GROUP_PRODUCTS, MAX_GROUP_PRODUCTS);
+  const limit = Math.min(planInForce(store.subscription).productLimit ?? MAX_GROUP_PRODUCTS, MAX_GROUP_PRODUCTS);
   d.productIds = d.productIds.slice(0, limit);
   const taken = () => ({ ok: false as const, errors: { name: `You already have one called ${d.name}.` }, values, message: "Please fix the marked fields." });
   try {

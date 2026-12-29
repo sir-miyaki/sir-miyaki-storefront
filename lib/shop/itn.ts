@@ -3,9 +3,10 @@
 // the amount we expect, records it, and only then changes anything.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
+import { cancelEmailKind, cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
 import { queuePlanCancelled, queuePlanFailed } from "@/lib/email/owner-emails";
-import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
+import { amountToCents, platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
+import { getPlan, isPlanId } from "@/lib/plans";
 import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
 import { markOrderFailed, markOrderPaid } from "./paid";
@@ -144,7 +145,25 @@ async function handleSubscription(
   const creds = platformMerchant();
   if (!creds) return { ...base, valid: false, reason: "no_merchant", applied: "none" };
 
-  const expectedCents = sub.cardAddedAt ? sub.amountCents : 0;
+  // After the owner changed plan (FG-confirm), PayFast charges the new plan's
+  // price from the next payment on; a notice for an earlier payment still
+  // carries the old one. The amount only picks which of the two to check
+  // against: the signature and PayFast's own confirmation still decide.
+  const pending = sub.cardAddedAt && sub.nextPlan && isPlanId(sub.nextPlan) ? getPlan(sub.nextPlan) : null;
+  // After the switch, a notice for the old plan's last payment can still
+  // arrive late, at the old price. It is a real payment and is kept, for the
+  // old plan's month (chargeSucceeded).
+  const gross = amountToCents(get("amount_gross"));
+  const late =
+    !pending && sub.cardAddedAt && sub.previousPlan && isPlanId(sub.previousPlan) && sub.previousAmountCents !== null && gross === sub.previousAmountCents && gross !== sub.amountCents;
+  const chargedPlan = pending && gross === pending.priceCents ? pending.id : late && sub.previousPlan ? sub.previousPlan : sub.plan;
+  const expectedCents = !sub.cardAddedAt
+    ? 0
+    : late && sub.previousAmountCents !== null
+      ? sub.previousAmountCents
+      : chargedPlan === sub.plan
+        ? sub.amountCents
+        : getPlan(chargedPlan).priceCents;
   const check = await verifyItn({ pairs, creds, expectedCents, fetcher });
   if (!check.ok) return { ...base, valid: false, reason: check.reason, applied: "none" };
 
@@ -154,7 +173,7 @@ async function handleSubscription(
       await cardAdded(storeId, TOKEN_RE.test(token) ? token : null, fetcher, get("custom_str1").trim());
       return { ...base, valid: true, reason: "ok", applied: "card_added" };
     }
-    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: sub.plan, amountCents: expectedCents });
+    await chargeSucceeded(storeId, new Date(), { pfPaymentId: get("pf_payment_id"), plan: chargedPlan, amountCents: expectedCents, late: !!late });
     return { ...base, valid: true, reason: "ok", applied: "charge_succeeded" };
   }
   if (status === "FAILED" && sub.cardAddedAt) {
@@ -169,14 +188,37 @@ async function handleSubscription(
       where: { storeId, status: { not: "cancelled" } },
       data: { status: "cancelled", cancelledAt, cancelledBy: "payfast" },
     });
-    // EM-plan-cancelled-payfast is drawn for a plan with a paid month still
-    // running; a PayFast cancel in the trial has no design, so sends nothing.
+    // EM-plan-cancelled-payfast for a plan with a paid month still running;
+    // during the free trial, the trial email's PayFast line (approved 29 Dec).
     const until = cancelled.count ? openUntil(sub, cancelledAt) : null;
-    if (until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) {
+    const paid = until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime();
+    const inTrial = until && !sub.paidUntil;
+    if (until && (paid || inTrial)) {
       try {
-        await queuePlanCancelled(storeId, cancelledAt, until, "payfast");
+        await queuePlanCancelled(storeId, cancelledAt, until, paid ? "payfast" : "trial_payfast");
       } catch {
         console.error(`itn: couldn't queue the PayFast cancel email for store ${storeId}`);
+      }
+    }
+    if (!cancelled.count) {
+      // The owner's own cancel that PayFast hadn't confirmed (FH-done-pending,
+      // "We'll email you once PayFast confirms"): now it has, so the owner's
+      // cancel email goes out, once.
+      const confirmed = await prisma.storeSubscription.updateMany({
+        where: { storeId, status: "cancelled", payfastCancelPendingAt: { not: null } },
+        data: { payfastCancelPendingAt: null },
+      });
+      if (confirmed.count) {
+        const now = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
+        const kind = now.cancelledAt && now.cancelledBy && !now.cancelledBy.startsWith("kgosi:") ? cancelEmailKind(now, now.cancelledAt) : null;
+        if (kind && now.cancelledAt) {
+          try {
+            await queuePlanCancelled(storeId, now.cancelledAt, kind.until, kind.kind);
+          } catch {
+            console.error(`itn: couldn't queue the confirmed cancel email for store ${storeId}`);
+          }
+        }
+        return { ...base, valid: true, reason: "ok", applied: "cancel_confirmed" };
       }
     }
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };

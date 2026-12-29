@@ -119,7 +119,7 @@ describe("the page", () => {
     expect(html).toContain("<dt>Trial ends</dt>");
     expect(html).toContain(">30 December<");
     expect(html).toContain(">31 December<");
-    expect(html).toContain(`href="/dashboard/${s.slug}/billing"`);
+    expect(html).toContain(`href="/dashboard/${s.slug}/settings/plan/change"`);
     // The payments come in after the page: their loading state shows first.
     expect(html).toContain("Loading your payments…");
     expect(html).not.toContain("Customers");

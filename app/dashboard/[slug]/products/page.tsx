@@ -6,9 +6,9 @@ import { AppFrame } from "@/components/platform/AppFrame";
 import { PageHead, ownerStyles } from "@/components/owner/OwnerPage";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
-import { formatRand } from "@/lib/plans";
+import { planInForce } from "@/lib/plan-change-words";
 import { listProducts } from "@/lib/dashboard/products";
-import { getPlan, PLANS } from "@/lib/plans";
+import { formatRand, PLANS } from "@/lib/plans";
 import { aisleWords } from "@/lib/dashboard/aisle-words";
 import { limitLine, limitLineLast, limitTitle, PRODUCT_WORDS as W, productCount, savedHidden, savedShowing } from "@/lib/dashboard/product-words";
 import { Toast } from "../settings/plan/Toast";
@@ -33,7 +33,7 @@ export default async function ProductsPage({
   const base = `/dashboard/${store.slug}/products`;
   const saved = typeof sp.saved === "string" ? products.find((p) => p.id === sp.saved) : undefined;
   // FD-limit: at the plan's product limit, Add product is paused.
-  const plan = getPlan(store.subscription?.plan);
+  const plan = planInForce(store.subscription);
   const atLimit = plan.productLimit !== null && products.length >= plan.productLimit;
   const next = atLimit ? PLANS.find((p) => p.open && p.productLimit !== null && p.productLimit > (plan.productLimit as number)) : undefined;
   const addButton = atLimit ? (

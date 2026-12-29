@@ -37,9 +37,14 @@ export function settingsTabs(slug: string): SettingsTab[] {
   ];
 }
 
-/** Where "Change plan" goes until the plan can be changed on an approved
- *  screen: today's billing page, where the plan is shown and cancelled. */
-export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
+/** Today's billing page, where the plan is shown and cancelled, for plans
+ *  the Plan tab has no approved screen for, and FG-plan's "Cancel plan" until
+ *  the FH-* cancel screens are built. */
+export const billingHref = (slug: string) => `/dashboard/${slug}/billing`;
+
+/** Where the Plan tab's "Change plan" goes: FG-plan, the start of the
+ *  approved change flow (FG-plan, FG-pick, FG-confirm, FG-done). */
+export const changePlanHref = (slug: string) => `/dashboard/${slug}/settings/plan/change`;
 
 /** Where "Update card on PayFast" goes (OS-plan-failed, approved 28 Dec).
  *  In live mode: PayFast's hosted update-card page for the plan's token, as

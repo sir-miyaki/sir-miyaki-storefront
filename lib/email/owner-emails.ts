@@ -203,24 +203,36 @@ export function planCancelledEmail(
   });
 }
 
-/** EM-plan-cancelled-trial: the owner cancelled during the free trial, so
- *  nothing was charged and the store goes on hold when the trial ends. */
+/** Who cancelled a free-trial plan, for EM-plan-cancelled-trial's first
+ *  line: "owner" during the trial (drawn), "payfast" during the trial, and
+ *  "unpaid" (the owner, after the trial with no payment through), both
+ *  approved 29 Dec. */
+export type TrialCancelBy = "owner" | "payfast" | "unpaid";
+
+/** EM-plan-cancelled-trial: nothing was charged. During the trial the store
+ *  goes on hold when the trial ends; after it ("unpaid"), straight away. */
 export function planCancelledTrialEmail(
-  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; trialEnd: Date },
+  p: { name: string; storeName: string; slug: string; plan: string; cancelledAt: Date; trialEnd: Date; by?: TrialCancelBy },
   site: string,
 ): RenderedEmail {
+  const plan = getPlan(p.plan).name;
+  const by = p.by ?? "owner";
+  const first =
+    by === "payfast"
+      ? `Your ${plan} plan was cancelled on PayFast on ${dayMonth(p.cancelledAt)}, during your free trial. Nothing was charged.`
+      : by === "unpaid"
+        ? `You cancelled the ${plan} plan on ${dayMonth(p.cancelledAt)}. No payment went through, so nothing was charged.`
+        : `You cancelled the ${plan} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}, during your free trial. Nothing was charged, and nothing will be.`;
+  // The store is already on hold after the trial: no hold-day line.
+  const hold = by === "unpaid" ? [] : [{ type: "paragraph" as const, size: 15 as const, text: `Your store goes on hold on ${dayMonth(p.trialEnd)}, when the trial ends. Nothing is deleted.` }];
   return renderEmail({
     subject: "Your Kgosi plan is cancelled",
     brand: { kind: "kgosi" },
     kicker: "Kgosi · Plan cancelled",
     heading: `Your plan is cancelled, ${firstName(p.name, p.storeName)}.`,
     parts: [
-      {
-        type: "paragraph",
-        size: 15,
-        text: `You cancelled the ${getPlan(p.plan).name} plan for ${p.storeName} on ${dayMonth(p.cancelledAt)}, during your free trial. Nothing was charged, and nothing will be.`,
-      },
-      { type: "paragraph", size: 15, text: `Your store goes on hold on ${dayMonth(p.trialEnd)}, when the trial ends. Nothing is deleted.` },
+      { type: "paragraph", size: 15, text: first },
+      ...hold,
       { type: "paragraph", size: 15, text: "Changed your mind? You can reopen your store with the same products and orders at any time." },
       { type: "button", label: "See your plan", href: planTab(site, p.slug) },
     ],
@@ -345,7 +357,7 @@ export async function queuePlanFailed(storeId: string): Promise<void> {
   await queueForOwners(storeId, "plan_failed", await storeOwners(storeId), (o) => planFailedEmail({ ...facts, name: o.name }, site), failedAt.toISOString());
 }
 
-export type CancelEmailKind = "paid" | "trial" | "payfast";
+export type CancelEmailKind = "paid" | "trial" | "payfast" | "trial_payfast" | "trial_unpaid";
 
 /** A plan was cancelled: "paid" (the owner, paid month running), "trial"
  *  (the owner, in the free trial) or "payfast" (a verified PayFast notice).
@@ -355,13 +367,14 @@ export async function queuePlanCancelled(storeId: string, cancelledAt: Date, unt
   if (!sub) return;
   const site = publicUrl();
   const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, cancelledAt };
+  const trialBy: Record<string, TrialCancelBy> = { trial: "owner", trial_payfast: "payfast", trial_unpaid: "unpaid" };
   const render = (o: Owner): RenderedEmail =>
-    kind === "trial"
-      ? planCancelledTrialEmail({ ...facts, trialEnd: until, name: o.name }, site)
+    kind in trialBy
+      ? planCancelledTrialEmail({ ...facts, trialEnd: until, name: o.name, by: trialBy[kind] }, site)
       : kind === "payfast"
         ? planCancelledPayfastEmail({ ...facts, openUntil: until, name: o.name }, site)
         : planCancelledEmail({ ...facts, openUntil: until, name: o.name }, site);
-  const outboxKind = kind === "paid" ? "plan_cancelled" : `plan_cancelled_${kind}`;
+  const outboxKind = kind === "paid" ? "plan_cancelled" : kind === "payfast" ? "plan_cancelled_payfast" : "plan_cancelled_trial";
   await queueForOwners(storeId, outboxKind, await storeOwners(storeId), render, cancelledAt.toISOString());
 }
 

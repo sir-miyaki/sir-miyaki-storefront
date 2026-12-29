@@ -455,11 +455,20 @@ export interface VerifiedCharge {
    *  change that lands in between can't change what is recorded. */
   plan: string;
   amountCents: number;
+  /** A notice at the old plan's price that arrived after the switch. */
+  late?: boolean;
 }
 
 export async function chargeSucceeded(storeId: string, now = new Date(), charge?: VerifiedCharge): Promise<void> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
-  const month = sub ? paidMonth(trialEndsAt(sub), now) : null;
+  // A late notice for the old plan's last payment, after the switch, pays for
+  // the old plan's month, not the one it happens to arrive in.
+  const until = charge?.late ? (sub?.previousPlanUntil ?? null) : null;
+  const month = !sub
+    ? null
+    : until
+      ? { start: new Date(addMonths(new Date(until.getTime() + SAST_OFFSET), -1).getTime() - SAST_OFFSET), end: until }
+      : paidMonth(trialEndsAt(sub), now);
   const paid = month ? month.end : null;
   const kept = sub && month && charge ? await recordPlanPayment(sub, month, now, charge) : null;
   // A cancelled plan stays cancelled even if PayFast still charged it; that
@@ -480,11 +489,29 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
   }
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);
-  } else if (paid) {
-    await prisma.storeSubscription.updateMany({
-      where: { storeId, OR: [{ paidUntil: null }, { paidUntil: { lt: paid } }] },
-      data: { paidUntil: paid },
-    });
+  } else {
+    if (paid) {
+      await prisma.storeSubscription.updateMany({
+        where: { storeId, OR: [{ paidUntil: null }, { paidUntil: { lt: paid } }] },
+        data: { paidUntil: paid },
+      });
+    }
+    // The owner moved plan (FG-confirm) and PayFast has now charged the new
+    // plan's price: from this verified payment on, it is the store's plan.
+    if (charge && isPlanId(charge.plan) && charge.plan === sub?.nextPlan) {
+      await prisma.storeSubscription.updateMany({
+        where: { storeId, nextPlan: charge.plan },
+        data: {
+          plan: charge.plan,
+          amountCents: charge.amountCents,
+          nextPlan: null,
+          nextPlanFrom: null,
+          previousPlan: sub.plan,
+          previousAmountCents: sub.amountCents,
+          previousPlanUntil: month ? month.start : now,
+        },
+      });
+    }
   }
   // The receipt comes last, so nothing about the email can stop the plan
   // being marked paid. It is queued once per owner however often PayFast
@@ -591,7 +618,10 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   const cancelledAt = new Date();
   const updated = await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt, cancelledBy: by },
+    // PayFast didn't confirm the stop: FH-done-pending promises the email
+    // once it does, so it waits for PayFast's verified cancel notice. A cancel
+    // drops a waiting plan change.
+    data: { status: "cancelled", cancelledAt, cancelledBy: by, nextPlan: null, nextPlanFrom: null, payfastCancelPendingAt: payfastCancelled === false ? cancelledAt : null },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
@@ -599,7 +629,7 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   // EM-plan-cancelled-trial during the free trial. A cancel by the Kgosi
   // team sends no email (approved 28 Dec).
   const kind = by.startsWith("kgosi:") ? null : cancelEmailKind(updated, cancelledAt);
-  if (kind) {
+  if (kind && payfastCancelled !== false) {
     try {
       await queuePlanCancelled(storeId, cancelledAt, kind.until, kind.kind);
     } catch {
@@ -611,10 +641,12 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
 
 /** Which cancel email an owner's cancel gets, and the day its store goes on
  *  hold: "paid" while a paid month runs, "trial" during the free trial with
- *  no paid month. Null when the store already doesn't take orders. */
-export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial"; until: Date } | null {
+ *  no paid month, "trial_unpaid" after the trial with nothing paid. Null with
+ *  no card, or a paid month already over. */
+export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial" | "trial_unpaid"; until: Date } | null {
   const until = openUntil(sub, at);
-  if (!until) return null;
+  // After the trial with no payment through: on hold straight away (approved 29 Dec).
+  if (!until) return sub.cardAddedAt && !sub.paidUntil ? { kind: "trial_unpaid", until: at } : null;
   if (sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) return { kind: "paid", until };
   if (!sub.paidUntil && at.getTime() < trialEndsAt(sub).getTime()) return { kind: "trial", until };
   return null;

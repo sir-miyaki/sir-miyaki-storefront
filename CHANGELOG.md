@@ -55,6 +55,94 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - PS-form-reenter: Cancel back to Payments and the failed check (red error in
   place of the amber note) pinned by a test. The phone search box was already
   on every phone search page.
+### Product page: Back to shop doesn't prefetch (fix/pdp-back-prefetch)
+
+- The speed check's product page missed its blocking-time budget (300 ms) in
+  about half its runs: develop measured 302 to 347 ms on 29 Dec. The report
+  showed one long task of about 290 ms in Next's router chunk at 4.7 s, after
+  load, which the store home (same header) doesn't have. The one link only the
+  product page carries is Back to shop, and prefetching the shop page is that
+  work, so Back to shop now renders with prefetch={false}. No visual change;
+  the link works as before. Test added.
+
+### Settings, Plan: change plan (feature/change-plan)
+- Review fix: putting PayFast's amount back after a change or Keep loses a
+  race is one shared step, which skips an unknown waiting plan, and if PayFast
+  won't take the amount back it records a failed subscription event on the
+  store, which the Kgosi CRM lists, so the team can fix it by hand.
+- Approved 29 Dec 08:58. The stand-ins are replaced by the drawings, phone
+  and computer. FG-pick no longer shows Pay yearly (until yearly billing
+  exists). FG-plan-waiting: while a change waits for its day or its payment,
+  FG-plan shows "Moving to Starter on 31 December" with "Keep Middle
+  instead", and Next charge reads "R575 on 31 December, for Starter". Keep
+  tells PayFast the store's own amount first, then takes the change back; if
+  PayFast refuses, the change stays waiting. FG-confirm-error: when PayFast
+  refuses or the change fails, FG-confirm comes back with "PayFast didn’t
+  accept the change / You’re still on Middle. Try again in a few minutes."
+  instead of going quietly back to FG-plan.
+- Merged develop (step 5, PRs 127 and 128). The plan in force (a move down
+  counts from its day, a move up waits for PayFast's verified payment) now
+  sets the limit on the new Products screens (FD-limit and Add product) and
+  the Aisles save cap too. EM-plan-changed and EM-owner-stock both drew the
+  same rows part, so the email frame keeps one. No visual change.
+- Merged develop (PRs 122 to 124). FG-confirm's Move press now returns
+  `goTo(...)` and is sent with ActionForm, like every other owner form, so a
+  remount after the plan revalidates still lands on FG-done; the no-script post
+  still gets the 303. A failed PayFast notice on a move up is now recorded as
+  a failed charge (step 2's OS-plan-failed) and still never moves the plan.
+  No visual change.
+
+- Approved 28 Dec 21:02. The owner's plan change, phone and computer, as
+  FG-plan, FG-pick, FG-confirm and FG-done draw it. The Plan tab's "Change
+  plan" now opens FG-plan instead of today's billing page; FG-plan's "Cancel
+  plan" still opens the billing page until the FH-* cancel screens are built.
+- The new plan starts on the day of the next payment ("from 31 December when
+  your trial ends"; "You keep Middle until then"). PayFast is told the new
+  amount first (its subscription update call, sandbox with ?testing=true); if
+  it refuses, nothing changes. The store's plan only becomes the new one when
+  PayFast's verified notice for that payment arrives; nothing is marked paid
+  before. A late notice at the old price is kept as the old plan.
+- EM-plan-changed goes to every owner after FG-confirm (a new rows part in the
+  email frame draws its two-line table).
+- Owner only (requireStoreAccess), five tries per person and per store in
+  ten minutes ("Too many tries. Wait a minute, then try again." on FG-plan).
+  Pro (coming soon), the store's own plan and Pay yearly can't be picked.
+- The product limit follows the plan in force: from the new plan's first day
+  Add product stops at its limit, and the store shows only the first products
+  in shelf order up to it (hidden, not deleted), checkout included.
+- A cancel drops a waiting change. New columns: StoreSubscription.nextPlan,
+  nextPlanFrom, planChangedAt. New icon: info.
+- Review fixes: FG-done shows the drawn "Plan changed" toast (check_circle).
+  A move up gets its bigger limits only once PayFast's verified notice at the
+  new price switches the plan, so a failed or missing payment keeps the old
+  limits; a move down still takes effect by date. A verified notice at the old
+  price that arrives after the switch is kept as a payment for the old plan's
+  month, never dropped (new columns previousPlan, previousAmountCents,
+  previousPlanUntil).
+### The server image and CI run on Node 26 (chore/node-26)
+
+- Node 26 is the current long-term release; the site ran on Node 22, which
+  gets only security fixes from here until April 2027.
+- The Docker image (both stages of `Dockerfile`) and every CI job that sets
+  up Node move to 26 together, so the tests run on the same Node the server
+  uses. This replaces Dependabot's PR 110, which moved only the image.
+- Node 26's release notes were read before the move: its removals (the old
+  `http` `writeHeader` and the `_stream_*` modules) aren't used by the site,
+  and every check runs on Node 26 in this pull request.
+- Node 26 defines its own `localStorage`, which is empty unless a file is
+  given, and it hid jsdom's, so the component tests that use it failed. The
+  test workers now run with Node's own Web Storage off
+  (`--no-experimental-webstorage` in `vitest.config.ts`); all 2614 tests pass
+  on Node 26 and on Node 22.
+### Mutation tests run again after the Stryker 10.2 update (fix/stryker-typecheck-header)
+
+- Stryker 10.2 (merged with the Dec 28 Dependabot group) started putting
+  `// @ts-nocheck` at the top of every copied file, ahead of the CRM's
+  `"use server"` lines, so the test that finds every server action found none
+  and the mutation run stopped before it began.
+- `stryker.config.mjs` now limits that header to the files Stryker mutates
+  (`lib/`). Vitest doesn't type-check, so nothing else changes.
+
 ### Aisles and categories: order and sub-aisles (feature/aisles)
 - Merged feature/products (PR 127). The approved Products screens replace the
   older pages, and FD-saved and FD-edit draw no button into Aisles or Where it
@@ -239,6 +327,46 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   tests), eslint-config-next 16 (needs Next.js 16), coverage-v8 5 (needs
   Vitest 5) and the Node 26 server image alone (CI and the image move to Node
   26 together in their own change).
+### Plan: cancel and refund steps (feature/cancel-refund)
+- Merged feature/change-plan (PR 129). With both in, FG-plan's and FG-done's
+  "Cancel plan" opens FH-start, as FG-plan draws it. A cancel still drops a
+  waiting plan change.
+- Review fix: FH-done-pending says "We'll email you once PayFast confirms",
+  so when PayFast doesn't confirm an owner's cancel the owner's cancel email
+  waits (new StoreSubscription.payfastCancelPendingAt). PayFast's verified
+  cancel notice then clears it and queues that same approved email, once.
+- Stand-ins swapped for the screens and words approved 29 Dec, phone and
+  computer: FH-confirm-paid ("No more money is taken. Your store stays open
+  until …, the end of the month you paid for, then goes on hold. Nothing is
+  deleted."), FH-done-pending (PayFast not confirming while the store is
+  open: the drawn line replaces the green note's text), and FH-refund-none
+  (Ask for a refund with "Nothing to refund" and Back to plan, instead of a
+  redirect). FH-done after the paid month has ended reads "Your plan is
+  cancelled, and your store is on hold now, because the month you paid for
+  has ended." Reopen my store opens the Plan page.
+- EM-plan-cancelled-trial gets the two approved variants: PayFast cancels
+  during the trial ("Your Middle plan was cancelled on PayFast on …, during
+  your free trial. Nothing was charged.", sent from the PayFast notice, which
+  sent nothing before), and the owner cancels after the trial with nothing
+  paid ("You cancelled the Middle plan on …. No payment went through, so
+  nothing was charged.", no hold-day line, since the store is on hold
+  straight away).
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still ticked the
+  older cancel box. It now goes FH-start, FH-reason, FH-confirm and FH-done.
+  No visual change.
+- Brought up to today's develop (step 2 catch-up through step 5 products).
+  The branch was built on the step 2 branch before it went in squashed, so
+  only this branch's own changes were laid on develop. FH-reason's Continue,
+  FH-confirm's Cancel my plan and FH-refund's Send request now return
+  `goTo(...)`; their forms were already ActionForm. No visual change.
+- FH-done says "We emailed you a note of this." whenever any cancel email was
+  queued (EM-plan-cancelled, -trial or -payfast), not only for a paid month.
+  The billing page keeps calling CancelFlow (awaited) so its redirects happen
+  before any markup; the reason is noted in the page.
+- Billing's older cancel step (the tick box) is replaced by the approved FH screens, phone and computer, in the Plan page's frame: FH-start (what happens), FH-reason (optional answer and note, kept for the Kgosi team), FH-confirm (the dialog), FH-done (with "Changed your mind?" and the refund box), FH-refund and FH-refund-sent. The cancel rules are unchanged: PayFast's cancel is called as before, the store stays open to the end of the month paid for (or the trial), then goes on hold, and is never deleted.
+- A refund request for a plan payment from the last 30 days is recorded (new `PlanRefundRequest`, one per payment) and queues EM-refund-asked to the owner who asked. No money moves; a Kgosi admin sends refunds later.
+- The Plan tab shows FP-billing's "Ask for a refund" box while a payment can still be refunded.
+- Owner only (`requireStoreAccess(slug, ["owner"])`), with per-person rate limits on the cancel steps and refund requests; notes are capped at 1,000 characters.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
