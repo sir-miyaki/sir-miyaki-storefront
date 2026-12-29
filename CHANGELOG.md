@@ -6,6 +6,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Store pages load a smaller icon font (fix/store-icon-font)
+- The speed check's report (scripts/lcp-report.mjs) now names the largest
+  paint's element and its phases from any Lighthouse audit about it, so a
+  slow paint shows which element it was.
 - The phone speed check failed on a store home: the 120 KB icon font
   downloaded beside the hero photo and pushed its paint past 3 seconds. A
   store's own pages (kgosi.shop/<store>/...) now load a second copy of the

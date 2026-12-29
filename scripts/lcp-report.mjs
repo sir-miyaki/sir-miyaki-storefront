@@ -25,6 +25,22 @@ for (const f of files.sort()) {
       if (row.phase) console.log(`  ${row.phase}: ${ms(row.timing)}`);
     }
   }
+  // Every audit about the largest paint, in whatever shape this Lighthouse
+  // version gives it: print the element it names and its phases.
+  for (const [id, au] of Object.entries(a)) {
+    if (!/largest-contentful-paint|lcp/.test(id) || id === "largest-contentful-paint") continue;
+    const found = [];
+    const seek = (x, depth) => {
+      if (!x || typeof x !== "object" || depth > 6) return;
+      if (x.node?.snippet || x.node?.nodeLabel) found.push(`element: ${x.node.nodeLabel ?? ""} | ${x.node.snippet ?? ""}`);
+      if (x.type === "node" && (x.snippet || x.nodeLabel)) found.push(`element: ${x.nodeLabel ?? ""} | ${x.snippet ?? ""}`);
+      if (x.phase || x.subpart) found.push(`${x.phase ?? x.subpart}: ${ms(x.timing ?? x.duration)}`);
+      for (const v of Object.values(x)) seek(v, depth + 1);
+    };
+    seek(au?.details, 0);
+    console.log(`  ${id}: ${au?.displayValue ?? ""}${found.length ? "" : ` (no element; details ${au?.details?.type ?? "none"})`}`);
+    for (const line of [...new Set(found)].slice(0, 8)) console.log(`    ${line}`.slice(0, 300));
+  }
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }
