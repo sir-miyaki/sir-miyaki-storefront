@@ -37,6 +37,7 @@ import { resetAction } from "@/app/signin/reset/actions";
 import ForgotPage from "@/app/signin/forgot/page";
 import ResetPage from "@/app/signin/reset/page";
 import ResetDonePage from "@/app/signin/reset/done/page";
+import ResetExpiredPage from "@/app/signin/reset/expired/page";
 
 const RUN = randomBytes(4).toString("hex");
 const BASE = publicUrl();
@@ -209,11 +210,18 @@ describe("KW-reset and KW-reset-done", () => {
     expect(t).toContain("New password Type it again Save new password");
     expect(m).toContain(`name="token" value="${token}"`);
     expect(m.match(/type="password"/g)).toHaveLength(2);
-    for (const bad of [undefined, "", "../etc", "x".repeat(24)]) expect(await outcome(() => resetPage(bad))).toBe("REDIRECT /signin/forgot");
+    for (const bad of [undefined, "", "../etc", "x".repeat(24)]) expect(await outcome(() => resetPage(bad))).toBe("REDIRECT /signin/reset/expired");
     // Past its 30 minutes.
     await prisma.verification.updateMany({ where: { identifier: `reset-password:${token}` }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    expect(await outcome(() => resetPage(token))).toBe("REDIRECT /signin/forgot");
+    expect(await outcome(() => resetPage(token))).toBe("REDIRECT /signin/reset/expired");
     expect(await tokenIsLive(null)).toBeNull();
+  });
+
+  it("draws KW-reset-expired word for word, with Send a new link into KW-forgot (approved 29 Dec)", () => {
+    const m = renderToStaticMarkup(ResetExpiredPage());
+    expect(text(m)).toContain("Kgosi This link has expired A reset link works for 30 minutes and only once. Ask for a new one and use it straight away. Send a new link");
+    expect(m).toContain('href="/signin/forgot"');
+    expect(m).not.toContain("Open the email");
   });
 
   it("checks the new password with the approved lines", async () => {
@@ -248,7 +256,7 @@ describe("KW-reset and KW-reset-done", () => {
 
     // The same link again: used up.
     expect(await prisma.verification.count({ where: { identifier: `reset-password:${token}` } })).toBe(0);
-    expect(await outcome(() => resetAction({ errors: {} }, form({ token, next: "another long password!", again: "another long password!" })))).toBe("REDIRECT /signin/forgot");
+    expect(await outcome(() => resetAction({ errors: {} }, form({ token, next: "another long password!", again: "another long password!" })))).toBe("REDIRECT /signin/reset/expired");
     expect((await signIn(o.email, "another long password!")).status).toBe(401);
   });
 

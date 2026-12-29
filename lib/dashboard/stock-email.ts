@@ -52,7 +52,10 @@ export function ownerStockEmail(store: { name: string; slug: string }, ownerName
     parts: [
       {
         type: "paragraph",
-        text: "After today’s paid orders, these sizes sold out or are running low. Shoppers see sold-out sizes greyed out and can’t add them to their bag.",
+        // Approved 29 Dec: with only sizes running low, the line reads as below.
+        text: lowOnly
+          ? "After today’s paid orders, these are running low."
+          : "After today’s paid orders, these sizes sold out or are running low. Shoppers see sold-out sizes greyed out and can’t add them to their bag.",
       },
       { type: "rows", rows: [...sold, ...low].map((r) => ({ label: r.label, value: r.left === 0 ? "Sold out" : `${r.left} left` })) },
       { type: "button", label: "Update stock", href: `${siteUrl.replace(/\/$/, "")}/dashboard/${store.slug}/products` },

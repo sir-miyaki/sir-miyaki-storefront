@@ -1,7 +1,8 @@
 // /dashboard/email-confirmed: where EM-owner-confirm's link lands once Better
 // Auth has confirmed the address. It sends the owner on to their store's
 // Overview with the "Your email is confirmed" note (TH-overview-email-confirmed,
-// approved 28 Dec 2026), or to their store list when they own no open store
+// approved 28 Dec 2026; OO-first-email-confirmed before the first paid order,
+// approved 29 Dec), or to their store list when they own no open store
 // yet or the link failed (Better Auth adds ?error=...).
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";

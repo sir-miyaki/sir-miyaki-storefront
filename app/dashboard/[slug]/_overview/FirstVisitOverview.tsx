@@ -9,6 +9,7 @@ import { shownAddress, storeUrl } from "@/lib/dashboard/share";
 import { firstVisitLead, todayKick, todoSteps, tourStop, welcomeTitle } from "@/lib/dashboard/overview";
 import type { StoreRole } from "@/lib/platform";
 import { storeTakesOrders } from "@/lib/billing";
+import { EmailConfirmedNote } from "./EmailConfirmedNote";
 import { StoreSoFar, TodoList, TourButton, TourCard, WelcomeNote, type SoFarRow } from "./FirstVisit";
 
 type OverviewStore = Store & { subscription: StoreSubscription | null };
@@ -36,6 +37,7 @@ export function FirstVisitOverview({
   products,
   newAlerts,
   search,
+  emailConfirmed = false,
 }: {
   viewer: { name: string; email: string };
   store: OverviewStore;
@@ -43,6 +45,8 @@ export function FirstVisitOverview({
   /** The bell's count (newAlertCount in lib/dashboard/alerts-seen.ts). */
   newAlerts: number;
   search: { welcome?: string | string[]; tour?: string | string[] };
+  /** OO-first-email-confirmed (approved 29 Dec): the confirm link just landed here. */
+  emailConfirmed?: boolean;
 }) {
   const base = `/dashboard/${store.slug}`;
   const stop = tourStop(search.tour);
@@ -66,6 +70,7 @@ export function FirstVisitOverview({
         lead={firstVisitLead(steps)}
         actions={welcome ? null : <TourButton href={`${base}?tour=1#tour`} />}
       />
+      {emailConfirmed ? <EmailConfirmedNote email={viewer.email} /> : null}
       <TodoList steps={steps} ring={stop === 1} />
       <StoreSoFar rows={soFar} ring={stop === 2} />
       {stop ? <TourCard stop={stop} hrefFor={(n) => `${base}?tour=${n}#tour`} closeHref={base} /> : null}

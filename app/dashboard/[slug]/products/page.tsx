@@ -9,7 +9,8 @@ import { requireStoreAccess } from "@/lib/platform";
 import { formatRand } from "@/lib/plans";
 import { listProducts } from "@/lib/dashboard/products";
 import { getPlan, PLANS } from "@/lib/plans";
-import { limitLine, limitTitle, PRODUCT_WORDS as W, productCount, savedHidden, savedShowing } from "@/lib/dashboard/product-words";
+import { aisleWords } from "@/lib/dashboard/aisle-words";
+import { limitLine, limitLineLast, limitTitle, PRODUCT_WORDS as W, productCount, savedHidden, savedShowing } from "@/lib/dashboard/product-words";
 import { Toast } from "../settings/plan/Toast";
 import { productsFrame } from "./frame";
 import styles from "./Products.module.css";
@@ -47,6 +48,20 @@ export default async function ProductsPage({
     </a>
   );
 
+  // FD-saved-categories (approved 29 Dec): a quiet Categories (Aisles in
+  // Grocery) button into CT-list, for owners only, as the Aisles pages are.
+  const actions = (
+    <>
+      {addButton}
+      {access.role === "owner" ? (
+        <a className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`} href={`${base}/aisles`}>
+          <SMIcon name="view_list" />
+          {aisleWords(store.kind).plural}
+        </a>
+      ) : null}
+    </>
+  );
+
   return (
     <AppFrame {...await productsFrame(access)}>
       {products.length === 0 ? (
@@ -63,7 +78,7 @@ export default async function ProductsPage({
         </>
       ) : (
         <>
-          <PageHead kick={W.kick} title={W.title} lead={productCount(products.length)} actions={addButton} />
+          <PageHead kick={W.kick} title={W.title} lead={productCount(products.length)} actions={actions} />
           {atLimit && next ? (
             <div role="status" className={styles.note}>
               <SMIcon name="warning" />
@@ -74,6 +89,15 @@ export default async function ProductsPage({
               <a className={`${ownerStyles.btn} ${styles.noteBtn}`} href={`/dashboard/${store.slug}/settings/plan`}>
                 {W.changePlan}
               </a>
+            </div>
+          ) : atLimit ? (
+            // Approved 29 Dec: the plan with no bigger open plan (Middle) gets the note with no button.
+            <div role="status" className={styles.note}>
+              <SMIcon name="warning" />
+              <div className={styles.noteText}>
+                <span className={styles.noteTitle}>{limitTitle(plan.productLimit as number, plan.name)}</span>
+                <span className={styles.noteLine}>{limitLineLast}</span>
+              </div>
             </div>
           ) : null}
           <section className={styles.tableCard} aria-label={W.title}>

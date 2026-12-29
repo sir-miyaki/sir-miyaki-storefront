@@ -61,7 +61,12 @@ export function fixLine(errors: Record<string, string>, order: readonly string[]
   // OS-details-error-name (28 Dec): "Add your store’s name, then press Save again."
   if (keys.length === 1 && keys[0] === "name" && errors.name === NAME_MISSING) return `Add your store’s name, then press ${button} again.`;
   // OS-delivery-collect-error: only collection's where or when is missing.
-  if (keys.length > 0 && keys.every((k) => errors[k] === WHERE_MISSING || errors[k] === WHEN_MISSING)) return COLLECT_FIX;
+  // The line names only what's missing (approved 28 and 29 Dec).
+  if (keys.length > 0 && keys.every((k) => errors[k] === WHERE_MISSING || errors[k] === WHEN_MISSING)) {
+    const where = keys.some((k) => errors[k] === WHERE_MISSING);
+    const when = keys.some((k) => errors[k] === WHEN_MISSING);
+    return where && when ? COLLECT_FIX : where ? COLLECT_WHERE_FIX : COLLECT_WHEN_FIX;
+  }
   const names = keys.map((k) => FIELD_NAMES[k]);
   const list = names.length <= 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `Fix the ${list}, then press ${button} again.`;
@@ -75,6 +80,8 @@ export const TOO_LONG = "Make this shorter.";
 export const WHERE_MISSING = "Add the address shoppers collect from.";
 export const WHEN_MISSING = "Add the days and times shoppers can collect.";
 const COLLECT_FIX = "Add where and when shoppers can collect, then press Save delivery again.";
+const COLLECT_WHERE_FIX = "Add where shoppers collect from, then press Save delivery again.";
+const COLLECT_WHEN_FIX = "Add when shoppers can collect, then press Save delivery again.";
 
 /** Under the empty store name (OS-details-error-name). */
 export const NAME_MISSING = "Add your store’s name.";

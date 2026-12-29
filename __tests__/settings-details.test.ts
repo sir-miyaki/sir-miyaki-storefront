@@ -325,7 +325,9 @@ describe("the rules kept from today's settings", () => {
     const where = { collectionWhere: "Add the address shoppers collect from." };
     const when = { collectionWhen: "Add the days and times shoppers can collect." };
     expect(fixLine({ ...where, ...when }, DELIVERY_FIELDS, "Save delivery")).toBe(COLLECT);
-    expect(fixLine(where, DELIVERY_FIELDS, "Save delivery")).toBe(COLLECT);
+    expect(fixLine(where, DELIVERY_FIELDS, "Save delivery")).toBe("Add where shoppers collect from, then press Save delivery again.");
+    // Approved 29 Dec: only When empty.
+    expect(fixLine(when, DELIVERY_FIELDS, "Save delivery")).toBe("Add when shoppers can collect, then press Save delivery again.");
     expect(fixLine({ ...where, freeFrom: "x" }, DELIVERY_FIELDS, "Save delivery")).toBe("Fix the amount for free delivery and collection address, then press Save delivery again.");
     expect(fixLine({ contactEmail: "x" }, ["name", "contactEmail"])).toBe("Fix the email address, then press Save again.");
     expect(fixLine({ name: "x", contactEmail: "x", whatsapp: "x" }, ["name", "contactEmail", "whatsapp"])).toBe(

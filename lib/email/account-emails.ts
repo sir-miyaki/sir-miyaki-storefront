@@ -51,6 +51,8 @@ const trim = (url: string) => url.replace(/\/+$/, "");
 export const securityPath = (slug: string) => `/dashboard/${slug}/settings/security`;
 /** KW-forgot, the owner's forgot-password form. */
 export const FORGOT_PATH = "/signin/forgot";
+/** KW-reset-expired (approved 29 Dec): a reset link that has expired or was used. */
+export const EXPIRED_PATH = "/signin/reset/expired";
 /** KW-reset: where Better Auth's reset link lands, with ?token=. */
 export const RESET_PATH = "/signin/reset";
 export const paymentsPath = (slug: string) => `/dashboard/${slug}/settings/payments`;

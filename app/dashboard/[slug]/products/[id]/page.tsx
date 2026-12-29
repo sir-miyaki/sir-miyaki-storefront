@@ -41,7 +41,17 @@ export default async function EditProductPage({
         <SMIcon name="arrow_back" />
         {W.back}
       </a>
-      <PageHead kick={W.formKick} title={product.name} lead={product.active ? showingLine(product.stock) : hiddenLine(product.stock)} />
+      <PageHead kick={W.formKick} title={product.name} lead={product.active ? showingLine(product.stock) : hiddenLine(product.stock)}
+        actions={
+          // FD-edit-where (approved 29 Dec): a quiet button into CT-product, owners only.
+          access.role === "owner" ? (
+            <a className={`${ownerStyles.btn} ${ownerStyles.btnQuiet}`} href={`${base}/${product.id}/aisle`}>
+              <SMIcon name="category" />
+              {W.whereItShows}
+            </a>
+          ) : undefined
+        }
+      />
       <ProductForm
         slug={access.store.slug}
         action={saveProductAction.bind(null, access.store.slug, product.id)}

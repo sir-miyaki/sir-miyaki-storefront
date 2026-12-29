@@ -121,6 +121,7 @@ describe("words (CT-list and CT-list-categories)", () => {
     expect(w.plural).toBe("Aisles");
     expect(w.kick).toBe("Products · Aisles");
     expect(w.lead).toBe("Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories.");
+    expect(w.leadArrows).toBe("Your aisles show in the bar under your store’s menu, in this order. Drag, or use the arrows, to change the order. Other store kinds call these categories.");
     expect(w.count(8)).toBe("8 aisles");
     expect(w.count(1)).toBe("1 aisle");
     expect(w.add).toBe("Add an aisle");
@@ -155,6 +156,7 @@ describe("words (CT-list and CT-list-categories)", () => {
       expect(w.plural).toBe("Categories");
       expect(w.kick).toBe("Products · Categories");
       expect(w.lead).toBe("Your categories show in the bar under your store’s menu, in this order. Drag to change the order.");
+      expect(w.leadArrows).toBe("Your categories show in the bar under your store’s menu, in this order. Drag, or use the arrows, to change the order.");
       expect(w.count(5)).toBe("5 categories");
       expect(w.add).toBe("Add a category");
       expect(w.yours).toBe("Your categories");
@@ -365,7 +367,7 @@ describe("Categories in every other store (CT-list-categories)", () => {
     await saveGroup(street, null, form({ name: "Tops", icon: "apparel", subs: "T-shirts\nShirts\nHoodies", showInBar: "on", product: [tee.id] }), "Save category");
     await saveGroup(street, null, form({ name: "Accessories", icon: "shopping_bag", subs: "Bags\nSocks", showInBar: "on" }), "Save category");
     const t = text(await html(AislesPage({ params: Promise.resolve({ slug: street.slug }) })));
-    expect(t).toContain("arrow_back Products Products · Categories Categories Your categories show in the bar under your store’s menu, in this order. Drag to change the order. view_list 2 categories add Add a category open_in_new See it in your store Your categories 1 category has no products yet. It still shows in your store, with a note that more is coming.");
+    expect(t).toContain("arrow_back Products Products · Categories Categories Your categories show in the bar under your store’s menu, in this order. Drag, or use the arrows, to change the order. view_list 2 categories add Add a category open_in_new See it in your store Your categories 1 category has no products yet. It still shows in your store, with a note that more is coming.");
     expect(t).toContain("apparel Tops T-shirts, Shirts, Hoodies 1 product");
     expect(t).not.toMatch(/aisle/i);
     const id = (await listGroups(street))[0].id;
@@ -382,11 +384,12 @@ describe("Categories in every other store (CT-list-categories)", () => {
     expect(saved).toContain("Tops saved. Shoppers see it in your category bar with 1 product.");
   });
 
-  it("the approved Products screen (FD-saved) draws no way into the aisles, so it shows none; the aisles open by address", async () => {
+  it("Products (FD-saved-categories, approved 29 Dec) has the way into the aisles: Aisles in Grocery, Categories elsewhere", async () => {
     signIn(owner);
-    for (const store of [street, grocery]) {
+    for (const [store, word] of [[street, "Categories"], [grocery, "Aisles"]] as const) {
       const page = await html(ProductsPage({ params: Promise.resolve({ slug: store.slug }), searchParams: Promise.resolve({}) }));
-      expect(page).not.toContain(`/dashboard/${store.slug}/products/aisles`);
+      expect(page).toContain(`href="/dashboard/${store.slug}/products/aisles"`);
+      expect(text(page)).toContain(`Add product view_list ${word}`);
     }
     expect(text(await html(AislesPage({ params: Promise.resolve({ slug: street.slug }) })))).toContain("Categories");
   });

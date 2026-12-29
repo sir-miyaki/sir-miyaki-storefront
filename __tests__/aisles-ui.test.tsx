@@ -174,11 +174,11 @@ describe("Move up and Move down (CT-list, approved 28 Dec)", () => {
   it("each row posts its id and direction in a plain form; the ends are off", () => {
     const move = vi.fn();
     const { container } = render(<AisleList rows={[...rows.slice(0, 2), { ...rows[2], tag: "Not in the bar" }]} label="Your aisles" reorder={vi.fn(async () => true)} move={move} />);
-    const ups = screen.getAllByRole("button", { name: /^Move up/ }) as HTMLButtonElement[];
-    const downs = screen.getAllByRole("button", { name: /^Move down/ }) as HTMLButtonElement[];
+    const ups = screen.getAllByRole("button", { name: /^Move .+ up$/ }) as HTMLButtonElement[];
+    const downs = screen.getAllByRole("button", { name: /^Move .+ down$/ }) as HTMLButtonElement[];
     expect(ups.map((b) => b.disabled)).toEqual([true, false, false]);
     expect(downs.map((b) => b.disabled)).toEqual([false, false, true]);
-    expect(ups[1].getAttribute("aria-label")).toBe("Move up: Dairy & eggs");
+    expect(ups[1].getAttribute("aria-label")).toBe("Move Dairy & eggs up");
     const form = ups[1].closest("form")!;
     expect(form.querySelector<HTMLInputElement>('input[name="id"]')!.value).toBe("g1");
     expect(form.querySelector<HTMLInputElement>('input[name="dir"]')!.value).toBe("up");

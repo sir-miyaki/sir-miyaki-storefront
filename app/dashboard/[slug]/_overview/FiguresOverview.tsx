@@ -44,6 +44,7 @@ import {
   type View,
 } from "@/lib/dashboard/figures";
 import styles from "./Figures.module.css";
+import { EmailConfirmedNote } from "./EmailConfirmedNote";
 
 type OverviewStore = Store & { subscription: StoreSubscription | null };
 
@@ -419,13 +420,7 @@ export function FiguresOverview({
         </div>
       </div>
       {emailConfirmed ? (
-        <div role="status" className={styles.confirmed}>
-          <SMIcon name="check_circle" />
-          <div className={styles.confirmedText}>
-            <span className={styles.confirmedTitle}>Your email is confirmed</span>
-            <span className={styles.confirmedLine}>Receipts and sign-in links for Kgosi now reach {viewer.email}.</span>
-          </div>
-        </div>
+        <EmailConfirmedNote email={viewer.email} />
       ) : null}
       <section aria-label="Key figures" className={styles.tiles}>
         <TileCard tile={t.sales} id="ov-ks1" />

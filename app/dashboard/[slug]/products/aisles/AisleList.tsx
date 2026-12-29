@@ -21,10 +21,12 @@ export interface ListRow {
   tag?: string;
 }
 
+// CT-list-move (approved 29 Dec): "Move Fruit & veg up" / "… down".
 const MOVES = [
   { dir: "up", label: "Move up", icon: "arrow_upward" },
   { dir: "down", label: "Move down", icon: "arrow_downward" },
 ] as const;
+export const moveLabel = (name: string, dir: "up" | "down") => `Move ${name} ${dir}`;
 
 export function moveItem<T>(list: T[], from: number, to: number): T[] {
   if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return list;
@@ -107,7 +109,7 @@ export function AisleList({
               <ActionForm key={m.dir} action={move} className={styles.inline}>
                 <input type="hidden" name="id" value={r.id} />
                 <input type="hidden" name="dir" value={m.dir} />
-                <button type="submit" className={styles.move} aria-label={`${m.label}: ${r.name}`} title={m.label} disabled={m.dir === "up" ? i === 0 : i === items.length - 1}>
+                <button type="submit" className={styles.move} aria-label={moveLabel(r.name, m.dir)} title={m.label} disabled={m.dir === "up" ? i === 0 : i === items.length - 1}>
                   <SMIcon name={m.icon} />
                 </button>
               </ActionForm>

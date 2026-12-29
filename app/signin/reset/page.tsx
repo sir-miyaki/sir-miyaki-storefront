@@ -1,14 +1,14 @@
 // Set a new password, route /signin/reset?token=<token> (design KW-reset,
 // phone and computer, approved 28 Dec 2026). The reset email's link lands
 // here through Better Auth, which adds the token. A used, old or missing
-// token goes back to the forgot form (KW-forgot) to ask for a new link.
+// token opens KW-reset-expired (approved 29 Dec), whose button asks for a new link.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { MarketingShell } from "@/components/marketing/MarketingShell";
 import styles from "@/components/auth/auth.module.css";
 import { ResetForm } from "@/components/auth/ResetForm";
 import { firstParam } from "@/components/auth/plan-choice";
-import { FORGOT_PATH } from "@/lib/email/account-emails";
+import { EXPIRED_PATH } from "@/lib/email/account-emails";
 import { cleanToken, tokenIsLive } from "@/lib/password-reset";
 import { resetAction } from "./actions";
 
@@ -19,7 +19,7 @@ type SearchParams = Promise<{ token?: string | string[] }>;
 
 export default async function ResetPage({ searchParams }: { searchParams: SearchParams }) {
   const token = cleanToken(firstParam((await searchParams).token));
-  if (!token || !(await tokenIsLive(token))) redirect(FORGOT_PATH);
+  if (!token || !(await tokenIsLive(token))) redirect(EXPIRED_PATH);
   return (
     <MarketingShell>
       <section className={styles.step} aria-labelledby="reset-title">

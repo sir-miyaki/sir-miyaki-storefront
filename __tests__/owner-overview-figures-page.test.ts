@@ -162,6 +162,17 @@ describe("the Overview with figures (TH-overview)", () => {
     expect(markup).toContain('role="status"');
   });
 
+  it("shows the note on the first-visit Overview too, above Get your store ready (OO-first-email-confirmed, approved 29 Dec)", async () => {
+    const u = await makeUser("confirm-first");
+    const store = await makeStore(u.id);
+    signIn(u);
+    expect(text(await page(store.slug, { email: "confirmed" }))).not.toContain("Your email is confirmed");
+    await prisma.user.update({ where: { id: u.id }, data: { emailVerified: true } });
+    const t = text(await page(store.slug, { email: "confirmed" }));
+    expect(t).toContain(`Take the quick tour check_circle Your email is confirmed Receipts and sign-in links for Kgosi now reach ${u.email}. Get your store ready`);
+    expect(text(await page(store.slug))).not.toContain("Your email is confirmed");
+  });
+
   it("shows the email-confirmed note after the confirm link, only once the email really is confirmed (TH-overview-email-confirmed)", async () => {
     const u = await makeUser("confirm");
     const store = await makeStore(u.id);

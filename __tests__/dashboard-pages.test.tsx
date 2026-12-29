@@ -788,6 +788,36 @@ describe("/dashboard/<slug>/products", () => {
     expect(screen.queryByText(/the most Starter allows/)).toBeNull();
   });
 
+  it("FD-limit on Middle: the 500-product note with no button (approved 29 Dec)", async () => {
+    const store = await makeStore("pr-limit-mid", owner, { sub: { plan: "middle", amountCents: 103500 } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 500 }, (_, i) => ({ storeId: store.id, slug: `m-${i}`, name: `M ${i}`, priceCents: 100 })) });
+    signIn(owner);
+    await show(list("pr-limit-mid"));
+    expect(screen.getByText("Add product").closest("a")).toHaveAttribute("aria-disabled", "true");
+    const note = screen.getByText("You’ve added 500 products, the most Middle allows").closest("[role=status]")!;
+    expect(note).toHaveTextContent("To add more, delete products you no longer sell. Pro, with no product limit, is coming soon.");
+    expect(within(note as HTMLElement).queryByRole("link")).toBeNull();
+  });
+
+  it("FD-saved-categories: a quiet Categories button (Aisles in Grocery) into CT-list, for owners only (approved 29 Dec)", async () => {
+    const store = await makeStore("pr-cat", owner, { staff });
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: "one", name: "One", priceCents: 100 } });
+    signIn(owner);
+    await show(list("pr-cat"));
+    const cat = screen.getByRole("link", { name: "Categories" });
+    expect(cat).toHaveAttribute("href", `/dashboard/${slug("pr-cat")}/products/aisles`);
+    expect(cat.previousElementSibling).toHaveTextContent("Add product");
+    cleanup();
+    await prisma.store.update({ where: { id: store.id }, data: { kind: "Grocery" } });
+    await show(list("pr-cat"));
+    expect(screen.getByRole("link", { name: "Aisles" })).toHaveAttribute("href", `/dashboard/${slug("pr-cat")}/products/aisles`);
+    cleanup();
+    signIn(staff);
+    await show(list("pr-cat"));
+    expect(screen.queryByText("Aisles")).toBeNull();
+    expect(screen.queryByText("Categories")).toBeNull();
+  });
+
   it("guards the list", async () => {
     expect(await nextError(list("pr-empty"))).toMatch(/REDIRECT/);
     signIn(other);
@@ -856,6 +886,16 @@ describe("/dashboard/<slug>/products/<id> and /new", () => {
     expect(screen.getByRole("link", { name: "Cancel" })).toHaveAttribute("href", `/dashboard/${slug("pe-main")}/products`);
     expect(screen.getByRole("link", { name: "Delete product" })).toHaveAttribute("href", `/dashboard/${slug("pe-main")}/products/${productId}?delete=1`);
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("FD-edit-where: a quiet Where it shows button into CT-product, for owners only (approved 29 Dec)", async () => {
+    signIn(owner);
+    await show(edit(productId));
+    expect(screen.getByRole("link", { name: "Where it shows" })).toHaveAttribute("href", `/dashboard/${slug("pe-main")}/products/${productId}/aisle`);
+    cleanup();
+    signIn(staff);
+    await show(edit(productId));
+    expect(screen.queryByText("Where it shows")).toBeNull();
   });
 
   it("FD-missing: shows what to fix without saving it", async () => {
