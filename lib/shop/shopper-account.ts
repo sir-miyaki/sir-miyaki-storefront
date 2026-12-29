@@ -122,8 +122,8 @@ export type SaveResult<E> = { ok: true } | { ok: false; errors: E };
 /** GR-details' "Save details". A new email needs the current password
  *  (through the sign-in login guard, as GR-password), ends every other
  *  session (this browser stays signed in) and emails the old address. An
- *  email another shopper in this store already has gets the generic line,
- *  never "taken". */
+ *  email another shopper in this store already has gets "We couldn't change
+ *  your email", never "taken". */
 export async function saveDetails(shopper: ShopperView, input: DetailsInput, headers: Headers = new Headers()): Promise<SaveResult<DetailsErrors>> {
   const f = { firstName: text(input.firstName).trim(), lastName: text(input.lastName).trim(), email: text(input.email).trim().toLowerCase(), phone: text(input.phone).trim() };
   const current = text(input.current);
@@ -138,7 +138,7 @@ export async function saveDetails(shopper: ShopperView, input: DetailsInput, hea
   let store: Awaited<ReturnType<typeof accountStore>> = null;
   if (emailChanged) {
     store = await accountStore((await storeSlug(shopper.storeId)) ?? "");
-    if (!store) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+    if (!store) return { ok: false, errors: { form: SHOPPER_ERRORS.emailNotChanged } };
     const check = await checkCurrentPassword(shopper, current, headers);
     if (check === "locked") return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
     if (check === "wrong") return { ok: false, errors: { current: ACCOUNT_ERRORS.wrongPassword } };
@@ -148,11 +148,11 @@ export async function saveDetails(shopper: ShopperView, input: DetailsInput, hea
       where: { id: shopper.id, storeId: shopper.storeId },
       data: { firstName: f.firstName, lastName: f.lastName, email: f.email, phone: f.phone || null },
     });
-    if (n.count !== 1) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+    if (n.count !== 1) return { ok: false, errors: { form: emailChanged ? SHOPPER_ERRORS.emailNotChanged : SHOPPER_ERRORS.tooMany } };
   } catch (err) {
     // Taken by another shopper here: the same generic line, so GR-details
     // can't be used to read the store's account list.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return { ok: false, errors: { form: SHOPPER_ERRORS.emailNotChanged } };
     throw err;
   }
   if (emailChanged && store) {

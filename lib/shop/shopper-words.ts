@@ -16,6 +16,9 @@ export const SHOPPER_ERRORS = {
   /** Sign-in: the same line for an unknown email and a wrong password. */
   wrongDetails: "Wrong email or password. Check them and try again.",
   tooMany: "Too many tries. Wait a minute, then try again.",
+  /** Your details: the email couldn't be changed (taken here, or the save
+   *  didn't land). New, approved in principle 29 Dec. */
+  emailNotChanged: "We couldn't change your email. Check it and try again.",
   badEmail: "That doesn't look like an email address. Check it and try again.",
   name: `Enter your name (up to ${MAX_NAME} characters).`,
   signupShort: `Use a password of at least ${SIGNUP_MIN_PASSWORD} characters.`,

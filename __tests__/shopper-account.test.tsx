@@ -270,8 +270,8 @@ describe("GR-details and GR-details-saved", () => {
     await makeShopper(A, "dother");
     browser.jar.clear();
     await auth.signIn(A.slug, { email: emailOf("dcheck"), password: PASSWORD }, hdrs());
-    // Taken: the generic line, never "taken", and nothing changes.
-    expect(await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("dother"), phone: "", current: PASSWORD }, hdrs())).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+    // Taken: "We couldn't change your email", never "taken", and nothing changes.
+    expect(await acct.saveDetails(s, { firstName: "T", lastName: "M", email: emailOf("dother"), phone: "", current: PASSWORD }, hdrs())).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.emailNotChanged } });
     expect((await prisma.shopper.findUniqueOrThrow({ where: { id: s.id } })).email).toBe(emailOf("dcheck"));
     expect(await prisma.emailOutbox.count({ where: { storeId: A.id, kind: "shopper_email_changed", to: emailOf("dcheck") } })).toBe(0);
     await makeShopper(B, "donly");
