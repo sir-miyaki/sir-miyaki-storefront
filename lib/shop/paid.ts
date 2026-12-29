@@ -2,6 +2,7 @@
 // how the payment went (PayFast notices in lib/shop/itn.ts, Paystack checks in
 // lib/shop/paystack.ts). Taking stock happens here, at the moment of payment.
 import { prisma } from "@/lib/db";
+import { queueStockEmail } from "@/lib/dashboard/stock-email";
 
 export interface PaidOrder {
   id: string;
@@ -16,7 +17,7 @@ export async function markOrderPaid(
   order: PaidOrder,
   payment: { payfastPaymentId?: string | null; paystackTransactionId?: string | null },
 ): Promise<boolean> {
-  return prisma.$transaction(async (tx) => {
+  const paid = await prisma.$transaction(async (tx) => {
     const marked = await tx.storeOrder.updateMany({
       where: { id: order.id, storeId: order.storeId, status: "pending_payment" },
       data: { status: "paid", paidAt: new Date(), ...payment },
@@ -44,6 +45,15 @@ export async function markOrderPaid(
     }
     return true;
   });
+  if (paid) {
+    // EM-owner-stock: never lets a mail problem undo a payment.
+    try {
+      await queueStockEmail(order.storeId, order.lines);
+    } catch (err) {
+      console.error("owner stock email not queued", err instanceof Error ? err.message : "unknown");
+    }
+  }
+  return paid;
 }
 
 /** Marks a waiting order failed. Returns false when it was no longer waiting. */

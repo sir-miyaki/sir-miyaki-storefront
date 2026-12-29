@@ -1,12 +1,18 @@
-// /dashboard/<slug>/products: the store's products.
+// /dashboard/<slug>/products: the store's products (FD-empty with none yet,
+// FD-saved with the table, FD-saved-hidden, FD-limit at the plan's product limit; FD-saved's note after Save product and FD-edited's
+// after a new price). Owner and staff, as before.
 import type { Metadata } from "next";
-import { AppShell, ui } from "@/components/platform/AppShell";
-import { formatRand } from "@/lib/plans";
-import { planInForce } from "@/lib/plan-change-words";
+import { AppFrame } from "@/components/platform/AppFrame";
+import { PageHead, ownerStyles } from "@/components/owner/OwnerPage";
+import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
-import { storeNav } from "@/lib/dashboard/nav";
+import { planInForce } from "@/lib/plan-change-words";
 import { listProducts } from "@/lib/dashboard/products";
-import { badgeClass } from "../../_components/ui";
+import { formatRand, PLANS } from "@/lib/plans";
+import { limitLine, limitTitle, PRODUCT_WORDS as W, productCount, savedHidden, savedShowing } from "@/lib/dashboard/product-words";
+import { Toast } from "../settings/plan/Toast";
+import { productsFrame } from "./frame";
+import styles from "./Products.module.css";
 
 export const metadata: Metadata = { title: "Products · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -16,69 +22,117 @@ export default async function ProductsPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ saved?: string; deleted?: string }>;
+  searchParams: Promise<{ saved?: string; changed?: string }>;
 }) {
   const { slug } = await params;
   const sp = await searchParams;
-  const { viewer, role, store } = await requireStoreAccess(slug, undefined, `/dashboard/${slug}/products`);
+  const access = await requireStoreAccess(slug, ["owner", "staff"], `/dashboard/${slug}/products`);
+  const { store } = access;
   const products = await listProducts(store.id);
+  const base = `/dashboard/${store.slug}/products`;
+  const saved = typeof sp.saved === "string" ? products.find((p) => p.id === sp.saved) : undefined;
+  // FD-limit: at the plan's product limit, Add product is paused.
   const plan = planInForce(store.subscription);
   const atLimit = plan.productLimit !== null && products.length >= plan.productLimit;
+  const next = atLimit ? PLANS.find((p) => p.open && p.productLimit !== null && p.productLimit > (plan.productLimit as number)) : undefined;
+  const addButton = atLimit ? (
+    <a className={`${ownerStyles.btn} ${ownerStyles.btnMain} ${styles.paused}`} aria-disabled="true">
+      <SMIcon name="add" />
+      {W.add}
+    </a>
+  ) : (
+    <a className={`${ownerStyles.btn} ${ownerStyles.btnMain}`} href={`${base}/new`}>
+      <SMIcon name="add" />
+      {W.add}
+    </a>
+  );
 
   return (
-    <AppShell area={store.name} nav={storeNav(store.slug, role)} who={viewer.email}>
-      <div className={ui.stack}>
-        <div className={ui.between}>
-          <h1 className={ui.h1}>Products</h1>
-          {!atLimit ? (
-            <a href={`/dashboard/${store.slug}/products/new`} className={`${ui.btn} ${ui.btnPrimary}`}>
-              Add a product
-            </a>
-          ) : null}
-        </div>
-        {sp.saved ? <p className={`${ui.notice} ${ui.noticeOk}`} role="status">Product saved.</p> : null}
-        {sp.deleted ? <p className={`${ui.notice} ${ui.noticeOk}`} role="status">Product deleted.</p> : null}
-        <p className={ui.muted}>
-          {products.length} of {plan.productLimit === null ? "unlimited" : plan.productLimit} products on the {plan.name} plan.
-        </p>
-        {atLimit ? (
-          <p className={ui.notice}>You&apos;ve reached your plan&apos;s product limit. Remove a product to add another.</p>
-        ) : null}
-
-        {products.length === 0 ? (
-          <section className={ui.card}>
-            <p>No products yet. Add your first one and it shows in your store straight away.</p>
+    <AppFrame {...await productsFrame(access)}>
+      {products.length === 0 ? (
+        <>
+          <PageHead kick={W.kick} title={W.title} />
+          <section className={styles.empty} aria-labelledby="empty-h">
+            <SMIcon name="inventory_2" size={48} style={{ color: "#A8874A" }} />
+            <h2 id="empty-h" className={styles.h2}>
+              {W.emptyTitle}
+            </h2>
+            <p className={styles.emptyLine}>{W.emptyLine}</p>
+            <div className={styles.row}>{addButton}</div>
           </section>
-        ) : (
-          <div className={ui.tableWrap}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Product</th>
-                  <th scope="col">Price</th>
-                  <th scope="col">Stock</th>
-                  <th scope="col">Showing</th>
-                </tr>
-              </thead>
-              <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <a href={`/dashboard/${store.slug}/products/${p.id}`}>{p.name}</a>
-                      {p.category ? <div className={ui.small}>{p.category}</div> : null}
-                    </td>
-                    <td>{formatRand(p.priceCents)}</td>
-                    <td>{p.stock}</td>
-                    <td>
-                      <span className={badgeClass(p.active ? "ok" : "muted")}>{p.active ? "Showing" : "Hidden"}</span>
-                    </td>
+        </>
+      ) : (
+        <>
+          <PageHead kick={W.kick} title={W.title} lead={productCount(products.length)} actions={addButton} />
+          {atLimit && next ? (
+            <div role="status" className={styles.note}>
+              <SMIcon name="warning" />
+              <div className={styles.noteText}>
+                <span className={styles.noteTitle}>{limitTitle(plan.productLimit as number, plan.name)}</span>
+                <span className={styles.noteLine}>{limitLine(next.name, next.productLimit as number)}</span>
+              </div>
+              <a className={`${ownerStyles.btn} ${styles.noteBtn}`} href={`/dashboard/${store.slug}/settings/plan`}>
+                {W.changePlan}
+              </a>
+            </div>
+          ) : null}
+          <section className={styles.tableCard} aria-label={W.title}>
+            <div className={styles.scroll}>
+              <table className={styles.t}>
+                <thead>
+                  <tr>
+                    <th scope="col">{W.colProduct}</th>
+                    <th scope="col" className={styles.num}>
+                      {W.colPrice}
+                    </th>
+                    <th scope="col" className={styles.num}>
+                      {W.colStock}
+                    </th>
+                    <th scope="col">{W.colStatus}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </AppShell>
+                </thead>
+                <tbody>
+                  {products.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <div className={styles.product}>
+                          {p.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={p.imageUrl} alt="" className={styles.thumb} />
+                          ) : (
+                            <span aria-hidden="true" className={styles.thumb} />
+                          )}
+                          <a href={`${base}/${p.id}`} className={styles.name}>
+                            {p.name}
+                          </a>
+                        </div>
+                      </td>
+                      <td className={styles.num}>{formatRand(p.priceCents)}</td>
+                      <td className={styles.num}>{p.stock}</td>
+                      <td>
+                        {p.active ? (
+                          <span className={styles.tag}>
+                            <SMIcon name="visibility" size={14} />
+                            {W.inStore}
+                          </span>
+                        ) : (
+                          <span className={`${styles.tag} ${styles.tagHidden}`}>
+                            <SMIcon name="visibility_off" size={14} />
+                            {W.hidden}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
+      )}
+      {saved ? <Toast>{saved.active ? savedShowing(saved.name) : savedHidden(saved.name)}</Toast> : null}
+      {sp.changed === "price" ? <Toast>{W.priceChanged}</Toast> : null}
+      {sp.changed === "1" ? <Toast>{W.changesSaved}</Toast> : null}
+    </AppFrame>
   );
 }

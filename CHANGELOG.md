@@ -6,6 +6,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Settings, Plan: change plan (feature/change-plan)
+- Merged develop (step 5, PRs 127 and 128). The plan in force (a move down
+  counts from its day, a move up waits for PayFast's verified payment) now
+  sets the limit on the new Products screens (FD-limit and Add product) and
+  the Aisles save cap too. EM-plan-changed and EM-owner-stock both drew the
+  same rows part, so the email frame keeps one. No visual change.
 - Merged develop (PRs 122 to 124). FG-confirm's Move press now returns
   `goTo(...)` and is sent with ActionForm, like every other owner form, so a
   remount after the plan revalidates still lands on FG-done; the no-script post
@@ -40,6 +45,126 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   price that arrives after the switch is kept as a payment for the old plan's
   month, never dropped (new columns previousPlan, previousAmountCents,
   previousPlanUntil).
+### Aisles and categories: order and sub-aisles (feature/aisles)
+- Merged feature/products (PR 127). The approved Products screens replace the
+  older pages, and FD-saved and FD-edit draw no button into Aisles or Where it
+  shows, so the two temporary links on the older pages are gone. Aisles, an
+  aisle and Where it shows open by their addresses only until the design draws
+  a way in (build list, Temporary links). No other change; no picture moved.
+- Merged develop (PR 122). Save aisle, Save product (CT-product), Move up /
+  Move down, Delete aisle and Hide it instead now return `goTo(...)` and are
+  sent with useServerForm / ActionForm, so a form that remounts after
+  revalidation still lands on the next page; the no-script post still gets the
+  303. Same addresses and notes. No visual change.
+- Fix (review): deleting an aisle with one product reads "…until you put it
+  in another one" (it, not them). Test added.
+
+- Build plan step 5, part 2. New owner screens in the owner frame, phone and
+  computer, word for word from CT-list, CT-edit, CT-saved, CT-product and
+  CT-list-categories: Grocery stores say Aisles, every other store says
+  Categories. Owners and staff list their aisles in shoppers' order, drag a
+  row (or Alt + arrow) to change the order, add or edit one aisle with its
+  name, icon, sub-aisles, "Show this aisle in my store’s aisle bar" and its
+  products, and choose a product's aisle and sub-aisle (CT-product, at
+  /dashboard/<store>/products/<id>/aisle).
+- Database: StoreCategory (order, icon, shown in the bar) and
+  StoreSubCategory; StoreProduct gets its aisle, sub-aisle, "Sold by" (each)
+  and "Popular this week". The migration keeps every store's current
+  categories, in the order shoppers meet them today, and links each product.
+  A product's category text keeps its aisle's name, so the storefront looks
+  and works exactly as before.
+- The product form files a product under the aisle or category its category
+  names, making one if the store has none by that name.
+- Every action checks owner access to the store named in the address (staff
+  get "not found", as on other owner-only pages, and don't see the temporary
+  links), and every save is scoped to that store.
+- Review fixes: names are one per store whatever their case (a unique index
+  on the lower-cased name; the migration merges "Tops" and "tops"); the
+  migration orders by shown products and createdAt to the millisecond, as
+  the storefront does, and can run twice; the product form never makes a
+  group CT-edit couldn't save and files a new product in the same
+  transaction; one save takes at most the plan's product limit, or 500.
+- Approved 28 Dec, built as drawn (phone and computer): CT-new ("New aisle",
+  "0 products", the name hint, twelve icons including the new `cookie`, a box
+  to type a sub-aisle with its Add button; what is typed but not added is
+  saved too), CT-error (the red banner "The aisle wasn’t saved" / "Add a
+  name, then press Save aisle again." and the field's "Add a name, like
+  Fruit & veg."; other mistakes, such as a name another aisle has, keep the
+  stand-in line "Please fix the marked fields."), CT-saved-hidden (the
+  hidden note and a "Not in the bar" tag on every hidden row), CT-empty, and
+  CT-delete: "Delete aisle" on CT-edit opens the dialog (?delete=1, plain
+  links and form posts). Delete takes the aisle and its sub-aisles away and
+  leaves its products in the store without one, clearing their category
+  text; "Hide it instead" takes it off the bar and shows CT-saved-hidden.
+- Approved points: Move up and Move down on every row (plain form posts, so
+  they work without scripts); CT-product's tag reads "3 left" in amber (the
+  frame's accent) at 3 or fewer and "Sold out" at none; "No aisle" (or "No
+  category") is the first choice; Sold by offers Each, By the kilo and By the
+  litre and is saved per product; staff show in the frame as their name with
+  "Staff" under it, in place of the plan.
+- Temporary links (build list): Aisles / Categories on today's Products page,
+  "Where it shows" on today's product page, and "See it in your store" to the
+  store's home page until All aisles (step 6) is built.
+### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still filled the
+  older form's "Price (rand)" and pressed "Add product". It now uses FD-form's
+  Price and Save product, and checks FD-saved's note. No visual change.
+- Merged develop (PR 122). Save product, Hide instead and Delete product now
+  return `goTo(...)` and are sent with useServerForm / ActionForm, so a form
+  that remounts after revalidation still lands on the next page; the no-script
+  post still gets the 303. Same addresses and notes as before. No visual change.
+- Fix (review): saving the edit form no longer undoes stock that orders took
+  while it was open. The form sends each size's stock as it loaded (hidden
+  fields); the save locks the product and its sizes and, in one transaction,
+  applies only the owner's changes: untouched sizes keep their live stock, a
+  sold-out size the owner didn't edit stays sold out, a changed number is
+  the owner's. Same for a product without sizes. No visual change.
+- Tests: an order taking stock while the form is open, then a save; the
+  low-only stock email's subject, heading and footer.
+- Approved 28 Dec (design file 3): FD-saved-hidden (the Hidden tag and its
+  note), FD-edit-hidden ("Hidden from your store · 24 in stock"),
+  FD-form-sizes (the Sizes box opens to a tick and a stock for each size;
+  Stock reads "24, from the sizes"; per-size stock is the owner's to set, so
+  the shared-stock stand-in and the refused-total check are gone),
+  FD-photos-error (move left, move right and remove on each photo; "<file>
+  can’t be used. Use a JPG, PNG or WebP photo.") and FD-limit (Add product
+  paused at the plan's limit, Starter 150 and Middle 500, with the amber note
+  and Change plan to the Plan page). Approved wording: "Add a name." / "Add a
+  price." in the banner, "Use numbers only, like 380." and "Changes saved.
+  They show in your store now." Import from a spreadsheet is off the page
+  until it is designed.
+- EM-owner-stock is on: the approved footer ("You get this email when
+  something sells out or runs low, at most once a day."), a low-only version
+  ("Running low in <store>" / "Something is running low, <name>."), 3 or
+  fewer left, at most one a day for each owner; Update stock opens Products.
+- Review fixes: EM-owner-stock is no longer queued (OWNER_STOCK_EMAIL_ON, off)
+  because its footer names a Stock page setting that isn't built yet; per-size
+  stock is never re-split (a changed Stock total on a product with per-size
+  stock is refused with the form's banner, nothing saved); uploaded photos
+  never saved go after 24 hours and photos taken off a product go on save or
+  delete; a store's owner and staff still see its photos while it is hidden.
+
+- Build plan step 5, part 1. The owner's Products screens, phone and
+  computer, inside the owner frame (with the bell's new alerts): FD-empty (no
+  products yet), FD-saved (the table and its "saved and showing" note),
+  FD-form and FD-uploading (Add product, photos going up with their bars),
+  FD-missing (what to fix, in the drawn words; "Make this shorter." for a
+  field that is too long), FD-edit ("Was R380." under a changed price),
+  FD-edited (the new price note) and FD-delete (the dialog, with Hide it
+  instead). They replace the older products pages at the same addresses, so
+  the Overview's "Add your first product", Search and Alerts open them.
+- Product photos are uploaded files now: JPG, PNG or WebP under 5 MB, checked
+  by their bytes, owner and staff only, same-origin, rate limited per store,
+  kept in StoreProductPhoto and served to <img> only from
+  /api/product-photos/<id> (hidden while the store is on hold). A save keeps
+  only this store's photos.
+- What the drawn form doesn't show stays as it was (category, hover photo,
+  label); a price at or above the was-price ends the sale. Sizes are a list
+  ("S, M, L, XL") with one Stock, shared out across the sizes when either
+  changes.
+- EM-owner-stock: after a paid order sells a size out, each owner gets the
+  drawn email (running-low rows, 3 or fewer left, under the sold-out ones),
+  queued at most once a day.
 ### Step 4 owner emails (feature/step4-emails)
 
 - The sign-in page's approved pictures (desktop and phone) now show the

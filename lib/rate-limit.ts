@@ -47,6 +47,8 @@ export const LIMITS = {
   paystackLink: { limit: 10, windowMs: 15 * 60_000 },
   /** Logos chosen on Settings, Look, per store (each is up to 1 MB). */
   logoUpload: { limit: 20, windowMs: 10 * 60_000 },
+  /** Product photos uploaded on Add product and Edit product, per store (each is up to 5 MB). */
+  photoUpload: { limit: 60, windowMs: 10 * 60_000 },
   // An owner's PayFast checks (Settings, Payments), per person, for the same reason.
   payfastLink: { limit: 10, windowMs: 15 * 60_000 },
   /** Plan changes (Settings, Plan), per person and per store: each one asks

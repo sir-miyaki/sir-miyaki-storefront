@@ -195,13 +195,14 @@ describe("product actions", () => {
   it("saves changes to an existing product", async () => {
     signIn(owner);
     const form = formOf({ name: "Big mug", price: "75", stock: "3", active: "on" });
-    expect(await nextError(saveProductAction(storeSlug, productId, {}, form))).toMatch(new RegExp(`/dashboard/${storeSlug}/products\\?saved=1`));
+    // FD-edited: a new price comes back with its note.
+    expect(await nextError(saveProductAction(storeSlug, productId, {}, form))).toMatch(new RegExp(`/dashboard/${storeSlug}/products\\?changed=price;`));
     expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).toMatchObject({ name: "Big mug", priceCents: 7500, stock: 3 });
   });
 
   it("hides and shows a product, then opens it again", async () => {
     signIn(owner);
-    expect(await nextError(setProductActiveAction(storeSlug, productId, false))).toMatch(new RegExp(`/products/${productId};`));
+    expect(await nextError(setProductActiveAction(storeSlug, productId, false))).toMatch(new RegExp(`/dashboard/${storeSlug}/products;`));
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(false);
     await nextError(setProductActiveAction(storeSlug, productId, true));
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(true);
@@ -212,15 +213,15 @@ describe("product actions", () => {
     // A slug that isn't one is cleaned to "-", which no store has.
     expect(await nextError(setProductActiveAction("Not A Slug!", productId, false))).toMatch(/404/);
     // A junk id is cleaned to "-": nothing changes, it just redirects.
-    expect(await nextError(setProductActiveAction(storeSlug, "id with spaces", false))).toMatch(/\/products\/-;/);
+    expect(await nextError(setProductActiveAction(storeSlug, "id with spaces", false))).toMatch(/\/products;/);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(true);
   });
 
   it("asks to confirm a delete, then deletes", async () => {
     signIn(owner);
-    expect(await nextError(deleteProductAction(storeSlug, productId, new FormData()))).toMatch(/\?delete=confirm/);
+    expect(await nextError(deleteProductAction(storeSlug, productId, new FormData()))).toMatch(/\?delete=1/);
     expect(await prisma.storeProduct.findUnique({ where: { id: productId } })).not.toBeNull();
-    expect(await nextError(deleteProductAction(storeSlug, productId, formOf({ confirm: "on" })))).toMatch(/\/products\?deleted=1/);
+    expect(await nextError(deleteProductAction(storeSlug, productId, formOf({ confirm: "on" })))).toMatch(/\/products;/);
     expect(await prisma.storeProduct.findUnique({ where: { id: productId } })).toBeNull();
   });
 
@@ -784,7 +785,8 @@ describe("products helpers", () => {
     const store = await makeStore("clash", owner);
     const ref = { id: store.id, subscription: { plan: "starter" } };
     let calls = 0;
-    const res = await withPatched(prisma.storeProduct, "create", async () => {
+    // The create and its aisle link run in one transaction (feature/aisles), so the clash comes from there.
+    const res = await withPatched(prisma, "$transaction", async () => {
       calls++;
       throw p2002();
     }, () => createProduct(ref, good));
@@ -793,7 +795,7 @@ describe("products helpers", () => {
     if (!res.ok) expect(res.message).toMatch(/Something went wrong/);
     // Any other error is passed on.
     await expect(
-      withPatched(prisma.storeProduct, "create", async () => {
+      withPatched(prisma, "$transaction", async () => {
         throw new Error("disk full");
       }, () => createProduct(ref, good)),
     ).rejects.toThrow("disk full");
