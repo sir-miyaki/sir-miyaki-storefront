@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
 import { Header, type HeaderLink } from "@/components/shell/Header";
 import { Footer, type FooterColumn, type FooterLink } from "@/components/shell/Footer";
@@ -22,7 +23,13 @@ import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { GROCERY_SHOWN, type GroceryShown } from "@/lib/shop/grocery-shown";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
-import { GrocerySearch, type SearchItem } from "./GrocerySearch";
+import type { GroceryDrawerProps } from "./GroceryDrawer";
+import type { SearchItem } from "./GrocerySearch";
+
+// Only a Grocery store draws these two, so other stores never download their
+// code or styles: each loads as its own chunk when a Grocery store renders it.
+const GroceryDrawer = dynamic(() => import("./GroceryDrawer").then((m) => m.GroceryDrawer));
+const GrocerySearch = dynamic(() => import("./GrocerySearch").then((m) => m.GrocerySearch));
 
 /** What a Grocery store's chrome adds (step 6, GA-*): its search panel. */
 export interface GroceryChrome {
@@ -60,6 +67,8 @@ export interface StoreShellProps {
    * store on hold, which shows no shop header links.
    */
   categoryBar?: Omit<CategoryBarProps, "current">;
+  /** A Grocery store's bag drawer (GR-drawer) in place of the original one. */
+  groceryBag?: GroceryDrawerProps;
   /** Set on a Grocery store: "Aisles" in the menu, its footer links and the
    *  search panel (GA-home, GA-search). */
   grocery?: GroceryChrome;
@@ -203,7 +212,7 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
 }
 
 export function StoreShell(props: StoreShellProps) {
-  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, grocery, children } = props;
+  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, grocery, children } = props;
   const pathname = usePathname();
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
@@ -228,7 +237,7 @@ export function StoreShell(props: StoreShellProps) {
         copyright={`© ${new Date().getFullYear()} ${name}`}
         legal={KGOSI_LEGAL}
       />
-      {showCart ? <CartDrawer /> : null}
+      {showCart ? groceryBag ? <GroceryDrawer {...groceryBag} /> : <CartDrawer /> : null}
       {grocery && showCart && searching ? (
         <GrocerySearch items={grocery.searchItems} popular={grocery.popularSearches} browseHref={`/${slug}/aisles`} onClose={closeSearch} />
       ) : null}
