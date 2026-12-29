@@ -32,6 +32,7 @@ import {
   trialEndsAt,
   trialTerms,
   TRIAL_GRACE_DAYS,
+  PLAN_FAIL_HOLD_DAYS,
 } from "@/lib/billing";
 import { getOrder, listOrders, orderBadge, storeCounts } from "@/lib/dashboard/orders";
 import { createProduct, parseProduct, uniqueProductSlug, updateProduct } from "@/lib/dashboard/products";
@@ -194,13 +195,14 @@ describe("product actions", () => {
   it("saves changes to an existing product", async () => {
     signIn(owner);
     const form = formOf({ name: "Big mug", price: "75", stock: "3", active: "on" });
-    expect(await nextError(saveProductAction(storeSlug, productId, {}, form))).toMatch(new RegExp(`/dashboard/${storeSlug}/products\\?saved=1`));
+    // FD-edited: a new price comes back with its note.
+    expect(await nextError(saveProductAction(storeSlug, productId, {}, form))).toMatch(new RegExp(`/dashboard/${storeSlug}/products\\?changed=price;`));
     expect(await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).toMatchObject({ name: "Big mug", priceCents: 7500, stock: 3 });
   });
 
   it("hides and shows a product, then opens it again", async () => {
     signIn(owner);
-    expect(await nextError(setProductActiveAction(storeSlug, productId, false))).toMatch(new RegExp(`/products/${productId};`));
+    expect(await nextError(setProductActiveAction(storeSlug, productId, false))).toMatch(new RegExp(`/dashboard/${storeSlug}/products;`));
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(false);
     await nextError(setProductActiveAction(storeSlug, productId, true));
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(true);
@@ -211,15 +213,15 @@ describe("product actions", () => {
     // A slug that isn't one is cleaned to "-", which no store has.
     expect(await nextError(setProductActiveAction("Not A Slug!", productId, false))).toMatch(/404/);
     // A junk id is cleaned to "-": nothing changes, it just redirects.
-    expect(await nextError(setProductActiveAction(storeSlug, "id with spaces", false))).toMatch(/\/products\/-;/);
+    expect(await nextError(setProductActiveAction(storeSlug, "id with spaces", false))).toMatch(/\/products;/);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: productId } })).active).toBe(true);
   });
 
   it("asks to confirm a delete, then deletes", async () => {
     signIn(owner);
-    expect(await nextError(deleteProductAction(storeSlug, productId, new FormData()))).toMatch(/\?delete=confirm/);
+    expect(await nextError(deleteProductAction(storeSlug, productId, new FormData()))).toMatch(/\?delete=1/);
     expect(await prisma.storeProduct.findUnique({ where: { id: productId } })).not.toBeNull();
-    expect(await nextError(deleteProductAction(storeSlug, productId, formOf({ confirm: "on" })))).toMatch(/\/products\?deleted=1/);
+    expect(await nextError(deleteProductAction(storeSlug, productId, formOf({ confirm: "on" })))).toMatch(/\/products;/);
     expect(await prisma.storeProduct.findUnique({ where: { id: productId } })).toBeNull();
   });
 
@@ -341,10 +343,11 @@ describe("billing rules", () => {
     expect(storeTakesOrders(open, sub({ status: "pending_card", complimentary: true }))).toBe(true);
     expect(storeTakesOrders(open, sub({ status: "active" }))).toBe(true);
     expect(storeTakesOrders(open, sub({ status: "pending_card" }))).toBe(false);
-    // A trial whose charge hasn't come through gets a few days' grace.
+    // A trial whose charge hasn't come through stays open until 10 days after it ended (OS-plan-failed).
     const ended = (days: number) => new Date(now.getTime() - days * DAY);
     expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS - 1) }), now)).toBe(true);
-    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS + 1) }), now)).toBe(false);
+    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS + 1) }), now)).toBe(true);
+    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(PLAN_FAIL_HOLD_DAYS + 1) }), now)).toBe(false);
     // A cancelled plan with a card on file stays open until its trial ends.
     const carded = new Date(now.getTime() - 3 * DAY);
     expect(storeTakesOrders(open, sub({ status: "cancelled", cardAddedAt: carded, trialEndsAt: new Date(now.getTime() + DAY) }), now)).toBe(true);
@@ -405,7 +408,7 @@ describe("cardForm", () => {
     cancelledBy: null,
     complimentary: false,
     paidUntil: null,
-    planEndHeldAt: null,
+    planEndHeldAt: null, chargeFailedAt: null, failHeldAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -479,8 +482,9 @@ describe("cardAdded", () => {
     );
     const terms = mails.find((m) => m.kind === "trial_terms")!;
     expect(terms.subject).toBe(`Your Kgosi free trial for ${store.name}`);
-    expect(terms.body).toContain(`Cancel here: `);
-    expect(terms.body).toContain(`/dashboard/${store.slug}/billing`);
+    expect(terms.body).toContain(`See your plan: `);
+    expect(terms.body).toContain(`/dashboard/${store.slug}/settings/plan`);
+    expect(terms.html).toContain("Your free trial has started");
     const reminder = mails.find((m) => m.kind === "trial_reminder")!;
     expect(reminder.subject).toBe(`Your Kgosi trial ends on ${formatDay(end)}`);
     expect(Math.abs(reminder.sendAfter.getTime() - (end.getTime() - REMINDER_DAYS_BEFORE * DAY))).toBeLessThan(1000);

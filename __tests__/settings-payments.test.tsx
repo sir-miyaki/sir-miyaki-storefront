@@ -26,7 +26,7 @@ describe("Your Paystack details", () => {
     let finish: (s: LinkFormState) => void = () => {};
     const action = vi.fn(() => new Promise<LinkFormState>((resolve) => (finish = resolve)));
     const { container } = renderForm(action);
-    fireEvent.change(screen.getByLabelText(/Public key/), { target: { value: "pk_test_8f3c21a9d04e6b7f5c1e" } });
+    fireEvent.change(screen.getByLabelText(/Public key/), { target: { value: fakeKey("pk", "test", "pubkey") } });
     fireEvent.change(screen.getByLabelText(/Secret key/), { target: { value: fakeKey("sk", "test", "form") } });
     await act(async () => {
       fireEvent.submit(container.querySelector("form") as HTMLFormElement);
@@ -34,7 +34,7 @@ describe("Your Paystack details", () => {
     expect(screen.getByText("Checking with Paystack. This takes a few seconds.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Continue when done" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("button", { name: "Check and link" })).toBeNull();
-    await act(async () => finish({ publicKey: "pk_test_8f3c21a9d04e6b7f5c1e", problem: "rejected" }));
+    await act(async () => finish({ publicKey: fakeKey("pk", "test", "pubkey"), problem: "rejected" }));
     expect(screen.getByText("Paystack didn’t accept these details")).toBeTruthy();
     expect(screen.getByText("Paystack says this secret key doesn’t belong to the same account as the public key.")).toBeTruthy();
     const secret = screen.getByLabelText(/Secret key/) as HTMLInputElement;
@@ -50,7 +50,7 @@ describe("Your Paystack details", () => {
     expect(screen.getByText("Checking with Paystack. This takes a few seconds.")).toBeTruthy();
     expect(screen.queryByText("Paystack didn’t accept these details")).toBeNull();
     expect(container.querySelector("[aria-invalid]")).toBeNull();
-    await act(async () => finish({ publicKey: "pk_test_8f3c21a9d04e6b7f5c1e", problem: "rejected" }));
+    await act(async () => finish({ publicKey: fakeKey("pk", "test", "pubkey"), problem: "rejected" }));
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe("/dashboard/amahle/settings/payments?step=paystack");
   });
 

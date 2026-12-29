@@ -6,8 +6,8 @@
 // Customers have no list of their own yet: a customer is a name and email
 // that ordered from this store. Each result links to its page; until that
 // page's approved screen is built, the link goes to today's older page
-// (build plan, "Temporary links"): a product opens today's edit page, an
-// order today's order page, a customer their newest order.
+// (build plan, "Temporary links"): a product opens Edit product (FD-edit,
+// built in step 5), an order today's order page, a customer their newest order.
 import { prisma } from "@/lib/db";
 import { formatRand } from "@/lib/plans";
 import { OWNER_LOW_STOCK_AT } from "./stock";

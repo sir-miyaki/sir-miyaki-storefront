@@ -15,7 +15,7 @@ import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
-import { holdEndedPlans, planEnded } from "@/lib/billing";
+import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
 import { recordStoreView } from "@/lib/visits";
 
 type Params = Promise<{ store: string }>;
@@ -52,7 +52,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
   if (ended) await holdEndedPlans(store.id);
-  const open = !ended && storefrontShows(store);
+  // A plan charge unpaid 10 days after its first failed try does the same.
+  const unpaid = store.status === "open" && !!store.subscription && chargeOverdue(store.subscription) && (await holdUnpaidPlans(store.id)) > 0;
+  const open = !ended && !unpaid && storefrontShows(store);
   const products = open ? await activeProducts(store.id) : [];
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")

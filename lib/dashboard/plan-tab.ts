@@ -3,12 +3,17 @@
 // and its payments. Pure: the page reads the database and passes rows in.
 import type { StoreSubscription } from "@prisma/client";
 import type { SettingsTab } from "@/components/platform/SettingsTabs";
-import { trialEndsAt } from "@/lib/billing";
+import { failHoldDay, firstFailedTry, trialEndsAt } from "@/lib/billing";
 import { formatRand, getPlan } from "@/lib/plans";
+import { payfastHost, type PayfastMode } from "@/lib/payfast";
 import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers } from "@/lib/plan-documents";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY_MS = 86_400_000;
+const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** PayFast tries a failed plan charge again 3 days after the first try. */
+export const PLAN_RETRY_DAYS = 3;
 
 /** "30 December": a South African day with no year (FP-empty). */
 export function dayMonth(d: Date): string {
@@ -35,6 +40,20 @@ export function settingsTabs(slug: string): SettingsTab[] {
 /** Where "Change plan" goes until the plan can be changed on an approved
  *  screen: today's billing page, where the plan is shown and cancelled. */
 export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
+
+/** Where "Update card on PayFast" goes (OS-plan-failed, approved 28 Dec).
+ *  In live mode: PayFast's hosted update-card page for the plan's token, as
+ *  the PayFast PHP SDK's createCardUpdateLink builds it, coming back to the
+ *  Plan tab. PayFast's sandbox has no such page, and with PayFast off or no
+ *  token there is nothing to update, so those go to today's billing page. */
+export function updateCardHref(slug: string, token: string | null, mode: PayfastMode, site: string): string {
+  // Approved 28 Dec 21:19: PayFast's update-card page for live stores, and
+  // the Plan page in the sandbox (PayFast refuses that page in sandbox).
+  const plan = `/dashboard/${slug}/settings/plan`;
+  if (mode !== "live" || !token || !/^[A-Za-z0-9-]{1,64}$/.test(token)) return plan;
+  const back = `${site.replace(/\/+$/, "")}/dashboard/${slug}/settings/plan`;
+  return `${payfastHost("live")}/eng/recurring/update/${encodeURIComponent(token)}?return=${encodeURIComponent(back)}`;
+}
 
 export type PlanSub = Pick<StoreSubscription, "plan" | "status" | "amountCents" | "trialEndsAt" | "createdAt" | "paidUntil" | "cardAddedAt" | "complimentary">;
 
@@ -67,6 +86,18 @@ export function planSummary(sub: PlanSub): PlanSummary {
         { label: "Plan after the trial", value: `${plan.name}, ${formatRand(sub.amountCents)} a month` },
         { label: "Trial ends", value: dayMonth(new Date(firstPayment.getTime() - DAY_MS)) },
         { label: "First payment", value: dayMonth(firstPayment) },
+        { label: "Card", value: "Kept by PayFast" },
+      ],
+    };
+  }
+  // FP-paying-empty: a paying plan with no payment recorded yet.
+  if (!sub.paidUntil) {
+    return {
+      heading: `${plan.name} plan`,
+      trial: false,
+      rows: [
+        { label: "Amount", value: `${formatRand(sub.amountCents)} a month` },
+        { label: "First payment", value: `${dayMonth(trialEndsAt(sub))}, waiting for PayFast to confirm` },
         { label: "Card", value: "Kept by PayFast" },
       ],
     };
@@ -129,5 +160,43 @@ export function drawerText(
     title: `${number} · ${getPlan(payment.plan).name} plan, ${paymentMonth(payment.periodStart)}`,
     subtitle: `From Kgosi to ${ownerName} · ${docDate(payment.paidAt)}`,
     pdfHref: `/dashboard/${slug}/plan/${planDocFiles(doc.number)[doc.kind]}`,
+  };
+}
+
+/** "31 Dec": a South African day, short month, no year (OS-plan-failed rows). */
+export function dayShort(d: Date): string {
+  const t = new Date(d.getTime() + 2 * 3_600_000);
+  return `${t.getUTCDate()} ${SHORT[t.getUTCMonth()]}`;
+}
+
+export type FailedSub = PlanSub & Pick<StoreSubscription, "chargeFailedAt">;
+
+export interface PlanFailed {
+  title: string;
+  text: string;
+  heading: string;
+  rows: { label: string; value: string; mono?: boolean }[];
+  holdLine: string;
+}
+
+/** OS-plan-failed: a plan charge failed and is still unpaid, and the store
+ *  hasn't reached its hold day. Null for every other plan. */
+export function planFailed(sub: FailedSub, now = new Date()): PlanFailed | null {
+  const first = firstFailedTry(sub, now);
+  const hold = failHoldDay(sub, now);
+  if (!first || !hold || hold.getTime() <= now.getTime()) return null;
+  const next = new Date(first.getTime() + PLAN_RETRY_DAYS * DAY_MS);
+  const amount = formatRand(sub.amountCents);
+  return {
+    title: `Your ${amount} plan payment didn't go through`,
+    text: `PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(next)}, and your store stays open until then. If your card has changed, update it on PayFast first.`,
+    heading: `${getPlan(sub.plan).name} plan`,
+    rows: [
+      { label: "Amount", value: `${amount} a month`, mono: true },
+      { label: "Last try", value: `${dayShort(first)} · Didn’t go through` },
+      { label: "Next try", value: dayShort(next) },
+      { label: "Card", value: "Kept by PayFast" },
+    ],
+    holdLine: `If the payment still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.`,
   };
 }

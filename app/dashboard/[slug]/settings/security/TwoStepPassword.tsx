@@ -1,17 +1,17 @@
 "use client";
 // OS-2fa-password: turning two-step sign-in on asks for the password first,
 // so someone using a stolen session can't lock the owner out.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { PasswordStepState } from "./actions";
 import { CardHead, FieldError, card, input, inputWrong, label, quietBtn, solidBtn } from "./ui";
 import styles from "./Security.module.css";
 
 export function TwoStepPassword({ action, cancelHref }: { action: (prev: PasswordStepState, form: FormData) => Promise<PasswordStepState>; cancelHref: string }) {
-  const [state, formAction, pending] = useActionState(action, { error: null });
+  const { state, pending, formProps } = useServerForm(action, { error: null });
   return (
     <section style={card}>
       <CardHead title="First, type your password">So nobody else who opens your store on this device can turn on two-step sign-in and lock you out.</CardHead>
-      <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <form {...formProps} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         <label style={label}>
           Your password
           <input

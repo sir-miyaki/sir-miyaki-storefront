@@ -364,6 +364,7 @@ export function FiguresOverview({
   range,
   view,
   newAlerts,
+  emailConfirmed = false,
 }: {
   viewer: { name: string; email: string };
   store: OverviewStore;
@@ -372,6 +373,8 @@ export function FiguresOverview({
   range: Range;
   view: View;
   newAlerts: number;
+  /** TH-overview-email-confirmed: the confirm link just landed here. */
+  emailConfirmed?: boolean;
 }) {
   const base = `/dashboard/${store.slug}`;
   const t = makeTiles(inputs);
@@ -415,6 +418,15 @@ export function FiguresOverview({
           </div>
         </div>
       </div>
+      {emailConfirmed ? (
+        <div role="status" className={styles.confirmed}>
+          <SMIcon name="check_circle" />
+          <div className={styles.confirmedText}>
+            <span className={styles.confirmedTitle}>Your email is confirmed</span>
+            <span className={styles.confirmedLine}>Receipts and sign-in links for Kgosi now reach {viewer.email}.</span>
+          </div>
+        </div>
+      ) : null}
       <section aria-label="Key figures" className={styles.tiles}>
         <TileCard tile={t.sales} id="ov-ks1" />
         <TileCard tile={t.orders} id="ov-ks2" />

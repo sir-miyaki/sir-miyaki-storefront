@@ -1,6 +1,6 @@
 // The payments part of the Plan tab: read from the database while the rest of
 // the page is already showing (FP-loading), then the list (FP-billing), the
-// free trial's empty state (FP-empty) or the error (FP-error).
+// free trial's empty state (FP-empty), a paying plan's (FP-paying-empty) or the error (FP-error).
 import { planPayments } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { drawerText, paymentRows, type PaymentRow } from "@/lib/dashboard/plan-tab";
@@ -27,7 +27,7 @@ export async function Payments({ storeId, slug, trial, firstPayment }: { storeId
     console.error(`plan tab: payments didn't load for store ${storeId}`);
     return <PaymentsError retryHref={tab} />;
   }
-  if (rows.length === 0 && trial) return <PaymentsEmpty firstPayment={firstPayment} />;
+  if (rows.length === 0) return <PaymentsEmpty firstPayment={firstPayment} waiting={!trial} />;
   // Everything the drawer shows straight away, while its document loads.
   const docFor = (row: PaymentRow, kind: "invoice" | "receipt"): DocTarget => {
     const text = drawerText(slug, { kind, number: row.number }, byNumber.get(row.number)!, ownerName);
