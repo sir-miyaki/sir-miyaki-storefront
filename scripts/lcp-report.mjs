@@ -41,6 +41,13 @@ for (const f of files.sort()) {
     console.log(`  ${id}: ${au?.displayValue ?? ""}${found.length ? "" : ` (no element; details ${au?.details?.type ?? "none"})`}`);
     for (const line of [...new Set(found)].slice(0, 8)) console.log(`    ${line}`.slice(0, 300));
   }
+  // Errors the page logged (a hydration error re-renders the page, which can
+  // move the largest paint late), and why the element audit is empty.
+  for (const it of (a["errors-in-console"]?.details?.items ?? []).slice(0, 5)) {
+    console.log(`  console error: ${String(it.description ?? "").slice(0, 200)} ${String(it.sourceLocation?.url ?? it.url ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 80)}`);
+  }
+  const el = a["largest-contentful-paint-element"];
+  if (el && !el.details) console.log(`  element audit: ${el.scoreDisplayMode ?? ""} ${String(el.errorMessage ?? el.explanation ?? "").slice(0, 160)}`);
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }
