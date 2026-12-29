@@ -145,6 +145,8 @@ describe("TwoStepOn (OS-2fa-on)", () => {
     const action = vi.fn().mockResolvedValueOnce({ codes: null, error: TOO_MANY }).mockResolvedValueOnce({ codes: CODES, error: null });
     render(<TwoStepOn action={action} doneHref="/sec" head={<p>HEAD</p>} turnOffHref="/sec?twostep=off" before={<p>BEFORE</p>} after={<p>AFTER</p>} />);
     expect(screen.getByRole("link", { name: "Turn off" })).toHaveAttribute("href", "/sec?twostep=off");
+    // The red style (approved 28 Dec, OS-2fa-on): alert-red words, the quiet border.
+    expect(screen.getByRole("link", { name: "Turn off" })).toHaveStyle({ color: "#8C2F23", border: "1px solid #CBBC9E" });
     expect(screen.queryByText("See the sign-in step")).toBeNull();
     expect(screen.getByText("Each new sign-in asks for a code from your authenticator app.")).toBeInTheDocument();
     expect(screen.getByText("HEAD")).toBeInTheDocument();
@@ -157,6 +159,8 @@ describe("TwoStepOn (OS-2fa-on)", () => {
     expect(screen.getByText("HEAD")).toBeInTheDocument();
     expect(screen.queryByText("BEFORE")).toBeNull();
     expect(screen.queryByRole("link", { name: "Turn off" })).toBeNull();
+    // OS-2fa-codes-new (approved 28 Dec): the box starts unticked.
+    expect(screen.getByLabelText(/I've saved my backup codes/)).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/I've saved my backup codes/));
     expect(screen.getByRole("link", { name: "Done" })).toHaveAttribute("href", "/sec");

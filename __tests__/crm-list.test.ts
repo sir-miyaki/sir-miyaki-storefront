@@ -141,13 +141,13 @@ describe("parseListParams", () => {
         q: ["  Alpha\u0000 ", "ignored"],
         status: "on_hold",
         plan: "middle",
-        kind: "Food",
+        kind: "Bakery and food",
         trial: "14",
         demo: "only",
         sort: "products",
         page: "3",
       }),
-    ).toEqual({ q: "Alpha", status: "on_hold", plan: "middle", kind: "Food", trial: 14, demo: "only", sort: "products", page: 3 });
+    ).toEqual({ q: "Alpha", status: "on_hold", plan: "middle", kind: "Bakery and food", trial: 14, demo: "only", sort: "products", page: 3 });
   });
 
   it("falls back to the default for anything unknown or out of range", () => {
@@ -166,7 +166,7 @@ describe("isFiltered and listQueryString", () => {
     expect(isFiltered(DEFAULT_PARAMS)).toBe(false);
     expect(isFiltered({ ...DEFAULT_PARAMS, sort: "name", page: 4 })).toBe(false);
     expect(isFiltered({ ...DEFAULT_PARAMS, sort: "trial" })).toBe(true);
-    const narrowed: Array<Partial<StoreListParams>> = [{ q: "a" }, { status: "active" }, { plan: "pro" }, { kind: "Food" }, { trial: 7 }, { demo: "hide" }];
+    const narrowed: Array<Partial<StoreListParams>> = [{ q: "a" }, { status: "active" }, { plan: "pro" }, { kind: "Groceries" }, { trial: 7 }, { demo: "hide" }];
     for (const over of narrowed) expect(isFiltered({ ...DEFAULT_PARAMS, ...over })).toBe(true);
   });
 
@@ -175,9 +175,9 @@ describe("isFiltered and listQueryString", () => {
     expect(listQueryString({ ...DEFAULT_PARAMS, page: 5 })).toBe("");
     expect(listQueryString(DEFAULT_PARAMS, { page: 1 })).toBe("");
     expect(listQueryString(DEFAULT_PARAMS, { page: 2 })).toBe("?page=2");
-    const full: StoreListParams = { q: "a&b c", status: "trialing", plan: "starter", kind: "Food", trial: 7, demo: "hide", sort: "name", page: 2 };
+    const full: StoreListParams = { q: "a&b c", status: "trialing", plan: "starter", kind: "Groceries", trial: 7, demo: "hide", sort: "name", page: 2 };
     const qs = new URLSearchParams(listQueryString(full, { page: 3 }).slice(1));
-    expect(Object.fromEntries(qs)).toEqual({ q: "a&b c", status: "trialing", plan: "starter", kind: "Food", trial: "7", demo: "hide", sort: "name", page: "3" });
+    expect(Object.fromEntries(qs)).toEqual({ q: "a&b c", status: "trialing", plan: "starter", kind: "Groceries", trial: "7", demo: "hide", sort: "name", page: "3" });
     expect(parseListParams(Object.fromEntries(qs))).toEqual({ ...full, page: 3 });
   });
 });
@@ -200,9 +200,11 @@ describe("filters", () => {
   it("filters by plan, kind and demo", async () => {
     expect(await names({ plan: "middle" })).toEqual(["Crml Bravo"]);
     expect(await names({ plan: "pro" })).toEqual(["Crml Delta"]);
-    expect(await names({ kind: "Food" })).toEqual(["Crml Bravo"]);
-    expect(await names({ kind: "Other" })).toEqual(["Crml Golf"]);
-    expect(await names({ kind: "Crafts" })).toEqual([]);
+    // The 7 kinds (approved 28 Dec); older sign-up kinds count as their nearest.
+    expect(await names({ kind: "Bakery and food" })).toEqual(["Crml Bravo"]);
+    expect(await names({ kind: "Something else" })).toEqual(["Crml Golf"]);
+    expect(await names({ kind: "Gifts" })).toEqual([]);
+    expect(await names({ kind: "Groceries" })).toEqual([]);
     expect((await names({ kind: "Beauty" })).sort()).toEqual(["Crml Alpha", "Crml Delta", "Crml Echo", "Crml Foxtrot", "Crml Hotel"]);
     expect(await names({ demo: "only" })).toEqual(["Crml Charlie"]);
     const hidden = await names({ demo: "hide" });

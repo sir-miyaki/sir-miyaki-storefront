@@ -333,6 +333,9 @@ lesson changes how work is done, also update the matching playbook file.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
 
+### 28 Dec: one approved rule built in one place only
+- **What went wrong:** the 48-hour "Not paid" rule reached Needs you today and search but not the bell, and the store bag kept "Summary" and "Shipping" after its drawing said "Order summary" and "Delivery".
+- **Rule:** when a choice is approved, grep every place that shows the same thing (bell, Needs you today, search, orders) and apply it to all of them in the same change.
 ### 28 Dec: change plan, a ticked card "fixed" against its drawing
 - **What went wrong:** the first pass of FG-pick dropped the ticked card's padding to 15px to stop the 2px border from moving its contents. The drawing keeps 16px with the 2px border, so it would have drawn 2px off. Caught reading the CSS value by value against FG-pick before committing.
 - **Rule:** copy each drawn state's values as they are, even where a "nicer" value seems obvious; a change of look needs written approval.
