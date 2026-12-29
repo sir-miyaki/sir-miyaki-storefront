@@ -82,6 +82,15 @@ export function productHref(storeSlug: string, productSlug: string): string {
   return `/${storeSlug}/p/${encodeURIComponent(productSlug)}`;
 }
 
+/** First paragraph of the about text for the hero, the rest for the about band. */
+export function splitAbout(about: string): { lead: string; rest: string } {
+  const parts = about
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return { lead: parts[0] ?? "", rest: parts.slice(1).join(" ") };
+}
+
 /**
  * Whether the store's home page shows an about band to link to: its about
  * text has more than one paragraph (the first goes in the hero, the rest in
