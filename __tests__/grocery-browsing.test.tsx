@@ -295,6 +295,8 @@ describe("GA-home", () => {
     expect(within(main).getByText("This is a demo store to show what a grocery shop looks like on Kgosi.")).toBeInTheDocument();
     expect(within(main).getByText("Order by 11:00 for same-day delivery in Johannesburg. Test mode only, nothing is charged.")).toBeInTheDocument();
     expect(within(main).getByRole("link", { name: /Shop the collection/ }).getAttribute("href")).toBe(`/${DEMO}/aisles/demo_grocery_fruit-veg`);
+    // GA-home's second hero button opens the recipes page.
+    expect(within(main).getByRole("link", { name: "This week’s recipes" })).toHaveAttribute("href", `/${DEMO}/recipes`);
     // No hero photo, no drop card, no film button.
     expect(main.querySelector("section")!.querySelector(":scope > img")).toBeNull();
     expect(within(main).queryByText("Watch the film")).toBeNull();
@@ -352,13 +354,15 @@ describe("GA-home", () => {
     ]);
     // The footer as every GA drawing draws it, with the not-yet-built links hidden.
     expect(screen.queryByRole("link", { name: "Delivery & returns" })).toBeNull();
-    for (const name of ["Recipes", "Buy again", "FAQ", "Account"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    for (const name of ["Buy again", "FAQ", "Account"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    // Recipes is on in the menu and the footer, pointing at the recipes page.
+    const recipeLinks = screen.getAllByRole("link", { name: "Recipes" });
+    expect(recipeLinks.length).toBe(2);
+    for (const a of recipeLinks) expect(a).toHaveAttribute("href", `/${DEMO}/recipes`);
     expect(screen.getAllByRole("link", { name: "Wishlist" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Cart" })).toBeNull();
     // The search link's no-JavaScript address is the GA-search panel.
     expect(screen.getAllByRole("link", { name: "Search" })[0]).toHaveAttribute("href", `/${DEMO}/aisles#search`);
-    // GA-home's second hero button waits for the recipes pages.
-    expect(screen.queryByText("This week’s recipes")).toBeNull();
   });
 
   it("leaves out bands it has nothing for, and hidden aisles stay off the bar", async () => {
@@ -552,7 +556,7 @@ describe("other stores keep their look", () => {
     const contact = { email: "a@b.test", whatsapp: null, instagram: null, facebook: null };
     expect(storeFooterColumns("s", contact)[0].items.map((i) => i.label)).toEqual(["Shop all", "Wishlist", "Cart"]);
     expect(storeFooterColumns("s", contact)[1].items[0].label).toBe("Shipping & returns");
-    expect(storeFooterColumns("s", contact, { grocery: true })[0].items.map((i) => i.label)).toEqual(["All aisles", "Wishlist"]);
+    expect(storeFooterColumns("s", contact, { grocery: true })[0].items.map((i) => i.label)).toEqual(["All aisles", "Recipes", "Wishlist"]);
     const all = { footerRecipes: true, footerBuyAgain: true, footerFaq: true, footerAccount: true, menuRecipes: true, menuBuyAgain: true, heroRecipes: true, nextDelivery: true };
     expect(storeFooterColumns("s", contact, { grocery: true, hasAbout: true, shown: all }).map((c) => [c.heading, c.items.map((i) => i.label)])).toEqual([
       ["Shop", ["All aisles", "Recipes", "Buy again", "Wishlist"]],
@@ -560,8 +564,8 @@ describe("other stores keep their look", () => {
       ["Brand", ["About", "Account"]],
     ]);
     expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
-    expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles"]);
-    expect(Object.values(GROCERY_SHOWN).every((v) => v === false)).toBe(true);
+    expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes"]);
+    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerRecipes", "heroRecipes", "menuRecipes"]);
     expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
     expect(storeSearchHref("s")).toBe("/s/shop#search");
     expect(cardGroupLabel("Vegetables")).toBe("Veg");
