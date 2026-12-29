@@ -23,6 +23,7 @@ import {
 import { Toast } from "@/app/dashboard/[slug]/settings/plan/Toast";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
 import {
+  billingHref,
   changePlanHref,
   dayMonth,
   drawerText,
@@ -73,7 +74,8 @@ describe("what the Plan tab shows", () => {
     expect(planTabShows({ ...TRIAL, status: "pending_card", cardAddedAt: null })).toBe(false);
     expect(planTabShows({ ...ACTIVE, status: "cancelled" })).toBe(false);
     expect(planTabShows({ ...ACTIVE, complimentary: true })).toBe(false);
-    expect(changePlanHref("streetwear")).toBe("/dashboard/streetwear/billing");
+    expect(changePlanHref("streetwear")).toBe("/dashboard/streetwear/settings/plan/change");
+    expect(billingHref("streetwear")).toBe("/dashboard/streetwear/billing");
   });
 
   it("fills the free trial card as FP-empty does", () => {

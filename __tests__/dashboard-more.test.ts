@@ -409,6 +409,12 @@ describe("cardForm", () => {
     complimentary: false,
     paidUntil: null,
     planEndHeldAt: null, chargeFailedAt: null, failHeldAt: null, cancelReason: null, cancelNote: null, payfastCancelPendingAt: null,
+    nextPlan: null,
+    nextPlanFrom: null,
+    planChangedAt: null,
+    previousPlan: null,
+    previousAmountCents: null,
+    previousPlanUntil: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };

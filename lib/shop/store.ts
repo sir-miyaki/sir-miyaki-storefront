@@ -3,6 +3,7 @@ import { cache } from "react";
 import type { Prisma, Store } from "@prisma/client";
 import { planEnded } from "@/lib/billing";
 import { prisma } from "@/lib/db";
+import { planInForce } from "@/lib/plan-change-words";
 import { slugProblem } from "@/lib/routes";
 
 /** The store (with its plan) or null when the slug can't be a store, none
@@ -65,28 +66,51 @@ export interface PublicProduct {
 }
 
 /**
- * One active product of a store by its slug, or null. Cached for the request,
- * so the product page's not-found check and the page share one read.
+ * How many products a store shows: its plan's product limit (the plan in
+ * force today, lib/plan-change-words.ts). After a move to a smaller plan the
+ * products over the limit are hidden, not deleted (FG-confirm): the store
+ * shows the first ones in shelf order. Null means no limit.
+ */
+export const shownProductLimit = cache(async (storeId: string): Promise<number | null> => {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, select: { plan: true, nextPlan: true, nextPlanFrom: true } });
+  return planInForce(sub).productLimit;
+});
+
+/**
+ * A store's active products in shelf order, up to its plan's limit. Cached
+ * for the request, so the store layout and the page under it share one read
+ * instead of the page waiting on a second database round trip before it can
+ * draw.
+ */
+export const activeProducts = cache(async (storeId: string): Promise<PublicProduct[]> => {
+  const limit = await shownProductLimit(storeId);
+  return prisma.storeProduct.findMany({
+    where: { storeId, active: true },
+    select: PUBLIC_PRODUCT_SELECT,
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+    ...(limit === null ? {} : { take: limit }),
+  });
+});
+
+/**
+ * One active product of a store by its slug, or null, also when the plan's
+ * limit hides it. Cached for the request, so the product page's not-found
+ * check and the page share one read.
  */
 export const activeProduct = cache(async (storeId: string, slug: string): Promise<PublicProduct | null> => {
+  const limit = await shownProductLimit(storeId);
+  if (limit !== null) return (await activeProducts(storeId)).find((p) => p.slug === slug) ?? null;
   return prisma.storeProduct.findFirst({
     where: { storeId, slug, active: true },
     select: PUBLIC_PRODUCT_SELECT,
   });
 });
 
-/**
- * A store's active products in shelf order. Cached for the request, so the
- * store layout and the page under it share one read instead of the page
- * waiting on a second database round trip before it can draw.
- */
-export const activeProducts = cache(async (storeId: string): Promise<PublicProduct[]> => {
-  return prisma.storeProduct.findMany({
-    where: { storeId, active: true },
-    select: PUBLIC_PRODUCT_SELECT,
-    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-  });
-});
+/** The ids of the products a store shows now (for checkout). */
+export async function shownProductIds(storeId: string): Promise<Set<string> | null> {
+  if ((await shownProductLimit(storeId)) === null) return null;
+  return new Set((await activeProducts(storeId)).map((p) => p.id));
+}
 
 /** Decodes a route param once, returning null for anything malformed. */
 export function decodeParam(value: string): string | null {

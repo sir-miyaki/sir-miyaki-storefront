@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { getPlan } from "@/lib/plans";
+import { planInForce } from "@/lib/plan-change-words";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { PageHead } from "@/components/owner/OwnerPage";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -22,7 +22,7 @@ export default async function NewProductPage({ params }: { params: Promise<{ slu
   const access = await requireStoreAccess(slug, ["owner", "staff"], `/dashboard/${slug}/products/new`);
   const base = `/dashboard/${access.store.slug}/products`;
   // FD-limit: Add product is paused at the plan's product limit.
-  const limit = getPlan(access.store.subscription?.plan).productLimit;
+  const limit = planInForce(access.store.subscription).productLimit;
   if (limit !== null && (await prisma.storeProduct.count({ where: { storeId: access.store.id } })) >= limit) redirect(base);
   return (
     <AppFrame {...await productsFrame(access)}>

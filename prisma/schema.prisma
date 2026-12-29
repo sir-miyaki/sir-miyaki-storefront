@@ -502,6 +502,18 @@ model StoreSubscription {
   failHeldAt             DateTime?
   /// Set when Kgosi comps a store (no card needed), e.g. demo stores.
   complimentary          Boolean   @default(false)
+  /// The plan the owner moved to (FG-confirm), taking effect on nextPlanFrom,
+  /// the day of the next payment. Becomes plan once PayFast's verified notice
+  /// for that payment arrives.
+  nextPlan               String?
+  nextPlanFrom           DateTime?
+  /// When the owner asked for that change (EM-plan-changed).
+  planChangedAt          DateTime?
+  /// The plan before the last switch, its price and the day it ended, so a
+  /// late, verified notice at the old price is still kept for its month.
+  previousPlan           String?
+  previousAmountCents    Int?
+  previousPlanUntil      DateTime?
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
 

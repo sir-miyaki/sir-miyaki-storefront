@@ -333,6 +333,13 @@ lesson changes how work is done, also update the matching playbook file.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
 
+### 28 Dec: change plan, a ticked card "fixed" against its drawing
+- **What went wrong:** the first pass of FG-pick dropped the ticked card's padding to 15px to stop the 2px border from moving its contents. The drawing keeps 16px with the 2px border, so it would have drawn 2px off. Caught reading the CSS value by value against FG-pick before committing.
+- **Rule:** copy each drawn state's values as they are, even where a "nicer" value seems obvious; a change of look needs written approval.
+
+### 28 Dec: change plan, limits and late payments ahead of the money
+- **What went wrong:** review found that a move up got its bigger limits by date, before its payment was verified, and that a verified notice at the old price arriving after the switch was refused as the wrong amount, so a real payment was dropped. FG-done also missed its drawn "Plan changed" toast.
+- **Rule:** anything that gives more (limits, features) waits for a verified payment; only giving less may go by date. Never drop a verified payment: keep enough of the old state (plan, price, end day) to record a late notice for its own month. Check every drawn element of a screen, toasts included, not only the main card.
 - 28 Dec (feature/aisles): don't make a plural by adding "s" to a word list entry ("Sub-categorys"); write each plural out and test both store kinds' words.
 - 28 Dec (feature/aisles): moving a create inside prisma.$transaction hid it from tests that patch prisma.storeProduct.create; keep the patched call where it was and do the extra work after it.
 
@@ -391,3 +398,4 @@ lesson changes how work is done, also update the matching playbook file.
 - 29 Dec (feature/cancel-refund, PR 130): the same miss as PR 127 a few hours later: the FH screens replaced the cancel tick box, and the end-to-end walk-through still ticked it. The earlier lesson was written but not applied to the branches already in flight. Rule: when a lesson is added, apply it at once to every open branch it touches (here: grep e2e/ on each open branch for the words its screens replaced).
 - 29 Dec (feature/cancel-refund, stand-in swap): an approved variant can come as words only (the two trial-cancel email lines), with no drawing of its own, and its other lines aren't restated. Rule: build the approved line word for word into the nearest drawn board, keep only the drawn lines that stay true for that case (the unpaid variant drops "goes on hold … when the trial ends"), and list each dropped or kept line in the report so design can confirm.
 - 29 Dec (feature/cancel-refund, review): FH-done-pending was built with its approved line "We'll email you once PayFast confirms", but nothing sent that email, and the cancel email had already gone at the time of the cancel. Rule: when approved words promise something later (an email, a refund, a change), trace the code that keeps the promise and test it end to end before calling the screen built.
+- 29 Dec (feature/change-plan): FG-pick's stand-in drew a tickable "Pay yearly" card whose confirm screen didn't exist, so ticking it only bounced back to FG-pick, and a refused PayFast change went quietly back to FG-plan. Rule: a stand-in for an undrawn option or failure is listed for design in the same report, never left as a live control; when the drawing lands, replace every stand-in it covers in one change and test the old words are gone.

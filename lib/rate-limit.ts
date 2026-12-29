@@ -55,6 +55,9 @@ export const LIMITS = {
   planCancel: { limit: 10, windowMs: 10 * 60_000 },
   /** Refund requests on Billing (FH-refund's Send request), per person. */
   refundRequest: { limit: 5, windowMs: 10 * 60_000 },
+  /** Plan changes (Settings, Plan), per person and per store: each one asks
+   *  PayFast to change the subscription. */
+  planChange: { limit: 5, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

@@ -103,6 +103,7 @@ export const ICON_NAMES = [
   "history",
   "hourglass_top",
   "image",
+  "info",
   "inventory",
   "inventory_2",
   "laptop",
