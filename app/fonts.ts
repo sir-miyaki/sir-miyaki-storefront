@@ -156,6 +156,37 @@ export const ICON_NAMES = [
 ] as const;
 
 /**
+ * The icons a store's own pages can show (app/[store]/..., and the shopper
+ * parts they render). Store pages load a smaller copy of the same font that
+ * holds only these, so a shopper's phone downloads a few KB instead of the
+ * whole set before the hero photo can paint. Same family, same axes and the
+ * same Google file, so the icons look exactly as before. `npm run
+ * style:check` fails on a store-page icon missing here. Keep it in
+ * alphabetical order (Google requires it); every name must also be in
+ * ICON_NAMES.
+ */
+export const STORE_ICON_NAMES = [
+  "add",
+  "arrow_back",
+  "arrow_forward",
+  "check",
+  "close",
+  "favorite",
+  "grid_view",
+  "laptop",
+  "lock",
+  "menu",
+  "notifications",
+  "person",
+  "refresh",
+  "remove",
+  "schedule",
+  "search",
+  "shopping_bag",
+  "view_list",
+] as const;
+
+/**
  * Where scripts/fetch-icon-font.mjs gets the icon font: Google's Material
  * Symbols Outlined stylesheet, with all its axes. The script adds the
  * ICON_NAMES above and display=block, exactly as the site used to ask Google.
@@ -170,3 +201,6 @@ export const MATERIAL_SYMBOLS_SOURCE =
  * extra connections to Google before the page can show.
  */
 export const MATERIAL_SYMBOLS_HREF = "/fonts/material-symbols-outlined.css";
+
+/** The store pages' smaller copy (STORE_ICON_NAMES), saved beside the full one. */
+export const STORE_SYMBOLS_HREF = "/fonts/material-symbols-outlined-store.css";

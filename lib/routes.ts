@@ -68,3 +68,13 @@ export function slugify(text: string): string {
     .slice(0, 40)
     .replace(/-+$/g, "");
 }
+
+/**
+ * True on a store's own pages (kgosi.shop/<slug>/...): the first part of the
+ * path is shaped like a store address and is not a Kgosi page. The root layout
+ * uses it to give store pages the smaller icon font (STORE_ICON_NAMES).
+ */
+export function isStorePath(path: string | null | undefined): boolean {
+  const first = (path ?? "").split("/")[1] ?? "";
+  return SLUG_RE.test(first) && !RESERVED_SLUGS.has(first);
+}

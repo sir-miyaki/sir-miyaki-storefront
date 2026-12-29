@@ -6,7 +6,7 @@
 // Run: npm run style:check
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, extname } from "node:path";
+import { dirname, join, relative, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ALLOWED_FONT_VARS = new Set([
@@ -125,14 +125,14 @@ export const ICON_EXPRESSION_FILES = new Set([
   "app/dashboard/[slug]/products/aisles/AisleForm.tsx",
 ]);
 
-/** The icon names listed in app/fonts.ts (ICON_NAMES). */
-export function listedIcons(fontsText) {
-  const m = fontsText.match(/ICON_NAMES\s*=\s*\[([\s\S]*?)\]/);
+/** The icon names listed in app/fonts.ts (ICON_NAMES, or another list such as STORE_ICON_NAMES). */
+export function listedIcons(fontsText, listName = "ICON_NAMES") {
+  const m = fontsText.match(new RegExp(`\\b${listName}\\s*=\\s*\\[([\\s\\S]*?)\\]`));
   return new Set(m ? [...m[1].matchAll(/"([a-z0-9_]+)"/g)].map((x) => x[1]) : []);
 }
 
 /** Icons a file uses that the icon font would not load. */
-export function iconProblems(file, text, icons) {
+export function iconProblems(file, text, icons, listName = "ICON_NAMES") {
   if (extname(file) === ".css" || file === "app/fonts.ts") return [];
   const out = [];
   const where = (i) => `${file}:${text.slice(0, i).split("\n").length}`;
@@ -156,7 +156,7 @@ export function iconProblems(file, text, icons) {
     if (!ICON_EXPRESSION_FILES.has(file)) out.push(`${file} picks an icon with a variable; list the file in ICON_EXPRESSION_FILES and its icons in app/fonts.ts`);
     for (const m of text.matchAll(/\[\s*"([a-z0-9_]+)"\s*,/g)) used.push([m[1], m.index]);
   }
-  for (const [name, at] of used) if (!icons.has(name)) out.push(`${where(at)} uses icon "${name}", which is not in ICON_NAMES (app/fonts.ts)`);
+  for (const [name, at] of used) if (!icons.has(name)) out.push(`${where(at)} uses icon "${name}", which is not in ${listName} (app/fonts.ts)`);
   return out;
 }
 
@@ -165,20 +165,91 @@ export function iconProblems(file, text, icons) {
  * scripts/fetch-icon-font.mjs) must be Google's file for exactly the icons in
  * ICON_NAMES. `files` holds the saved manifest, stylesheet and font file.
  */
-export function savedIconFontProblems(icons, files) {
+export function savedIconFontProblems(icons, files, base = "material-symbols-outlined", listName = "ICON_NAMES") {
   const FIX = "run node scripts/fetch-icon-font.mjs";
-  if (!files.manifest || !files.css || !files.font) return [`public/fonts is missing the icon font; ${FIX}`];
+  const at = `public/fonts/${base}`;
+  if (!files.manifest || !files.css || !files.font) return [`public/fonts is missing the icon font ${base}; ${FIX}`];
   const out = [];
   let manifest;
-  try { manifest = JSON.parse(files.manifest); } catch { return [`public/fonts/material-symbols-outlined.json is not valid JSON; ${FIX}`]; }
+  try { manifest = JSON.parse(files.manifest); } catch { return [`${at}.json is not valid JSON; ${FIX}`]; }
   const saved = Array.isArray(manifest.iconNames) ? manifest.iconNames : [];
-  if (saved.join(",") !== [...icons].join(",")) out.push(`the saved icon font has other icons than ICON_NAMES (app/fonts.ts); ${FIX}`);
+  if (saved.join(",") !== [...icons].join(",")) out.push(`the saved icon font ${base} has other icons than ${listName} (app/fonts.ts); ${FIX}`);
   if (createHash("sha256").update(files.font).digest("hex") !== manifest.sha256)
-    out.push(`public/fonts/material-symbols-outlined.woff2 is not the file Google sent; ${FIX}`);
-  if (!files.css.includes("src: url(/fonts/material-symbols-outlined.woff2) format('woff2')"))
-    out.push("public/fonts/material-symbols-outlined.css must load the font from /fonts/material-symbols-outlined.woff2");
+    out.push(`${at}.woff2 is not the file Google sent; ${FIX}`);
+  if (!files.css.includes(`src: url(/fonts/${base}.woff2) format('woff2')`))
+    out.push(`${at}.css must load the font from /fonts/${base}.woff2`);
   if (!/font-display:\s*block/.test(files.css))
-    out.push("public/fonts/material-symbols-outlined.css must keep font-display: block, so icon names never show as words");
+    out.push(`${at}.css must keep font-display: block, so icon names never show as words`);
+  if (!/font-family:\s*'Material Symbols Outlined'/.test(files.css))
+    out.push(`${at}.css must keep the family 'Material Symbols Outlined', so every page draws the same icons`);
+  return out;
+}
+
+/**
+ * STORE_ICON_NAMES (the store pages' smaller icon font) must be in Google's
+ * alphabetical order, and only hold icons the full font has too.
+ */
+export function storeListProblems(icons, storeIcons) {
+  const out = [];
+  const list = [...storeIcons];
+  if (list.join(",") !== [...list].sort().join(",")) out.push("STORE_ICON_NAMES (app/fonts.ts) must be in alphabetical order");
+  for (const n of list) if (!icons.has(n)) out.push(`STORE_ICON_NAMES has "${n}", which is not in ICON_NAMES (app/fonts.ts)`);
+  return out;
+}
+
+/** Where a store page's own files start: everything a store page can render. */
+export const STORE_PAGE_ROOTS = ["app/[store]", "app/layout.tsx", "app/not-found.tsx", "app/error.tsx", "app/global-error.tsx"];
+const CODE_EXTS = [".tsx", ".ts", ".jsx", ".js", ".mjs"];
+
+function resolveImport(root, from, spec) {
+  let base;
+  if (spec.startsWith("@/")) base = join(root, spec.slice(2));
+  else if (spec.startsWith(".")) base = join(dirname(from), spec);
+  else return null;
+  for (const c of [base, ...CODE_EXTS.map((e) => base + e), ...CODE_EXTS.map((e) => join(base, "index" + e))]) {
+    try { if (statSync(c).isFile()) return c; } catch { /* not this one */ }
+  }
+  return null;
+}
+
+/**
+ * Every code file a store page can render: the files under app/[store], the
+ * root layout, not-found and error pages, and every file they import (through
+ * @/ and relative imports), so the shared shopper parts (components/storefront,
+ * components/shell, components/ui, app/cart, app/product, lib) count too.
+ * Paths are relative to root, with forward slashes.
+ */
+export function storePageFiles(root) {
+  const seen = new Set();
+  const queue = [];
+  for (const r of STORE_PAGE_ROOTS) {
+    const p = join(root, r);
+    let st;
+    try { st = statSync(p); } catch { continue; }
+    if (st.isDirectory()) { for (const f of walkDir(p)) if (CODE_EXTS.includes(extname(f))) queue.push(f); }
+    else queue.push(p);
+  }
+  while (queue.length) {
+    const f = queue.pop();
+    if (seen.has(f)) continue;
+    seen.add(f);
+    const text = readFileSync(f, "utf8");
+    for (const m of text.matchAll(/(?:import|export)\s[^;]*?from\s+["']([^"']+)["']|import\s+["']([^"']+)["']|import\(\s*["']([^"']+)["']\s*\)/g)) {
+      const r = resolveImport(root, f, m[1] ?? m[2] ?? m[3]);
+      if (r) queue.push(r);
+    }
+  }
+  return [...seen].map((p) => relative(root, p).split("\\").join("/")).sort();
+}
+
+/** Icons a store page can show that the store pages' smaller font would not load. */
+export function storeIconProblems(root, storeIcons) {
+  const out = [];
+  for (const file of storePageFiles(root)) {
+    if (/\.test\.[jt]sx?$/.test(file)) continue;
+    for (const p of iconProblems(file, readFileSync(join(root, file), "utf8"), storeIcons, "STORE_ICON_NAMES"))
+      if (p.includes("STORE_ICON_NAMES")) out.push(`${p}, which store pages load`);
+  }
   return out;
 }
 
@@ -188,6 +259,14 @@ function readOrNull(p, enc) {
 
 const ROOTS = ["app", "components", "lib", "emails"];
 const EXTS = new Set([".css", ".ts", ".tsx", ".js", ".jsx", ".mjs"]);
+
+function* walkDir(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) yield* walkDir(p);
+    else yield p;
+  }
+}
 
 function* walk(dir) {
   let entries;
@@ -213,11 +292,18 @@ export function checkRepo(root) {
     }
   if (fonts) {
     const dir = join(root, "public", "fonts");
-    problems.push(...savedIconFontProblems(icons, {
-      manifest: readOrNull(join(dir, "material-symbols-outlined.json"), "utf8"),
-      css: readOrNull(join(dir, "material-symbols-outlined.css"), "utf8"),
-      font: readOrNull(join(dir, "material-symbols-outlined.woff2")),
-    }));
+    const saved = (base) => ({
+      manifest: readOrNull(join(dir, `${base}.json`), "utf8"),
+      css: readOrNull(join(dir, `${base}.css`), "utf8"),
+      font: readOrNull(join(dir, `${base}.woff2`)),
+    });
+    problems.push(...savedIconFontProblems(icons, saved("material-symbols-outlined")));
+    const storeIcons = listedIcons(fonts, "STORE_ICON_NAMES");
+    problems.push(
+      ...storeListProblems(icons, storeIcons),
+      ...storeIconProblems(root, storeIcons),
+      ...savedIconFontProblems(storeIcons, saved("material-symbols-outlined-store"), "material-symbols-outlined-store", "STORE_ICON_NAMES"),
+    );
   }
   return problems;
 }

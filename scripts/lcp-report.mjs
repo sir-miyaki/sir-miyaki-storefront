@@ -25,6 +25,42 @@ for (const f of files.sort()) {
       if (row.phase) console.log(`  ${row.phase}: ${ms(row.timing)}`);
     }
   }
+  // Every audit about the largest paint, in whatever shape this Lighthouse
+  // version gives it: print the element it names and its phases.
+  for (const [id, au] of Object.entries(a)) {
+    if (!/largest-contentful-paint|lcp/.test(id) || id === "largest-contentful-paint") continue;
+    const found = [];
+    const seek = (x, depth) => {
+      if (!x || typeof x !== "object" || depth > 6) return;
+      if (x.node?.snippet || x.node?.nodeLabel) found.push(`element: ${x.node.nodeLabel ?? ""} | ${x.node.snippet ?? ""}`);
+      if (x.type === "node" && (x.snippet || x.nodeLabel)) found.push(`element: ${x.nodeLabel ?? ""} | ${x.snippet ?? ""}`);
+      if (x.phase || x.subpart) found.push(`${x.phase ?? x.subpart}: ${ms(x.timing ?? x.duration)}`);
+      for (const v of Object.values(x)) seek(v, depth + 1);
+    };
+    seek(au?.details, 0);
+    console.log(`  ${id}: ${au?.displayValue ?? ""}${found.length ? "" : ` (no element; details ${au?.details?.type ?? "none"})`}`);
+    for (const line of [...new Set(found)].slice(0, 8)) console.log(`    ${line}`.slice(0, 300));
+  }
+  // Errors the page logged (a hydration error re-renders the page, which can
+  // move the largest paint late), and why the element audit is empty.
+  for (const it of (a["errors-in-console"]?.details?.items ?? []).slice(0, 5)) {
+    console.log(`  console error: ${String(it.description ?? "").slice(0, 200)} ${String(it.sourceLocation?.url ?? it.url ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 80)}`);
+  }
+  const el = a["largest-contentful-paint-element"];
+  if (el && !el.details) console.log(`  element audit: ${el.scoreDisplayMode ?? ""} ${String(el.errorMessage ?? el.explanation ?? "").slice(0, 160)}`);
+  // A page over the paint budget: print what the screen showed just before
+  // and after the largest paint, and at the end, as base64 JPEG lines
+  // ("shot <label> <data>") that can be decoded from the job log.
+  if (typeof lcp === "number" && lcp > 3000) {
+    const thumbs = a["screenshot-thumbnails"]?.details?.items ?? [];
+    const before = [...thumbs].reverse().find((t) => t.timing < lcp - 200);
+    const after = thumbs.find((t) => t.timing >= lcp);
+    for (const [label, t] of [["before", before], ["after", after]]) {
+      if (t?.data) console.log(`  shot ${label}-${Math.round(t.timing)}ms ${t.data}`);
+    }
+    const fin = a["final-screenshot"]?.details?.data;
+    if (fin) console.log(`  shot final ${fin}`);
+  }
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }

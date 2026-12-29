@@ -1,0 +1,24 @@
+{
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=add,arrow_back,arrow_forward,check,close,favorite,grid_view,laptop,lock,menu,notifications,person,refresh,remove,schedule,search,shopping_bag,view_list&display=block",
+  "iconNames": [
+    "add",
+    "arrow_back",
+    "arrow_forward",
+    "check",
+    "close",
+    "favorite",
+    "grid_view",
+    "laptop",
+    "lock",
+    "menu",
+    "notifications",
+    "person",
+    "refresh",
+    "remove",
+    "schedule",
+    "search",
+    "shopping_bag",
+    "view_list"
+  ],
+  "sha256": "1900354b9515da24db3f7b358a800c21c558dd1487ad5723b62c653364e63b19"
+}
