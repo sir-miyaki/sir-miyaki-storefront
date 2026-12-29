@@ -17,6 +17,9 @@ import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
 import { recordStoreView } from "@/lib/visits";
+import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { storeAisles } from "@/lib/shop/store";
+import { productHref } from "@/lib/shop/view";
 
 type Params = Promise<{ store: string }>;
 
@@ -63,10 +66,16 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // draws first. The page under this layout streams in after the loading
   // skeleton, so without this the browser only finds the photo late; the
   // preload puts it in the first <head> with the same srcset the hero uses.
-  if (open && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
+  // A Grocery store without its own photo draws none (GA-home), so nothing to preload.
+  const heroPhoto = !isGroceryKind(store.kind) || !!safeImageSrc(store.heroImageUrl);
+  if (open && heroPhoto && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
     const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
     preload(hero.href, hero.options);
   }
+  // A Grocery store (step 6): the aisle bar under the header and the search
+  // panel's products (GA-home, GA-search).
+  const grocery = open && isGroceryKind(store.kind);
+  const aisles = grocery ? await storeAisles(store.id) : [];
   const shell = {
     slug: store.slug,
     name: store.name,
@@ -77,6 +86,22 @@ export default async function StoreLayout({ children, params }: { children: Reac
     brand: brandStyle(store),
     hasAbout: hasAboutBand(store.about),
     productIds: products.map((p) => p.id),
+    ...(grocery
+      ? {
+          categoryBar: {
+            kind: store.kind,
+            allHref: aislesHref(store.slug),
+            items: aisles.filter((a) => a.showInBar).map((a) => ({ label: a.name, href: aisleHref(store.slug, a.id) })),
+          },
+          grocery: {
+            searchItems: products.map((p) => {
+              const item = groceryItem(p, aisles);
+              return { id: item.id, name: item.name, group: item.group, groupName: item.groupName, kicker: item.kicker, price: item.price, image: item.image, href: productHref(store.slug, item.slug) };
+            }),
+            popularSearches: store.isDemo ? DEMO_POPULAR_SEARCHES : [],
+          },
+        }
+      : {}),
   };
   return (
     <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>

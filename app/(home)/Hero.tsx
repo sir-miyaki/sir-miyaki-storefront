@@ -23,7 +23,8 @@ export interface HeroProps {
   onShop?: () => void;
   grain?: number;
   /** Everything below defaults to the shop's own drop hero. */
-  image?: string;
+  /** The photo; null draws no photo (a Grocery store without one, GA-home). */
+  image?: string | null;
   kicker?: ReactNode;
   title?: ReactNode;
   text?: ReactNode;
@@ -31,6 +32,12 @@ export interface HeroProps {
   secondary?: HeroAction | null;
   /** The glass card on the right; the drop countdown by default, null for none. */
   aside?: ReactNode | null;
+  /** The section's least height; 600px by default. A Grocery store passes a
+   *  CSS variable that is 520px on a phone (GA-home-p). */
+  minHeight?: number | string;
+  /** The colour under the photo and its fades; the shop's canvas by default.
+   *  A Grocery store passes its page colour, as GA-home draws it. */
+  canvas?: string;
 }
 
 const scrollToRunway = () =>
@@ -48,6 +55,8 @@ export function Hero({
   primary,
   secondary,
   aside,
+  minHeight = 600,
+  canvas = "var(--ink-950)",
 }: HeroProps) {
   const main: HeroAction = primary ?? { label: "Shop the drop", onClick: onShop };
   const second: HeroAction | null =
@@ -57,14 +66,15 @@ export function Hero({
     <section
       style={{
         position: "relative",
-        minHeight: 600,
+        minHeight,
         display: "flex",
         alignItems: "flex-end",
         overflow: "hidden",
-        background: "var(--ink-950)",
+        background: canvas,
       }}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {image === null ? null : (
+      // eslint-disable-next-line @next/next/no-img-element
       <img
         src={image}
         srcSet={unsplashSrcSet(image)}
@@ -81,12 +91,13 @@ export function Hero({
           opacity: 0.42,
         }}
       />
+      )}
       <div
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(to top, var(--ink-950) 6%, transparent 60%), linear-gradient(to right, var(--ink-950) 0%, transparent 50%)",
+            `linear-gradient(to top, ${canvas} 6%, transparent 60%), linear-gradient(to right, ${canvas} 0%, transparent 50%)`,
         }}
       />
       {/* grain */}

@@ -5,6 +5,37 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery store browsing (feature/grocery-browsing)
+- The Kgosi home page keeps its approved list of three demo stores: the
+  Grocery demo joins it when the Kgosi site step draws it there
+  (DEMOS_NOT_ON_HOME in components/marketing/DemoStores.tsx).
+- "Kgosi demo: Grocery" (kgosi-demo-grocery, kind Grocery) in a new
+  migration: the eight aisles with their icons, Fruit & veg's sub-aisles
+  (Fruit, Vegetables, Salad and herbs) and the seven drawn products with their
+  prices, was-prices, stock and price per kilo sizes. No photos: the drawings
+  only embed theirs.
+- Price per kilo line: products gain unitAmount (grams, millilitres or pack
+  count) and unitApprox; a Grocery card reads "Fruit · R180/kg",
+  "Pantry · R258/litre", "Fruit · about 3 kg", "R4.94 each" or "each". No
+  owner screen draws these fields yet, so owners can't set them.
+- GA-home: hero, about band, Shop by aisle tiles with counts, Popular this
+  week (the products ticked for it) in the small grid with chips, and the list
+  band in Grocery's words. GA-aisles (/<store>/aisles) and GA-aisle
+  (/<store>/aisles/<aisle>, ?sub= for a sub-aisle chip) with Sort and Filter.
+- GA-search and GR-search-none: the header's search opens a panel over the
+  page with Popular searches (demo store), results as they type, and the
+  no-results lines with Browse everything in the shop.
+- Grocery chrome: Aisles in the menu, the aisle bar under the header, and the
+  footer as every GA drawing draws it (Shop: All aisles, Recipes, Buy again,
+  Wishlist; Help: Contact, FAQ; Brand: About, Account). Other store kinds keep
+  their look; the shared Hero and list band only gained options they don't use.
+- Review fixes: cards and home chips read "Veg" as drawn (sub-aisle chips keep
+  "Vegetables"; search still matches the full name). Links and parts whose
+  pages don't exist yet stay hidden behind GROCERY_SHOWN
+  (lib/shop/grocery-shown.ts): Recipes (menu, footer, hero button), Buy again
+  (menu, footer), FAQ, Account and the Next delivery card. A Grocery store's
+  search link falls back to /<store>/aisles#search, which opens GA-search.
+
 ### Approved 29 Dec: the last stand-ins (feature/approved-29dec)
 - OO-first-email-confirmed: the green "Your email is confirmed" note now shows
   on the first-visit Overview too (under the heading, above Get your store

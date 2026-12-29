@@ -13,7 +13,7 @@ import { ProductGrid } from "@/app/(home)/ProductGrid";
 import { RUNWAY_FRAME, RunwayBand } from "@/app/(home)/RunwayBand";
 import { HeroCard } from "@/components/marketing/Sections";
 import { formatRand } from "@/lib/plans";
-import { PLACEHOLDER_IMAGE, productHref, type StoreItem } from "@/lib/shop/view";
+import { PLACEHOLDER_IMAGE, productHref, splitAbout, type StoreItem } from "@/lib/shop/view";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 
 export interface StoreHomeProps {
@@ -31,14 +31,7 @@ export interface StoreHomeProps {
   joinAction: ListAction;
 }
 
-/** First paragraph of the about text for the hero, the rest for the Manifesto band. */
-export function splitAbout(about: string): { lead: string; rest: string } {
-  const parts = about
-    .split(/\n+/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return { lead: parts[0] ?? "", rest: parts.slice(1).join(" ") };
-}
+export { splitAbout };
 
 const time = (p: StoreItem) => {
   const t = p.createdAt ? Date.parse(p.createdAt) : NaN;

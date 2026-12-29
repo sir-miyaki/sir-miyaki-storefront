@@ -7,6 +7,7 @@
 import { useActionState, useState, type CSSProperties } from "react";
 import { Kicker } from "@/components/ui/Kicker";
 import { SMButton } from "@/components/ui/SMButton";
+import grocery from "./Grocery.module.css";
 
 export interface ListFormState {
   done: boolean;
@@ -18,7 +19,19 @@ export type ListAction = (prev: ListFormState, form: FormData) => Promise<ListFo
 export interface StoreNewsletterProps {
   storeName: string;
   action: ListAction;
+  /**
+   * "grocery" draws the band as GA-home does (step 6): its own title and line,
+   * a top rule, a 52px box and wrapping on a phone. Every other store keeps
+   * the original band unchanged.
+   */
+  look?: "original" | "grocery";
 }
+
+/** The band's words on a Grocery store (GA-home). */
+export const GROCERY_LIST_WORDS = {
+  title: "Specials and a recipe, once a week",
+  text: "A message on Thursdays with the week’s specials and one recipe. Nothing else.",
+};
 
 /** The consent line under the form. */
 export function consentLine(storeName: string): string {
@@ -44,29 +57,45 @@ const HONEYPOT: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-export function StoreNewsletter({ storeName, action }: StoreNewsletterProps) {
+export function StoreNewsletter({ storeName, action, look = "original" }: StoreNewsletterProps) {
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(action, { done: false });
+  const g = look === "grocery";
 
   return (
-    <section style={{ padding: "72px var(--gutter)", textAlign: "center" }} aria-labelledby="the-list-title">
-      <Kicker style={{ display: "block", marginBottom: 16 }}>The list</Kicker>
-      <h2
-        id="the-list-title"
-        style={{ fontFamily: "var(--font-display)", fontSize: 36, color: "var(--fg-heading)", margin: "0 0 12px" }}
-      >
-        Early access to every drop
-      </h2>
-      <p style={{ color: "var(--fg-body)", maxWidth: 420, margin: "0 auto 28px" }}>
-        No noise. A message when something releases, and nothing else.
-      </p>
+    <section
+      className={g ? grocery.list : undefined}
+      style={g ? undefined : { padding: "72px var(--gutter)", textAlign: "center" }}
+      aria-labelledby="the-list-title"
+    >
+      <Kicker style={{ display: "block", marginBottom: g ? 18 : 16 }}>The list</Kicker>
+      {g ? (
+        <>
+          <h2 id="the-list-title" className={grocery.listTitle}>
+            {GROCERY_LIST_WORDS.title}
+          </h2>
+          <p className={grocery.listText}>{GROCERY_LIST_WORDS.text}</p>
+        </>
+      ) : (
+        <>
+          <h2
+            id="the-list-title"
+            style={{ fontFamily: "var(--font-display)", fontSize: 36, color: "var(--fg-heading)", margin: "0 0 12px" }}
+          >
+            Early access to every drop
+          </h2>
+          <p style={{ color: "var(--fg-body)", maxWidth: 420, margin: "0 auto 28px" }}>
+            No noise. A message when something releases, and nothing else.
+          </p>
+        </>
+      )}
       {state.done ? (
         <div role="status">
           <Kicker color="var(--primary)">You&apos;re on the list.</Kicker>
         </div>
       ) : (
         <>
-          <form action={formAction} style={{ display: "flex", gap: 8, maxWidth: 440, margin: "0 auto" }}>
+          <form action={formAction} className={g ? grocery.listForm : undefined} style={g ? undefined : { display: "flex", gap: 8, maxWidth: 440, margin: "0 auto" }}>
             <input
               name="email"
               type="email"
@@ -78,7 +107,8 @@ export function StoreNewsletter({ storeName, action }: StoreNewsletterProps) {
               placeholder="you@email.com"
               aria-label="Email address"
               aria-describedby="the-list-consent"
-              style={{
+              className={g ? grocery.listInput : undefined}
+              style={g ? undefined : {
                 flex: 1,
                 minWidth: 0,
                 height: 48,
