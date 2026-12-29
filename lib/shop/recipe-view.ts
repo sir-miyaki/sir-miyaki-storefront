@@ -58,7 +58,8 @@ export function recipeView(storeSlug: string, row: RecipeRow, products: ViewProd
     const size = sizeToAdd(p);
     const href = productHref(storeSlug, p.slug);
     if (size === null) return { ...base, state: "soldout", href, cents: 0, productId: p.id, size: "" };
-    return { ...base, state: "in", href, cents: p.priceCents * qty, productId: p.id, size };
+    // Priced for what the bag gets: the recipe's amount, capped at what's in stock.
+    return { ...base, state: "in", href, cents: p.priceCents * Math.min(qty, availableFor(p, size)), productId: p.id, size };
   });
   const inBag = ingredients.filter((i) => i.state === "in");
   return {

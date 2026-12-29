@@ -6,6 +6,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Grocery recipes (feature/grocery-recipes)
+- Review fix: an ingredient's price, and the bag button's total, count what
+  the bag really gets when the store has fewer than the recipe asks for.
 - GN-recipes and GN-recipe (canvas 2) replace the journal in Grocery stores:
   /<store>/recipes ("Cook this week", the All, Season, Quick and Under R150
   chips with counts, the featured recipe, the rest two across, one on a

@@ -371,6 +371,12 @@ describe("recipe wording and bag rules", () => {
     expect(shortName("(500 ml)")).toBe("(500 ml)");
   });
 
+  it("prices an ingredient for what the bag gets when the store has fewer than the recipe asks", () => {
+    const v = recipeView("s", { ...row, ingredients: [{ name: "A", amount: "", productId: "a", qty: 3 }] }, [p("a", 2)]);
+    expect(v.ingredients[0].cents).toBe(2000);
+    expect(bagButtonLabel(v)).toBe("Add 1 item to bag · R20");
+  });
+
   it("keeps the recipe quantity between 1 and 20", () => {
     const v = recipeView("s", { ...row, ingredients: [{ name: "A", amount: "", productId: "a", qty: 99 }, { name: "B", amount: "", productId: "b", qty: 0 }] }, [p("a", 50), p("b", 50)]);
     expect(v.ingredients.map((i) => i.qty)).toEqual([20, 1]);
