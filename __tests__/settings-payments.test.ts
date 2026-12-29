@@ -36,7 +36,7 @@ import { fakeKey } from "./support/fake-keys";
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
 const storeIds: string[] = [];
-const PK = "pk_test_8f3c21a9d04e6b7f5c1e";
+const PK = fakeKey("pk", "test", "pubkey");
 const SK = fakeKey("sk", "test", "linkpaystack");
 
 async function makeUser(tag: string) {
@@ -241,7 +241,7 @@ describe("the Payments page", () => {
       "Your Paystack details Find these on Paystack under Settings, then API Keys & Webhooks. Keep the secret key private. Public key Starts with pk_test_ for testing or pk_live_ for real payments. Secret key Starts with sk_test_ or sk_live_. Kgosi stores it encrypted.",
     );
     expect(t).toContain("Check and link Cancel");
-    expect(markup).toMatch(/<input type="text" required="" autoComplete="off" spellCheck="false" maxLength="200" class="[^"]+" name="publicKey" value="pk_test_8f3c21a9d04e6b7f5c1e"\/>/);
+    expect(markup).toMatch(new RegExp(String.raw`<input type="text" required="" autoComplete="off" spellCheck="false" maxLength="200" class="[^"]+" name="publicKey" value="${PK}"\/>`));
     // The secret key's box is always empty.
     expect(markup).toMatch(/<input type="password" required="" autoComplete="new-password" spellCheck="false" maxLength="200" class="[^" ]+" name="secretKey"\/>/);
     expect(markup).not.toContain("sealed");

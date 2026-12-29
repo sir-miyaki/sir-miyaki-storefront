@@ -47,7 +47,8 @@ export function storeFrame(
     ],
     phoneNav: [...nav.slice(0, 3), { href: `${base}/more`, label: "More", icon: "menu" }],
     current,
-    person,
+    // Staff: their name with "Staff" under it, in place of the plan (approved 28 Dec).
+    person: extra.role === "staff" ? { ...person, role: "Staff" } : person,
     title,
     sampleData: store.isDemo,
     search: owner ? { action: `${base}/search`, label: "Search products, orders and customers", value: extra.query, maxLength: MAX_QUERY } : undefined,

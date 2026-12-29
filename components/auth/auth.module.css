@@ -239,3 +239,50 @@
   .step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; padding: 72px var(--gutter); }
   .stepTitle { font-size: 64px; }
 }
+
+/* The forgot-password steps (KW-forgot, KW-forgot-sent, KW-reset,
+   KW-reset-done): the original SMButton outline, large, full width; the
+   note box on KW-forgot-sent; and the plain underlined links. */
+.outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 52px;
+  padding: 0 28px;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--fg-heading);
+  cursor: pointer;
+  text-decoration: none;
+}
+.outline:hover:not(:disabled) { border-color: var(--fg-heading); background: var(--bg-raised); }
+.outline:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.outline:disabled { opacity: 0.4; cursor: not-allowed; }
+.note {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+.note p { margin: 0; font-family: var(--font-sans); font-size: 14px; line-height: 1.6; color: var(--fg-body); }
+.textLink {
+  align-self: flex-start;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--fg-heading);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.fieldError { display: flex; align-items: center; gap: 6px; font-family: var(--font-sans); font-size: 13px; font-weight: 500; }
+a.submit { text-decoration: none; }

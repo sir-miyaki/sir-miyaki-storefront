@@ -120,6 +120,9 @@ export const ICON_EXPRESSION_FILES = new Set([
   "app/dashboard/[slug]/settings/payments/page.tsx",
   "components/owner/ResultList.tsx",
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",
+  // Aisle and category icons come from lib/dashboard/aisle-words.ts (GROUP_ICONS).
+  "app/dashboard/[slug]/products/aisles/AisleList.tsx",
+  "app/dashboard/[slug]/products/aisles/AisleForm.tsx",
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */
