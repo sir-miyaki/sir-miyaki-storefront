@@ -25,6 +25,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - A visit that starts on a store and moves on in the browser to a Kgosi page
   (the privacy notice from the footer, say) adds the full font then, so no
   icon is ever missing.
+### Product page: Back to shop doesn't prefetch (fix/pdp-back-prefetch)
+
+- The speed check's product page missed its blocking-time budget (300 ms) in
+  about half its runs: develop measured 302 to 347 ms on 29 Dec. The report
+  showed one long task of about 290 ms in Next's router chunk at 4.7 s, after
+  load, which the store home (same header) doesn't have. The one link only the
+  product page carries is Back to shop, and prefetching the shop page is that
+  work, so Back to shop now renders with prefetch={false}. No visual change;
+  the link works as before. Test added.
 
 ### Settings, Plan: change plan (feature/change-plan)
 - Review fix: putting PayFast's amount back after a change or Keep loses a
