@@ -8,7 +8,7 @@
 //
 // Each to-do step opens the page it needs. Until that page's approved screen
 // is built, the link goes to today's older page (build plan, "Temporary
-// links"): Add your first product opens today's new-product page; Link
+// links"): Add your first product opens Add product (FD-form); Link
 // PayFast opens Payments; Choose your colours opens Look.
 import type { Store } from "@prisma/client";
 import { onKgosiColours, type FrameColourSource } from "@/lib/platform/frame-colours";

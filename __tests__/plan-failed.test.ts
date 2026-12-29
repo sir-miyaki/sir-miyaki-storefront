@@ -74,10 +74,10 @@ describe("planFailed: the words and dates", () => {
     expect(updateCardHref("abc", "tok-1", "live", "https://kgosi.shop/")).toBe(
       "https://www.payfast.co.za/eng/recurring/update/tok-1?return=https%3A%2F%2Fkgosi.shop%2Fdashboard%2Fabc%2Fsettings%2Fplan",
     );
-    expect(updateCardHref("abc", "tok-1", "sandbox", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
-    expect(updateCardHref("abc", "tok-1", "off", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
-    expect(updateCardHref("abc", null, "live", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
-    expect(updateCardHref("abc", "../x?y", "live", "https://kgosi.shop")).toBe("/dashboard/abc/billing");
+    expect(updateCardHref("abc", "tok-1", "sandbox", "https://kgosi.shop")).toBe("/dashboard/abc/settings/plan");
+    expect(updateCardHref("abc", "tok-1", "off", "https://kgosi.shop")).toBe("/dashboard/abc/settings/plan");
+    expect(updateCardHref("abc", null, "live", "https://kgosi.shop")).toBe("/dashboard/abc/settings/plan");
+    expect(updateCardHref("abc", "../x?y", "live", "https://kgosi.shop")).toBe("/dashboard/abc/settings/plan");
   });
 });
 
@@ -149,7 +149,7 @@ describe("the Plan tab with a failed charge", () => {
     expect(html).toContain("Your R1,035 plan payment didn&#x27;t go through");
     expect(html).toContain(`PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(new Date(first.getTime() + 3 * 86_400_000))}, and your store stays open until then. If your card has changed, update it on PayFast first.`);
     expect(html).toContain(`>Update card on PayFast</a>`);
-    expect(html).toContain(`href="/dashboard/${s.slug}/billing"`);
+    expect(html).toContain(`href="/dashboard/${s.slug}/settings/plan"`);
     expect(html).toContain("<dt>Last try</dt>");
     expect(html).toContain(`${dayShort(first)} · Didn’t go through`);
     expect(html).toContain("<dt>Next try</dt>");
@@ -188,7 +188,7 @@ describe("the Plan tab with a failed charge", () => {
       expect(await outcome(() => page(theirs.slug))).toBe("NOT_FOUND");
       process.env.PAYFAST_MODE = "sandbox";
       const sandbox = await page(mine.slug);
-      expect(sandbox).toContain(`href="/dashboard/${mine.slug}/billing"`);
+      expect(sandbox).toContain(`href="/dashboard/${mine.slug}/settings/plan"`);
       expect(sandbox).not.toContain("payfast.co.za/eng/recurring");
     } finally {
       if (before === undefined) delete process.env.PAYFAST_MODE;

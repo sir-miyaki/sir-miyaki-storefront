@@ -1,12 +1,12 @@
 "use client";
 // OS-2fa-off: turning two-step sign-in off needs the password.
-import { useActionState } from "react";
+import { useServerForm } from "@/components/platform/serverForm";
 import type { TurnOffState } from "./actions";
 import { CardHead, FieldError, card, input, inputWrong, label, quietBtn, redBtn } from "./ui";
 import styles from "./Security.module.css";
 
 export function TurnOffForm({ action, keepHref }: { action: (prev: TurnOffState, form: FormData) => Promise<TurnOffState>; keepHref: string }) {
-  const [state, formAction, pending] = useActionState(action, { error: null });
+  const { state, pending, formProps } = useServerForm(action, { error: null });
   return (
     <section style={card}>
       <CardHead title="Turn off two-step sign-in?">Type your password to confirm it’s you.</CardHead>
@@ -14,7 +14,7 @@ export function TurnOffForm({ action, keepHref }: { action: (prev: TurnOffState,
         <li>Signing in will need only your password again.</li>
         <li>Your backup codes stop working.</li>
       </ul>
-      <form action={formAction} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+      <form {...formProps} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
         <label style={label}>
           Your password
           <input

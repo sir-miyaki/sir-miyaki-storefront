@@ -11,8 +11,11 @@
 // These helpers keep each form's look and its no-JavaScript fallback (the
 // form still posts to the server action when scripts haven't loaded), but once
 // React is running they send the form themselves:
-// - an action that redirects is followed with a full page load to that same
-//   address on this site, so the next page always appears;
+// - an action that redirects, or answers with { target } (lib/dashboard/go-to.ts),
+//   is followed with a full page load to that address on this site, so the
+//   next page always appears. The address is read from the answer in the same
+//   call that sent the form, never from React state, so a revalidated page
+//   that remounts a keyed form while the answer arrives can't drop it;
 // - an action that answers with a new form state updates the form straight
 //   away, outside the transition that can get stuck;
 // - any other failure is shown by the nearest error screen, as before;
@@ -58,6 +61,17 @@ export function redirectTarget(err: unknown): string | null {
   }
   if (parsed.origin !== window.location.origin) return null;
   return parsed.pathname + parsed.search + parsed.hash;
+}
+
+/**
+ * The page an action's answer names ({ target }, from lib/dashboard/go-to.ts),
+ * or null. Held to the same rule as a redirect: only an address on this site.
+ */
+export function answerTarget(answer: unknown): string | null {
+  if (typeof answer !== "object" || answer === null) return null;
+  const target = (answer as { target?: unknown }).target;
+  if (typeof target !== "string") return null;
+  return redirectTarget({ digest: `NEXT_REDIRECT;push;${target};303;` });
 }
 
 /** Leave for `url` with a full page load. Kept apart so tests can watch it. */
@@ -109,8 +123,9 @@ export function useServerSubmit(send: (form: FormData) => Promise<unknown>): {
       busy.current = true;
       setPending(true);
       void (async () => {
+        let answer: unknown;
         try {
-          await send(form);
+          answer = await send(form);
         } catch (err) {
           const to = redirectTarget(err);
           if (to !== null) {
@@ -123,6 +138,12 @@ export function useServerSubmit(send: (form: FormData) => Promise<unknown>): {
           setCrash(() => {
             throw err;
           });
+          return;
+        }
+        const target = answerTarget(answer);
+        if (target !== null) {
+          // Stays pending: the page is leaving.
+          pageLoad.go(target);
           return;
         }
         busy.current = false;
@@ -141,22 +162,25 @@ export function useServerSubmit(send: (form: FormData) => Promise<unknown>): {
  * Spread `formProps` onto the <form>; `state` is the action's latest answer.
  */
 export function useServerForm<S>(
-  action: (prev: Awaited<S>, form: FormData) => Promise<S>,
-  initial: Awaited<S>,
+  action: (prev: S, form: FormData) => Promise<S | { target: string }>,
+  initial: S,
 ): {
-  state: Awaited<S>;
+  state: S;
   pending: boolean;
   formProps: { action: (form: FormData) => void; onSubmit: (event: FormEvent<HTMLFormElement>) => void };
 } {
-  // Only used before scripts load, when the browser posts the form itself.
-  const [nativeState, nativeAction, nativePending] = useActionState<S, FormData>(action, initial);
-  const [answer, setAnswer] = useState<{ state: Awaited<S> } | null>(null);
-  const state = answer ? answer.state : nativeState;
+  // Only used before scripts load, when the browser posts the form itself. A
+  // native post never gets { target } (it gets the 303), so its state is an S.
+  const [nativeState, nativeAction, nativePending] = useActionState(action as (prev: Awaited<S>, form: FormData) => Promise<Awaited<S>>, initial as Awaited<S>);
+  const [answer, setAnswer] = useState<{ state: S } | null>(null);
+  const state: S = answer ? answer.state : (nativeState as S);
 
   const send = useCallback(
     async (form: FormData) => {
       const next = await action(state, form);
-      setAnswer({ state: next });
+      // An answer that names the next page isn't shown: the page is leaving.
+      if (answerTarget(next) === null) setAnswer({ state: next as S });
+      return next;
     },
     [action, state],
   );
@@ -178,7 +202,8 @@ export function FormPending({ pending, children }: { pending: boolean; children:
 }
 
 type PlainFormProps = Omit<FormHTMLAttributes<HTMLFormElement>, "action" | "onSubmit"> & {
-  action: (form: FormData) => Promise<void>;
+  /** Answers with a redirect, { target } or nothing. */
+  action: (form: FormData) => Promise<unknown>;
   children: ReactNode;
 };
 
@@ -190,7 +215,7 @@ export function ActionForm({ action, children, ...rest }: PlainFormProps) {
   const { onSubmit, pending } = useServerSubmit(action);
   return (
     <FormPending pending={pending}>
-      <form {...rest} action={action} onSubmit={onSubmit}>
+      <form {...rest} action={action as (form: FormData) => Promise<void>} onSubmit={onSubmit}>
         {children}
       </form>
     </FormPending>

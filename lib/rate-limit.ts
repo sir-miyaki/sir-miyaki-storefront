@@ -34,6 +34,12 @@ export const LIMITS = {
   paystackReturn: { limit: 20, windowMs: 10 * 60_000 },
   /** Pay-page loads that may start a trip to Paystack, per order. */
   paystackStart: { limit: 20, windowMs: 10 * 60_000 },
+  /** "Send reset link" (KW-forgot), per IP. */
+  resetRequest: { limit: 10, windowMs: 15 * 60_000 },
+  /** Reset emails per address: more asks still read as sent, but send nothing. */
+  resetPerEmail: { limit: 3, windowMs: 15 * 60_000 },
+  /** "Save new password" (KW-reset), per IP. */
+  resetPassword: { limit: 10, windowMs: 15 * 60_000 },
   /** Settings, Security: password checks, two-step codes and sign-outs, per person. */
   security: { limit: 5, windowMs: 60_000 },
   // An owner's Paystack key checks (Settings, Payments), per person, so the
@@ -41,6 +47,8 @@ export const LIMITS = {
   paystackLink: { limit: 10, windowMs: 15 * 60_000 },
   /** Logos chosen on Settings, Look, per store (each is up to 1 MB). */
   logoUpload: { limit: 20, windowMs: 10 * 60_000 },
+  /** Product photos uploaded on Add product and Edit product, per store (each is up to 5 MB). */
+  photoUpload: { limit: 60, windowMs: 10 * 60_000 },
   // An owner's PayFast checks (Settings, Payments), per person, for the same reason.
   payfastLink: { limit: 10, windowMs: 15 * 60_000 },
   /** The cancel steps on Billing (FH-reason's Continue, FH-confirm's Cancel my plan), per person. */

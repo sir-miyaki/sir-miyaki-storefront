@@ -219,27 +219,41 @@ model Newsletter {
 
 // Better Auth: one row per Kgosi account (team member, store owner or staff).
 model User {
-  id               String        @id
+  id               String         @id
   name             String
-  email            String        @unique
-  emailVerified    Boolean       @default(false)
+  email            String         @unique
+  emailVerified    Boolean        @default(false)
   image            String?
   /// "member" or "kgosi_admin" (Kgosi team: full Kgosi CRM access).
-  role             String        @default("member")
+  role             String         @default("member")
   /// When this person ticked "I agree to the Kgosi terms and privacy policy"
   /// on sign-up (design FA-details). A store can't be started without it.
   termsAcceptedAt  DateTime?
   /// Two-step sign-in (Better Auth's two-factor plugin): true once the owner
   /// has scanned the code and typed a right one (Settings, Security).
-  twoFactorEnabled Boolean?      @default(false)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  twoFactorEnabled Boolean?       @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
   sessions         Session[]
   accounts         Account[]
   memberships      StoreMember[]
   twoFactors       TwoFactor[]
+  signinDevices    SigninDevice[]
 
   @@map("kgosi_user")
+}
+
+/// Every device (browser and system, as Settings, Security lists it) a person
+/// has completed a sign-in on, so EM-new-signin goes once per new device and
+/// never for their very first sign-in, whatever sessions are live now.
+model SigninDevice {
+  userId    String
+  label     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, label])
+  @@map("kgosi_signin_device")
 }
 
 model Session {
@@ -341,46 +355,46 @@ model LoginFailure {
 
 // A store on Kgosi, served at kgosi.shop/<slug>.
 model Store {
-  id                    String             @id @default(cuid())
-  slug                  String             @unique
+  id                    String              @id @default(cuid())
+  slug                  String              @unique
   name                  String
-  kind                  String             @default("Other")
-  tagline               String             @default("")
-  about                 String             @default("")
-  isDemo                Boolean            @default(false)
+  kind                  String              @default("Other")
+  tagline               String              @default("")
+  about                 String              @default("")
+  isDemo                Boolean             @default(false)
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
-  status                String             @default("open")
+  status                String              @default("open")
   /// Why the store is on hold: "plan_unpaid" | "plan_ended" | "kgosi"; null when open.
   holdReason            String?
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
   pendingOwnerEmail     String?
-  colorPrimary          String             @default("#1F4D3A")
-  colorAccent           String             @default("#B8954F")
-  colorBackground       String             @default("#F3EEE4")
+  colorPrimary          String              @default("#1F4D3A")
+  colorAccent           String              @default("#B8954F")
+  colorBackground       String              @default("#F3EEE4")
   /// "classic" | "modern" | "mono"
-  fontPairing           String             @default("classic")
+  fontPairing           String              @default("classic")
   logoUrl               String?
   /// Settings, Look's "Your dashboard" switch: the owner dashboard uses the
   /// store's colours (on) or Kgosi's own (off). The store keeps its colours.
-  dashboardStoreColours Boolean            @default(true)
+  dashboardStoreColours Boolean             @default(true)
   /// Wide photo behind the store's home page hero.
   heroImageUrl          String?
   contactEmail          String?
   whatsapp              String?
   instagram             String?
   facebook              String?
-  deliveryCents         Int                @default(0)
+  deliveryCents         Int                 @default(0)
   /// Orders worth this much or more get free delivery (Settings > Delivery); null = always charge.
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
-  deliveryTime          String             @default("")
+  deliveryTime          String              @default("")
   /// Shoppers may collect for free (Settings > Delivery, Collection).
-  collectionOn          Boolean            @default(false)
+  collectionOn          Boolean             @default(false)
   /// Where shoppers collect; shown to them only after they pay.
-  collectionWhere       String             @default("")
+  collectionWhere       String              @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
-  collectionWhen        String             @default("")
+  collectionWhen        String              @default("")
   payfastMerchantId     String?
   payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
@@ -388,9 +402,9 @@ model Store {
   /// When the owner last linked PayFast on the Payments tab (FC-linked).
   payfastLinkedAt       DateTime?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
-  usePlatformSandbox    Boolean            @default(false)
+  usePlatformSandbox    Boolean             @default(false)
   /// Which payment company the store's checkout uses: "payfast" | "paystack".
-  paymentProvider       String             @default("payfast")
+  paymentProvider       String              @default("payfast")
   /// The store's own Paystack secret key, encrypted with lib/crypto
   /// (never stored or shown in plain text).
   paystackSecretKey     String?
@@ -404,8 +418,8 @@ model Store {
   /// When the owner first used a share tool (Share your store, OS-share):
   /// ticks "Share your store" on the dashboard's to-do list.
   sharedAt              DateTime?
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
   members               StoreMember[]
   subscription          StoreSubscription?
   planPayments          PlanPayment[]
@@ -414,6 +428,7 @@ model Store {
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   logo                  StoreLogo?
+  productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
 
@@ -492,24 +507,24 @@ model StoreSubscription {
 /// verified notice. Its number gives the invoice (KGB-0042) and the receipt
 /// (KGR-0042) the owner sees on the Plan tab (design FP-billing).
 model PlanPayment {
-  id          String   @id @default(cuid())
+  id            String             @id @default(cuid())
   /// Shared by the invoice and the receipt: KGB-0042 and KGR-0042.
-  number      Int      @unique @default(autoincrement())
-  storeId     String
-  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  number        Int                @unique @default(autoincrement())
+  storeId       String
+  store         Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// "starter" | "middle" | "pro", as charged.
-  plan        String
-  amountCents Int
+  plan          String
+  amountCents   Int
   /// The month this payment covers, from periodStart up to periodEnd.
-  periodStart DateTime
-  periodEnd   DateTime
-  paidAt      DateTime
+  periodStart   DateTime
+  periodEnd     DateTime
+  paidAt        DateTime
   /// PayFast's own id for the payment, so a notice told twice is kept once.
-  pfPaymentId String   @unique
+  pfPaymentId   String             @unique
   /// Taken after the plan was cancelled: the Kgosi team refunds it.
-  refundDue   Boolean  @default(false)
+  refundDue     Boolean            @default(false)
   refundRequest PlanRefundRequest?
-  createdAt   DateTime @default(now())
+  createdAt     DateTime           @default(now())
 
   @@index([storeId, paidAt])
 }
@@ -732,4 +747,21 @@ model StoreVisitTag {
 
   @@index([day])
   @@index([storeId, day])
+}
+
+/// A product photo an owner or staff member uploaded on Add product or Edit
+/// product (FD-uploading, FD-edit): a JPG, PNG or WebP under 5 MB, checked by
+/// its bytes, served from /api/product-photos/<id> to <img> only. The product
+/// keeps the photo's address in imageUrl or galleryUrls.
+model StoreProductPhoto {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "image/jpeg" | "image/png" | "image/webp"
+  mime      String
+  size      Int
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
 }

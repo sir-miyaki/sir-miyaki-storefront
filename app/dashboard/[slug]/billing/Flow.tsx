@@ -106,7 +106,7 @@ export function CancelStart({ nextHref, keepHref }: { nextHref: string; keepHref
 }
 
 /** FH-reason: optional, so Continue works with nothing picked. */
-export function CancelReason({ action, keepHref }: { action: (form: FormData) => Promise<void>; keepHref: string }) {
+export function CancelReason({ action, keepHref }: { action: (form: FormData) => Promise<unknown>; keepHref: string }) {
   return (
     <ActionForm action={action} style={card}>
       <Head title="Why are you leaving?" line="Optional. It helps us improve Kgosi." />
@@ -138,7 +138,7 @@ export function CancelConfirm({
 }: {
   heading: string;
   line: string;
-  action: (form: FormData) => Promise<void>;
+  action: (form: FormData) => Promise<unknown>;
   keepHref: string;
 }) {
   return (
@@ -231,7 +231,7 @@ export function CancelDone({ text, reopenHref, refundHref, note }: { text: strin
 }
 
 /** FH-refund: the payments that can still be refunded, the newest picked. */
-export function RefundForm({ options, action, cancelHref }: { options: RefundOption[]; action: (form: FormData) => Promise<void>; cancelHref: string }) {
+export function RefundForm({ options, action, cancelHref }: { options: RefundOption[]; action: (form: FormData) => Promise<unknown>; cancelHref: string }) {
   return (
     <ActionForm action={action} style={card}>
       <Head title="Ask for a refund" line="For a plan charge in the last 30 days." />

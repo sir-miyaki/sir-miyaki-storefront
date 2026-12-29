@@ -47,8 +47,10 @@ export const changePlanHref = (slug: string) => `/dashboard/${slug}/billing`;
  *  Plan tab. PayFast's sandbox has no such page, and with PayFast off or no
  *  token there is nothing to update, so those go to today's billing page. */
 export function updateCardHref(slug: string, token: string | null, mode: PayfastMode, site: string): string {
-  const billing = `/dashboard/${slug}/billing`;
-  if (mode !== "live" || !token || !/^[A-Za-z0-9-]{1,64}$/.test(token)) return billing;
+  // Approved 28 Dec 21:19: PayFast's update-card page for live stores, and
+  // the Plan page in the sandbox (PayFast refuses that page in sandbox).
+  const plan = `/dashboard/${slug}/settings/plan`;
+  if (mode !== "live" || !token || !/^[A-Za-z0-9-]{1,64}$/.test(token)) return plan;
   const back = `${site.replace(/\/+$/, "")}/dashboard/${slug}/settings/plan`;
   return `${payfastHost("live")}/eng/recurring/update/${encodeURIComponent(token)}?return=${encodeURIComponent(back)}`;
 }

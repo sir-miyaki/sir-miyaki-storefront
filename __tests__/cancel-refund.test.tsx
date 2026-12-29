@@ -11,7 +11,9 @@ import { render, screen, cleanup, within } from "@testing-library/react";
 
 const session: { current: null | { user: { id: string; email: string; name: string; role: string } } } = { current: null };
 vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
+// fetched: the press came from scripts, so Next set its next-action header.
+const call = { fetched: false };
+vi.mock("next/headers", () => ({ headers: async () => new Headers(call.fetched ? { "next-action": "7f00" } : {}), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -213,6 +215,19 @@ describe("who may use it", () => {
 });
 
 describe("cancelling, step by step", () => {
+  it("fetched presses answer with the next step's address, so a remounted form still lands there", async () => {
+    const owner = await makeUser("f-owner");
+    const s = await makeStore("fetch", owner.id, {});
+    session.current = { user: owner };
+    call.fetched = true;
+    try {
+      expect(await cancelReasonAction(s.slug, formOf({ reason: "price" }))).toEqual({ target: `/dashboard/${s.slug}/billing?step=confirm` });
+      expect(await requestRefundAction(s.slug, formOf({ payment: "999999" }))).toEqual({ target: `/dashboard/${s.slug}/billing?step=refund` });
+    } finally {
+      call.fetched = false;
+    }
+  });
+
   it("FH-start lists what happens, with Continue to cancel and Keep my plan", async () => {
     const owner = await makeUser("s-owner");
     const s = await makeStore("start", owner.id, {});

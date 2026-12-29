@@ -19,7 +19,6 @@ vi.mock("@/app/crm/actions", () => crmActions);
 
 import { CopyButton } from "@/app/dashboard/_components/CopyButton";
 import { describedBy, FieldError, FormMessage, pick, SubmitButton } from "@/app/dashboard/_components/FormBits";
-import { ProductForm, type ProductFormValues } from "@/app/dashboard/_components/ProductForm";
 import { SettingsForm } from "@/app/dashboard/_components/SettingsForm";
 import type { SettingsView } from "@/lib/dashboard/settings";
 import { NewStoreForm } from "@/app/crm/stores/new/NewStoreForm";
@@ -136,101 +135,6 @@ describe("CopyButton", () => {
       fireEvent.click(btn);
     });
     expect(btn).toHaveTextContent("Copy failed: select the link and copy it");
-  });
-});
-
-describe("ProductForm", () => {
-  const initial: ProductFormValues = {
-    name: "Rose candle",
-    description: "Hand poured.",
-    category: "Candles",
-    price: "250",
-    compareAt: "",
-    imageUrl: "",
-    hoverImageUrl: "",
-    galleryUrls: "",
-    tag: "",
-    sizes: "",
-    stock: "4",
-    active: true,
-  };
-
-  it("shows the saved product with hints tied to their fields", () => {
-    render(<ProductForm action={vi.fn()} initial={initial} submitLabel="Save product" />);
-    expect(screen.getByLabelText("Name")).toHaveValue("Rose candle");
-    expect(screen.getByLabelText("Name")).toBeRequired();
-    expect(screen.getByLabelText("Description")).toHaveValue("Hand poured.");
-    expect(screen.getByLabelText("Category")).toHaveAttribute("aria-describedby", "category-hint");
-    expect(screen.getByLabelText("Price (rand)")).toHaveAttribute("inputmode", "decimal");
-    expect(screen.getByLabelText("Image address")).toHaveAttribute("type", "url");
-    expect(screen.getByLabelText("Stock")).toHaveValue("4");
-    expect(screen.getByLabelText("Second image address")).toHaveAttribute("type", "url");
-    expect(screen.getByLabelText("More photos")).toHaveAttribute("aria-describedby", "galleryUrls-hint");
-    expect(screen.getByLabelText("Label")).toHaveAttribute("maxlength", "20");
-    expect(screen.getByLabelText("Sizes")).toHaveAttribute("aria-describedby", "sizes-hint");
-    expect(screen.getByLabelText("Show this product in the store")).toBeChecked();
-    expect(screen.getByRole("button", { name: "Save product" })).toBeEnabled();
-  });
-
-  it("shows saved sizes and photos, and size errors beside the box", async () => {
-    const action = vi.fn(async (): Promise<FormState> => ({
-      ok: false,
-      message: "Please fix the marked fields.",
-      errors: { sizes: "m is listed twice." },
-      values: { sizes: "M: 1\nm: 2", galleryUrls: "https://img.example.test/a.jpg" },
-    }));
-    render(
-      <ProductForm
-        action={action}
-        initial={{ ...initial, sizes: "S: 1\nM: 2", galleryUrls: "https://img.example.test/z.jpg", tag: "New", hoverImageUrl: "https://img.example.test/h.jpg" }}
-        submitLabel="Save product"
-      />,
-    );
-    expect(screen.getByLabelText("Sizes")).toHaveValue("S: 1\nM: 2");
-    expect(screen.getByLabelText("Label")).toHaveValue("New");
-    expect(screen.getByLabelText("Second image address")).toHaveValue("https://img.example.test/h.jpg");
-    fireEvent.click(screen.getByRole("button", { name: "Save product" }));
-    expect(await screen.findByText("m is listed twice.")).toBeInTheDocument();
-    expect(sent(action)).toMatchObject({ sizes: "S: 1\nM: 2", galleryUrls: "https://img.example.test/z.jpg", tag: "New" });
-    const sizes = screen.getByLabelText("Sizes");
-    expect(sizes).toHaveValue("M: 1\nm: 2");
-    expect(sizes).toHaveAttribute("aria-invalid", "true");
-    expect(sizes).toHaveAttribute("aria-describedby", "sizes-hint sizes-error");
-    expect(screen.getByLabelText("More photos")).toHaveValue("https://img.example.test/a.jpg");
-  });
-
-  it("an inactive product starts unticked", () => {
-    render(<ProductForm action={vi.fn()} initial={{ ...initial, active: false }} submitLabel="Add" />);
-    expect(screen.getByLabelText("Show this product in the store")).not.toBeChecked();
-  });
-
-  it("sends the fields and shows errors, keeping what was typed", async () => {
-    const action = vi.fn(async (): Promise<FormState> => ({
-      ok: false,
-      message: "Check the price.",
-      errors: { price: "Enter an amount like 250.", description: "Too long." },
-      values: { name: "Typed name", description: "d", category: "", price: "abc", compareAt: "", imageUrl: "", stock: "1" },
-    }));
-    render(<ProductForm action={action} initial={initial} submitLabel="Save product" />);
-    type("Price (rand)", "abc");
-    fireEvent.click(screen.getByRole("button", { name: "Save product" }));
-    expect(await screen.findByText("Check the price.")).toBeInTheDocument();
-    expect(sent(action)).toMatchObject({ name: "Rose candle", price: "abc", active: "on" });
-    const price = screen.getByLabelText("Price (rand)");
-    expect(price).toHaveAttribute("aria-invalid", "true");
-    expect(price).toHaveAttribute("aria-describedby", "price-hint price-error");
-    expect(screen.getByLabelText("Description")).toHaveAttribute("aria-describedby", "description-error");
-    expect(screen.getByLabelText("Name")).toHaveValue("Typed name");
-    // "active" was not in the sent values, so the box comes back unticked.
-    expect(screen.getByLabelText("Show this product in the store")).not.toBeChecked();
-  });
-
-  it("a successful save shows a status message", async () => {
-    const action = vi.fn(async (): Promise<FormState> => ({ ok: true, message: "Product saved.", values: { active: "on" } }));
-    render(<ProductForm action={action} initial={initial} submitLabel="Save product" />);
-    fireEvent.click(screen.getByRole("button", { name: "Save product" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Product saved.");
-    expect(screen.getByLabelText("Show this product in the store")).toBeChecked();
   });
 });
 
