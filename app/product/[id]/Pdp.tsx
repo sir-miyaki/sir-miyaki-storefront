@@ -303,8 +303,11 @@ export function PdpView({
 
   return (
     <div className={styles.page}>
+      {/* No prefetch: on a phone, prefetching the shop after load was the product
+          page's one long task (speed check, 29 Dec). */}
       <Link
         href={backHref}
+        prefetch={false}
         style={{
           display: "inline-flex",
           alignItems: "center",
