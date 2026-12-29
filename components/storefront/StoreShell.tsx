@@ -9,7 +9,7 @@
 // icon.
 "use client";
 
-import { useCallback, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
 import { Header, type HeaderLink } from "@/components/shell/Header";
@@ -19,6 +19,7 @@ import { CartDrawer } from "@/app/cart/CartDrawer";
 import { useCart } from "@/app/cart/CartProvider";
 import { KGOSI_LEGAL } from "@/lib/legal";
 import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
+import { GROCERY_SHOWN, type GroceryShown } from "@/lib/shop/grocery-shown";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
 import { GrocerySearch, type SearchItem } from "./GrocerySearch";
@@ -68,9 +69,14 @@ export interface StoreShellProps {
 /** At most this many category links sit beside Shop in the header. */
 const HEADER_CATEGORIES = 3;
 
-export function storeNav(slug: string, categories: string[], grocery = false): HeaderLink[] {
-  // A Grocery store's menu: "Aisles" replaces "Shop" (grid spec, GA-home).
-  if (grocery) return [{ label: "Aisles", href: `/${slug}/aisles` }];
+export function storeNav(slug: string, categories: string[], grocery = false, shown: GroceryShown = GROCERY_SHOWN): HeaderLink[] {
+  // A Grocery store's menu as GA-home draws it: Aisles, Recipes, Buy again.
+  if (grocery) {
+    const nav: HeaderLink[] = [{ label: "Aisles", href: `/${slug}/aisles` }];
+    if (shown.menuRecipes) nav.push({ label: "Recipes", href: `/${slug}/recipes` });
+    if (shown.menuBuyAgain) nav.push({ label: "Buy again", href: `/${slug}/buy-again` });
+    return nav;
+  }
   const nav: HeaderLink[] = [{ label: "Shop", href: `/${slug}/shop` }];
   if (categories.length > 1) {
     for (const c of categories.slice(0, HEADER_CATEGORIES)) {
@@ -85,8 +91,11 @@ export interface StoreFooterOptions {
   open?: boolean;
   /** True when the home page has an about band. */
   hasAbout?: boolean;
-  /** A Grocery store: "All aisles" and "Delivery & returns", as GA-home draws them. */
+  /** A Grocery store: the columns every GA drawing draws (Shop: All aisles,
+   *  Recipes, Buy again, Wishlist; Help: Contact, FAQ; Brand: About, Account). */
   grocery?: boolean;
+  /** Which not-yet-built Grocery links show (tests switch them on). */
+  shown?: GroceryShown;
 }
 
 /**
@@ -95,21 +104,38 @@ export interface StoreFooterOptions {
  * Shipping & returns page (which needs that email); its about band and social
  * pages. A column with nothing in it is left out.
  */
-export function storeFooterColumns(slug: string, contact: StoreContact, { open = true, hasAbout = false, grocery = false }: StoreFooterOptions = {}): FooterColumn[] {
+export function groceryFooterColumns(slug: string, contact: StoreContact, open: boolean, hasAbout: boolean, shown: GroceryShown): FooterColumn[] {
+  const shop: FooterLink[] = [];
+  const help: FooterLink[] = [];
+  const brand: FooterLink[] = [];
+  if (open) {
+    shop.push({ label: "All aisles", href: `/${slug}/aisles` });
+    if (shown.footerRecipes) shop.push({ label: "Recipes", href: `/${slug}/recipes` });
+    if (shown.footerBuyAgain) shop.push({ label: "Buy again", href: `/${slug}/buy-again` });
+    shop.push({ label: "Wishlist", href: `/${slug}/wishlist` });
+  }
+  if (contact.email) help.push({ label: "Contact", href: `mailto:${contact.email}` });
+  if (open && shown.footerFaq) help.push({ label: "FAQ", href: `/${slug}/faq` });
+  if (open && hasAbout) brand.push({ label: "About", href: `/${slug}#about` });
+  if (open && shown.footerAccount) brand.push({ label: "Account", href: `/${slug}/account` });
+  return [
+    { heading: "Shop", items: shop },
+    { heading: "Help", items: help },
+    { heading: "Brand", items: brand },
+  ].filter((c) => c.items.length > 0);
+}
+
+export function storeFooterColumns(slug: string, contact: StoreContact, { open = true, hasAbout = false, grocery = false, shown = GROCERY_SHOWN }: StoreFooterOptions = {}): FooterColumn[] {
+  if (grocery) return groceryFooterColumns(slug, contact, open, hasAbout, shown);
   const shop: FooterLink[] = !open
     ? []
-    : grocery
-      ? [
-          { label: "All aisles", href: `/${slug}/aisles` },
-          { label: "Wishlist", href: `/${slug}/wishlist` },
-        ]
-      : [
+    : [
         { label: "Shop all", href: `/${slug}/shop` },
         { label: "Wishlist", href: `/${slug}/wishlist` },
         { label: "Cart", href: `/${slug}/cart` },
       ];
   const help: FooterLink[] = [];
-  if (open && contact.email) help.push({ label: grocery ? "Delivery & returns" : "Shipping & returns", href: `/${slug}/shipping` });
+  if (open && contact.email) help.push({ label: "Shipping & returns", href: `/${slug}/shipping` });
   if (contact.email) help.push({ label: "Contact", href: `mailto:${contact.email}` });
   if (contact.whatsapp) help.push({ label: "WhatsApp", href: `https://wa.me/${contact.whatsapp}` });
   const brand: FooterLink[] = [];
@@ -123,9 +149,11 @@ export function storeFooterColumns(slug: string, contact: StoreContact, { open =
   ].filter((c) => c.items.length > 0);
 }
 
-/** The header's search icon: the store's own shop page with its search box. */
-export function storeSearchHref(slug: string): string {
-  return `/${slug}/shop${SEARCH_HASH}`;
+/** The header's search icon before JavaScript loads: the store's own shop
+ *  page with its search box; on a Grocery store (no drawn shop page) the
+ *  aisles page, where the shell opens the GA-search panel. */
+export function storeSearchHref(slug: string, grocery = false): string {
+  return `/${slug}/${grocery ? "aisles" : "shop"}${SEARCH_HASH}`;
 }
 
 function StoreHeader({ slug, name, logo, categories, showCart, productIds, grocery, onOpenSearch }: Omit<StoreShellProps, "announcement" | "contact" | "children"> & { onOpenSearch?: () => void }) {
@@ -161,7 +189,7 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
       homeLabel={`${name} home`}
       mark={mark}
       icons={{
-        search: showCart ? storeSearchHref(slug) : null,
+        search: showCart ? storeSearchHref(slug, !!grocery) : null,
         wishlist: showCart ? `/${slug}/wishlist` : null,
         account: null,
         cart: showCart ? `/${slug}/cart` : null,
@@ -180,6 +208,10 @@ export function StoreShell(props: StoreShellProps) {
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
   const closeSearch = useCallback(() => setSearching(false), []);
+  // Arriving from the search link's no-JavaScript address opens GA-search.
+  useEffect(() => {
+    if (grocery && window.location.hash === SEARCH_HASH) setSearching(true);
+  }, [grocery]);
   return (
     <div
       className="sm-app"

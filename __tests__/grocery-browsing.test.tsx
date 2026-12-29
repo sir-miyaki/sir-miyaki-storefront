@@ -41,10 +41,12 @@ import {
   searchItems,
   sortAndFilter,
   subChips,
+  cardGroupLabel,
   type GroceryAisle,
   type GroceryProduct,
 } from "@/lib/shop/grocery";
-import { storeFooterColumns, storeNav } from "@/components/storefront/StoreShell";
+import { storeFooterColumns, storeNav, storeSearchHref } from "@/components/storefront/StoreShell";
+import { GROCERY_SHOWN } from "@/lib/shop/grocery-shown";
 import { StoreNewsletter, GROCERY_LIST_WORDS } from "@/components/storefront/StoreNewsletter";
 import { ALL_AISLES_LEAD } from "@/components/storefront/GroceryAisles";
 import { NOTHING_MATCHES, PER_KILO_NOTE } from "@/components/storefront/AisleListing";
@@ -190,7 +192,8 @@ describe("grocery words and lists", () => {
     groceryItem(prod("named", { category: "Snacks", categoryId: "gone" }), aisles),
   ];
   it("files each product under its sub-aisle, else its aisle, else its category", () => {
-    expect(items.map((i) => i.group)).toEqual(["Fruit", "Vegetables", "Pantry", "Other", "Snacks"]);
+    expect(items.map((i) => i.group)).toEqual(["Fruit", "Veg", "Pantry", "Other", "Snacks"]);
+    expect(items.map((i) => i.groupName)).toEqual(["Fruit", "Vegetables", "Pantry", "Other", "Snacks"]);
     expect(items[2].subId).toBeNull();
     expect(items[4].aisleId).toBeNull();
     expect(items[0].kicker).toBe("Fruit · each");
@@ -305,11 +308,12 @@ describe("GA-home", () => {
     expect(within(main).getByRole("heading", { name: "Popular this week" })).toBeInTheDocument();
     expect(within(main).getByRole("link", { name: "All (6)" })).toHaveAttribute("href", `/${DEMO}/aisles`);
     expect(within(main).getByRole("link", { name: "Fruit (2)" })).toHaveAttribute("href", `/${DEMO}/aisles/demo_grocery_fruit-veg?sub=demo_grocery_sub_fruit`);
-    expect(within(main).getByRole("link", { name: "Vegetables (2)" })).toBeInTheDocument();
+    expect(within(main).getByRole("link", { name: "Veg (2)" })).toBeInTheDocument();
+    expect(within(main).queryByRole("link", { name: "Vegetables (2)" })).toBeNull();
     expect(within(main).getByRole("link", { name: "Pantry (2)" })).toHaveAttribute("href", `/${DEMO}/aisles/demo_grocery_pantry`);
     const lines = cardLines(main);
     expect(lines).toHaveLength(6);
-    for (const line of ["Fruit · about 3 kg", "Fruit · R180/kg", "Vegetables · R12.71/kg", "Vegetables · R17.50/kg", "Pantry · R27/kg", "Pantry · R258/litre"]) {
+    for (const line of ["Fruit · about 3 kg", "Fruit · R180/kg", "Veg · R12.71/kg", "Veg · R17.50/kg", "Pantry · R27/kg", "Pantry · R258/litre"]) {
       expect(lines.some((l) => l?.includes(line))).toBe(true);
     }
     expect(within(main).getByText("Sold out")).toBeInTheDocument();
@@ -336,8 +340,15 @@ describe("GA-home", () => {
       "Frozen",
       "Household",
     ]);
-    expect(screen.getByRole("link", { name: "Delivery & returns" })).toHaveAttribute("href", `/${DEMO}/shipping`);
+    // The footer as every GA drawing draws it, with the not-yet-built links hidden.
+    expect(screen.queryByRole("link", { name: "Delivery & returns" })).toBeNull();
+    for (const name of ["Recipes", "Buy again", "FAQ", "Account"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Wishlist" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Cart" })).toBeNull();
+    // The search link's no-JavaScript address is the GA-search panel.
+    expect(screen.getAllByRole("link", { name: "Search" })[0]).toHaveAttribute("href", `/${DEMO}/aisles#search`);
+    // GA-home's second hero button waits for the recipes pages.
+    expect(screen.queryByText("This week’s recipes")).toBeNull();
   });
 
   it("leaves out bands it has nothing for, and hidden aisles stay off the bar", async () => {
@@ -383,7 +394,10 @@ describe("GA-search and GR-search-none", () => {
     expect(within(dialog).getByText("1 result")).toBeInTheDocument();
     const hit = within(dialog).getByRole("link", { name: /Potatoes \(7 kg\)/ });
     expect(hit).toHaveAttribute("href", `/${DEMO}/p/potatoes-7kg`);
-    expect(hit.textContent).toContain("Vegetables · R12.71/kg");
+    expect(hit.textContent).toContain("Veg · R12.71/kg");
+    // The full name still finds it.
+    fireEvent.change(box, { target: { value: "vegetables" } });
+    expect(within(dialog).getByRole("link", { name: /Potatoes \(7 kg\)/ })).toBeInTheDocument();
     expect(hit.textContent).toContain("R89");
     fireEvent.change(box, { target: { value: "kale" } });
     expect(within(dialog).getByText("0 results")).toBeInTheDocument();
@@ -529,7 +543,30 @@ describe("other stores keep their look", () => {
     expect(storeFooterColumns("s", contact)[0].items.map((i) => i.label)).toEqual(["Shop all", "Wishlist", "Cart"]);
     expect(storeFooterColumns("s", contact)[1].items[0].label).toBe("Shipping & returns");
     expect(storeFooterColumns("s", contact, { grocery: true })[0].items.map((i) => i.label)).toEqual(["All aisles", "Wishlist"]);
+    const all = { footerRecipes: true, footerBuyAgain: true, footerFaq: true, footerAccount: true, menuRecipes: true, menuBuyAgain: true, heroRecipes: true, nextDelivery: true };
+    expect(storeFooterColumns("s", contact, { grocery: true, hasAbout: true, shown: all }).map((c) => [c.heading, c.items.map((i) => i.label)])).toEqual([
+      ["Shop", ["All aisles", "Recipes", "Buy again", "Wishlist"]],
+      ["Help", ["Contact", "FAQ"]],
+      ["Brand", ["About", "Account"]],
+    ]);
+    expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
+    expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles"]);
+    expect(Object.values(GROCERY_SHOWN).every((v) => v === false)).toBe(true);
+    expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
+    expect(storeSearchHref("s")).toBe("/s/shop#search");
+    expect(cardGroupLabel("Vegetables")).toBe("Veg");
+    expect(cardGroupLabel("Fruit")).toBe("Fruit");
     expect(storeFooterColumns("s", contact, { open: false, grocery: true }).map((c) => c.heading)).toEqual(["Help"]);
+  });
+
+  it("opens the search panel when a Grocery page is reached at #search", async () => {
+    window.history.replaceState(null, "", "#search");
+    try {
+      await inStore(DEMO, <p>inside</p>);
+      expect(screen.getByRole("searchbox", { name: "Search products" })).toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   });
 
   it("keeps a clothing store's layout without the aisle bar", async () => {

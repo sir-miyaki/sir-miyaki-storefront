@@ -15,6 +15,8 @@ export interface SearchItem {
   id: string;
   name: string;
   group: string;
+  /** The full group name, so "vegetables" finds a "Veg" card. */
+  groupName?: string;
   kicker: string;
   price: number;
   image: string;

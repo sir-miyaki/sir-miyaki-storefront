@@ -96,7 +96,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
           grocery: {
             searchItems: products.map((p) => {
               const item = groceryItem(p, aisles);
-              return { id: item.id, name: item.name, group: item.group, kicker: item.kicker, price: item.price, image: item.image, href: productHref(store.slug, item.slug) };
+              return { id: item.id, name: item.name, group: item.group, groupName: item.groupName, kicker: item.kicker, price: item.price, image: item.image, href: productHref(store.slug, item.slug) };
             }),
             popularSearches: store.isDemo ? DEMO_POPULAR_SEARCHES : [],
           },

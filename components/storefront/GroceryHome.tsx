@@ -17,6 +17,7 @@ import {
   type GroceryItem,
 } from "@/lib/shop/grocery";
 import { splitAbout } from "@/lib/shop/view";
+import { GROCERY_SHOWN } from "@/lib/shop/grocery-shown";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 import { AisleTiles, ChipLinks, GroceryCards } from "./GroceryParts";
 import styles from "./Grocery.module.css";
@@ -53,7 +54,9 @@ export function GroceryHome({ slug, name, tagline, about, heroImage, isDemo, ais
           title={tagline || "The collection"}
           text={lead}
           primary={{ label: "Shop the collection", href: first ? aisleHref(slug, first.id) : aislesHref(slug) }}
-          secondary={null}
+          // "This week's recipes" and the "Next delivery" card wait for their
+          // pages (GROCERY_SHOWN.heroRecipes, .nextDelivery).
+          secondary={GROCERY_SHOWN.heroRecipes ? { label: "This week’s recipes", href: `/${slug}/recipes` } : null}
           aside={null}
         />
       </div>

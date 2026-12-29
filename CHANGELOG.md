@@ -23,8 +23,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   page with Popular searches (demo store), results as they type, and the
   no-results lines with Browse everything in the shop.
 - Grocery chrome: Aisles in the menu, the aisle bar under the header, and the
-  footer's All aisles and Delivery & returns. Other store kinds keep their
-  look; the shared Hero and list band only gained options they don't use.
+  footer as every GA drawing draws it (Shop: All aisles, Recipes, Buy again,
+  Wishlist; Help: Contact, FAQ; Brand: About, Account). Other store kinds keep
+  their look; the shared Hero and list band only gained options they don't use.
+- Review fixes: cards and home chips read "Veg" as drawn (sub-aisle chips keep
+  "Vegetables"; search still matches the full name). Links and parts whose
+  pages don't exist yet stay hidden behind GROCERY_SHOWN
+  (lib/shop/grocery-shown.ts): Recipes (menu, footer, hero button), Buy again
+  (menu, footer), FAQ, Account and the Next delivery card. A Grocery store's
+  search link falls back to /<store>/aisles#search, which opens GA-search.
 
 ### Approved 29 Dec: the last stand-ins (feature/approved-29dec)
 - OO-first-email-confirmed: the green "Your email is confirmed" note now shows

@@ -25,22 +25,37 @@ export type GroceryProduct = ViewProduct &
 export type GroceryItem = StoreItem & {
   aisleId: string | null;
   subId: string | null;
-  /** The sub-aisle's name, else the aisle's ("Fruit", "Pantry"). */
+  /** The label on a card and a home chip: the sub-aisle's name, else the
+   *  aisle's, shortened where the drawings shorten it ("Veg"). */
   group: string;
+  /** The sub-aisle's or aisle's own name, unshortened ("Vegetables"): search
+   *  matches on it as well. */
+  groupName: string;
   /** "Fruit · R180/kg". */
   kicker: string;
   featured: boolean;
 };
 
+/**
+ * Where the GA drawings shorten a group's name on product cards and the home
+ * chips: "Veg · R12.71/kg", "Veg (2)". The sub-aisle chips on GA-aisle keep the
+ * full name ("Vegetables (2)"), so this applies to cards and home chips only.
+ */
+export const CARD_GROUP_LABELS: Readonly<Record<string, string>> = { Vegetables: "Veg" };
+
+export const cardGroupLabel = (name: string) => CARD_GROUP_LABELS[name] ?? name;
+
 export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryItem {
   const aisle = aisles.find((a) => a.id === p.categoryId) ?? null;
   const sub = aisle?.subs.find((s) => s.id === p.subCategoryId) ?? null;
-  const group = sub?.name ?? aisle?.name ?? (p.category.trim() || "Other");
+  const groupName = sub?.name ?? aisle?.name ?? (p.category.trim() || "Other");
+  const group = cardGroupLabel(groupName);
   return {
     ...toSMProduct(p),
     aisleId: aisle?.id ?? null,
     subId: sub?.id ?? null,
     group,
+    groupName,
     kicker: cardKicker(group, unitLine(p)),
     featured: p.featured,
   };
@@ -139,11 +154,11 @@ export function subChips(slug: string, aisle: GroceryAisle, items: GroceryItem[]
 export const SEARCH_MAX = 100;
 
 /** Products whose name or group holds every word of the search, in shelf order. */
-export function searchItems<T extends Pick<GroceryItem, "name" | "group">>(items: T[], q: string): T[] {
+export function searchItems<T extends Pick<GroceryItem, "name" | "group"> & { groupName?: string }>(items: T[], q: string): T[] {
   const words = q.slice(0, SEARCH_MAX).toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   return items.filter((i) => {
-    const hay = `${i.name} ${i.group}`.toLowerCase();
+    const hay = `${i.name} ${i.group} ${i.groupName ?? ""}`.toLowerCase();
     return words.every((w) => hay.includes(w));
   });
 }
