@@ -425,6 +425,7 @@ model Store {
   planPayments          PlanPayment[]
   refundRequests        PlanRefundRequest[]
   products              StoreProduct[]
+  categories            StoreCategory[]
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   logo                  StoreLogo?
@@ -555,6 +556,16 @@ model StoreProduct {
   name           String
   description    String             @default("")
   category       String             @default("")
+  /// The aisle (Grocery) or category (every other store) it sits in; category
+  /// above keeps that group's name so the storefront reads it as before.
+  categoryId     String?
+  categoryRef    StoreCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subCategoryId  String?
+  subCategory    StoreSubCategory?  @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
+  soldBy         String             @default("each")
+  /// "Show it on the home page under Popular this week" (CT-product).
+  featured       Boolean            @default(false)
   priceCents     Int
   compareAtCents Int?
   imageUrl       String?
@@ -574,6 +585,43 @@ model StoreProduct {
 
   @@unique([storeId, slug])
   @@index([storeId, active])
+  @@index([categoryId])
+}
+
+/// A store's aisle (Grocery) or category (every other kind), in the order
+/// shoppers see them (CT-list, CT-list-categories).
+model StoreCategory {
+  id        String             @id @default(cuid())
+  storeId   String
+  store     Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  /// A Material Symbols name from the owner's icon choices (CT-edit).
+  icon      String             @default("category")
+  sortOrder Int                @default(0)
+  /// "Show this aisle in my store's aisle bar" (CT-edit).
+  showInBar Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  subs      StoreSubCategory[]
+  products  StoreProduct[]
+
+  // One per name per store whatever its case: the unique index on
+  // ("storeId", lower("name")) is in migration 20261228150000 (Prisma can't
+  // describe an index on lower()).
+  @@index([storeId, sortOrder])
+}
+
+/// A sub-aisle or sub-category under one aisle or category (CT-edit).
+model StoreSubCategory {
+  id         String         @id @default(cuid())
+  categoryId String
+  category   StoreCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int            @default(0)
+  products   StoreProduct[]
+
+  @@unique([categoryId, name])
+  @@index([categoryId, sortOrder])
 }
 
 /// One size of a store product (S, M, 42, 500 ml…) with its own stock.
