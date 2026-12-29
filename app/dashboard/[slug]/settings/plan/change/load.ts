@@ -26,7 +26,7 @@ export async function loadChange(slug: string, path: string) {
       phoneCurrent: `/dashboard/${store.slug}/more`,
     },
     tabs: settingsTabs(store.slug),
-    hrefs: { plan: base, pick: `${base}/pick`, confirm: `${base}/confirm`, done: `${base}/done`, cancel: billingHref(store.slug) },
+    hrefs: { plan: base, pick: `${base}/pick`, confirm: `${base}/confirm`, done: `${base}/done`, cancel: `${billingHref(store.slug)}?step=start` },
   };
 }
 

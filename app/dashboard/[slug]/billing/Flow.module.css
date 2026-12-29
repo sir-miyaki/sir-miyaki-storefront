@@ -1,0 +1,25 @@
+/* The cancel and refund steps (designs FH-reason and FH-refund): an answer
+   is a card with a radio ring; the picked one has a 2px line. The same on
+   phone and computer. Values from the designs. */
+.option {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  cursor: pointer;
+}
+.option:has(input:checked) { border: 2px solid var(--frame-primary); }
+.hidden { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.off { display: inline-flex; }
+.option .on { display: none; }
+.option input:checked ~ .off { display: none; }
+.option input:checked ~ .on { display: inline-flex; }
+.option input:focus-visible ~ .off, .option input:focus-visible ~ .on { outline: 2px solid var(--frame-primary); outline-offset: 2px; border-radius: 2px; }
+.body { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.name { display: flex; gap: 12px; font-size: 15px; font-weight: 500; color: #1E2A24; }
+.detail { font-size: 13px; color: #3A4740; line-height: 1.45; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

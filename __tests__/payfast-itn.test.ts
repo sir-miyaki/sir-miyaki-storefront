@@ -7,6 +7,7 @@ import { dayMonth } from "@/lib/email/owner-emails";
 import { encryptSecret } from "@/lib/crypto";
 import { paramString, pfEncode, signFields, type Fetcher } from "@/lib/payfast";
 import { handleItn, parseItnBody } from "@/lib/shop/itn";
+import { cancelPlan } from "@/lib/billing";
 import { newReference } from "@/lib/shop/reference";
 import { GET, POST } from "@/app/api/payfast/itn/route";
 
@@ -341,6 +342,86 @@ describe("subscription ITN", () => {
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } })).status).toBe("cancelled");
     expect(errors).toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  it("CANCELLED during the free trial sends the trial email's PayFast line (approved 29 Dec)", async () => {
+    const user = await prisma.user.create({ data: { id: `itn-tuser-${suffix}`, name: "Owner", email: `itn-towner-${suffix}@example.com` } });
+    userIds.push(user.id);
+    const trialEnd = new Date(Date.now() + 9 * 86_400_000);
+    const s = await prisma.store.create({
+      data: {
+        slug: `itn-tsub-${suffix}`,
+        name: "ITN trial shop",
+        members: { create: { userId: user.id, role: "owner" } },
+        subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500, cardAddedAt: new Date(), trialEndsAt: trialEnd } },
+      },
+    });
+    storeIds.push(s.id);
+    const pairs = signed(
+      [
+        ["m_payment_id", `s_${s.id}`],
+        ["pf_payment_id", String(8_000_000_000 + Math.floor(Math.random() * 1e9))],
+        ["payment_status", "CANCELLED"],
+        ["item_name", "Kgosi Starter plan"],
+        ["amount_gross", "575.00"],
+        ["merchant_id", PLATFORM.id],
+      ],
+      PLATFORM.pass,
+    );
+    expect(await handleItn(pairs, { fetcher: valid })).toMatchObject({ valid: true, applied: "subscription_cancelled" });
+    const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: { startsWith: "plan_cancelled" } } });
+    expect(mails.map((m) => m.kind)).toEqual(["plan_cancelled_trial"]);
+    expect(mails[0].body).toContain(`Your Starter plan was cancelled on PayFast on ${dayMonth(after.cancelledAt!)}, during your free trial. Nothing was charged.`);
+    expect(mails[0].body).toContain(`Your store goes on hold on ${dayMonth(trialEnd)}, when the trial ends.`);
+  });
+
+  it("an owner's cancel PayFast didn't confirm waits for its notice, then sends the owner's cancel email once (FH-done-pending)", async () => {
+    const user = await prisma.user.create({ data: { id: `itn-puser-${suffix}`, name: "Owner", email: `itn-powner-${suffix}@example.com` } });
+    userIds.push(user.id);
+    const s = await prisma.store.create({
+      data: {
+        slug: `itn-pend-${suffix}`,
+        name: "ITN pending shop",
+        members: { create: { userId: user.id, role: "owner" } },
+        subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500, cardAddedAt: new Date(), payfastToken: `pf-pend-${suffix}`, trialEndsAt: new Date(Date.now() + 9 * 86_400_000) } },
+      },
+    });
+    storeIds.push(s.id);
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => new Response("", { status: 500 })) as typeof fetch;
+    try {
+      expect(await cancelPlan(s.id, user.id)).toEqual({ ok: true, payfastCancelled: false });
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const mails = () => prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: { startsWith: "plan_cancelled" } } });
+    expect(await mails()).toHaveLength(0);
+    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } })).payfastCancelPendingAt).toBeInstanceOf(Date);
+
+    const notice = () =>
+      signed(
+        [
+          ["m_payment_id", `s_${s.id}`],
+          ["pf_payment_id", String(8_000_000_000 + Math.floor(Math.random() * 1e9))],
+          ["payment_status", "CANCELLED"],
+          ["item_name", "Kgosi Starter plan"],
+          ["amount_gross", "575.00"],
+          ["merchant_id", PLATFORM.id],
+        ],
+        PLATFORM.pass,
+      );
+    // An unverified notice confirms nothing.
+    expect(await handleItn(notice(), { fetcher: invalid })).toMatchObject({ valid: false });
+    expect(await mails()).toHaveLength(0);
+    expect(await handleItn(notice(), { fetcher: valid })).toMatchObject({ valid: true, applied: "cancel_confirmed" });
+    const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    expect(after).toMatchObject({ status: "cancelled", cancelledBy: user.id, payfastCancelPendingAt: null });
+    expect((await mails()).map((m) => m.kind)).toEqual(["plan_cancelled_trial"]);
+    expect((await mails())[0].to).toBe(user.email);
+    // A second notice sends nothing more.
+    expect(await handleItn(notice(), { fetcher: valid })).toMatchObject({ valid: true, applied: "none" });
+    expect(await mails()).toHaveLength(1);
   });
 
   it("a card that lands after the owner cancelled stays cancelled and is stopped at PayFast", async () => {
