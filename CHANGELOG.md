@@ -20,6 +20,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   test workers now run with Node's own Web Storage off
   (`--no-experimental-webstorage` in `vitest.config.ts`); all 2614 tests pass
   on Node 26 and on Node 22.
+### Package updates from Dependabot, Dec 28 (chore/drop-bcryptjs-types)
+
+- Small updates merged (PR 105): better-auth 1.7.31, Playwright 1.66.1,
+  Stryker 10.2.0, React types 19.3.4 and Vite 8.4.4. Each was out for more
+  than seven days and every check passed on the current develop.
+- `@types/bcryptjs` is removed. bcryptjs 3, which the site uses, ships its own
+  types, and the 3.0.0 types package Dependabot offered (PR 109) is an empty
+  stub.
+- Closed, each with its reason on the pull request: TypeScript 7 (breaks the
+  tests), eslint-config-next 16 (needs Next.js 16), coverage-v8 5 (needs
+  Vitest 5) and the Node 26 server image alone (CI and the image move to Node
+  26 together in their own change).
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 
