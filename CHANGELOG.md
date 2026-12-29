@@ -66,6 +66,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   "Where it shows" on today's product page, and "See it in your store" to the
   store's home page until All aisles (step 6) is built.
 ### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still filled the
+  older form's "Price (rand)" and pressed "Add product". It now uses FD-form's
+  Price and Save product, and checks FD-saved's note. No visual change.
 - Merged develop (PR 122). Save product, Hide instead and Delete product now
   return `goTo(...)` and are sent with useServerForm / ActionForm, so a form
   that remounts after revalidation still lands on the next page; the no-script
