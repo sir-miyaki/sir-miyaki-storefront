@@ -6,6 +6,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Settings, Plan: change plan (feature/change-plan)
+- Review fix: putting PayFast's amount back after a change or Keep loses a
+  race is one shared step, which skips an unknown waiting plan, and if PayFast
+  won't take the amount back it records a failed subscription event on the
+  store, which the Kgosi CRM lists, so the team can fix it by hand.
 - Approved 29 Dec 08:58. The stand-ins are replaced by the drawings, phone
   and computer. FG-pick no longer shows Pay yearly (until yearly billing
   exists). FG-plan-waiting: while a change waits for its day or its payment,

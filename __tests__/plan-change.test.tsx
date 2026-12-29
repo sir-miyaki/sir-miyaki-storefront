@@ -406,6 +406,30 @@ describe("the change", () => {
     expect(payfast.calls.map((c) => c.body)).toEqual(["amount=57500", "amount=103500"]);
   });
 
+  it("when PayFast won't take the amount back after a race, a failed event goes on the store for the Kgosi CRM", async () => {
+    const owner = await makeUser("race2");
+    const s = await makeStore("race2", owner.id);
+    let calls = 0;
+    const restore = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      payfast.calls.push({ url: String(url), body: String(init?.body ?? "") });
+      calls += 1;
+      if (calls === 1) {
+        await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { status: "active", paidUntil: new Date(Date.now() + 10 * DAY) } });
+        return new Response("{}", { status: 200 });
+      }
+      return new Response("{}", { status: 400 });
+    }) as typeof fetch;
+    try {
+      expect(await ownerChangePlan(s.id, "starter", owner)).toEqual({ ok: false, reason: "not_allowed" });
+    } finally {
+      globalThis.fetch = restore;
+    }
+    const events = await prisma.paymentEvent.findMany({ where: { refId: s.id } });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ kind: "subscription", valid: false, reason: "payfast_amount_restore_failed", payload: { amountCents: 103500 } });
+  });
+
   it("rate limits per person and per store; the action shows the site's own words", async () => {
     const owner = await makeUser("rl");
     const s = await makeStore("rl", owner.id, {}, undefined);

@@ -6,7 +6,7 @@
 // paid. Callers check that the person is the store's owner first.
 import { prisma } from "@/lib/db";
 import { platformMerchant, updateSubscriptionAmount, type Fetcher } from "@/lib/payfast";
-import { getPlan, type PlanId } from "@/lib/plans";
+import { getPlan, isPlanId, type PlanId } from "@/lib/plans";
 import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
 import { publicUrl } from "@/lib/secret";
 import { renderEmail } from "@/lib/email/frame";
@@ -48,13 +48,7 @@ export async function ownerChangePlan(
   });
   if (saved.count === 0) {
     // Put PayFast back to what the plan now holds, so it never charges what we don't show.
-    const fresh = await prisma.storeSubscription.findUnique({ where: { storeId } });
-    if (fresh?.payfastToken && fresh.status !== "cancelled") {
-      const back = fresh.nextPlan ? getPlan(fresh.nextPlan).priceCents : fresh.amountCents;
-      if (!(await updateSubscriptionAmount(creds, fresh.payfastToken, back, opts.fetcher))) {
-        console.error(`billing: PayFast amount for store ${storeId} may not match its plan; check it in PayFast`);
-      }
-    }
+    await restorePayfastAmount(storeId, creds, opts.fetcher);
     return { ok: false, reason: "not_allowed" };
   }
   try {
@@ -64,6 +58,21 @@ export async function ownerChangePlan(
     console.error(`billing: couldn't queue the plan change email for store ${storeId}`);
   }
   return { ok: true, plan: plan.id, from };
+}
+
+/** After a change lost a race: puts PayFast back to the amount the plan now
+ *  holds, so it never charges what the store doesn't show. If PayFast won't
+ *  take it, a failed subscription event is recorded on the store, which the
+ *  Kgosi CRM lists, so the team can put it right by hand. */
+async function restorePayfastAmount(storeId: string, creds: NonNullable<ReturnType<typeof platformMerchant>>, fetcher?: Fetcher): Promise<void> {
+  const fresh = await prisma.storeSubscription.findUnique({ where: { storeId } });
+  if (!fresh?.payfastToken || fresh.status === "cancelled") return;
+  const back = fresh.nextPlan && isPlanId(fresh.nextPlan) ? getPlan(fresh.nextPlan).priceCents : fresh.amountCents;
+  if (await updateSubscriptionAmount(creds, fresh.payfastToken, back, fetcher)) return;
+  console.error(`billing: PayFast amount for store ${storeId} may not match its plan; check it in PayFast`);
+  await prisma.paymentEvent.create({
+    data: { kind: "subscription", refId: storeId, valid: false, reason: "payfast_amount_restore_failed", payload: { amountCents: back } },
+  });
 }
 
 export type KeepResult = { ok: true } | { ok: false; reason: "too_many" | "not_allowed" | "payfast" };
@@ -88,13 +97,7 @@ export async function ownerKeepPlan(storeId: string, viewer: { id: string }, opt
   });
   if (saved.count === 0) {
     // Something changed in between: put PayFast back to what the plan now holds.
-    const fresh = await prisma.storeSubscription.findUnique({ where: { storeId } });
-    if (fresh?.payfastToken && fresh.status !== "cancelled") {
-      const back = fresh.nextPlan ? getPlan(fresh.nextPlan).priceCents : fresh.amountCents;
-      if (!(await updateSubscriptionAmount(creds, fresh.payfastToken, back, opts.fetcher))) {
-        console.error(`billing: PayFast amount for store ${storeId} may not match its plan; check it in PayFast`);
-      }
-    }
+    await restorePayfastAmount(storeId, creds, opts.fetcher);
     return { ok: false, reason: "not_allowed" };
   }
   return { ok: true };
