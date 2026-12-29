@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Mutation tests run again after the Stryker 10.2 update (fix/stryker-typecheck-header)
+
+- Stryker 10.2 (merged with the Dec 28 Dependabot group) started putting
+  `// @ts-nocheck` at the top of every copied file, ahead of the CRM's
+  `"use server"` lines, so the test that finds every server action found none
+  and the mutation run stopped before it began.
+- `stryker.config.mjs` now limits that header to the files Stryker mutates
+  (`lib/`). Vitest doesn't type-check, so nothing else changes.
+
 ### Aisles and categories: order and sub-aisles (feature/aisles)
 - Merged feature/products (PR 127). The approved Products screens replace the
   older pages, and FD-saved and FD-edit draw no button into Aisles or Where it
