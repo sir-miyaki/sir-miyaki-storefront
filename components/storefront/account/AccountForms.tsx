@@ -79,8 +79,8 @@ export function SignupForm({ action, storeName, signinHref, termsHref, privacyHr
       </div>
       <ErrorLine id="signup-form-error" text={e.form} />
       <div className={styles.row2}>
-        <Field id="signup-first" name="firstName" label="First name" autoComplete="given-name" max={MAX_NAME} error={e.firstName} />
-        <Field id="signup-last" name="lastName" label="Last name" autoComplete="family-name" max={MAX_NAME} error={e.lastName} />
+        <Field id="signup-first" name="firstName" label="First name" autoComplete="given-name" max={MAX_NAME} placeholder="Thandi" error={e.firstName} />
+        <Field id="signup-last" name="lastName" label="Last name" autoComplete="family-name" max={MAX_NAME} placeholder="Mokoena" error={e.lastName} />
       </div>
       <Field id="signup-email" name="email" label="Email" type="email" autoComplete="email" max={MAX_EMAIL} error={e.email} />
       <Field id="signup-password" name="password" label="Password" type="password" autoComplete="new-password" max={MAX_PASSWORD} error={e.password}>

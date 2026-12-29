@@ -15,7 +15,6 @@ export const MAX_EMAIL = 254;
 export const SHOPPER_ERRORS = {
   /** Sign-in: the same line for an unknown email and a wrong password. */
   wrongDetails: "Wrong email or password. Check them and try again.",
-  emailTaken: "That email already has an account. Sign in instead.",
   tooMany: "Too many tries. Wait a minute, then try again.",
   badEmail: "That doesn't look like an email address. Check it and try again.",
   name: `Enter your name (up to ${MAX_NAME} characters).`,

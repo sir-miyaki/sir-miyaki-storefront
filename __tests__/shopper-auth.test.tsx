@@ -23,6 +23,14 @@ vi.mock("next/headers", () => ({
   }),
   headers: async () => new Headers({ "x-real-ip": browser.ip }),
 }));
+const deferred = vi.hoisted(() => ({ on: false, work: [] as (() => Promise<void>)[] }));
+vi.mock("next/server", async (orig) => ({
+  ...(await orig<typeof import("next/server")>()),
+  after: (fn: () => Promise<void>) => {
+    if (!deferred.on) throw new Error("outside a request");
+    deferred.work.push(fn);
+  },
+}));
 vi.mock("next/navigation", async (orig) => ({
   ...(await orig<typeof import("next/navigation")>()),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }),
@@ -93,7 +101,7 @@ function signupForm(o: Record<string, string>) {
 async function makeShopper(store: Store, tag: string, password = PASSWORD) {
   browser.jar.clear();
   const res = await auth.createShopper(store.slug, { firstName: "Thandi", lastName: "Mokoena", email: emailOf(tag), password }, hdrs());
-  if (!res.ok) throw new Error(JSON.stringify(res.errors));
+  if (!res.ok || !res.shopper) throw new Error(JSON.stringify(res));
   return res.shopper;
 }
 
@@ -183,8 +191,9 @@ describe("sign-up", () => {
 
   it("one email can have a separate account in each store, but only one per store", async () => {
     await makeShopper(A, "twice");
+    browser.jar.clear();
     const again = await auth.createShopper(A.slug, { firstName: "T", lastName: "M", email: emailOf("twice"), password: PASSWORD }, hdrs());
-    expect(again).toEqual({ ok: false, errors: { email: SHOPPER_ERRORS.emailTaken } });
+    expect(again).toEqual({ ok: true, shopper: null });
     const other = await auth.createShopper(B.slug, { firstName: "T", lastName: "M", email: emailOf("twice"), password: NEW_PASSWORD }, hdrs());
     expect(other.ok).toBe(true);
     expect(await prisma.shopper.count({ where: { email: emailOf("twice") } })).toBe(2);
@@ -208,6 +217,107 @@ describe("sign-up", () => {
     }
     const last = await auth.createShopper(A.slug, { firstName: "T", lastName: "M", email: emailOf("flood"), password: PASSWORD }, hdrs());
     expect(last).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+  });
+});
+
+describe("sign-up never tells a new email from an existing one", () => {
+  it("answers with the same screen, makes nothing, signs nobody in and queues nothing", async () => {
+    const first = await makeShopper(A, "exists");
+    const welcomes = await prisma.emailOutbox.count({ where: { kind: "shopper_welcome", to: emailOf("exists") } });
+    const sessions = await prisma.shopperSession.count({ where: { shopperId: first.id } });
+    browser.jar.clear();
+    const fresh = await nextError(signupAction(A.slug, { errors: {} }, signupForm({ firstName: "Lerato", lastName: "D", email: emailOf("brand-new"), password: PASSWORD })));
+    const freshDone = browser.jar.get(auth.SIGNUP_DONE_COOKIE)!;
+    browser.jar.clear();
+    const old = await nextError(signupAction(A.slug, { errors: {} }, signupForm({ firstName: "Lerato", lastName: "D", email: emailOf("exists"), password: NEW_PASSWORD })));
+    expect(old).toBe(fresh.replace(emailOf("brand-new"), emailOf("exists")));
+    expect(old).toContain(`;/${A.slug}/account/welcome;`);
+    expect(token()).toBeNull();
+    const done = browser.jar.get(auth.SIGNUP_DONE_COOKIE)!;
+    expect(done.opts).toMatchObject({ httpOnly: true, path: `/${A.slug}/account/welcome`, maxAge: 600 });
+    expect(Object.keys(done.opts).sort()).toEqual(Object.keys(freshDone.opts).sort());
+    expect(await prisma.shopper.count({ where: { storeId: A.id, email: emailOf("exists") } })).toBe(1);
+    expect((await prisma.shopper.findFirstOrThrow({ where: { id: first.id } })).firstName).toBe("Thandi");
+    expect(await prisma.emailOutbox.count({ where: { kind: "shopper_welcome", to: emailOf("exists") } })).toBe(welcomes);
+    expect(await prisma.shopperSession.count({ where: { shopperId: first.id } })).toBe(sessions);
+    // The same GR-signup-done, from the words typed, without a session.
+    await show(await WelcomePage({ params: params(A.slug) }));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Welcome, Lerato");
+    expect(await auth.getShopper(A.slug)).toBeNull();
+    expect(await nextError(AccountPage({ params: params(A.slug), searchParams: none() } as never))).toContain("account/signin");
+  });
+
+  it("drops the browser's old token at sign-up (rotation), on both paths", async () => {
+    await makeShopper(A, "rot-old");
+    const oldToken = token()!;
+    await auth.createShopper(A.slug, { firstName: "N", lastName: "M", email: emailOf("rot-new"), password: PASSWORD }, hdrs());
+    expect(token()).not.toBe(oldToken);
+    expect(await prisma.shopperSession.count({ where: { tokenHash: auth.hashToken(oldToken) } })).toBe(0);
+    const second = token()!;
+    await auth.createShopper(A.slug, { firstName: "N", lastName: "M", email: emailOf("rot-old"), password: PASSWORD }, hdrs());
+    expect(await prisma.shopperSession.count({ where: { tokenHash: auth.hashToken(second) } })).toBe(0);
+  });
+
+  it("ignores a broken or oversized GR-signup-done cookie", async () => {
+    for (const v of ["x".repeat(700), "%%%", Buffer.from("{\"f\":1}").toString("base64url"), Buffer.from(JSON.stringify({ f: "A", e: "nope" })).toString("base64url")]) {
+      browser.jar.set(auth.SIGNUP_DONE_COOKIE, { value: v, opts: {} });
+      expect(await auth.signupDone()).toBeNull();
+    }
+  });
+});
+
+describe("forgot-password does the same work for every email", () => {
+  it("answers at once and defers exactly one job, known or not", async () => {
+    await makeShopper(A, "parity");
+    deferred.on = true;
+    deferred.work.length = 0;
+    try {
+      const known = await auth.requestShopperReset(A.slug, emailOf("parity"), hdrs());
+      expect(deferred.work).toHaveLength(1);
+      // Nothing about the account has happened before the answer.
+      expect(await prisma.shopperResetToken.count({ where: { storeId: A.id, shopper: { email: emailOf("parity") } } })).toBe(0);
+      const unknown = await auth.requestShopperReset(A.slug, emailOf("parity-ghost"), hdrs());
+      expect(deferred.work).toHaveLength(2);
+      expect(known).toEqual({ ok: true, email: emailOf("parity") });
+      expect(unknown).toEqual({ ok: true, email: emailOf("parity-ghost") });
+      for (const w of deferred.work) await w();
+      expect(await prisma.emailOutbox.count({ where: { kind: "shopper_reset", to: emailOf("parity") } })).toBe(1);
+      expect(await prisma.emailOutbox.count({ where: { kind: "shopper_reset", to: emailOf("parity-ghost") } })).toBe(0);
+    } finally {
+      deferred.on = false;
+      deferred.work.length = 0;
+    }
+  });
+
+  it("a failing deferred job is logged without details and never throws", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await auth.later(async () => {
+      throw new Error("boom");
+    });
+    expect(log).toHaveBeenCalledWith("[shopper-reset] not sent", { status: "failed" });
+    log.mockRestore();
+  });
+});
+
+describe("expired rows are deleted", () => {
+  it("on use, and swept at sign-in", async () => {
+    const s = await makeShopper(A, "sweep");
+    const now = new Date();
+    const past = new Date(now.getTime() - 60_000);
+    const dead = auth.newToken();
+    await prisma.shopperSession.create({ data: { tokenHash: auth.hashToken(dead), shopperId: s.id, storeId: A.id, createdAt: past, lastSeenAt: past, expiresAt: past } });
+    const idle = auth.newToken();
+    const longAgo = new Date(now.getTime() - auth.SESSION_IDLE_MS - 60_000);
+    await prisma.shopperSession.create({ data: { tokenHash: auth.hashToken(idle), shopperId: s.id, storeId: A.id, createdAt: longAgo, lastSeenAt: longAgo, expiresAt: new Date(now.getTime() + 60_000) } });
+    const link = auth.newToken();
+    await prisma.shopperResetToken.create({ data: { tokenHash: auth.hashToken(link), shopperId: s.id, storeId: A.id, createdAt: past, expiresAt: past } });
+    expect(await auth.resetTokenShopper(A.id, link)).toBeNull();
+    expect(await prisma.shopperResetToken.count({ where: { tokenHash: auth.hashToken(link) } })).toBe(0);
+    await prisma.shopperResetToken.create({ data: { tokenHash: auth.hashToken(link), shopperId: s.id, storeId: A.id, createdAt: past, expiresAt: past } });
+    browser.jar.clear();
+    expect((await auth.signIn(A.slug, { email: emailOf("sweep"), password: PASSWORD }, hdrs())).ok).toBe(true);
+    expect(await prisma.shopperSession.count({ where: { tokenHash: { in: [auth.hashToken(dead), auth.hashToken(idle)] } } })).toBe(0);
+    expect(await prisma.shopperResetToken.count({ where: { shopperId: s.id } })).toBe(0);
   });
 });
 
@@ -359,7 +469,7 @@ describe("forgot and reset", () => {
     expect(mail.body).toContain(`Someone asked to reset the password for ${emailOf("forgot")} at ${A.name}. If it was you, set a new one below. The link works for 30 minutes and only once.`);
     // Only the hash is stored.
     const t = await linkFor(A, "forgot");
-    const row = await prisma.shopperResetToken.findFirstOrThrow({ where: { storeId: A.id } });
+    const row = await prisma.shopperResetToken.findFirstOrThrow({ where: { storeId: A.id, shopper: { email: emailOf("forgot") } } });
     expect(row.tokenHash).toBe(auth.hashToken(t));
     expect(row.tokenHash).not.toBe(t);
     expect(await forgotAction(A.slug, { sentTo: null, error: null }, signupForm({ email: "bad" }))).toEqual({ sentTo: null, error: SHOPPER_ERRORS.badEmail });
@@ -425,6 +535,19 @@ describe("forgot and reset", () => {
     for (let i = 0; i <= auth.SHOPPER_LIMITS.resetPerIp.limit; i++) last = await auth.resetShopperPassword(A.slug, "x", NEW_PASSWORD, NEW_PASSWORD, hdrs());
     expect(last).toEqual({ ok: false, errors: { next: SHOPPER_ERRORS.tooMany } });
   });
+
+  it("Save new password is limited per store too, from many IPs", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    const C = await makeStore("resetcap");
+    let last;
+    for (let i = 0; i <= auth.SHOPPER_LIMITS.resetPerStore.limit; i++) {
+      browser.ip = `5.${i % 250}.${Math.floor(i / 250)}.${SUFFIX.length}`;
+      last = await auth.resetShopperPassword(C.slug, "x", NEW_PASSWORD, NEW_PASSWORD, hdrs());
+    }
+    expect(last).toEqual({ ok: false, errors: { next: SHOPPER_ERRORS.tooMany } });
+    browser.ip = "5.250.250.250";
+    expect(await auth.resetShopperPassword(A.slug, "x", NEW_PASSWORD, NEW_PASSWORD, hdrs())).toEqual({ ok: false, expired: true });
+  });
 });
 
 describe("the emails, words as drawn", () => {
@@ -476,6 +599,8 @@ describe("the pages, words as drawn", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Create an account");
     has(`Check out faster, follow your orders and keep your delivery addresses. Your account here is for ${A.name} only.`);
     for (const l of ["First name", "Last name", "Email", "Password"]) expect(screen.getByLabelText(l)).toBeTruthy();
+    expect((screen.getByLabelText("First name") as HTMLInputElement).placeholder).toBe("Thandi");
+    expect((screen.getByLabelText("Last name") as HTMLInputElement).placeholder).toBe("Mokoena");
     has("At least 10 characters. A short sentence works well.");
     has(`Send me news and offers from ${A.name}. You can stop these any time.`);
     has("By creating an account you agree to this store’s terms and privacy notice.");

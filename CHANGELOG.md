@@ -21,6 +21,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Session API in lib/shop/shopper-auth.ts: getShopper, requireShopper,
   createShopper, signIn, signOut, requestShopperReset, resetShopperPassword,
   setShopperPassword, endShopperSessions; paths in lib/shop/shopper-paths.ts.
+- Review fixes: sign-up gives a new and an existing email the same answer
+  (GR-signup-done from the words typed, via a 10-minute HttpOnly cookie on the
+  welcome path); an existing email makes nothing, signs nobody in and queues
+  no email, and the password is hashed first so both cost the same. The
+  "already has an account" error is gone. Forgot-password does its lookup,
+  link and email after the answer (next/server after()) for every email.
+  Sign-up drops the browser's old token. Save new password has a per-store
+  limit beside the per-IP one. Expired sessions and reset links are deleted on
+  use, and a shopper's expired rows are swept at each sign-in. GR-signup's
+  name fields get the drawn placeholders Thandi and Mokoena.
 - Security: random session token, only its hash stored with its store; cookie
   HttpOnly, SameSite=Lax, Secure in production, Path /<store>; checked against
   the page's store on every read; new token on sign-in, deleted on sign-out,
