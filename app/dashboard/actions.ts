@@ -3,6 +3,7 @@
 // in and what they may touch (requireViewer / requireStoreAccess) before it
 // calls the logic in lib/dashboard. Store ids never come from the browser:
 // the store is looked up from the slug and the session.
+import { queuePayfastLinked, queuePaystackLinked } from "@/lib/email/owner-queue";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { goTo, type ActionTarget } from "@/lib/dashboard/go-to";
@@ -121,6 +122,7 @@ export async function linkPaystackAction(slugArg: string, _prev: LinkFormState, 
   if (rateLimitEnabled() && !hit(`paystack-link:${viewer.id}`, LIMITS.paystackLink).ok) return { publicKey, problem: "unavailable" };
   const res = await linkPaystack(store.id, { publicKey, secretKey: field("secretKey") });
   if (!res.ok) return { publicKey, problem: res.reason };
+  await queuePaystackLinked(store, publicKey, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
   return goTo(`/dashboard/${slug}/settings/payments`);
 }
@@ -135,6 +137,8 @@ export async function switchToPayfastAction(slugArg: string): Promise<ActionTarg
   const payfast = storeMerchant(store);
   if (!payfastLinked(store) || payfast.source !== "own" || !payfast.creds) return goTo(links.payfastStart);
   await switchProvider(store, "payfast");
+  // EM-payfast-linked goes once PayFast is what shoppers pay with.
+  await queuePayfastLinked(store, payfast.creds.merchantId, new Date());
   revalidatePath(`/dashboard/${slug}`, "layout");
   return goTo(links.tab);
 }
@@ -160,8 +164,10 @@ export async function linkPayfastAction(slugArg: string, _prev: PayfastFormState
   const res = await linkPayfast(store, { merchantId, merchantKey, passphrase: field("passphrase") });
   if (!res.ok) return { merchantId, merchantKey, problem: res.reason };
   revalidatePath(`/dashboard/${slug}`, "layout");
-  // Still on Paystack: the drawn switch screen asks before shoppers move.
+  // Still on Paystack: the drawn switch screen asks before shoppers move, and
+  // EM-payfast-linked waits for that switch (switchToPayfastAction).
   if (!res.switched) return goTo(paymentsLinks(slug).switch);
+  await queuePayfastLinked(store, merchantId, new Date());
   return goTo(`/dashboard/${slug}/settings/payments?linked=payfast`);
 }
 

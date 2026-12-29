@@ -219,27 +219,41 @@ model Newsletter {
 
 // Better Auth: one row per Kgosi account (team member, store owner or staff).
 model User {
-  id               String        @id
+  id               String         @id
   name             String
-  email            String        @unique
-  emailVerified    Boolean       @default(false)
+  email            String         @unique
+  emailVerified    Boolean        @default(false)
   image            String?
   /// "member" or "kgosi_admin" (Kgosi team: full Kgosi CRM access).
-  role             String        @default("member")
+  role             String         @default("member")
   /// When this person ticked "I agree to the Kgosi terms and privacy policy"
   /// on sign-up (design FA-details). A store can't be started without it.
   termsAcceptedAt  DateTime?
   /// Two-step sign-in (Better Auth's two-factor plugin): true once the owner
   /// has scanned the code and typed a right one (Settings, Security).
-  twoFactorEnabled Boolean?      @default(false)
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  twoFactorEnabled Boolean?       @default(false)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
   sessions         Session[]
   accounts         Account[]
   memberships      StoreMember[]
   twoFactors       TwoFactor[]
+  signinDevices    SigninDevice[]
 
   @@map("kgosi_user")
+}
+
+/// Every device (browser and system, as Settings, Security lists it) a person
+/// has completed a sign-in on, so EM-new-signin goes once per new device and
+/// never for their very first sign-in, whatever sessions are live now.
+model SigninDevice {
+  userId    String
+  label     String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, label])
+  @@map("kgosi_signin_device")
 }
 
 model Session {

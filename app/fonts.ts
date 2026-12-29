@@ -112,6 +112,7 @@ export const ICON_NAMES = [
   "location_on",
   "lock",
   "mail",
+  "mark_email_read",
   "menu",
   "notifications",
   "nutrition",

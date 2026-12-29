@@ -72,6 +72,7 @@ import {
   lastUsed,
   passwordErrors,
 } from "@/lib/dashboard/security-text";
+import { requestReset } from "@/lib/password-reset";
 import { readSignedValue, waitingSignIn } from "@/lib/two-step-signin";
 import { settingsTabs } from "@/lib/dashboard/plan-tab";
 import { moreSections } from "@/lib/dashboard/more";
@@ -137,6 +138,9 @@ function post(path: string, body: unknown, headers: Record<string, string> = {})
     }),
   );
 }
+
+/** "Send reset link" (KW-forgot), through its own server step. */
+const askReset = (email: string) => requestReset(email, new Headers({ "x-real-ip": nextIp() }));
 
 /** The cookies a response sets, as one Cookie header. */
 function cookieHeader(res: Response, prior = ""): string {
@@ -791,5 +795,200 @@ describe("the sign-in code step (KW-2fa)", () => {
     const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(key) }, { cookie: waiting.cookie });
     useBrowser(cookieHeader(ok, waiting.cookie));
     expect(await outcome(() => sp("/dashboard/x"))).toBe("REDIRECT /dashboard/x");
+  });
+});
+
+describe("step 4 owner emails (EM-owner-reset, EM-owner-password, EM-2fa-on, EM-2fa-off, EM-new-signin)", () => {
+  afterAll(async () => {
+    await prisma.emailOutbox.deleteMany({ where: { storeId: { in: storeIds } } });
+  });
+  const mails = (storeId: string, kind: string) => prisma.emailOutbox.findMany({ where: { storeId, kind }, orderBy: { createdAt: "asc" } });
+
+  async function ownerAt(tag: string) {
+    const u = await makeUser(tag);
+    const store = await makeStore(u.id);
+    const here = await signInAs(u.email, UA.iphone);
+    useBrowser(here.cookie);
+    return { u, store };
+  }
+
+  it("emails a new device once, never the first device, a known device or a staff member", async () => {
+    const { u, store } = await ownerAt("ns");
+    // The very first sign-in: no email.
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // The same device again: no email.
+    await signInAs(u.email, UA.iphone);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // A wrong password makes no session and no email.
+    await signInAs(u.email, UA.windows, "wrong password");
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    await signInAs(u.email, UA.windows);
+    const [m] = await mails(store.id, "owner_new_signin");
+    expect(m.to).toBe(u.email);
+    expect(m.subject).toBe("New sign-in to your Kgosi store");
+    expect(m.body).toContain("A new sign-in to your store, Amahle.");
+    expect(m.body).toMatch(/Signed in on\nChrome on Windows, \d+ \w+ at \d\d:\d\d/);
+    expect(m.body).toContain(`See where you’re signed in: ${BASE}/dashboard/${store.slug}/settings/security`);
+    // Signed out and back in on Windows: still only one email for it.
+    await prisma.session.deleteMany({ where: { userId: u.id, userAgent: UA.windows } });
+    await signInAs(u.email, UA.windows);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(1);
+
+    // Staff get none.
+    const staff = await makeUser("nsstaff");
+    await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
+    await signInAs(staff.email, UA.iphone);
+    await signInAs(staff.email, UA.windows);
+    expect(await prisma.emailOutbox.count({ where: { to: staff.email } })).toBe(0);
+  });
+
+  it("emails a password change from Settings, Security, and nothing on a refused password", async () => {
+    const { store } = await ownerAt("pwm");
+    const act = changePasswordAction.bind(null, store.slug);
+    await act({ errors: {} }, form({ current: "nope", next: NEW_PASSWORD, again: NEW_PASSWORD }));
+    await act({ errors: {} }, form({ current: PASSWORD, next: NEW_PASSWORD, again: "different words here" }));
+    expect(await mails(store.id, "owner_password")).toHaveLength(0);
+    await outcome(() => act({ errors: {} }, form({ current: PASSWORD, next: NEW_PASSWORD, again: NEW_PASSWORD })));
+    const [m] = await mails(store.id, "owner_password");
+    expect(m.subject).toBe("Your Kgosi password was changed");
+    expect(m.body).toContain("Your password was changed, Amahle.");
+    expect(m.body).toContain("Changed from\nSafari on iPhone");
+    expect(m.body).not.toContain(NEW_PASSWORD);
+    expect(m.html).not.toContain(NEW_PASSWORD);
+    // The fresh session the change made isn't a new device.
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+  });
+
+  it("emails two-step on and off, not on a wrong code or password, and doesn't call that device new", async () => {
+    const { u, store } = await ownerAt("tfm");
+    const row = await begin(u);
+    const confirm = confirmTwoStepAction.bind(null, store.slug);
+    await confirm({ codes: null, error: null }, form({ code: "000000" }));
+    expect(await mails(store.id, "owner_2fa_on")).toHaveLength(0);
+    const done = await confirm({ codes: null, error: null }, form({ code: await totpFor(row.key) }));
+    const [on] = await mails(store.id, "owner_2fa_on");
+    expect(on.subject).toBe("Two-step sign-in is on for your Kgosi account");
+    expect(on.body).toContain("Two-step sign-in is on, Amahle.");
+    for (const c of done.codes!) expect(on.body + on.html).not.toContain(c);
+    expect(on.body + on.html).not.toContain(row.key);
+
+    // The device that turned it on signs out and back in with its code: it
+    // is a device this owner has signed in on before, so not new.
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    const waiting = await signInAs(u.email, UA.iphone);
+    const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(row.key) }, { cookie: waiting.cookie, "user-agent": UA.iphone });
+    expect(ok.status).toBe(200);
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.iphone } })).toBe(1);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    useBrowser(cookieHeader(ok, waiting.cookie));
+    const turnOff = turnOffTwoStepAction.bind(null, store.slug);
+    await turnOff({ error: null }, form({ password: "wrong password" }));
+    expect(await mails(store.id, "owner_2fa_off")).toHaveLength(0);
+    await outcome(() => turnOff({ error: null }, form({ password: PASSWORD })));
+    const [off] = await mails(store.id, "owner_2fa_off");
+    expect(off.subject).toBe("Two-step sign-in is off for your Kgosi account");
+    expect(off.body).toContain("Turn it back on:");
+  });
+
+  /** An owner with two-step sign-in on, signed in on the iPhone. */
+  async function twoStepOwner(tag: string) {
+    const { u, store } = await ownerAt(tag);
+    const row = await begin(u);
+    await confirmTwoStepAction.bind(null, store.slug)({ codes: null, error: null }, form({ code: await totpFor(row.key) }));
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: u.id } })).twoFactorEnabled).toBe(true);
+    return { u, store, key: row.key };
+  }
+
+  it("sends nothing for a password alone, or a missing or wrong code, with two-step on", async () => {
+    const { u, store } = await twoStepOwner("tfpw");
+    // The iPhone session stays live. Windows gives the right password only.
+    const waiting = await signInAs(u.email, UA.windows);
+    expect(waiting.res.status).toBe(200);
+    // The plugin deleted the password step's session: nothing is signed in.
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.windows } })).toBe(0);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // No code, then a wrong code: still nothing.
+    expect((await post("/two-factor/verify-totp", {}, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect((await post("/two-factor/verify-totp", { code: "000000" }, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect((await post("/two-factor/verify-backup-code", { code: "AAAAAAAA" }, { cookie: waiting.cookie, "user-agent": UA.windows })).status).not.toBe(200);
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.windows } })).toBe(0);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    // Windows isn't remembered as a device either, so it still counts as new.
+    expect(await prisma.signinDevice.count({ where: { userId: u.id, label: "Chrome on Windows" } })).toBe(0);
+  });
+
+  it("emails the verified sign-in on a new device once, with another session live", async () => {
+    const { u, store, key } = await twoStepOwner("tfnew");
+    expect(await prisma.session.count({ where: { userId: u.id, userAgent: UA.iphone } })).toBeGreaterThan(0);
+    const waiting = await signInAs(u.email, UA.windows);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(0);
+    const ok = await post("/two-factor/verify-totp", { code: await nextStepCode(key) }, { cookie: waiting.cookie, "user-agent": UA.windows });
+    expect(ok.status).toBe(200);
+    const sent = await mails(store.id, "owner_new_signin");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatch(/Signed in on\nChrome on Windows/);
+    // Windows signs out and back in with a backup code: no second email.
+    await prisma.session.deleteMany({ where: { userId: u.id, userAgent: UA.windows } });
+    const again = await signInAs(u.email, UA.windows);
+    const codes = await newBackupCodesAction.bind(null, store.slug)({ codes: null, error: null });
+    const back = await post("/two-factor/verify-backup-code", { code: codes.codes![0] }, { cookie: again.cookie, "user-agent": UA.windows });
+    expect(back.status).toBe(200);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(1);
+  });
+
+  it("emails a new device after the owner signed out everywhere (a stored record, not live sessions)", async () => {
+    const { u, store } = await ownerAt("nsall");
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await signInAs(u.email, UA.ipad);
+    const [m] = await mails(store.id, "owner_new_signin");
+    expect(m.body).toMatch(/Signed in on\nSafari on iPad/);
+    // And the very first device, signed in again with nothing live: no email.
+    await prisma.session.deleteMany({ where: { userId: u.id } });
+    await signInAs(u.email, UA.iphone);
+    expect(await mails(store.id, "owner_new_signin")).toHaveLength(1);
+  });
+
+  it("never fails a change, a sign-in or a reset when the email can't be queued, and records no content", async () => {
+    const { u, store } = await ownerAt("qfail");
+    const spy = vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await outcome(() => changePasswordAction.bind(null, store.slug)({ errors: {} }, form({ current: PASSWORD, next: NEW_PASSWORD, again: NEW_PASSWORD })))).toBe(
+        `REDIRECT /dashboard/${store.slug}/settings/security?done=password`,
+      );
+      const signed = await signInAs(u.email, UA.windows, NEW_PASSWORD);
+      expect(signed.res.status).toBe(200);
+      expect((await askReset(u.email)).ok).toBe(true);
+      await vi.waitFor(() => expect(err.mock.calls.some((c) => (c[1] as { kind?: string })?.kind === "owner_reset")).toBe(true));
+      for (const call of err.mock.calls) {
+        expect(call).toEqual(["[owner-email] not queued", { kind: expect.any(String), status: "failed" }]);
+        expect(JSON.stringify(call)).not.toContain(u.email);
+      }
+    } finally {
+      spy.mockRestore();
+      err.mockRestore();
+    }
+  });
+
+  it("emails a reset link (Better Auth's own, 30 minutes) to an owner only", async () => {
+    const { u, store } = await ownerAt("rs");
+    expect((await askReset(u.email)).ok).toBe(true);
+    // Queued without holding up the answer.
+    await vi.waitFor(async () => expect(await mails(store.id, "owner_reset")).toHaveLength(1));
+    const [m] = await mails(store.id, "owner_reset");
+    expect(m.subject).toBe("Reset your Kgosi password");
+    const token = (await prisma.verification.findFirstOrThrow({ where: { value: u.id, identifier: { startsWith: "reset-password:" } } }));
+    const t = token.identifier.slice("reset-password:".length);
+    expect(m.body).toContain(`Set a new password: ${BASE}/api/kauth/reset-password/${t}`);
+    const minutes = (token.expiresAt.getTime() - token.createdAt.getTime()) / 60_000;
+    expect(Math.round(minutes)).toBe(30);
+    expect(m.body).not.toContain("Johannesburg");
+
+    // A staff member, or an address with no account: same answer, no email.
+    const staff = await makeUser("rsstaff");
+    await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
+    expect((await askReset(staff.email)).ok).toBe(true);
+    expect((await askReset(`nobody-${RUN}@example.test`)).ok).toBe(true);
+    expect(await prisma.emailOutbox.count({ where: { to: { in: [staff.email, `nobody-${RUN}@example.test`] } } })).toBe(0);
   });
 });
