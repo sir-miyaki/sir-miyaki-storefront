@@ -88,6 +88,11 @@ export default async function StoreLayout({ children, params }: { children: Reac
     productIds: products.map((p) => p.id),
     ...(grocery
       ? {
+          // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
+          groceryBag: {
+            kickers: Object.fromEntries(products.map((p) => [p.id, groceryItem(p, aisles).groupName])),
+            freeFromCents: store.freeDeliveryFromCents,
+          },
           categoryBar: {
             kind: store.kind,
             allHref: aislesHref(store.slug),

@@ -428,6 +428,7 @@ model Store {
   categories            StoreCategory[]
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
+  restockRequests       StoreRestockRequest[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
@@ -604,6 +605,7 @@ model StoreProduct {
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   sizes          StoreProductSize[]
+  restockRequests StoreRestockRequest[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
@@ -833,5 +835,24 @@ model StoreProductPhoto {
   bytes     Bytes
   createdAt DateTime @default(now())
 
+  @@index([storeId])
+}
+
+/// A shopper's ask to hear once when a sold-out product is back
+/// (GR-product-notify). Only the email and when it was asked and sent are
+/// kept. One open ask per email and product: the partial unique index on
+/// ("productId", "email") WHERE "sentAt" IS NULL is in migration
+/// 20261229180000_restock_requests (Prisma can't describe it).
+model StoreRestockRequest {
+  id        String       @id @default(cuid())
+  storeId   String
+  store     Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  email     String
+  createdAt DateTime     @default(now())
+  sentAt    DateTime?
+
+  @@index([productId, sentAt])
   @@index([storeId])
 }
