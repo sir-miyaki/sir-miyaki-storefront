@@ -336,6 +336,13 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: one approved rule built in one place only
 - **What went wrong:** the 48-hour "Not paid" rule reached Needs you today and search but not the bell, and the store bag kept "Summary" and "Shipping" after its drawing said "Order summary" and "Delivery".
 - **Rule:** when a choice is approved, grep every place that shows the same thing (bell, Needs you today, search, orders) and apply it to all of them in the same change.
+### 28 Dec: change plan, a ticked card "fixed" against its drawing
+- **What went wrong:** the first pass of FG-pick dropped the ticked card's padding to 15px to stop the 2px border from moving its contents. The drawing keeps 16px with the 2px border, so it would have drawn 2px off. Caught reading the CSS value by value against FG-pick before committing.
+- **Rule:** copy each drawn state's values as they are, even where a "nicer" value seems obvious; a change of look needs written approval.
+
+### 28 Dec: change plan, limits and late payments ahead of the money
+- **What went wrong:** review found that a move up got its bigger limits by date, before its payment was verified, and that a verified notice at the old price arriving after the switch was refused as the wrong amount, so a real payment was dropped. FG-done also missed its drawn "Plan changed" toast.
+- **Rule:** anything that gives more (limits, features) waits for a verified payment; only giving less may go by date. Never drop a verified payment: keep enough of the old state (plan, price, end day) to record a late notice for its own month. Check every drawn element of a screen, toasts included, not only the main card.
 - 28 Dec (feature/aisles): don't make a plural by adding "s" to a word list entry ("Sub-categorys"); write each plural out and test both store kinds' words.
 - 28 Dec (feature/aisles): moving a create inside prisma.$transaction hid it from tests that patch prisma.storeProduct.create; keep the patched call where it was and do the extra work after it.
 
@@ -383,3 +390,4 @@ lesson changes how work is done, also update the matching playbook file.
 - 28 Dec (step4-emails merge): two branches each added lib/email/owner-emails.ts with different emails (add/add conflict). Keep both by moving one side to its own module and its own test, not by splicing two files with clashing exports such as firstName.
 - 29 Dec (feature/aisles, products merge): the aisles plan put its temporary links on the older Products pages "until FD-saved and FD-edit link it", but those approved screens draw no such link, so the aisles lost their way in when the new screens landed. Rule: before planning a temporary link to end at a later screen, read that screen's drawing for the link; if it isn't drawn, list the missing entrance for design at once.
 - 29 Dec (feature/products, PR 127): the new FD-form renamed "Price (rand)" to "Price" and the button to "Save product", but the end-to-end trial walk-through still used the old labels and timed out on CI. Rule: when a screen's labels or buttons change, grep e2e/ for the old words and update every spec in the same commit; unit tests alone don't cover the walk-throughs.
+- 29 Dec (feature/change-plan): FG-pick's stand-in drew a tickable "Pay yearly" card whose confirm screen didn't exist, so ticking it only bounced back to FG-pick, and a refused PayFast change went quietly back to FG-plan. Rule: a stand-in for an undrawn option or failure is listed for design in the same report, never left as a live control; when the drawing lands, replace every stand-in it covers in one change and test the old words are gone.

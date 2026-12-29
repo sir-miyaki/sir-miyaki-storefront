@@ -3,7 +3,7 @@
 import { dropUnusedPhotos } from "./product-photos";
 import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { getPlan } from "@/lib/plans";
+import { planInForce } from "@/lib/plan-change-words";
 import { slugify } from "@/lib/routes";
 import { linkProductGroup } from "./aisles";
 import { checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
@@ -15,7 +15,7 @@ function photoProblem(url: string): string | null {
   return photoIdOf(url) ? null : httpsProblem(url);
 }
 
-type StoreRef = Pick<Store, "id"> & { subscription: Pick<StoreSubscription, "plan"> | null };
+type StoreRef = Pick<Store, "id"> & { subscription: (Pick<StoreSubscription, "plan"> & Partial<Pick<StoreSubscription, "nextPlan" | "nextPlanFrom">>) | null };
 
 export const MAX_PRICE_CENTS = 100_000_000; // R1,000,000
 export const MAX_STOCK = 100_000;
@@ -226,7 +226,7 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
   const parsed = parseProduct(raw);
   if (!parsed.ok) return { ok: false, errors: parsed.errors, values, message: "Please fix the marked fields." };
 
-  const plan = getPlan(store.subscription?.plan);
+  const plan = planInForce(store.subscription);
   if (plan.productLimit !== null) {
     const count = await prisma.storeProduct.count({ where: { storeId: store.id } });
     if (count >= plan.productLimit) {

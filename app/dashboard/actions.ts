@@ -15,6 +15,7 @@ import { deleteProduct, getProduct, setProductActive } from "@/lib/dashboard/pro
 import { saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
+import { ownerChangePlan, ownerKeepPlan } from "@/lib/plan-change";
 import { markShared } from "@/lib/dashboard/share";
 import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/paystack";
 import { linkPayfast } from "@/lib/dashboard/payfast";
@@ -115,6 +116,38 @@ export async function emailPlanReceiptAction(slugArg: string, numberArg: number)
   // The note shows with the drawer closed, as FP-sent does, so it can be seen.
   if (res.reason === "too_many") redirect(`${tab}?sent=limit`);
   redirect(tab);
+}
+
+/** "Move to Starter" on FG-confirm (owner only). PayFast is told the new
+ *  amount first; the plan changes from the next payment, and becomes the
+ *  store's plan when PayFast's verified notice for it arrives. */
+export async function changeOwnerPlanAction(slugArg: string, form: FormData): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const raw = form.get("plan");
+  const plan = typeof raw === "string" ? raw.slice(0, 20) : "";
+  const res = await ownerChangePlan(store.id, plan, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) {
+    revalidatePath(`/dashboard/${slug}`, "layout");
+    return goTo(`${base}/done`);
+  }
+  // The rate limit uses the site's own words on FG-plan. PayFast refusing, or
+  // the change failing, shows FG-confirm-error with nothing changed.
+  if (res.reason === "too_many") return goTo(`${base}?limit=1`);
+  return goTo(`${base}/confirm?plan=${encodeURIComponent(plan)}&error=1`);
+}
+
+/** "Keep Middle instead" on FG-plan-waiting (owner only): the waiting change
+ *  is taken back, PayFast first. Its failure has no drawn screen, so every
+ *  answer lands on FG-plan, which shows the plan as it now is. */
+export async function keepOwnerPlanAction(slugArg: string): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const res = await ownerKeepPlan(store.id, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) revalidatePath(`/dashboard/${slug}`, "layout");
+  return goTo(!res.ok && res.reason === "too_many" ? `${base}?limit=1` : base);
 }
 
 /** "Check and link" on Your Paystack details (PS-form): the keys are checked
