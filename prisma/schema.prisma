@@ -430,6 +430,7 @@ model Store {
   subscribers           StoreSubscriber[]
   restockRequests       StoreRestockRequest[]
   recipes               StoreRecipe[]
+  shoppers              Shopper[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
@@ -903,4 +904,63 @@ model StoreRecipeIngredient {
 
   @@index([recipeId, sortOrder])
   @@index([productId])
+}
+
+// ─────────────────────────── Shopper accounts (step 7) ───────────────────────────
+// A shopper's account belongs to one store only (GR-signup: "Your account here
+// is for <store> only"). The same email can have a separate account in another
+// store. Owners and the Kgosi team sign in with Better Auth (User); shoppers
+// never do, and the original shop's Customer table is separate again.
+model Shopper {
+  id           String   @id @default(cuid())
+  storeId      String
+  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// Lower-cased, unique within the store.
+  email        String
+  firstName    String
+  lastName     String
+  /// bcrypt (lib/auth.ts hashPassword), never the password.
+  passwordHash String
+  /// GR-signup's "Send me news and offers" box.
+  newsOptIn    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  sessions     ShopperSession[]
+  resetTokens  ShopperResetToken[]
+
+  @@unique([storeId, email])
+  @@map("shopper")
+}
+
+// A signed-in shopper. The cookie holds a random token; only its SHA-256 is
+// kept here, tied to the store, so a cookie from one store opens no other.
+model ShopperSession {
+  id         String   @id @default(cuid())
+  tokenHash  String   @unique
+  shopperId  String
+  shopper    Shopper  @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  storeId    String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([shopperId])
+  @@index([expiresAt])
+  @@map("shopper_session")
+}
+
+// A "set a new password" link (GR-forgot): random, kept hashed, 30 minutes,
+// used once, tied to the store and the shopper.
+model ShopperResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  shopperId String
+  shopper   Shopper   @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  storeId   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([shopperId])
+  @@map("shopper_reset_token")
 }

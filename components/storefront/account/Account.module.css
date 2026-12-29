@@ -1,0 +1,167 @@
+/* A Grocery store's shopper-account pages (step 7, canvas 2: GR-signup,
+   GR-signup-done, GR-signin, GR-signedout, GR-forgot, GR-forgot-sent,
+   GR-reset, GR-reset-done; 1440 and 390 wide). Values copied from the
+   drawings' own CSS; "phone" is below the repo's 720px breakpoint, as the
+   drawings' .ph class. */
+
+.k {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.kick { composes: k; display: block; margin-bottom: 14px; }
+.label { composes: k; display: block; font-size: 10px; }
+
+.disp {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--fg-heading);
+  margin: 0;
+  font-size: 64px;
+  line-height: 0.95;
+}
+
+.body15 { font-size: 15px; line-height: 1.6; color: var(--fg-body); margin: 0; }
+.intro { composes: body15; margin-top: 18px; max-width: 380px; }
+
+/* The two-column form pages: words on the left, the form on the right. */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  padding: 72px var(--gutter);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.col { display: flex; flex-direction: column; gap: 18px; }
+.form { composes: col; margin: 0; }
+
+/* Sign in | Create account tabs. */
+.tabs { display: flex; border-bottom: 1px solid var(--border-default); }
+.tab {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-right: 24px;
+  font: 600 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  border-bottom: 2px solid transparent;
+  text-decoration: none;
+}
+.tab:hover { text-decoration: none; }
+.tabOn { composes: tab; color: var(--fg-heading); border-bottom-color: var(--fg-heading); }
+
+.row2 { display: flex; gap: 12px; }
+.fld { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.inp {
+  height: 46px;
+  padding: 0 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--fg-heading);
+  font: 14px var(--font-sans);
+  box-sizing: border-box;
+  width: 100%;
+}
+.inp::placeholder { color: var(--fg-muted); opacity: 1; }
+.hint { font-size: 12px; color: var(--fg-muted); }
+
+/* Not drawn on a GR screen: the owner's approved wrong-field look (KW-2fa-wrong). */
+.wrong { border-color: #8c2f23; border-width: 2px; }
+.err { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: #8c2f23; }
+
+.check {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--fg-body);
+  line-height: 1.5;
+  cursor: pointer;
+}
+.box {
+  appearance: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  box-sizing: border-box;
+  background: var(--bg-surface);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.box:checked { background: var(--fg-heading); border-color: var(--fg-heading); }
+.box:checked::after { content: ""; width: 5px; height: 10px; border: solid var(--bg-page); border-width: 0 2px 2px 0; transform: translateY(-1px) rotate(45deg); }
+
+.small { margin: 0; font-size: 12px; color: var(--fg-muted); line-height: 1.5; }
+.muted13 { margin: 0; font-size: 13px; color: var(--fg-muted); }
+.inline { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }
+.textLink { composes: inline; font-size: 13px; align-self: flex-start; }
+
+.note {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+}
+.note p { margin: 0; font-size: 14px; line-height: 1.6; }
+
+/* Buttons, as the drawings' .b. */
+.b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  height: 44px;
+  padding: 0 22px;
+  box-sizing: border-box;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.b:hover { text-decoration: none; }
+.lg { height: 52px; padding: 0 28px; font-size: 13px; width: 100%; }
+.solid { background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.solid:hover { background: transparent; color: var(--fg-heading); }
+.out { background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.out:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+.b:disabled { opacity: 0.6; cursor: default; }
+
+/* The one-column "done" pages (GR-signup-done, GR-signedout). */
+.mast { padding: 56px var(--gutter) 32px; border-bottom: 1px solid var(--border-default); }
+.signedAs { margin: 14px 0 0; font-size: 13px; color: var(--fg-muted); }
+.after { padding: 40px var(--gutter) 72px; max-width: 720px; }
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .split { grid-template-columns: 1fr; gap: 28px; padding: 40px var(--gutter); }
+  .disp { font-size: 44px; }
+  /* GR-signup-p draws a 32px gap and a 40px heading. */
+  .splitWide { gap: 32px; }
+  .disp40 { font-size: 40px; }
+  .row2 { flex-direction: column; }
+  .mast { padding: 40px var(--gutter) 32px; }
+}
+
+/* GR-signin draws its tabs with 12px above and below instead of a 44px row. */
+.tabPad { padding: 12px 0; min-height: 0; }

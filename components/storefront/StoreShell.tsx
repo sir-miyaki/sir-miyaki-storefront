@@ -5,8 +5,8 @@
 // .sm-app__main, so the footer sits at the bottom of a short page) and the
 // Footer with the original Shop / Help / Brand columns and Kgosi's legal links.
 // The demo notice is part of the announcement line, so a store page shows one
-// bar under the staging bar. Shoppers have no accounts, so there is no account
-// icon.
+// bar under the staging bar. A Grocery store's shoppers have accounts (step 7),
+// so its header has the account icon; other stores' shoppers have none yet.
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
@@ -21,6 +21,7 @@ import { useCart } from "@/app/cart/CartProvider";
 import { KGOSI_LEGAL } from "@/lib/legal";
 import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { GROCERY_SHOWN, type GroceryShown } from "@/lib/shop/grocery-shown";
+import { accountPath } from "@/lib/shop/shopper-paths";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
 import type { GroceryDrawerProps } from "./GroceryDrawer";
@@ -126,7 +127,7 @@ export function groceryFooterColumns(slug: string, contact: StoreContact, open: 
   if (contact.email) help.push({ label: "Contact", href: `mailto:${contact.email}` });
   if (open && shown.footerFaq) help.push({ label: "FAQ", href: `/${slug}/faq` });
   if (open && hasAbout) brand.push({ label: "About", href: `/${slug}#about` });
-  if (open && shown.footerAccount) brand.push({ label: "Account", href: `/${slug}/account` });
+  if (open && shown.footerAccount) brand.push({ label: "Account", href: accountPath(slug) });
   return [
     { heading: "Shop", items: shop },
     { heading: "Help", items: help },
@@ -200,7 +201,7 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
       icons={{
         search: showCart ? storeSearchHref(slug, !!grocery) : null,
         wishlist: showCart ? `/${slug}/wishlist` : null,
-        account: null,
+        account: showCart && grocery ? accountPath(slug) : null,
         cart: showCart ? `/${slug}/cart` : null,
       }}
       cartCount={count}

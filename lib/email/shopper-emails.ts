@@ -20,3 +20,41 @@ export function backInStockEmail(p: { storeName: string; productName: string; pr
     siteUrl: site,
   });
 }
+
+const ACCOUNT_KICKER = "Your account";
+const accountFooter = (store: string) => `You get this email because you made an account with ${store}. This account only works in this store. Store runs on Kgosi.`;
+
+/** EM-welcome (canvas 2, approved): a shopper's account was made. Words as drawn. */
+export function welcomeEmail(p: { storeName: string; firstName: string; email: string; shopUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Welcome to ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: `Welcome, ${p.firstName}. Your account is ready.`,
+    parts: [
+      { type: "paragraph", text: `You made an account with ${p.storeName} using ${p.email}. Sign in with this email and your password to see your orders, track them and use your saved addresses.` },
+      { type: "button", label: "Start shopping", href: p.shopUrl },
+      { type: "paragraph", text: "Didn’t make this account? Reply to this email and the store will close it.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-reset (design file 3, approved 28 Dec): the shopper's reset link.
+ *  `resetUrl` carries the one-time token; nothing else in it is secret. */
+export function shopResetEmail(p: { storeName: string; email: string; resetUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Reset your password for ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: "Set a new password",
+    parts: [
+      { type: "paragraph", text: `Someone asked to reset the password for ${p.email} at ${p.storeName}. If it was you, set a new one below. The link works for 30 minutes and only once.` },
+      { type: "button", label: "Set a new password", href: p.resetUrl },
+      { type: "paragraph", text: "Didn’t ask for this? Ignore this email. Your password stays the same.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}

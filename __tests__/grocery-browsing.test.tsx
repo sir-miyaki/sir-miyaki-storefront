@@ -354,7 +354,9 @@ describe("GA-home", () => {
     ]);
     // The footer as every GA drawing draws it, with the not-yet-built links hidden.
     expect(screen.queryByRole("link", { name: "Delivery & returns" })).toBeNull();
-    for (const name of ["Buy again", "FAQ", "Account"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    for (const name of ["Buy again", "FAQ"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    // Step 7: the header's person icon and the footer's Account both open the account page.
+    expect(screen.getAllByRole("link", { name: "Account" }).map((a) => a.getAttribute("href"))).toEqual(["/kgosi-demo-grocery/account", "/kgosi-demo-grocery/account"]);
     // Recipes is on in the menu and the footer, pointing at the recipes page.
     const recipeLinks = screen.getAllByRole("link", { name: "Recipes" });
     expect(recipeLinks.length).toBe(2);
@@ -565,7 +567,7 @@ describe("other stores keep their look", () => {
     ]);
     expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
     expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes"]);
-    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerRecipes", "heroRecipes", "menuRecipes"]);
+    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerRecipes", "heroRecipes", "menuRecipes"]);
     expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
     expect(storeSearchHref("s")).toBe("/s/shop#search");
     expect(cardGroupLabel("Vegetables")).toBe("Veg");
