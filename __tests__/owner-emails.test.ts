@@ -70,6 +70,7 @@ afterAll(async () => {
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 });
 
+const FOOT = "You keep 100% of your sales. Kgosi only charges for your plan. You&#39;re getting this because you have a store on Kgosi.";
 describe("the words, as drawn", () => {
   it("EM-owner-confirm", () => {
     const e = ownerConfirmEmail({ name: "Amahle", email: "amahle@example.com", url: `${SITE}/api/kauth/verify-email?token=t` }, SITE);
@@ -102,7 +103,6 @@ describe("the words, as drawn", () => {
   });
 
   const trial = { ...SAMPLE, planHref: `${SITE}/dashboard/streetwear/settings/plan`, end: at("2026-12-30") };
-  const FOOT = "You keep 100% of your sales. Kgosi only charges for your plan. You&#39;re getting this because you have a store on Kgosi.";
 
   it("EM-trial-start", () => {
     const e = trialStartEmail(trial, SITE, 7);
@@ -280,6 +280,43 @@ describe("when each email is queued", () => {
     await queuePlanFailed(unfailed.id);
     await queuePlanFailed("missing-store");
     expect(await prisma.emailOutbox.count({ where: { storeId: { in: [none.id, gone.id, unfailed.id] } } })).toBe(0);
+  });
+
+  it("EM-plan-cancelled-trial: PayFast cancels during the trial (approved 29 Dec)", () => {
+    const e = planCancelledTrialEmail({ ...SAMPLE, cancelledAt: at("2026-12-20"), trialEnd: at("2026-12-31"), by: "payfast" }, SITE);
+    expect(e.subject).toBe("Your Kgosi plan is cancelled");
+    expect(parts(e.html)).toEqual([
+      "Kgosi · Plan cancelled",
+      "Your plan is cancelled, Amahle.",
+      "Your Middle plan was cancelled on PayFast on 20 December, during your free trial. Nothing was charged.",
+      "Your store goes on hold on 31 December, when the trial ends. Nothing is deleted.",
+      "Changed your mind? You can reopen your store with the same products and orders at any time.",
+      "See your plan",
+    ]);
+    expect(e.html).toContain(FOOT);
+  });
+
+  it("EM-plan-cancelled-trial: the owner cancels after the trial with nothing paid (approved 29 Dec)", () => {
+    const e = planCancelledTrialEmail({ ...SAMPLE, cancelledAt: at("2027-01-02"), trialEnd: at("2027-01-02"), by: "unpaid" }, SITE);
+    expect(parts(e.html)).toEqual([
+      "Kgosi · Plan cancelled",
+      "Your plan is cancelled, Amahle.",
+      "You cancelled the Middle plan on 2 January. No payment went through, so nothing was charged.",
+      "Changed your mind? You can reopen your store with the same products and orders at any time.",
+      "See your plan",
+    ]);
+    expect(e.html).toContain(FOOT);
+    expect(e.text).not.toContain("when the trial ends");
+  });
+
+  it("cancelling after the trial with nothing paid sends the trial email's unpaid line", async () => {
+    const o = await makeOwner("cancel-unpaid");
+    const s = await makeStore("cancel-unpaid", o.id, { status: "trialing", trialEndsAt: new Date(Date.now() - DAY) });
+    expect(await cancelPlan(s.id, o.id)).toMatchObject({ ok: true });
+    const rows = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: "plan_cancelled_trial" } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].body).toContain("No payment went through, so nothing was charged.");
+    expect(rows[0].body).not.toContain("when the trial ends");
   });
 
   it("cancelling: drawn for the owner's own cancel with a paid month left, not in the trial or by the Kgosi team", async () => {

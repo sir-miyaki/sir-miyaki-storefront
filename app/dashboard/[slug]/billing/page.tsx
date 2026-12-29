@@ -4,17 +4,17 @@ import type { Metadata } from "next";
 import { AppShell, ui } from "@/components/platform/AppShell";
 import { cardForm, formatDay, openUntil, restartTrialIfStale, shownTrialEnd, trialEndsAt, trialTerms } from "@/lib/billing";
 import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
+import { parseStep } from "@/lib/dashboard/cancel-refund";
 import { requireStoreAccess } from "@/lib/platform";
 import { storeNav } from "@/lib/dashboard/nav";
 import { subscriptionBadge } from "@/lib/dashboard/stores";
-import { cancelPlanAction } from "../../actions";
 import { badgeClass } from "../../_components/ui";
-import { ActionForm } from "@/components/platform/serverForm";
+import { CancelFlow } from "./CancelFlow";
 
 export const metadata: Metadata = { title: "Billing · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = { card?: string; cancel?: string; cancelled?: string; pf?: string; missing?: string };
+type Search = { card?: string; cancel?: string; cancelled?: string; pf?: string; step?: string | string[] };
 
 export default async function BillingPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Search> }) {
   const { slug } = await params;
@@ -31,7 +31,6 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
       : await restartTrialIfStale(store.subscription)
     : null;
   const badge = subscriptionBadge(sub);
-  const cancel = cancelPlanAction.bind(null, store.slug);
 
   const waitingForCard = sub && !sub.complimentary && !sub.cardAddedAt && sub.status === "pending_card";
   // Back from PayFast and its confirmation hasn't landed yet: no second card
@@ -41,6 +40,14 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
   const form = needsCard ? cardForm(store, sub, viewer.email) : null;
   const until = sub ? openUntil(sub) : null;
   const canCancel = sub && !sub.complimentary && sub.status !== "cancelled";
+
+  // The cancel and refund steps (FH-*), in the Plan page's frame. CancelFlow
+  // is awaited here as a call, not rendered as <CancelFlow/>, on purpose: it
+  // redirects (a cancelled plan, a step that no longer applies) before any
+  // markup exists, so the redirect is a real HTTP redirect rather than one
+  // thrown mid-stream, and the page's tests can render its result directly.
+  const step = parseStep(sp.step);
+  if (step) return await CancelFlow({ step, store, sub, viewer, role, pf: sp.pf });
 
   return (
     <AppShell area={store.name || "Your new store"} nav={storeNav(store.slug, role)} who={viewer.email}>
@@ -160,47 +167,16 @@ export default async function BillingPage({ params, searchParams }: { params: Pr
                 <h2 id="cancel-h" className={ui.h2}>
                   Cancel your plan
                 </h2>
-                {sp.cancel === "confirm" ? (
-                  <ActionForm action={cancel} className={ui.form}>
-                    <p>
-                      {until
-                        ? `Cancelling stops all future charges. Your store stays open until ${formatDay(until)}, then shoppers can no longer order.`
-                        : sub.cardAddedAt
-                          ? "Cancelling stops all future charges, and shoppers can no longer order from your store."
-                          : "No card is on file yet, so nothing has been charged. Cancelling ends the plan, and your store won't take orders."}
-                    </p>
-                    {sp.missing ? (
-                      <p className={`${ui.notice} ${ui.noticeDanger}`} role="alert">
-                        Tick the box to confirm.
-                      </p>
-                    ) : null}
-                    <label className={ui.check}>
-                      <input type="checkbox" name="confirm" required />
-                      <span>Yes, cancel my plan</span>
-                    </label>
-                    <div className={ui.row}>
-                      <button type="submit" className={`${ui.btn} ${ui.btnDanger}`}>
-                        Cancel my plan
-                      </button>
-                      <a href={`/dashboard/${store.slug}/billing`} className={ui.btn}>
-                        Keep my plan
-                      </a>
-                    </div>
-                  </ActionForm>
-                ) : (
-                  <>
-                    <p>
-                      {sub.status === "active"
-                        ? "You can cancel any time. Future charges stop straight away."
-                        : `Cancel before ${formatDay(trialEndsAt(sub))} and you won't be charged.`}
-                    </p>
-                    <p>
-                      <a href={`/dashboard/${store.slug}/billing?cancel=confirm`} className={ui.btn}>
-                        Cancel my plan
-                      </a>
-                    </p>
-                  </>
-                )}
+                <p>
+                  {sub.status === "active"
+                    ? "You can cancel any time. Future charges stop straight away."
+                    : `Cancel before ${formatDay(trialEndsAt(sub))} and you won't be charged.`}
+                </p>
+                <p>
+                  <a href={`/dashboard/${store.slug}/billing?step=start`} className={ui.btn}>
+                    Cancel my plan
+                  </a>
+                </p>
               </section>
             ) : null}
           </>

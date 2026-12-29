@@ -711,7 +711,7 @@ describe("the review's fixes", () => {
     // Its plan page opens, and cancelling works.
     expect(text(await html(BillingPage({ params: Promise.resolve({ slug: d.store.slug }), searchParams: sp() })))).toContain("Cancel");
     const f = form({ confirm: "on" });
-    expect(await outcome(() => cancelPlanAction(d.store.slug, f))).toMatch(new RegExp(`^REDIRECT /dashboard/${d.store.slug}/billing\\?cancelled=1`));
+    expect(await outcome(() => cancelPlanAction(d.store.slug, f))).toMatch(new RegExp(`^REDIRECT /dashboard/${d.store.slug}/billing\\?step=done`));
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).status).toBe("cancelled");
     // Only the free trial is drawn (SU-stores-p): a cancelled one keeps the list's own badge, with no hourglass.
     const after = text(await html(DashboardPage()));

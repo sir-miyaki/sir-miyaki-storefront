@@ -287,6 +287,46 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   tests), eslint-config-next 16 (needs Next.js 16), coverage-v8 5 (needs
   Vitest 5) and the Node 26 server image alone (CI and the image move to Node
   26 together in their own change).
+### Plan: cancel and refund steps (feature/cancel-refund)
+- Merged feature/change-plan (PR 129). With both in, FG-plan's and FG-done's
+  "Cancel plan" opens FH-start, as FG-plan draws it. A cancel still drops a
+  waiting plan change.
+- Review fix: FH-done-pending says "We'll email you once PayFast confirms",
+  so when PayFast doesn't confirm an owner's cancel the owner's cancel email
+  waits (new StoreSubscription.payfastCancelPendingAt). PayFast's verified
+  cancel notice then clears it and queues that same approved email, once.
+- Stand-ins swapped for the screens and words approved 29 Dec, phone and
+  computer: FH-confirm-paid ("No more money is taken. Your store stays open
+  until …, the end of the month you paid for, then goes on hold. Nothing is
+  deleted."), FH-done-pending (PayFast not confirming while the store is
+  open: the drawn line replaces the green note's text), and FH-refund-none
+  (Ask for a refund with "Nothing to refund" and Back to plan, instead of a
+  redirect). FH-done after the paid month has ended reads "Your plan is
+  cancelled, and your store is on hold now, because the month you paid for
+  has ended." Reopen my store opens the Plan page.
+- EM-plan-cancelled-trial gets the two approved variants: PayFast cancels
+  during the trial ("Your Middle plan was cancelled on PayFast on …, during
+  your free trial. Nothing was charged.", sent from the PayFast notice, which
+  sent nothing before), and the owner cancels after the trial with nothing
+  paid ("You cancelled the Middle plan on …. No payment went through, so
+  nothing was charged.", no hold-day line, since the store is on hold
+  straight away).
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still ticked the
+  older cancel box. It now goes FH-start, FH-reason, FH-confirm and FH-done.
+  No visual change.
+- Brought up to today's develop (step 2 catch-up through step 5 products).
+  The branch was built on the step 2 branch before it went in squashed, so
+  only this branch's own changes were laid on develop. FH-reason's Continue,
+  FH-confirm's Cancel my plan and FH-refund's Send request now return
+  `goTo(...)`; their forms were already ActionForm. No visual change.
+- FH-done says "We emailed you a note of this." whenever any cancel email was
+  queued (EM-plan-cancelled, -trial or -payfast), not only for a paid month.
+  The billing page keeps calling CancelFlow (awaited) so its redirects happen
+  before any markup; the reason is noted in the page.
+- Billing's older cancel step (the tick box) is replaced by the approved FH screens, phone and computer, in the Plan page's frame: FH-start (what happens), FH-reason (optional answer and note, kept for the Kgosi team), FH-confirm (the dialog), FH-done (with "Changed your mind?" and the refund box), FH-refund and FH-refund-sent. The cancel rules are unchanged: PayFast's cancel is called as before, the store stays open to the end of the month paid for (or the trial), then goes on hold, and is never deleted.
+- A refund request for a plan payment from the last 30 days is recorded (new `PlanRefundRequest`, one per payment) and queues EM-refund-asked to the owner who asked. No money moves; a Kgosi admin sends refunds later.
+- The Plan tab shows FP-billing's "Ask for a refund" box while a payment can still be refunded.
+- Owner only (`requireStoreAccess(slug, ["owner"])`), with per-person rate limits on the cancel steps and refund requests; notes are capped at 1,000 characters.
 
 ### Email sender: queued email goes out through Resend (feature/email-sender)
 

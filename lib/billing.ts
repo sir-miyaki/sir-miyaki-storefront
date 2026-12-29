@@ -618,7 +618,10 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   const cancelledAt = new Date();
   const updated = await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt, cancelledBy: by, nextPlan: null, nextPlanFrom: null },
+    // PayFast didn't confirm the stop: FH-done-pending promises the email
+    // once it does, so it waits for PayFast's verified cancel notice. A cancel
+    // drops a waiting plan change.
+    data: { status: "cancelled", cancelledAt, cancelledBy: by, nextPlan: null, nextPlanFrom: null, payfastCancelPendingAt: payfastCancelled === false ? cancelledAt : null },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
@@ -626,7 +629,7 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   // EM-plan-cancelled-trial during the free trial. A cancel by the Kgosi
   // team sends no email (approved 28 Dec).
   const kind = by.startsWith("kgosi:") ? null : cancelEmailKind(updated, cancelledAt);
-  if (kind) {
+  if (kind && payfastCancelled !== false) {
     try {
       await queuePlanCancelled(storeId, cancelledAt, kind.until, kind.kind);
     } catch {
@@ -638,10 +641,12 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
 
 /** Which cancel email an owner's cancel gets, and the day its store goes on
  *  hold: "paid" while a paid month runs, "trial" during the free trial with
- *  no paid month. Null when the store already doesn't take orders. */
-export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial"; until: Date } | null {
+ *  no paid month, "trial_unpaid" after the trial with nothing paid. Null with
+ *  no card, or a paid month already over. */
+export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial" | "trial_unpaid"; until: Date } | null {
   const until = openUntil(sub, at);
-  if (!until) return null;
+  // After the trial with no payment through: on hold straight away (approved 29 Dec).
+  if (!until) return sub.cardAddedAt && !sub.paidUntil ? { kind: "trial_unpaid", until: at } : null;
   if (sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) return { kind: "paid", until };
   if (!sub.paidUntil && at.getTime() < trialEndsAt(sub).getTime()) return { kind: "trial", until };
   return null;

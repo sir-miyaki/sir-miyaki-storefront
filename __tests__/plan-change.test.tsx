@@ -196,7 +196,7 @@ describe("the screens", () => {
       "Receipts",
       "No charges yet. Your first receipt arrives by email on 31 December.",
       `href="/dashboard/${s.slug}/settings/plan/change/pick"`,
-      `href="/dashboard/${s.slug}/billing"`,
+      `href="/dashboard/${s.slug}/billing?step=start"`,
     ]) {
       expect(plan).toContain(w);
     }

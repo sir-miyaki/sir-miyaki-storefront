@@ -473,14 +473,10 @@ describe("settings", () => {
     expect(storeNav("x", "owner").map((l) => l.label)).toContain("Settings");
   });
 
-  it("cancel needs the confirm box, then cancels", async () => {
+  it("cancel (FH-confirm's Cancel my plan) cancels, with no box to tick", async () => {
     const store = await prisma.store.findUniqueOrThrow({ where: { slug: slug("third") } });
     signIn(owner);
-    expect(await nextError(cancelPlanAction(slug("third"), new FormData()))).toMatch(/REDIRECT/);
-    expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: store.id } })).status).toBe("pending_card");
-    const form = new FormData();
-    form.set("confirm", "on");
-    expect(await nextError(cancelPlanAction(slug("third"), form))).toMatch(/cancelled=1/);
+    expect(await nextError(cancelPlanAction(slug("third"), new FormData()))).toMatch(/step=done/);
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: store.id } });
     expect(sub.status).toBe("cancelled");
     expect(sub.cancelledBy).toBe(owner.id);
