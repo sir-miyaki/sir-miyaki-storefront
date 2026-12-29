@@ -40,7 +40,10 @@ export type EmailPart =
   | { type: "button"; label: string; href: string }
   | { type: "attachments"; files: string[] }
   /** A plain list of rows, a name on the left and a figure on the right (EM-owner-stock). */
-  | { type: "rows"; rows: Array<{ label: string; value: string }> };
+  | { type: "rows"; rows: Array<{ label: string; value: string }> }
+  /** A bold label over one line of detail, 14px (EM-owner-password's
+   *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
+  | { type: "detail"; label: string; value: string };
 
 export interface EmailSpec {
   /** The subject line. */
@@ -110,6 +113,8 @@ function partHtml(part: EmailPart, base: string): string {
       if (!href) throw new Error(`email button "${part.label}" needs an https link`);
       return `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="background:${EMAIL_COLOURS.button};border-radius:2px"><a href="${escapeHtml(href)}" style="display:inline-block;height:48px;padding:0 24px;color:${EMAIL_COLOURS.onButton};text-decoration:none;font:700 12px/48px ${SANS};letter-spacing:.04em;text-transform:uppercase;border-radius:2px">${escapeHtml(part.label)}</a></td></tr></table>`;
     }
+    case "detail":
+      return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b><br>${escapeHtml(part.value)}</p>`;
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
     case "rows": {
@@ -131,6 +136,8 @@ function partText(part: EmailPart): string {
       return part.text;
     case "button":
       return `${part.label}: ${safeHref(part.href)}`;
+    case "detail":
+      return `${part.label}\n${part.value}`;
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
     case "rows":

@@ -307,6 +307,11 @@ describe("sign-in page", () => {
       `/signup?next=${encodeURIComponent("/claim?token=abc")}`,
     );
     expect(screen.getByText(/Sign in to run your store/)).toBeInTheDocument();
+    // KW-signin: "Forgot your password?" under the password, before the button.
+    const forgot = screen.getByRole("link", { name: "Forgot your password?" });
+    expect(forgot).toHaveAttribute("href", "/signin/forgot");
+    expect(forgot.compareDocumentPosition(screen.getByRole("button", { name: "Sign in" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText("Password").compareDocumentPosition(forgot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("from the CRM, says so and links to sign-up with the way back to the CRM", async () => {

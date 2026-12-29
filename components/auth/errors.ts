@@ -1,6 +1,11 @@
 // Turns a Better Auth error response into a plain, friendly sentence. Never
 // includes anything the person typed (least of all the password).
 
+/** KW-2fa-wrong's red, for a wrong field's edge and the line under it. */
+export const ALERT = "#8C2F23";
+/** A wrong field's edge, as KW-2fa-wrong draws it. */
+export const WRONG_EDGE = { borderColor: ALERT, borderWidth: 2 } as const;
+
 export const MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 128;
 export const MAX_NAME = 80;
