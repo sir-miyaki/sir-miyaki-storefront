@@ -27,7 +27,7 @@ export default async function SettingsPage({ params }: { params: Promise<{ slug:
           <SettingsForm
             action={action}
             view={settingsView(store)}
-            kinds={STORE_KINDS}
+            kinds={(STORE_KINDS as readonly string[]).includes(store.kind) ? STORE_KINDS : [...STORE_KINDS, store.kind]}
             fonts={FONT_PAIRINGS}
             sandbox={payfastMode() === "sandbox"}
             payout={payoutSummary(store).text}

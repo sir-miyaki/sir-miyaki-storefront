@@ -149,3 +149,199 @@ lesson changes how work is done, also update the matching playbook file.
   state from its first props needs a key from the saved values, or it shows
   the old values after a save; and a preview "first two" must use the
   store's own sort, ties included.
+
+- 28 Dec, Security build: a "use server" file may export only async
+  functions; constants (error lines) exported from one break the build. Rule:
+  keep shared wording in a plain lib file. Also: in jsdom tests, a form with
+  `required` fields doesn't submit until they are filled, and React 19 clears
+  a form after each action, so fill it again before every submit. And never
+  point `prisma migrate diff --shadow-database-url` at a database that holds
+  data (it was aimed at the `postgres` database once; nothing was lost).
+
+- 28 Dec, Security review: TOTP codes could be used again inside their
+  90-second window, and the code step's layout was borrowed from the sign-in
+  page instead of read from KW-2fa. Rules: every one-time code needs a stored
+  "last used" mark claimed atomically (one conditional UPDATE), with a test
+  that sends the same code twice at once; and read every drawing a screen
+  claims, value by value, even when a similar page already exists. Also: a
+  shadow database for `prisma migrate diff` is wiped, so never give it your
+  test database either; use a throwaway one.
+
+- 28 Dec, Security rebuild: the first build followed the 26 Dec canvas-2
+  copies (ten 8-digit codes, "Turn on", a "Turned on … codes left" line)
+  where approved 18 Dec main-canvas screens already existed (eight
+  "7KQ2-M4PX" codes, steps 1-2-3, "Check code", the on-banner and toasts).
+  Rule: before building a screen, list every design file for that screen
+  name across all canvases and build the one the owner approved; when two
+  differ, ask, don't pick.
+- 28 Dec (Settings details, step 4): a client form run through
+  useActionState renders with a placeholder action until scripts load, so it
+  doesn't post without them; don't write "works without scripts" in its
+  comment unless the server action is passed to the form directly. Also, in
+  render tests, match links by href and text with a pattern, not by the
+  attribute order React happens to print.
+
+- A drawn control whose page isn't built yet is still drawn: don't leave it
+  out. Link it to the nearest existing page, or show it as drawn but
+  disabled (aria-disabled), and list it as temporary in the report.
+
+- 28 Dec (settings-details): Delivery was first built from a canvas-2 copy of a screen the main canvas already had approved (18 Dec OS-delivery). Before building any screen, search the main canvas for the same name and build the approved one; a later copy is never the source.
+
+- 28 Dec (settings-details, e2e): a form that shows a note from useActionState must not be keyed on the saved values. A real save revalidates the page, the key changes, the form remounts with fresh state and the note vanishes. A jsdom test with a stand-in action never sees this, so add a rerender-with-new-values test.
+
+- 28 Dec (settings-details, e2e): a saved note kept only in useActionState state is lost when a save refreshes or remounts the page, or when the form posts before hydration. Show a saved note from the address instead: redirect to `?saved=1` after a good save and have the page read searchParams; e2e waits for the URL, then checks the note.
+- 26 Dec, after PR 103: small values filled in where a drawing was silent
+  (font names, a focus ring, a swatch colour) went into develop before the
+  owner approved their drawings. Rule: anything that matches or comes near an
+  unapproved drawing is raised first and waits for his yes, however small.
+
+- 26 Dec, Payments review: a form's last error stayed on screen while the
+  next check ran (the drawn checking state has none), and the key check had
+  no limit, so it could be used to try stolen keys. Rules: clear errors while
+  a form is pending; every action that calls an outside service for an owner
+  gets a per-person rate limit and a test for it.
+
+- 28 Dec, PR 104 CI: a client form imported a helper from a module that also
+  pulls in server code (node:crypto), so the app failed to build, and the unit
+  tests couldn't see it. Gitleaks also flagged fake keys written as literals.
+  Rules: keep words and pure helpers a browser component needs in a file with
+  no server imports; run `npx next build` before every push that adds a
+  client component; build fake keys with __tests__/support/fake-keys.ts.
+- 28 Dec, search and alerts: once the frame's pages read a cookie (the
+  alerts' read time), every test that mocks `next/headers` with `headers`
+  alone broke, and a frame test still expected no search or bell. Rule: when
+  a shared frame starts reading cookies, give every page test's
+  `next/headers` mock a `cookies()` too, and update the frame's "not built
+  yet" tests in the same change.
+
+- Owner search and alerts review (28 Dec): the first-visit Overview built its
+  frame without the bell's count, "Earlier this month" took paid orders of
+  any month, LIKE wildcards in search weren't escaped, and the search and
+  alerts pages left the drawn current menu item (Overview) unmarked. Rule:
+  test that every storeFrame caller passes role and count, bound every
+  "this month" list by date in the query, escape `\`, `%` and `_` before a
+  `contains`, and check the side menu and tab current state against each
+  drawing, not only the page body.
+
+- Owner search and alerts, approved gaps (28 Dec): the plain tag used
+  #3A4740 where every drawing has #1E2A24, and the owner's low stock reused
+  the shop's figure (5) instead of the owner's own approved one. Rule: read
+  each tag's colour from the drawing, not from a neighbouring style, and
+  keep owner-side figures in their own constant when the shop has another.
+- 28 Dec, Look states: the Look form, a client component, imported
+  lib/dashboard/look.ts, which imports Prisma, so the browser bundle carried
+  server code. Rule: keep a feature's pure helpers in their own file with no
+  server imports, and have client components import only that file. Also: a
+  React form with an action resets itself after the action, so a save that
+  fails would lose the owner's picks; send the form by hand (onSubmit with
+  preventDefault) when a failure must keep them. And a drawing's ratio for
+  the highlighted menu item can differ from the colour engine's; follow the
+  engine as the earlier Look tests do, and say so.
+
+- 28 Dec, Look states review: the SVG logo check used plain tag and
+  attribute names, so prefixed names (svg:script, foo:href), CSS escapes
+  (u\72l) and entities got through; another store's /api/logos path was
+  accepted; the logo's long cache ignored ?v; and the server-action body
+  limit was raised for every action. Rules: deny-list checks on markup must
+  allow any namespace prefix and refuse escapes outright; a path that names
+  an owner's record must be checked against that owner; a cached-forever
+  address must check its version; give a big upload its own route instead of
+  loosening a global limit. Also: TH-look-off drew the Colour and Preview
+  panels in the store's background, not the frame's; compare every state's
+  panel backgrounds, not only the saved one.
+
+- 28 Dec, Look stand-ins: the panel fell back to the saved colour while a
+  code was half typed, but TH-look-code-error keeps the last right code; and
+  the unpicked Custom swatch followed the picked swatch instead of the
+  store's saved colours. Rule: when a drawn state shows a value while another
+  value is being edited, find where that value comes from in the drawing
+  (last good input, saved record) before reusing the nearest state.
+
+- Dec 28, Look e2e: the test reloaded as soon as `waitForResponse` saw the Save look POST, but a server action's redirect only moves the browser once the whole response is read, so the reload stopped it and "Look saved" (shown on `?saved=1`) never appeared. Rule: after a server action that redirects, wait for the redirected URL (`waitForURL`) before reloading or checking what the redirected page shows.
+
+- Dec 28, Look e2e again: `waitForURL` waits for "load", which a server action's redirect (a soft navigation) never fires; the custom-save check ran before the redirect landed; and `getByRole("alert")` also matched Next's empty route announcer. Rules: after a server-action redirect use `expect(page).toHaveURL(...)` (or `waitUntil: "commit"`); wait for a URL that is new, not one the page already had; scope alert locators by text.
+
+- Dec 28, Look e2e line 169: the `page.goto` wrapper in e2e/helpers.ts waited for `data-hydrated` after every goto, including the logo's plain-text 404, which has no React, so it timed out and looked like a Look hydration bug. Rule: a goto helper that waits for hydration must skip non-HTML answers; read the helper before blaming the page.
+
+- Dec 28, Look e2e flakes: the root hydration mark (root layout effect) doesn't mean a page behind `loading.tsx` has hydrated, since React hydrates that Suspense boundary on its own; and after a server-action press the old marks are still set, so `waitForHydration` proves nothing there. Rules: mark readiness from inside the page segment (PageReadyMark in AppFrame); after each action press wait for its POST answer and the state it leads to before the next press. Also count Next's log lines per request before calling one "extra": Next prints `Invalid Server Actions request` twice for one refused post.
+- 28 Dec, Overview figures build: the chart's curve was first written as the
+  textbook monotone curve (slope held to half the mean), but the drawings hold
+  it to three times the smaller slope, and draw 7 days and 12 months flat at
+  every point; the week labels also took one label too many. Rule: test a
+  drawn curve against the drawing's own path string, point for point, before
+  building on it. Also: run every vitest with the build's own DATABASE_URL;
+  without it the setup falls back to the shared test database.
+
+- 28 Dec, Overview figures review: the visit count kept its daily secret in
+  Postgres and pruned only on the next visit, so a quiet night left both the
+  secret and the tags in a dump, against the "deleted every night" promise;
+  it also had no per-address or per-store limit, and the paid-orders count
+  was capped by `take: 50`. Rules: a promise in the privacy notice needs a
+  test that the code keeps it, also when nothing happens (no visit after
+  midnight); hashing secrets never go in the same database as the hashes;
+  anything a stranger can write gets a per-address limit and a size cap; a
+  number shown to the owner comes from count(), never from a capped list.
+- 2026-12-28 (feature/share-extras): adding a font file to lib/documents/fonts broke the manifest test in __tests__/plan-documents.test.ts, caught by the full suite. When a font is added there, add it to that test's list in the same change.
+- 2026-12-28 (feature/share-extras): the product share ticked the to-do before navigator.share resolved, so Cancel still counted as shared, and a non-abort error did nothing. Mark an action done only after it succeeds, check AbortError by name (jsdom's DOMException isn't instanceof Error), and give every other failure a fallback. A streamed ImageResponse can fail after a 200 has started: await arrayBuffer() first.
+
+- 28 Dec, store home LCP: the demo store home passed the 3000 ms phone LCP
+  budget only by a hair, so a 0.5 KB icon-font change elsewhere tipped it
+  over. Cause: the hero photo was only found once the page streamed in after
+  the loading skeleton, and the page re-read the products the layout had
+  already read. Rules: a page's LCP picture must be discoverable in the first
+  flushed `<head>` (preload with the same srcset and sizes), and every
+  loader shared by a layout and its page goes through React `cache()`.
+
+## 28 Dec: measure speed on what a phone really downloads
+- The phone speed check failed by 8 to 108 ms on every PR. Its log only said "over budget", so the first fix (preloading the hero) was a guess and changed nothing.
+- Printing what each page fetched before its first paint showed the cause in one run: the app serves files uncompressed (compress: false, waiting for the reverse proxy), so the stylesheet was 69 KB instead of 14 KB.
+- Lesson: when a budget fails, make the check print the breakdown first, then fix what it shows. Measure through the same layers production has.
+
+- 28 Dec (settings-details): after resolving a merge conflict in one file, `git add -A` committed another file (CHANGELOG.md) that still held conflict markers. Before committing a merge, grep the whole tree for `^<<<<<<<` and `^>>>>>>>`, not only the files you fixed.
+- 28 Dec (feature/look-states): a test merged from develop mocked `@/lib/shop/store` with only the exports develop's layout used, so once this branch's layout called `storefrontShows` it failed. After merging develop, run the full suite; partial module mocks should pass through real pure helpers from `orig()`.
+
+- 28 Dec (feature/look-states): Look's server-action redirects returned 303 with x-action-redirect every time, but the client router sometimes didn't move, failing e2e at a different step each run. When a press must land on a page, have a fetched action return the address and load it with window.location.assign; keep redirect() only for native posts.
+
+- 28 Dec (feature/look-states): a `key` that depends on data a server action revalidates remounts the component in the same render as the action's answer, so useActionState's result is lost and its effect never runs. Keep action state above any key the action's own revalidation can change, and test with a re-render during the press.
+## 28 Dec: a late long task on a page with many links is Next's prefetch
+- The product page's blocking time failed in one run of three, from one 301 ms task in Next's app-router chunk at 4.8 s, after load. Next prefetches every `<Link>` near the screen, and each prefetch of a dynamic route is a fetch plus a router-data parse on the main thread; under phone throttling they bunch into one long task.
+- Lesson: long link lists (cards, category bars, nav strips, footers) get `prefetch={false}`; keep prefetch only on the one or two links a shopper most likely presses next. When a long task comes after load, read which chunk owns it before guessing.
+- 28 Dec (feature/look-states): moving useActionState above the key wasn't enough; a revalidation re-render could still drop the answer. When a press's answer decides navigation, call the server action from onSubmit (preventDefault, FormData with the submitter), await it and act on the result in that same call; keep `<form action>` only for the no-script post.
+
+- 28 Dec, PayFast linking: PayFast reads an API timestamp with no offset as
+  South African time (GMT+2), but the subscription cancel call sends UTC with
+  no offset, so its signed time is two hours off. The drawn FC-error ("key
+  doesn't match the ID") also can't happen, because the ping doesn't check
+  the merchant key. Rules: send API timestamps with an explicit offset; check
+  each drawn error against what the outside API can actually answer before
+  building it, and raise the ones it can't.
+
+- 28 Dec, PayFast review: linkPayfast moved shoppers to PayFast even when a
+  linked Paystack was in use, the tab judged "linked" from saved fields, not
+  what checkout uses, and "Switch to Paystack" trusted a secret it couldn't
+  open. The first design pass also missed the brass spinner and the hidden key
+  hint on FC-error-pass. Rules: a link never changes the active provider of a
+  store already on a linked one; base screens and switches on the same
+  helpers checkout uses (storeMerchant, storePaystack); read every drawn state
+  of every screen, phone and computer, value by value.
+
+### 28 Dec: a develop merge pushed with conflict markers in code and the icon font
+- **What went wrong:** a keep-both script crashed on the binary icon font. The `git add` and `git commit` after it still ran, so the merge into look and search went up with conflict markers. CI caught it before anything merged.
+- **Rule:** keep-both is for CHANGELOG.md and lessons.md only. Resolve every code, schema and binary conflict by hand.
+  - A conflict in the icon list means rerunning `node scripts/fetch-icon-font.mjs`.
+  - A schema conflict that is only alignment is merged with the spacing ignored, then `npx prisma format`.
+  - Never chain add and commit after a step that can fail.
+- **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
+
+### 28 Dec: plan-failed timing in code didn't match the approved screens
+- **What went wrong:** OS-plan-failed and EM-plan-failed (18 Dec) say a failed plan charge keeps the store open and holds it 10 days after the first try, but the code closed a trial 3 days after it ended and never held an active plan. The design thread found it, not a test.
+- **Rule:** when an approved screen or email states a time rule (days, retries, hold dates), find the code that enforces it and test that exact number before calling the screen built.
+
+### 28 Dec: the unpaid-plan hold had gaps a review found
+- **What went wrong:** an admin reopen didn't let the store take orders, a second failed notice dated the hold from itself, holds ran only when the Resend key was set, a payment could reopen a store an admin held, and a tried email row could be rewritten under its old idempotency key.
+- **Rule:** a scheduled job never rides on another feature's switch; every hold records why, and only that reason undoes it; derived dates come from the stored first event, never the latest notice; a row sent to a provider with an idempotency key is never rewritten, only replaced.
+
+### 28 Dec: the Look redirect fix wasn't carried to the other owner forms
+- **What went wrong:** Look was fixed for the server-action redirect that the client router sometimes drops after a revalidation remounts a keyed form, but Store details and Delivery used the same pattern (redirect to ?saved=1, revalidatePath on the layout, form keyed on updatedAt) and failed the same way on mobile e2e on develop.
+- **Rule:** when a fix is for a pattern, grep for every other use of the pattern and fix them in the same change. Owner forms whose action revalidates and redirects return `goTo(...)` (lib/dashboard/go-to.ts) and are sent with useServerForm or ActionForm (components/platform/serverForm.tsx), which follow `{ target }` from the answer itself; test each with a remount during the save.
+- 28 Dec (fix/pdp-cold-lcp): the product page failed the phone LCP budget only on its first run, and the guess was Next's image optimizer. It doesn't use it: the photo is a plain `<img>` from the image host, and timing the standalone server showed no cold cost (53 ms first hit after `/`). The real gap was discovery: the photo was only in the streamed page, behind a lazy thumbnail of the same file. Rules: check how the LCP picture is actually served before blaming a layer, and every page whose content streams after a loading outline preloads its LCP picture from the guard or layout that already has the data.

@@ -7,6 +7,8 @@ import path from "node:path";
 import { LookForm } from "@/app/dashboard/[slug]/settings/look/LookForm";
 import { previewItems, savedLook, swatches } from "@/lib/dashboard/look";
 
+const router = { replace: vi.fn(), refresh: vi.fn(), push: vi.fn() };
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 afterEach(cleanup);
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
@@ -17,15 +19,21 @@ const css = read("app/dashboard/[slug]/settings/look/Look.module.css");
 const grocery = savedLook({ colorPrimary: "#3E5A1E", colorAccent: "#E0892B", colorBackground: "#F5F2E8", fontPairing: "classic" });
 
 function renderLook() {
-  const action = vi.fn(async () => {});
+  const action = vi.fn(async () => ({ error: null }));
   const utils = render(
     <LookForm
       saved={grocery}
       swatches={swatches(grocery)}
       storeName="Kgosi demo: Grocery"
       items={previewItems([])}
-      logoHref="/dashboard/grocery/settings"
+      dashboardOn
+      logo={null}
+      justSaved={false}
       action={action}
+      switchAction={vi.fn(async () => ({ error: null }))}
+      logoUploadUrl="/dashboard/grocery/settings/look/logo"
+      lookPath="/dashboard/grocery/settings/look"
+      removeLogoAction={vi.fn(async () => ({ error: null }))}
     />,
   );
   return { ...utils, action };
@@ -45,10 +53,11 @@ describe("the Look form", () => {
     expect(previewBar().style.background).toBe("rgb(47, 74, 107)");
     expect((container.querySelector("[role=switch]") as HTMLElement).style.background).toBe("rgb(47, 74, 107)");
 
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "mono" } });
+    fireEvent.click(screen.getByRole("button", { name: /Fonts/ }));
+    fireEvent.click(screen.getByRole("option", { name: "JetBrains Mono and Archivo" }));
     expect(screen.getByText("Kgosi demo: Grocery").style.fontFamily).toBe("var(--font-mono)");
 
-    fireEvent.reset(container.querySelector("form") as HTMLFormElement);
+    fireEvent.reset(screen.getByRole("radiogroup").closest("form") as HTMLFormElement);
     expect(dotNotes(container)).toContain("Main colour#3E5A1E");
     expect(screen.getByText("Kgosi demo: Grocery").style.fontFamily).toBe("var(--font-display)");
   });
@@ -56,12 +65,12 @@ describe("the Look form", () => {
   it("names every swatch and keeps the saved one picked", () => {
     renderLook();
     const radios = screen.getAllByRole("radio") as HTMLInputElement[];
-    expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual(["Green, your colour", "Forest", "Ink", "Clay", "Indigo"]);
-    expect(radios.map((r) => r.checked)).toEqual([true, false, false, false, false]);
+    expect(radios.map((r) => r.getAttribute("aria-label"))).toEqual(["Green, your colour", "Forest", "Ink", "Clay", "Indigo", "Custom colours"]);
+    expect(radios.map((r) => r.checked)).toEqual([true, false, false, false, false, false]);
     expect(screen.getByRole("radiogroup", { name: "Main colour" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save look" }).getAttribute("type")).toBe("submit");
     expect(screen.getByRole("button", { name: "Reset" }).getAttribute("type")).toBe("reset");
-    expect(screen.getByRole("link", { name: "Choose logo" }).getAttribute("href")).toBe("/dashboard/grocery/settings");
+    expect(screen.getByRole("button", { name: "Choose logo" }).getAttribute("type")).toBe("button");
     expect(screen.getByRole("img", { name: "Preview of your store" })).toBeTruthy();
   });
 });
@@ -70,7 +79,7 @@ describe("the Look tab's styles", () => {
   it("draws the panels and the Your dashboard panel as TH-look", () => {
     expect(rule(css, ".lead")).toBe("margin: 0; font-size: 14px; line-height: 1.5;");
     expect(rule(css, ".panel")).toBe(
-      "background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px;",
+      "background: var(--look-panel, var(--frame-text)); border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px;",
     );
     expect(rule(css, ".dashboard")).toBe("gap: 14px;");
     expect(rule(css, ".panelHead")).toBe("display: flex; flex-direction: column; gap: 6px;");
@@ -78,7 +87,7 @@ describe("the Look tab's styles", () => {
     expect(rule(css, ".panelLead")).toBe("margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740;");
     expect(rule(css, ".dashboardHead")).toBe("display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;");
     expect(rule(css, ".switch")).toBe(
-      "flex: none; width: 48px; height: 28px; border-radius: 14px; display: inline-flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: flex-end;",
+      "flex: none; width: 48px; height: 28px; border-radius: 14px; display: inline-flex; align-items: center; padding: 3px; box-sizing: border-box; justify-content: flex-end; border: none; cursor: pointer;",
     );
     expect(rule(css, ".knob")).toBe("width: 22px; height: 22px; border-radius: 11px; background: #FFFDF8;");
     expect(rule(css, ".dots")).toBe("display: flex; flex-wrap: wrap; gap: 20px;");
@@ -98,7 +107,7 @@ describe("the Look tab's styles", () => {
     expect(rule(css, ".swatchInput:checked + .swatchDot")).toBe("border: 3px solid #1E2A24;");
     expect(rule(css, ".field")).toBe("display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24;");
     expect(rule(css, ".select")).toContain(
-      "min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--frame-text); font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%;",
+      "min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: var(--look-panel, var(--frame-text)); font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%;",
     );
     expect(rule(css, ".drop")).toBe(
       "border: 1px dashed; border-radius: 2px; padding: 20px 16px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; background: #ECE5D8;",

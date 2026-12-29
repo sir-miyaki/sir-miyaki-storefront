@@ -80,10 +80,12 @@ export function Header({
     <header className={styles.header}>
       <div className={styles.inner}>
         <nav className={`${styles.nav} sm-noscrollbar`} aria-label="Primary">
+          {/* prefetch off: each nav link would fetch and parse its page's router data after load (fix/pdp-blocking-time). */}
           {nav.map((l) => (
             <Link
               key={l.href}
               href={l.href}
+              prefetch={false}
               className={`${styles.navLink} ${isActive(l.href) ? styles.navLinkActive : ""}`}
             >
               {l.label}

@@ -10,7 +10,7 @@ vi.mock("@/lib/kgosi-auth", async (orig) => {
   const real = await orig<typeof import("@/lib/kgosi-auth")>();
   return { auth: { ...real.auth, api: { ...real.auth.api, getSession: vi.fn(async () => session.current) } } };
 });
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/db";
 import StoreOverview from "@/app/dashboard/[slug]/page";
-import { currentStep, paymentsLinked, todayKick, todoSteps, tourStop, welcomeTitle, TOUR } from "@/lib/dashboard/overview";
+import { currentStep, firstVisitLead, paymentsLinked, todayKick, todoSteps, tourStop, welcomeTitle, TOUR } from "@/lib/dashboard/overview";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const userIds: string[] = [];
@@ -96,7 +96,7 @@ describe("the to-do list's steps", () => {
     expect(steps.map((s) => [s.label, s.done, s.href])).toEqual([
       ["Make your store", true, null],
       ["Add your first product", false, "/dashboard/s/products/new"],
-      ["Link PayFast so shoppers can pay you", false, "/dashboard/s/settings"],
+      ["Link PayFast so shoppers can pay you", false, "/dashboard/s/settings/payments"],
       ["Choose your colours and logo", false, "/dashboard/s/settings/look"],
       ["Share your store", false, "/dashboard/s/share"],
     ]);
@@ -118,6 +118,9 @@ describe("the to-do list's steps", () => {
     expect(tourStop("2")).toBe(2);
     expect(tourStop(["3", "1"])).toBe(3);
     for (const bad of ["0", "4", "1x", "", undefined]) expect(tourStop(bad)).toBeNull();
+    expect(firstVisitLead(todoSteps({ slug: "s", payfastMerchantId: null, payfastMerchantKey: null, paystackSecretKey: null, paystackLinkedAt: null, logoUrl: null, sharedAt: null, colorPrimary: null, colorAccent: null, colorBackground: null, colorPrimaryHover: null }, 0))).toBe(
+      "Your store is made. A few steps and shoppers can buy from you.",
+    );
     expect(TOUR.map((t) => t.title)).toEqual(["Your to-do list", "Your store so far", "Where everything lives"]);
   });
 });
@@ -171,6 +174,23 @@ describe("the first-visit Overview (OO-first)", () => {
       "Get your store ready 3 of 5 done check_circle Make your store check_circle Add your first product check_circle Link PayFast so shoppers can pay you radio_button_checked Choose your colours and logo Start radio_button_unchecked Share your store Open",
     );
     expect(markup).toContain('style="width:60%"');
+  });
+
+  it("shows all five steps done before the first order (OO-first-done, OO-first-done-p)", async () => {
+    const u = await makeUser("done");
+    const store = await makeStore(u.id, { payfastMerchantId: "10000100", payfastMerchantKey: "abc", logoUrl: "https://example.test/logo.png", sharedAt: new Date() });
+    await prisma.storeProduct.create({ data: { storeId: store.id, slug: "tee", name: "Tee", priceCents: 10000 } });
+    signIn(u);
+    const markup = await page(store.slug);
+    const t = text(markup);
+    expect(t).toMatch(/Welcome, Amahle Your store is made\. Your store is ready for shoppers\. Your first order shows here\. tour Take the quick tour/);
+    expect(t).toContain(
+      "Get your store ready 5 of 5 done check_circle Make your store check_circle Add your first product check_circle Link PayFast so shoppers can pay you check_circle Choose your colours and logo check_circle Share your store Your store so far",
+    );
+    expect(markup).toContain('aria-valuenow="5" aria-valuemin="0" aria-valuemax="5" aria-label="5 of 5 steps done"');
+    expect(markup).toContain('style="width:100%"');
+    expect(t).not.toMatch(/\b(Start|Open)\b(?! Orders)/);
+    expect(t).not.toContain("A few steps");
   });
 
   it("ticks Paystack, a logo and a first share on the page itself", async () => {
@@ -261,13 +281,13 @@ describe("the first-visit Overview (OO-first)", () => {
     signIn(staff);
     expect(text(await page(shared.slug))).not.toContain("Get your store ready");
 
-    // A plan covered by Kgosi with paid orders keeps the older page, which says so.
+    // A plan covered by Kgosi with paid orders gets the Overview with figures too (TH-overview).
     const coveredPaid = await makeStore(owner.id, {}, { status: "active", complimentary: true });
     await prisma.storeOrder.create({
       data: { reference: `OV${SUFFIX}2`, storeId: coveredPaid.id, email: "a@example.test", name: "A", address: "1 Road", subtotalCents: 100, deliveryCents: 0, totalCents: 100, status: "fulfilled" },
     });
     signIn(owner);
-    expect(text(await page(coveredPaid.slug))).toContain("Middle plan, covered by Kgosi.");
+    expect(text(await page(coveredPaid.slug))).toContain("Needs you today");
 
     const cancelled = await makeStore(owner.id, {}, { status: "cancelled" });
     const cancelledCovered = await makeStore(owner.id, {}, { status: "cancelled", complimentary: true });

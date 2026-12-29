@@ -4,15 +4,19 @@
 // never need an account.
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { preload } from "react-dom";
+import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
-import { activeProducts, loadStore, type StorefrontStore } from "@/lib/shop/store";
+import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
-import { hasAboutBand, storeAnnouncement, storeCategories } from "@/lib/shop/view";
+import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
-import { holdEndedPlans, planEnded } from "@/lib/billing";
+import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
+import { recordStoreView } from "@/lib/visits";
 
 type Params = Promise<{ store: string }>;
 
@@ -39,15 +43,30 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) notFound();
+  // One person opening the store today counts as a visit (no cookie; see lib/visits.ts).
+  // The layout runs once per full page load (not on in-store client
+  // navigation), and that is intended: visits are counted per person per day,
+  // so repeat loads by the same person that day add nothing.
+  await recordStoreView(store.id);
   // A cancelled plan that has run out puts the store on hold (it is never
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
   if (ended) await holdEndedPlans(store.id);
-  const open = store.status !== "on_hold" && !ended;
+  // A plan charge unpaid 10 days after its first failed try does the same.
+  const unpaid = store.status === "open" && !!store.subscription && chargeOverdue(store.subscription) && (await holdUnpaidPlans(store.id)) > 0;
+  const open = !ended && !unpaid && storefrontShows(store);
   const products = open ? await activeProducts(store.id) : [];
   const categories = storeCategories(products)
     .filter((c) => c.value !== "all")
     .map((c) => c.label);
+  // On the store's home page the hero photo is the largest thing a phone
+  // draws first. The page under this layout streams in after the loading
+  // skeleton, so without this the browser only finds the photo late; the
+  // preload puts it in the first <head> with the same srcset the hero uses.
+  if (open && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
+    const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
+    preload(hero.href, hero.options);
+  }
   const shell = {
     slug: store.slug,
     name: store.name,
@@ -60,7 +79,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
     productIds: products.map((p) => p.id),
   };
   return (
-    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents}>
+    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>
       {open ? (
         <StoreShell {...shell}>{children}</StoreShell>
       ) : (

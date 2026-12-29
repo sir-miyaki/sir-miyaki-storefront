@@ -548,6 +548,7 @@ describe("the PDF fonts", () => {
       "Archivo-Regular.ttf",
       "Archivo-SemiBold.ttf",
       "InstrumentSerif-Regular.ttf",
+      "JetBrainsMono-Medium.ttf",
       "JetBrainsMono-Regular.ttf",
       "JetBrainsMono-SemiBold.ttf",
       "OFL-Archivo.txt",

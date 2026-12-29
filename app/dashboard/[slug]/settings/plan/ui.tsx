@@ -2,7 +2,7 @@
 // FP-empty, FP-loading, FP-error, FP-sent and their phone versions).
 import type { CSSProperties, ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
-import type { PaymentRow, PlanSummary } from "@/lib/dashboard/plan-tab";
+import type { PaymentRow, PlanFailed, PlanSummary } from "@/lib/dashboard/plan-tab";
 import styles from "./PlanTab.module.css";
 
 const serif = "var(--font-display)";
@@ -75,6 +75,38 @@ export function PlanCard({ summary, changeHref }: { summary: PlanSummary; change
   );
 }
 
+/** OS-plan-failed (computer and phone): the red alert with "Update card
+ *  on PayFast", then the plan card with its tries and the hold line. */
+export function PlanFailedCard({ failed, payHref }: { failed: PlanFailed; payHref: string }) {
+  return (
+    <>
+      <div role="alert" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "#8C2F23", color: "#F3EEE4", borderRadius: 2 }}>
+        <SMIcon name="error" />
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
+          <span style={{ fontWeight: 600, fontSize: 15 }}>{failed.title}</span>
+          <span style={{ fontSize: 14, lineHeight: 1.5 }}>{failed.text}</span>
+        </div>
+        <a style={{ ...btn, background: "#1F4D3A", color: "#F3EEE4", border: "1px solid #1F4D3A" }} href={payHref}>
+          Update card on PayFast
+        </a>
+      </div>
+      <section style={{ ...card, padding: 24, display: "flex", flexDirection: "column", gap: 18 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+          <h2 style={h2}>{failed.heading}</h2>
+        </div>
+        <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto 1fr", gap: "8px 16px", fontSize: 14 }}>
+          {failed.rows.map((r) => (
+            <Row key={r.label} label={r.label}>
+              {r.mono ? <span style={{ fontFamily: mono }}>{r.value}</span> : r.value}
+            </Row>
+          ))}
+        </dl>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>{failed.holdLine}</p>
+      </section>
+    </>
+  );
+}
+
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -140,8 +172,9 @@ export function PaymentsError({ retryHref }: { retryHref: string }) {
   );
 }
 
-/** FP-empty: nothing charged during the free trial. */
-export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
+/** FP-empty: nothing charged during the free trial. FP-paying-empty
+ *  (`waiting`): a paying plan whose first payment PayFast hasn't confirmed. */
+export function PaymentsEmpty({ firstPayment, waiting = false }: { firstPayment: string; waiting?: boolean }) {
   return (
     <>
       <PaymentsHeading intro={false} />
@@ -149,8 +182,9 @@ export function PaymentsEmpty({ firstPayment }: { firstPayment: string }) {
         <SMIcon name="receipt_long" size={48} style={{ color: "#A8874A" }} />
         <h2 style={h2}>No payments yet</h2>
         <p style={{ margin: 0, fontSize: 15, lineHeight: 1.5, maxWidth: 440 }}>
-          Nothing has been charged during your free trial. After your first payment on {firstPayment}, its invoice and receipt show here and come to
-          your email.
+          {waiting
+            ? "PayFast hasn’t confirmed your first payment yet. Once it does, its invoice and receipt show here and come to your email."
+            : `Nothing has been charged during your free trial. After your first payment on ${firstPayment}, its invoice and receipt show here and come to your email.`}
         </p>
       </section>
     </>

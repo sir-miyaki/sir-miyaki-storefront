@@ -2,6 +2,7 @@
 // (ProductCard, ProductGrid, the Collection page, the product page and the cart).
 // Pure and client-safe: it turns a store's PublicProduct rows into the shapes
 // those components already take, so every store reuses the original design.
+import { deliveryCharge } from "./delivery";
 import type { SMProduct, SMSize } from "@/components/ui/types";
 import type { CartLine as ShopCartLine, CartState } from "@/lib/cart-client";
 import type { CartLine } from "./cart";
@@ -144,7 +145,7 @@ export function resolveLines(lines: CartLine[], products: ViewProduct[]): Resolv
 }
 
 /** The cart in the original cart components' shape, with amounts in cents. */
-export function cartState(resolved: ResolvedLine[], deliveryCents: number): CartState {
+export function cartState(resolved: ResolvedLine[], deliveryCents: number, freeFromCents: number | null = null): CartState {
   const lines: ShopCartLine[] = resolved.map(({ line, product }) => ({
     id: lineKey(line.productId, line.size),
     productId: product.id,
@@ -155,7 +156,7 @@ export function cartState(resolved: ResolvedLine[], deliveryCents: number): Cart
     image: safeImageSrc(product.imageUrl) ?? PLACEHOLDER_IMAGE,
   }));
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
-  const shipping = lines.length > 0 ? Math.max(0, deliveryCents) : 0;
+  const shipping = lines.length > 0 ? deliveryCharge(subtotal, deliveryCents, freeFromCents) : 0;
   return { lines, subtotal, shipping, total: subtotal + shipping };
 }
 
@@ -167,15 +168,30 @@ export function storeAnnouncement(store: { isDemo: boolean; deliveryCents: numbe
   return parts.join(" · ");
 }
 
+/** The store's delivery line. With Free delivery from set (approved 28 Dec):
+ *  "Delivery is R95, free on orders of R1,500 or more." */
+export function deliveryLine(deliveryCents: number, freeFromCents: number | null): string {
+  if (deliveryCents <= 0) return "Delivery is free.";
+  if (freeFromCents !== null && freeFromCents > 0) {
+    return `Delivery is ${formatRand(deliveryCents)}, free on orders of ${formatRand(freeFromCents)} or more.`;
+  }
+  return `Delivery is ${formatRand(deliveryCents)} on every order.`;
+}
+
 /** The rows under the add button: what the store's own settings say, nothing invented. */
-export function storeAccordions(store: { deliveryCents: number; contactEmail: string | null; whatsapp: string | null }) {
+export function storeAccordions(store: {
+  deliveryCents: number;
+  freeDeliveryFromCents?: number | null;
+  contactEmail: string | null;
+  whatsapp: string | null;
+}) {
   const email = safeEmail(store.contactEmail);
   const wa = whatsappDigits(store.whatsapp);
   const reach = email && wa ? `email ${email} or WhatsApp +${wa}` : email ? `email ${email}` : wa ? `WhatsApp +${wa}` : null;
   return [
     {
       h: "Delivery",
-      b: store.deliveryCents > 0 ? `Delivery is ${formatRand(store.deliveryCents)} on every order.` : "Delivery is free.",
+      b: deliveryLine(store.deliveryCents, store.freeDeliveryFromCents ?? null),
     },
     { h: "Payment", b: "You pay on PayFast's secure page. Your card details go to PayFast, never to this store." },
     {
@@ -185,3 +201,10 @@ export function storeAccordions(store: { deliveryCents: number; contactEmail: st
   ];
 }
 
+
+/** True when the request path (set by middleware.ts) is this store's home page. */
+export function isStoreHome(slug: string, path: string | null): boolean {
+  if (!path) return false;
+  const trimmed = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  return trimmed === `/${slug}`;
+}

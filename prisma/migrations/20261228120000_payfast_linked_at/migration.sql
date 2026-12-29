@@ -1,0 +1,1 @@
+ALTER TABLE "Store" ADD COLUMN "payfastLinkedAt" TIMESTAMP(3);

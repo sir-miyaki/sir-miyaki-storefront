@@ -32,6 +32,7 @@ import {
   trialEndsAt,
   trialTerms,
   TRIAL_GRACE_DAYS,
+  PLAN_FAIL_HOLD_DAYS,
 } from "@/lib/billing";
 import { getOrder, listOrders, orderBadge, storeCounts } from "@/lib/dashboard/orders";
 import { createProduct, parseProduct, uniqueProductSlug, updateProduct } from "@/lib/dashboard/products";
@@ -341,10 +342,11 @@ describe("billing rules", () => {
     expect(storeTakesOrders(open, sub({ status: "pending_card", complimentary: true }))).toBe(true);
     expect(storeTakesOrders(open, sub({ status: "active" }))).toBe(true);
     expect(storeTakesOrders(open, sub({ status: "pending_card" }))).toBe(false);
-    // A trial whose charge hasn't come through gets a few days' grace.
+    // A trial whose charge hasn't come through stays open until 10 days after it ended (OS-plan-failed).
     const ended = (days: number) => new Date(now.getTime() - days * DAY);
     expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS - 1) }), now)).toBe(true);
-    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS + 1) }), now)).toBe(false);
+    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(TRIAL_GRACE_DAYS + 1) }), now)).toBe(true);
+    expect(storeTakesOrders(open, sub({ status: "trialing", trialEndsAt: ended(PLAN_FAIL_HOLD_DAYS + 1) }), now)).toBe(false);
     // A cancelled plan with a card on file stays open until its trial ends.
     const carded = new Date(now.getTime() - 3 * DAY);
     expect(storeTakesOrders(open, sub({ status: "cancelled", cardAddedAt: carded, trialEndsAt: new Date(now.getTime() + DAY) }), now)).toBe(true);
@@ -405,7 +407,7 @@ describe("cardForm", () => {
     cancelledBy: null,
     complimentary: false,
     paidUntil: null,
-    planEndHeldAt: null,
+    planEndHeldAt: null, chargeFailedAt: null, failHeldAt: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -479,8 +481,9 @@ describe("cardAdded", () => {
     );
     const terms = mails.find((m) => m.kind === "trial_terms")!;
     expect(terms.subject).toBe(`Your Kgosi free trial for ${store.name}`);
-    expect(terms.body).toContain(`Cancel here: `);
-    expect(terms.body).toContain(`/dashboard/${store.slug}/billing`);
+    expect(terms.body).toContain(`See your plan: `);
+    expect(terms.body).toContain(`/dashboard/${store.slug}/settings/plan`);
+    expect(terms.html).toContain("Your free trial has started");
     const reminder = mails.find((m) => m.kind === "trial_reminder")!;
     expect(reminder.subject).toBe(`Your Kgosi trial ends on ${formatDay(end)}`);
     expect(Math.abs(reminder.sendAfter.getTime() - (end.getTime() - REMINDER_DAYS_BEFORE * DAY))).toBeLessThan(1000);
@@ -808,7 +811,7 @@ describe("settings helpers", () => {
     fontPairing: "mono",
   };
   const errs = (raw: Record<string, string>) => {
-    const r = parseSettings({ ...base, ...raw }, false);
+    const r = parseSettings({ ...base, ...raw }, false, "store_1");
     return r.ok ? {} : r.errors;
   };
 
@@ -831,7 +834,7 @@ describe("settings helpers", () => {
 
   it("saves blanks as empty and shows them as empty", async () => {
     const store = await makeStore("sv", owner);
-    const r = parseSettings({ ...base, delivery: "" }, false);
+    const r = parseSettings({ ...base, delivery: "" }, false, "store_1");
     expect(r.ok && r.data).toMatchObject({ deliveryCents: 0, logoUrl: null, contactEmail: null, payfastMerchantId: null });
     expect(r.ok && "payfastPassphrase" in r.data).toBe(false);
     expect((await updateSettings(store, { ...base, logoUrl: "https://img.example.test/logo.png" })).ok).toBe(true);

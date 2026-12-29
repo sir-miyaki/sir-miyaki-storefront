@@ -197,3 +197,45 @@
   }
   .pane { padding: 40px; }
 }
+
+/* The sign-in code step (KW-2fa, KW-2fa-p): no photo and no tab strip, the
+   heading and its line beside the form in two even columns on a computer,
+   stacked on a phone. */
+.step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px;
+  padding: 40px var(--gutter);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+.stepKicker {
+  display: block;
+  margin: 0 0 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.stepTitle {
+  font-family: var(--font-display);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 0.95;
+  color: var(--fg-heading);
+  margin: 0;
+}
+.stepLine {
+  margin: 18px 0 0;
+  max-width: 380px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--fg-body);
+}
+@media (min-width: 720px) {
+  .step { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 64px; padding: 72px var(--gutter); }
+  .stepTitle { font-size: 64px; }
+}

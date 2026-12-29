@@ -142,6 +142,8 @@ describe("openUntil, storeTakesOrders and planEnded with a paid month", () => {
     cancelledBy: "u",
     paidUntil: new Date("2026-06-20T10:00:00Z") as Date | null,
     planEndHeldAt: null as Date | null,
+    chargeFailedAt: null as Date | null,
+    failHeldAt: null as Date | null,
     complimentary: false,
     createdAt: new Date("2026-03-18T10:00:00Z"),
     updatedAt: now,

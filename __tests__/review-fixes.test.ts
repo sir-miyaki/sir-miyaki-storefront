@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { StoreSubscription } from "@prisma/client";
-import { storeTakesOrders, TRIAL_GRACE_DAYS } from "@/lib/billing";
+import { PLAN_FAIL_HOLD_DAYS, storeTakesOrders, TRIAL_GRACE_DAYS } from "@/lib/billing";
 import { trustedOrigins } from "@/lib/secret";
 
 const DAY = 86_400_000;
@@ -28,8 +28,10 @@ describe("storeTakesOrders", () => {
     expect(storeTakesOrders(open, justEnded, now)).toBe(TRIAL_GRACE_DAYS > 1);
   });
 
-  it("stops once the trial and grace are over with no charge", () => {
-    const long = sub({ trialEndsAt: new Date(now.getTime() - (TRIAL_GRACE_DAYS + 1) * DAY) });
+  it("stays open after the 3-day retry and stops 10 days after the first try with no charge (OS-plan-failed)", () => {
+    const retried = sub({ trialEndsAt: new Date(now.getTime() - (TRIAL_GRACE_DAYS + 1) * DAY) });
+    expect(storeTakesOrders(open, retried, now)).toBe(true);
+    const long = sub({ trialEndsAt: new Date(now.getTime() - (PLAN_FAIL_HOLD_DAYS + 1) * DAY) });
     expect(storeTakesOrders(open, long, now)).toBe(false);
   });
 

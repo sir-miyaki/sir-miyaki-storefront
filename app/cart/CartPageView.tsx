@@ -108,6 +108,7 @@ export function CartPageView({ withDrawer = true }: { withDrawer?: boolean } = {
               cents={cents}
               freeShipThreshold={meta.freeShipThreshold === undefined ? FREE_SHIP_THRESHOLD : meta.freeShipThreshold}
               note={meta.summaryNote}
+              freeDeliveryLine={meta.freeDeliveryLine}
             />
             {/* Mobile: the checkout CTA sticks to the bottom of the viewport.
                 On desktop (>=720px) Cart.module.css un-sticks this bar. */}

@@ -10,6 +10,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CartContext, type CartContextValue, type CartMeta } from "@/app/cart/CartProvider";
 import { MAX_QTY, addToCart, setCartQty } from "@/lib/shop/cart";
 import { cartState, resolveLines, type ViewProduct } from "@/lib/shop/view";
+import { cartFreeRule } from "@/lib/dashboard/delivery-lines";
 import { useCart as useStoredCart } from "./useCart";
 
 /** Splits a line id (`productId|size`) back into its parts. */
@@ -22,17 +23,19 @@ export interface StoreCartProviderProps {
   slug: string;
   products: ViewProduct[];
   deliveryCents: number;
+  /** Orders worth this much or more get free delivery (null: always charge). */
+  freeDeliveryFromCents?: number | null;
   /** False while the store can't take orders: the cart still works, checkout says so. */
   children: ReactNode;
 }
 
-export function StoreCartProvider({ slug, products, deliveryCents, children }: StoreCartProviderProps) {
+export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryFromCents = null, children }: StoreCartProviderProps) {
   const { lines, ready } = useStoredCart(slug);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resolved = useMemo(() => resolveLines(lines, products), [lines, products]);
-  const cart = useMemo(() => cartState(resolved, deliveryCents), [resolved, deliveryCents]);
+  const cart = useMemo(() => cartState(resolved, deliveryCents, freeDeliveryFromCents), [resolved, deliveryCents, freeDeliveryFromCents]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const maxFor = useCallback(
@@ -83,6 +86,7 @@ export function StoreCartProvider({ slug, products, deliveryCents, children }: S
       cartHref: `/${slug}/cart`,
       shopHref: `/${slug}/shop`,
       freeShipThreshold: null,
+      freeDeliveryLine: freeDeliveryFromCents ? cartFreeRule(freeDeliveryFromCents) : undefined,
       drawerNote: "Pay on PayFast's secure page",
       summaryNote: "Secure payment on PayFast",
       maxQtyFor: (lineId: string) => {
@@ -90,7 +94,7 @@ export function StoreCartProvider({ slug, products, deliveryCents, children }: S
         return Math.max(1, maxFor(productId, size));
       },
     }),
-    [slug, maxFor],
+    [slug, maxFor, freeDeliveryFromCents],
   );
 
   const value: CartContextValue = {

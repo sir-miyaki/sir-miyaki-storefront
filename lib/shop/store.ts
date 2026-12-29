@@ -1,6 +1,7 @@
 // Loads a store for its public storefront by the slug in the address.
 import { cache } from "react";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, Store } from "@prisma/client";
+import { planEnded } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import { slugProblem } from "@/lib/routes";
 
@@ -12,6 +13,13 @@ export const loadStore = cache(async (slug: string) => {
   const store = await prisma.store.findUnique({ where: { slug }, include: { subscription: true } });
   return store && store.status !== "setup" ? store : null;
 });
+
+/** Whether a store's pages (and its logo) show: not in sign-up, not on hold,
+ *  and its plan hasn't run out. */
+export function storefrontShows(store: Pick<Store, "status"> & { subscription: Parameters<typeof planEnded>[0] }, now = new Date()): boolean {
+  if (store.status === "setup" || store.status === "on_hold") return false;
+  return !(store.status === "open" && planEnded(store.subscription, now));
+}
 
 export type StorefrontStore = NonNullable<Awaited<ReturnType<typeof loadStore>>>;
 
@@ -67,13 +75,18 @@ export const activeProduct = cache(async (storeId: string, slug: string): Promis
   });
 });
 
-export async function activeProducts(storeId: string): Promise<PublicProduct[]> {
+/**
+ * A store's active products in shelf order. Cached for the request, so the
+ * store layout and the page under it share one read instead of the page
+ * waiting on a second database round trip before it can draw.
+ */
+export const activeProducts = cache(async (storeId: string): Promise<PublicProduct[]> => {
   return prisma.storeProduct.findMany({
     where: { storeId, active: true },
     select: PUBLIC_PRODUCT_SELECT,
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
-}
+});
 
 /** Decodes a route param once, returning null for anything malformed. */
 export function decodeParam(value: string): string | null {

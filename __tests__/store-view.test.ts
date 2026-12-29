@@ -178,6 +178,12 @@ describe("store copy", () => {
     expect(rows[0].b).toBe("Delivery is R99.50 on every order.");
     expect(rows[1].b).toMatch(/never to this store/);
     expect(rows[2].b).toBe("Ask the store anything: email hi@example.test or WhatsApp +27821234567.");
+    // With Free delivery from set (approved 28 Dec), from the store's own amounts.
+    expect(storeAccordions({ deliveryCents: 9500, freeDeliveryFromCents: 150000, contactEmail: null, whatsapp: null })[0].b).toBe(
+      "Delivery is R95, free on orders of R1,500 or more.",
+    );
+    expect(storeAccordions({ deliveryCents: 9500, freeDeliveryFromCents: null, contactEmail: null, whatsapp: null })[0].b).toBe("Delivery is R95 on every order.");
+    expect(storeAccordions({ deliveryCents: 0, freeDeliveryFromCents: 150000, contactEmail: null, whatsapp: null })[0].b).toBe("Delivery is free.");
     const free = storeAccordions({ deliveryCents: 0, contactEmail: "bad email", whatsapp: null });
     expect(free[0].b).toBe("Delivery is free.");
     expect(free[2].b).toBe("Ask the store anything using the links at the bottom of the page.");
