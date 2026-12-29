@@ -11,13 +11,15 @@ import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
 import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
-import { groceryExtras, groceryKicker, isGrocery } from "@/lib/shop/grocery";
 import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
 import { recordStoreView } from "@/lib/visits";
+import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { storeAisles } from "@/lib/shop/store";
+import { productHref } from "@/lib/shop/view";
 
 type Params = Promise<{ store: string }>;
 
@@ -64,12 +66,16 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // draws first. The page under this layout streams in after the loading
   // skeleton, so without this the browser only finds the photo late; the
   // preload puts it in the first <head> with the same srcset the hero uses.
-  if (open && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
+  // A Grocery store without its own photo draws none (GA-home), so nothing to preload.
+  const heroPhoto = !isGroceryKind(store.kind) || !!safeImageSrc(store.heroImageUrl);
+  if (open && heroPhoto && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
     const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
     preload(hero.href, hero.options);
   }
-  // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
-  const grocery = open && isGrocery(store.kind) ? await groceryExtras(store.id, products.map((p) => p.id)) : null;
+  // A Grocery store (step 6): the aisle bar under the header and the search
+  // panel's products (GA-home, GA-search).
+  const grocery = open && isGroceryKind(store.kind);
+  const aisles = grocery ? await storeAisles(store.id) : [];
   const shell = {
     slug: store.slug,
     name: store.name,
@@ -81,7 +87,25 @@ export default async function StoreLayout({ children, params }: { children: Reac
     hasAbout: hasAboutBand(store.about),
     productIds: products.map((p) => p.id),
     ...(grocery
-      ? { groceryBag: { kickers: Object.fromEntries(products.map((p) => [p.id, groceryKicker(p, grocery.get(p.id))])), freeFromCents: store.freeDeliveryFromCents } }
+      ? {
+          // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
+          groceryBag: {
+            kickers: Object.fromEntries(products.map((p) => [p.id, groceryItem(p, aisles).groupName])),
+            freeFromCents: store.freeDeliveryFromCents,
+          },
+          categoryBar: {
+            kind: store.kind,
+            allHref: aislesHref(store.slug),
+            items: aisles.filter((a) => a.showInBar).map((a) => ({ label: a.name, href: aisleHref(store.slug, a.id) })),
+          },
+          grocery: {
+            searchItems: products.map((p) => {
+              const item = groceryItem(p, aisles);
+              return { id: item.id, name: item.name, group: item.group, groupName: item.groupName, kicker: item.kicker, price: item.price, image: item.image, href: productHref(store.slug, item.slug) };
+            }),
+            popularSearches: store.isDemo ? DEMO_POPULAR_SEARCHES : [],
+          },
+        }
       : {}),
   };
   return (

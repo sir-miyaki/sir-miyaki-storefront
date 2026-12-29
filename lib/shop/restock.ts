@@ -15,7 +15,7 @@ import { StoreSubscribeSchema } from "@/lib/schemas";
 import { publicUrl } from "@/lib/secret";
 import { backInStockEmail } from "@/lib/email/shopper-emails";
 import { activeProduct, loadStore, storefrontShows } from "./store";
-import { isGrocery } from "./grocery";
+import { isGroceryKind } from "./grocery";
 import { JOIN_ERRORS, TOO_MANY } from "./subscribers";
 
 /** The same room as the store's list form: roomy for people, tight for scripts. */
@@ -62,7 +62,7 @@ export async function requestRestock(
   const product = typeof productSlug === "string" && productSlug.length <= 80 ? await activeProduct(store.id, productSlug) : null;
   // Only the Grocery product page (GR-product-notify) asks, and only for a
   // product sold without sizes; anything else gets the same closed answer.
-  if (!product || !isGrocery(store.kind) || product.sizes.length > 0) return { ok: false, error: RESTOCK_ERRORS.closed };
+  if (!product || !isGroceryKind(store.kind) || product.sizes.length > 0) return { ok: false, error: RESTOCK_ERRORS.closed };
   if (ip !== undefined && !restockStoreAllowed(ip, store.id)) return { ok: false, error: RESTOCK_ERRORS.tooMany };
   const email = parsed.data.email;
   // A script filling the hidden field, or a product that is in stock, gets the

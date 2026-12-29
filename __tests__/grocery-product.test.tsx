@@ -19,11 +19,12 @@ vi.mock("next/navigation", async (importOriginal) => ({
 
 import { prisma } from "@/lib/db";
 import { resetRateLimits } from "@/lib/rate-limit";
-import { packAmount, unitPriceLine } from "@/lib/shop/unit-price";
+import { unitLine } from "@/lib/shop/unit-line";
 import { inSentenceName } from "@/lib/email/words";
 import { backInStockEmail } from "@/lib/email/shopper-emails";
 import { RESTOCK_ERRORS, RESTOCK_LIMITS, backInStockAfterSave, queueBackInStock, requestRestock, restockIpAllowed } from "@/lib/shop/restock";
-import { groceryCard, groceryExtras, isGrocery } from "@/lib/shop/grocery";
+import { groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { storeAisles } from "@/lib/shop/store";
 import { updateProduct } from "@/lib/dashboard/products";
 import { restockAction } from "@/app/[store]/p/[product]/restock-action";
 import { freeDeliveryBand } from "@/components/storefront/GroceryDrawer";
@@ -41,6 +42,7 @@ let grocer: Row;
 let other: Row;
 let street: Row;
 let berries: { id: string; slug: string };
+let fruitId: string;
 let potatoes: { id: string; slug: string };
 let milk: { id: string; slug: string };
 let sized: { id: string; slug: string };
@@ -94,6 +96,7 @@ beforeAll(async () => {
   other = await makeStore("other", { kind: "Grocery" });
   street = await makeStore("street", { kind: "Streetwear" });
   const fruit = await prisma.storeCategory.create({ data: { storeId: grocer.id, name: "Fruit & veg", subs: { create: [{ name: "Fruit" }, { name: "Veg" }] } }, include: { subs: true } });
+  fruitId = fruit.id;
   const sub = (n: string) => fruit.subs.find((s) => s.name === n)!.id;
   berries = await makeProduct(grocer.id, {
     slug: "strawberries",
@@ -105,6 +108,7 @@ beforeAll(async () => {
     categoryId: fruit.id,
     subCategoryId: sub("Fruit"),
     soldBy: "kilo",
+    unitAmount: 250,
     galleryUrls: ["https://img.example.test/b2.jpg"],
     imageUrl: "https://img.example.test/b1.jpg",
   });
@@ -118,6 +122,7 @@ beforeAll(async () => {
     categoryId: fruit.id,
     subCategoryId: sub("Veg"),
     soldBy: "kilo",
+    unitAmount: 7000,
   });
   milk = await makeProduct(grocer.id, { slug: "milk", name: "Milk", priceCents: 2500, stock: 40, category: "Dairy & eggs" });
   sized = await makeProduct(grocer.id, {
@@ -149,20 +154,11 @@ afterAll(async () => {
 });
 
 describe("price per kilo or litre", () => {
-  it("reads the pack size from the name, then the description", () => {
-    expect(unitPriceLine({ priceCents: 4500, soldBy: "kilo", name: "Strawberries", description: "250 g punnet, picked this week." })).toBe("R180/kg");
-    expect(unitPriceLine({ priceCents: 8900, soldBy: "kilo", name: "Potatoes (7 kg)", description: "" })).toBe("R12.71/kg");
-    expect(unitPriceLine({ priceCents: 12900, soldBy: "litre", name: "Olive oil 500 ml", description: "" })).toBe("R258/litre");
-    expect(unitPriceLine({ priceCents: 3000, soldBy: "litre", name: "Juice (1,5 l)", description: "" })).toBe("R20/litre");
-  });
-
-  it("shows no line for a product sold each, without a pack size, or in the wrong measure", () => {
-    expect(unitPriceLine({ priceCents: 4500, soldBy: "each", name: "Strawberries 250 g", description: "" })).toBeNull();
-    expect(unitPriceLine({ priceCents: 4500, soldBy: "kilo", name: "Bread", description: "Baked today." })).toBeNull();
-    expect(unitPriceLine({ priceCents: 4500, soldBy: "kilo", name: "Milk 2 l", description: "" })).toBeNull();
-    expect(packAmount("0 kg", "kilo")).toBeNull();
-    expect(packAmount("2 large eggs", "litre")).toBeNull();
-    expect(packAmount("750 ml", "kilo")).toBeNull();
+  it("comes from the shared unit line (lib/shop/unit-line.ts)", () => {
+    expect(unitLine({ priceCents: 4500, soldBy: "kilo", unitAmount: 250, unitApprox: false })).toBe("R180/kg");
+    expect(unitLine({ priceCents: 8900, soldBy: "kilo", unitAmount: 7000, unitApprox: false })).toBe("R12.71/kg");
+    expect(unitLine({ priceCents: 12900, soldBy: "litre", unitAmount: 500, unitApprox: false })).toBe("R258/litre");
+    expect(unitLine({ priceCents: 4500, soldBy: "kilo", unitAmount: null, unitApprox: false })).toBeNull();
   });
 });
 
@@ -297,9 +293,10 @@ describe("the back-in-stock email goes once", () => {
 describe("GA-product", () => {
   it("shows the breadcrumb, sub-aisle, name, price per kilo, description, store rows and More from the store", async () => {
     await inStore(grocer.slug, ProductPage(pp(grocer.slug, "strawberries")));
-    const crumbs = screen.getByRole("link", { name: "Aisles" }).parentElement!;
+    const crumbs = screen.getAllByRole("link", { name: "Aisles" }).map((a) => a.parentElement!).find((e) => e.textContent?.endsWith("Strawberries"))!;
+    expect(within(crumbs).getByRole("link", { name: "Aisles" })).toHaveAttribute("href", `/${grocer.slug}/aisles`);
     expect(crumbs.textContent).toBe("Aisles / Fruit & veg / Strawberries");
-    expect(within(crumbs).getByRole("link", { name: "Fruit & veg" })).toHaveAttribute("href", `/${grocer.slug}/shop?category=Fruit%20%26%20veg`);
+    expect(within(crumbs).getByRole("link", { name: "Fruit & veg" })).toHaveAttribute("href", `/${grocer.slug}/aisles/${encodeURIComponent(fruitId)}`);
     expect(screen.getByRole("heading", { level: 1, name: "Strawberries" })).toBeInTheDocument();
     expect(screen.getAllByText("Fruit").length).toBeGreaterThan(0);
     expect(screen.getAllByText("R45").length).toBeGreaterThan(0);
@@ -460,7 +457,7 @@ describe("GR-wishlist", () => {
     expect(screen.getByText("Saved · 2 pieces")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Wishlist" })).toBeInTheDocument();
     expect(screen.getByText("Fruit · R180/kg")).toBeInTheDocument();
-    expect(screen.getAllByText("Dairy & eggs").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Dairy & eggs · each").length).toBeGreaterThan(0);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove Milk from wishlist" }));
     });
@@ -469,7 +466,7 @@ describe("GR-wishlist", () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove Strawberries from wishlist" }));
     });
     expect(screen.getByText("Nothing saved yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse the collection" })).toHaveAttribute("href", `/${grocer.slug}/shop`);
+    expect(screen.getByRole("link", { name: "Browse the collection" })).toHaveAttribute("href", `/${grocer.slug}/aisles`);
   });
 
   it("keeps the original wishlist for other stores", async () => {
@@ -479,18 +476,14 @@ describe("GR-wishlist", () => {
 });
 
 describe("Grocery helpers", () => {
-  it("knows Grocery stores and builds cards with or without the unit line", async () => {
-    expect(isGrocery(" Grocery ")).toBe(true);
-    expect(isGrocery("Bakery")).toBe(false);
-    expect(isGrocery(null)).toBe(false);
-    expect(await groceryExtras(grocer.id, [])).toEqual(new Map());
-    const extras = await groceryExtras(grocer.id, [berries.id, foreign.id]);
-    expect(extras.get(berries.id)).toEqual({ soldBy: "kilo", sub: "Fruit" });
-    expect(extras.has(foreign.id)).toBe(false);
+  it("knows Grocery stores and builds the wishlist card's line from the shared helpers", async () => {
+    expect(isGroceryKind(" Grocery ")).toBe(true);
+    expect(isGroceryKind("Bakery")).toBe(false);
+    expect(isGroceryKind(null)).toBe(false);
     const product = (await prisma.storeProduct.findUniqueOrThrow({ where: { id: berries.id }, include: { sizes: true } })) as never;
-    expect(groceryCard(grocer.slug, product, extras.get(berries.id)).kicker).toBe("Fruit · R180/kg");
-    expect(groceryCard(grocer.slug, product, extras.get(berries.id), false).kicker).toBe("Fruit");
-    expect(groceryCard(grocer.slug, { ...(product as object), category: "" } as never, { soldBy: "kilo", sub: null }).kicker).toBe("Other · R180/kg");
+    const aisles = await storeAisles(grocer.id);
+    expect(groceryItem(product, aisles).kicker).toBe("Fruit · R180/kg");
+    expect(groceryItem(product, aisles).group).toBe("Fruit");
   });
 
   it("draws the free delivery band only under the store's amount", () => {

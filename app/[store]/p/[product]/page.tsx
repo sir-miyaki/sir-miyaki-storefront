@@ -2,13 +2,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { publicUrl } from "@/lib/secret";
-import { activeProduct, activeProducts, decodeParam, loadStore } from "@/lib/shop/store";
+import { activeProduct, activeProducts, decodeParam, loadStore, storeAisles } from "@/lib/shop/store";
 import { whatsappDigits } from "@/lib/shop/theme";
-import { galleryOf, storeAccordions, toSMProduct } from "@/lib/shop/view";
+import { galleryOf, productHref, storeAccordions, toSMProduct } from "@/lib/shop/view";
 import { StorePdp } from "@/components/storefront/StorePdp";
 import { GroceryPdp } from "@/components/storefront/GroceryPdp";
-import { groceryCard, groceryExtras, groceryKicker, isGrocery } from "@/lib/shop/grocery";
-import { unitPriceLine } from "@/lib/shop/unit-price";
+import { aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { unitLine } from "@/lib/shop/unit-line";
 import { restockAction } from "./restock-action";
 
 type Params = Promise<{ store: string; product: string }>;
@@ -48,11 +48,11 @@ export default async function ProductPage({ params }: { params: Params }) {
   const shareUrl = `${publicUrl()}/${store.slug}/p/${encodeURIComponent(product.slug)}`;
   // A Grocery product sold without sizes gets the Grocery page (GA-product);
   // the drawings have no sizes on it.
-  if (isGrocery(store.kind) && product.sizes.length === 0) {
+  if (isGroceryKind(store.kind) && product.sizes.length === 0) {
     const picked = related.slice(0, GROCERY_RELATED);
-    const extras = await groceryExtras(store.id, [product.id, ...picked.map((p) => p.id)]);
-    const extra = extras.get(product.id);
-    const aisle = product.category.trim();
+    const aisles = await storeAisles(store.id);
+    const item = groceryItem(product, aisles);
+    const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
     return (
       <GroceryPdp
         slug={store.slug}
@@ -61,14 +61,18 @@ export default async function ProductPage({ params }: { params: Params }) {
         description={product.description}
         priceCents={product.priceCents}
         compareAtCents={product.compareAtCents}
-        unitLine={unitPriceLine({ ...product, soldBy: extra?.soldBy ?? "each" })}
-        kicker={groceryKicker(product, extra)}
-        aislesHref={`/${store.slug}/shop`}
-        aisle={aisle ? { label: aisle, href: `/${store.slug}/shop?category=${encodeURIComponent(aisle)}` } : null}
+        unitLine={unitLine(product)}
+        kicker={item.groupName}
+        aislesHref={aislesHref(store.slug)}
+        aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id) } : null}
         images={galleryOf(product)}
         stock={product.stock}
         accordions={storeAccordions(store)}
-        related={picked.map((p) => groceryCard(store.slug, p, extras.get(p.id), false))}
+        // "More from the store" draws the group alone under the name ("Fruit").
+        related={picked.map((p) => {
+          const card = groceryItem(p, aisles);
+          return { item: toSMProduct(p), href: productHref(store.slug, p.slug), kicker: card.group };
+        })}
         wishlistHref={`/${store.slug}/wishlist`}
         shareUrl={shareUrl}
         restock={restockAction.bind(null, store.slug, product.slug)}

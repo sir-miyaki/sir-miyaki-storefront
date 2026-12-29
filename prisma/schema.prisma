@@ -581,6 +581,12 @@ model StoreProduct {
   subCategory    StoreSubCategory?  @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
   /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
   soldBy         String             @default("each")
+  /// How much one buys (step 6, the price per kilo line on Grocery cards):
+  /// grams when sold by the kilo, millilitres by the litre, how many in the
+  /// pack when sold each. Null when not set; no owner screen draws it yet.
+  unitAmount     Int?
+  /// True when unitAmount is a rough weight ("about 3 kg").
+  unitApprox     Boolean            @default(false)
   /// "Show it on the home page under Popular this week" (CT-product).
   featured       Boolean            @default(false)
   priceCents     Int

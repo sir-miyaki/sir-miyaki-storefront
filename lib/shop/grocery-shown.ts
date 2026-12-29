@@ -1,0 +1,21 @@
+/**
+ * Grocery items the drawings show whose pages don't exist yet. Each stays
+ * hidden until its page lands; switch it on here then.
+ *  - footerRecipes, menuRecipes, heroRecipes ("This week's recipes"): the
+ *    recipes pages (step 6, feature/grocery-recipes).
+ *  - footerBuyAgain, menuBuyAgain: shopper accounts (steps 7 and 8).
+ *  - footerFaq: the FAQ page (step 15).
+ *  - footerAccount: shopper accounts (step 7).
+ *  - nextDelivery (GA-home's "Next delivery" card): delivery times (step 8).
+ */
+export const GROCERY_SHOWN = {
+  footerRecipes: false,
+  footerBuyAgain: false,
+  footerFaq: false,
+  footerAccount: false,
+  menuRecipes: false,
+  menuBuyAgain: false,
+  heroRecipes: false,
+  nextDelivery: false,
+} as const;
+export type GroceryShown = Record<keyof typeof GROCERY_SHOWN, boolean>;

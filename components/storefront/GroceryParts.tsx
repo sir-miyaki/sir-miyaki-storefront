@@ -1,0 +1,60 @@
+// Parts the Grocery shopper pages share (step 6, designs GA-home, GA-aisles
+// and GA-aisle, approved): the aisle tiles, the chip row and the small grid of
+// product cards with the price per kilo line.
+import Link from "next/link";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { SMIcon } from "@/components/ui/SMIcon";
+import { isGroupIcon } from "@/lib/dashboard/aisle-words";
+import { aisleHref, aisleTileCount, type GroceryAisle, type GroceryChip, type GroceryItem } from "@/lib/shop/grocery";
+import { productHref } from "@/lib/shop/view";
+import { ProductGrid } from "./ProductGrid";
+import styles from "./Grocery.module.css";
+
+export interface AisleTilesProps {
+  slug: string;
+  aisles: GroceryAisle[];
+  counts: Map<string, number>;
+  isDemo: boolean;
+}
+
+/** A tile per aisle: the icon on the raised colour, the name and the count. */
+export function AisleTiles({ slug, aisles, counts, isDemo }: AisleTilesProps) {
+  return (
+    <div className={styles.tiles}>
+      {aisles.map((a) => (
+        <Link key={a.id} href={aisleHref(slug, a.id)} prefetch={false} className={styles.tile}>
+          <span className={styles.tileArt}>
+            <SMIcon name={isGroupIcon(a.icon) ? a.icon : "category"} size={40} />
+          </span>
+          <span className={styles.tileName}>{a.name}</span>
+          <span className={styles.kick10}>{aisleTileCount(counts.get(a.id) ?? 0, isDemo)}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** A row of chips that are links; the chosen one is filled. With `pages` the
+ *  chips are this page's own views, so the chosen one is marked current. */
+export function ChipLinks({ chips, className, pages = false }: { chips: GroceryChip[]; className?: string; pages?: boolean }) {
+  return (
+    <div className={className ?? styles.chips}>
+      {chips.map((c) => (
+        <Link key={c.href + c.label} href={c.href} prefetch={false} className={c.on ? `${styles.chip} ${styles.chipOn}` : styles.chip} aria-current={pages && c.on ? "page" : undefined}>
+          {c.label}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** The small grid of Grocery product cards: "Fruit · R180/kg" under each name. */
+export function GroceryCards({ slug, items }: { slug: string; items: GroceryItem[] }) {
+  return (
+    <ProductGrid>
+      {items.map((p) => (
+        <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} href={productHref(slug, p.slug)} />
+      ))}
+    </ProductGrid>
+  );
+}

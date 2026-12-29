@@ -8,7 +8,7 @@ import { ProductCard, SMIcon } from "@/components/ui";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { ProductGrid } from "./ProductGrid";
 import type { GroceryCard } from "./GroceryPdp";
-import styles from "./Grocery.module.css";
+import styles from "./GroceryProduct.module.css";
 
 export interface GroceryWishlistProps {
   slug: string;

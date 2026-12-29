@@ -1,7 +1,7 @@
 // The Grocery store's product page (canvas 2, approved): GA-product, with its
 // sold-out state (GR-product-soldout), the back-in-stock ask and its answer
 // (GR-product-notify) and the saved heart (GR-product-saved). Phone and
-// computer as drawn (Grocery.module.css). Adding opens the bag drawer.
+// computer as drawn (GroceryProduct.module.css). Adding opens the bag drawer.
 "use client";
 
 import { useActionState, useState } from "react";
@@ -14,7 +14,7 @@ import { inSentenceName } from "@/lib/email/words";
 import type { StoreItem } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
 import { useWishlistToggle } from "./useWishlistToggle";
-import styles from "./Grocery.module.css";
+import styles from "./GroceryProduct.module.css";
 
 export type RestockState = { done: false; error: string | null } | { done: true; email: string };
 export type RestockAction = (prev: RestockState, form: FormData) => Promise<RestockState>;
