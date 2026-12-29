@@ -5,6 +5,7 @@ import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPlan } from "@/lib/plans";
 import { slugify } from "@/lib/routes";
+import { linkProductGroup } from "./aisles";
 import { checked, echo, httpsProblem, parseRandToCents, str, type FormState, type Raw } from "./forms";
 import { photoIdOf } from "./photo-check";
 
@@ -241,8 +242,13 @@ export async function createProduct(store: StoreRef, raw: Raw): Promise<ProductR
     const slug = await uniqueProductSlug(store.id, parsed.data.name);
     try {
       const { sizes, ...fields } = parsed.data;
-      const created = await prisma.storeProduct.create({
-        data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
+      // The product and its aisle or category (CT-list) are saved together.
+      const created = await prisma.$transaction(async (tx) => {
+        const made = await tx.storeProduct.create({
+          data: { ...fields, slug, storeId: store.id, sizes: { create: sizeRows(sizes) } },
+        });
+        await linkProductGroup(tx, store.id, made.id, fields.category);
+        return made;
       });
       return { ok: true, id: created.id };
     } catch (err) {
@@ -321,6 +327,7 @@ export async function updateProduct(store: Pick<Store, "id">, id: string, raw: R
     if (sizes.length > 0) {
       await tx.storeProductSize.createMany({ data: sizeRows(sizes).map((r) => ({ ...r, productId: id })) });
     }
+    await linkProductGroup(tx, store.id, id, fields.category);
     return true;
   });
   if (!found) return { ok: false, values, message: "That product isn't in this store." };
