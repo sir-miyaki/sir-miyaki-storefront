@@ -6,6 +6,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Grocery product page, wishlist and bag (feature/grocery-product)
+- The Grocery bag drawer and search panel load as their own chunks, only
+  when a Grocery store draws them, so other stores' pages don't download
+  their code (the speed check had found the streetwear product page slower).
 - Review fix: a back-in-stock ask is kept only for a Grocery store's product
   sold without sizes, the only page that draws the form (GR-product-notify).
 - GA-product: a Grocery store's product page (sold without sizes) as drawn on

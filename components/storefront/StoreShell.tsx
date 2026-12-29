@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
 import { AnnouncementBar } from "@/components/shell/AnnouncementBar";
 import { Header, type HeaderLink } from "@/components/shell/Header";
 import { Footer, type FooterColumn, type FooterLink } from "@/components/shell/Footer";
@@ -22,8 +23,13 @@ import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { GROCERY_SHOWN, type GroceryShown } from "@/lib/shop/grocery-shown";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
-import { GroceryDrawer, type GroceryDrawerProps } from "./GroceryDrawer";
-import { GrocerySearch, type SearchItem } from "./GrocerySearch";
+import type { GroceryDrawerProps } from "./GroceryDrawer";
+import type { SearchItem } from "./GrocerySearch";
+
+// Only a Grocery store draws these two, so other stores never download their
+// code or styles: each loads as its own chunk when a Grocery store renders it.
+const GroceryDrawer = dynamic(() => import("./GroceryDrawer").then((m) => m.GroceryDrawer));
+const GrocerySearch = dynamic(() => import("./GrocerySearch").then((m) => m.GrocerySearch));
 
 /** What a Grocery store's chrome adds (step 6, GA-*): its search panel. */
 export interface GroceryChrome {
