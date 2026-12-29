@@ -7,6 +7,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ### Step 4 owner emails (feature/step4-emails)
 
+- The sign-in page's approved pictures (desktop and phone) now show the
+  "Forgot your password?" link under the password, as KW-signin draws it
+  and as approved with the KW-forgot screens on 28 Dec. Nothing else on the
+  page moved.
 - Merged develop (PR 122). The step 4 account and payments emails now live in
   lib/email/account-emails.ts beside develop's step 2 lib/email/owner-emails.ts.
   KW-forgot and KW-reset use the shared useServerForm, and the reset and
