@@ -1,0 +1,344 @@
+// GN-cart, GR-cart-empty, GR-cart-soldout, GR-cart-fewer and GR-cart-free
+// (approved): the Grocery store's bag page. The browser keeps only product
+// ids, sizes and quantities; every price, name and stock count on this page
+// comes from the server's check (checkBagAction), made again whenever the bag
+// changes. A line that sold out leaves the bag (it is not paid for); a line
+// with fewer left drops to what's left. Each says so once, as drawn.
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { SMIcon } from "@/components/ui";
+import { formatRand } from "@/lib/plans";
+import { MAX_QTY, addToCart, lineKey, setCartQty, writeCart } from "@/lib/shop/cart";
+import {
+  EMPTY_BAG,
+  SAVED_EVENT,
+  bagKickerLine,
+  bagTotals,
+  fewerNotice,
+  fewerRowNote,
+  fixedLines,
+  freeDeliveryNote,
+  readSaved,
+  savedKey,
+  soldOutNotice,
+  writeSaved,
+  type BagRow,
+  type SavedLine,
+} from "@/lib/shop/bag";
+import type { BagCheck } from "@/app/[store]/cart/bag-action";
+import { useCart } from "./useCart";
+import styles from "./GroceryBag.module.css";
+
+export interface GroceryBagProps {
+  slug: string;
+  check: (slug: string, lines: unknown, saved: unknown) => Promise<BagCheck | null>;
+  /** GR-cart-empty's "Start with" chips: the store's first groups. */
+  startWith: { label: string; href: string }[];
+  showRecipes: boolean;
+}
+
+function useSaved(slug: string): SavedLine[] {
+  const [saved, setSaved] = useState<SavedLine[]>([]);
+  useEffect(() => {
+    const refresh = () => setSaved(readSaved(slug));
+    refresh();
+    const onCustom = (e: Event) => {
+      if ((e as CustomEvent<{ slug?: string }>).detail?.slug === slug) refresh();
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === savedKey(slug)) refresh();
+    };
+    window.addEventListener(SAVED_EVENT, onCustom);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(SAVED_EVENT, onCustom);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [slug]);
+  return saved;
+}
+
+const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
+  a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
+
+export function GroceryBag({ slug, check, startWith, showRecipes }: GroceryBagProps) {
+  const { lines, ready } = useCart(slug);
+  const saved = useSaved(slug);
+  const [result, setResult] = useState<BagCheck | null>(null);
+  /** Lines that sold out while in the bag: still shown, greyed, until removed. */
+  const [soldOut, setSoldOut] = useState<BagRow[]>([]);
+  /** Lines cut to what's left: id → how many the shopper had. */
+  const [fewer, setFewer] = useState<Record<string, { had: number; left: number }>>({});
+  const seq = useRef(0);
+
+  useEffect(() => {
+    if (!ready) return;
+    const n = ++seq.current;
+    check(slug, lines, saved).then(
+      (r) => {
+        if (n !== seq.current) return;
+        // No answer (store closed, too many checks): the page keeps its heading
+        // only; no state for it is drawn.
+        if (!r) return;
+        const gone = r.rows.filter((row) => row.status === "soldout");
+        const short = r.rows.filter((row) => row.status === "fewer");
+        if (gone.length > 0) setSoldOut((prev) => [...prev.filter((p) => !gone.some((g) => g.id === p.id)), ...gone]);
+        if (short.length > 0)
+          setFewer((prev) => {
+            const next = { ...prev };
+            for (const s of short) next[s.id] = { had: s.had, left: s.available };
+            return next;
+          });
+        setResult(r);
+        const fixed = fixedLines(r.rows);
+        if (!same(fixed, lines)) writeCart(slug, fixed);
+      },
+      () => {},
+    );
+  }, [slug, lines, saved, ready, check]);
+
+  const forget = useCallback((id: string) => {
+    setFewer((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  const change = (r: BagRow, qty: number) => {
+    forget(r.id);
+    setCartQty(slug, r.productId, r.size, qty, Math.max(1, r.available));
+  };
+  const saveForLater = (r: BagRow) => {
+    forget(r.id);
+    setCartQty(slug, r.productId, r.size, 0);
+    writeSaved(slug, [...readSaved(slug), { productId: r.productId, size: r.size }]);
+  };
+  const dropSaved = (r: BagRow) => writeSaved(slug, readSaved(slug).filter((s) => lineKey(s.productId, s.size) !== r.id));
+  const moveToBag = (r: BagRow) => {
+    addToCart(slug, r.productId, r.size, 1, r.available);
+    dropSaved(r);
+  };
+
+  const rows = (result?.rows ?? []).filter((r) => r.status !== "soldout");
+  const shownSoldOut = soldOut.filter((s) => !rows.some((r) => r.id === s.id));
+  const savedRows = result?.saved ?? [];
+  const count = rows.reduce((n, r) => n + r.qty, 0);
+  const head = (kicker: string) => (
+    <section className={styles.head}>
+      <span className={`${styles.k} ${styles.headK}`}>{kicker}</span>
+      <h1 className={styles.h1}>Your bag</h1>
+    </section>
+  );
+
+  if (!result) {
+    return (
+      <main>
+        {head("Bag")}
+      </main>
+    );
+  }
+
+  if (rows.length === 0 && shownSoldOut.length === 0 && savedRows.length === 0) {
+    return (
+      <main>
+        {head(bagKickerLine(0, false))}
+        <section className={styles.empty}>
+          <span className={styles.ring}>
+            <SMIcon name="shopping_bag" size={24} />
+          </span>
+          <h2 className={styles.h2}>{EMPTY_BAG.title}</h2>
+          <p className={styles.body}>{EMPTY_BAG.body}</p>
+          <div className={styles.buttons}>
+            <Link className={`${styles.b} ${styles.solid} ${styles.lg}`} href={`/${slug}/aisles`}>
+              {EMPTY_BAG.shop}
+              <SMIcon name="arrow_forward" size={16} />
+            </Link>
+            {showRecipes ? (
+              <Link className={`${styles.b} ${styles.out} ${styles.lg}`} href={`/${slug}/recipes`}>
+                {EMPTY_BAG.recipes}
+              </Link>
+            ) : null}
+          </div>
+          {startWith.length > 0 ? (
+            <div>
+              <span className={`${styles.k} ${styles.startK}`}>{EMPTY_BAG.startWith}</span>
+              <div className={styles.chips}>
+                {startWith.map((c) => (
+                  <Link key={c.label} className={styles.chip} href={c.href}>
+                    {c.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          <p className={styles.savedNote}>
+            {EMPTY_BAG.saved}{" "}
+            <Link className={styles.underline} href={`/${slug}/wishlist`}>
+              {EMPTY_BAG.wishlist}
+            </Link>
+          </p>
+        </section>
+      </main>
+    );
+  }
+
+  const totals = bagTotals(rows, result.deliveryCents, result.freeFromCents);
+  const notes = [
+    ...shownSoldOut.map((s) => ({ id: `gone-${s.id}`, text: soldOutNotice(s.name) })),
+    ...rows.filter((r) => fewer[r.id]).map((r) => ({ id: `short-${r.id}`, text: fewerNotice(r.name, fewer[r.id].left, fewer[r.id].had) })),
+  ];
+
+  return (
+    <main>
+      {head(bagKickerLine(count, shownSoldOut.length > 0))}
+      <section className={styles.grid}>
+        <div>
+          {notes.map((n) => (
+            <div key={n.id} role="status" className={styles.notice}>
+              <span className={styles.noticeIcon}>
+                <SMIcon name="info" size={18} />
+              </span>
+              <span>{n.text}</span>
+            </div>
+          ))}
+          {shownSoldOut.map((s) => (
+            <div key={`gone-${s.id}`} className={`${styles.row} ${styles.gone}`} data-testid="bag-soldout">
+              <span className={styles.thumb}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
+                <img src={s.image} alt="" loading="lazy" className={styles.cover} />
+              </span>
+              <div className={styles.text}>
+                <div className={styles.line}>
+                  <span className={styles.nm}>{s.name}</span>
+                  <span className={styles.tag}>Sold out</span>
+                </div>
+                <span className={`${styles.k} ${styles.small}`}>{s.kicker}</span>
+                <div className={styles.ctrlPlain}>
+                  <Link className={styles.notify} href={`${s.href}#restock`}>
+                    Email me when it’s back
+                  </Link>
+                  <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Remove ${s.name}`} onClick={() => setSoldOut((prev) => prev.filter((p) => p.id !== s.id))}>
+                    Remove
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {rows.map((r) => (
+            <div key={r.id} className={styles.row} data-testid="bag-row">
+              <span className={styles.thumb}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
+                <img src={r.image} alt="" loading="lazy" className={styles.cover} />
+              </span>
+              <div className={styles.text}>
+                <div className={styles.line}>
+                  <span className={styles.nm}>{r.name}</span>
+                  <span className={styles.pr}>{formatRand(r.unitCents * r.qty)}</span>
+                </div>
+                <span className={`${styles.k} ${styles.small}`}>{r.kicker}</span>
+                {fewer[r.id] ? <span className={styles.short}>{fewerRowNote(fewer[r.id].left, fewer[r.id].had)}</span> : null}
+                <div className={styles.ctrl}>
+                  <span className={styles.stepper}>
+                    <button type="button" className={styles.step} aria-label={`One fewer ${r.name}`} disabled={r.qty <= 1} onClick={() => change(r, r.qty - 1)}>
+                      <SMIcon name="remove" size={16} />
+                    </button>
+                    <span className={`${styles.pr} ${styles.qty}`}>{r.qty}</span>
+                    <button type="button" className={styles.step} aria-label={`One more ${r.name}`} disabled={r.qty >= Math.min(MAX_QTY, r.available)} onClick={() => change(r, r.qty + 1)}>
+                      <SMIcon name="add" size={16} />
+                    </button>
+                  </span>
+                  <span className={styles.links}>
+                    <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Save ${r.name} for later`} onClick={() => saveForLater(r)}>
+                      Save for later
+                    </button>
+                    <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Remove ${r.name}`} onClick={() => change(r, 0)}>
+                      Remove
+                    </button>
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+          {savedRows.length > 0 ? (
+            <div className={styles.savedBlock}>
+              <span className={`${styles.k} ${styles.savedK}`}>Saved for later · {savedRows.length}</span>
+              {savedRows.map((s) => (
+                <div key={s.id} className={styles.row} data-testid="bag-saved">
+                  <span className={`${styles.thumb} ${styles.thumbSmall}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
+                    <img src={s.image} alt="" loading="lazy" className={styles.cover} />
+                  </span>
+                  <div className={styles.text}>
+                    <div className={styles.line}>
+                      <span className={styles.nm}>{s.name}</span>
+                      <span className={styles.pr}>{formatRand(s.unitCents)}</span>
+                    </div>
+                    <span className={`${styles.k} ${styles.small}`}>{s.kicker}</span>
+                    <div className={styles.savedCtrl}>
+                      <button type="button" className={`${styles.b} ${styles.out} ${styles.sm}`} disabled={s.available < 1} onClick={() => moveToBag(s)}>
+                        Move to bag
+                      </button>
+                      <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Remove ${s.name} from saved for later`} onClick={() => dropSaved(s)}>
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {rows.length > 0 ? (
+          <div className={styles.summary}>
+            <span className={`${styles.k} ${styles.summaryK}`}>Order summary</span>
+            {result.collectionOn ? (
+              <div role="radiogroup" aria-label="How you get your order" className={styles.ways}>
+                <span role="radio" aria-checked="true" className={`${styles.way} ${styles.wayOn}`}>
+                  <SMIcon name="local_shipping" size={16} />
+                  Deliver
+                </span>
+                <Link role="radio" aria-checked="false" className={styles.way} href={`/${slug}/checkout?way=collect`}>
+                  <SMIcon name="storefront" size={16} />
+                  Collect, free
+                </Link>
+              </div>
+            ) : null}
+            <div className={styles.sumRow}>
+              <span className={styles.sumLabel}>Subtotal</span>
+              <span className={styles.pr}>{formatRand(totals.subtotal)}</span>
+            </div>
+            <div className={styles.sumRow}>
+              {totals.free && result.freeFromCents ? (
+                <span className={styles.sumStack}>
+                  <span className={styles.sumLabel}>Delivery</span>
+                  <span className={styles.muted}>{freeDeliveryNote(result.freeFromCents)}</span>
+                </span>
+              ) : (
+                <span className={styles.sumLabel}>Delivery</span>
+              )}
+              <span className={styles.pr}>{totals.free ? "Free" : formatRand(totals.delivery)}</span>
+            </div>
+            <div className={styles.totalRow}>
+              <span className={`${styles.nm} ${styles.totalNm}`}>Total</span>
+              <span className={`${styles.pr} ${styles.totalPr}`}>{formatRand(totals.total)}</span>
+            </div>
+            <Link className={`${styles.b} ${styles.volt} ${styles.lg} ${styles.full}`} href={`/${slug}/checkout`}>
+              Checkout
+              <SMIcon name="arrow_forward" size={16} />
+            </Link>
+            <span className={styles.secure}>
+              <SMIcon name="lock" size={14} />
+              Secure payment on PayFast
+            </span>
+          </div>
+        ) : null}
+      </section>
+    </main>
+  );
+}
+
+export default GroceryBag;

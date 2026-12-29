@@ -5,6 +5,26 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery bag (feature/grocery-bag)
+- Step 8, part one. A Grocery store's /<store>/cart is the new bag page, as
+  drawn on canvas 2 at both widths: GN-cart, GR-cart-empty, GR-cart-soldout,
+  GR-cart-fewer, and GR-cart-free (design file 3). Other stores keep the
+  original cart page unchanged.
+- The browser still keeps only product ids, sizes and quantities. Every name,
+  price, stock count and the delivery fee on the page come from a server check
+  (app/[store]/cart/bag-action.ts, rate limited) made again whenever the bag
+  changes. A line that sold out leaves the bag and the total, greyed with
+  "Email me when it’s back"; a line with fewer left drops to what's left. Each
+  shows its drawn notice.
+- Bag lines read "Fruit · 250 g · R180/kg" (bagKicker in lib/shop/unit-line.ts).
+  Save for later and Move to bag, kept in the browser like the bag. The
+  Deliver / "Collect, free" choice shows only when the store offers
+  collection; Collect opens /<store>/checkout?way=collect. Delivery reads
+  "Free" with "Free on orders of R1,500 or more" once the bag reaches the
+  store's amount. Checkout goes to /<store>/checkout as before.
+- Not built yet (their data doesn't exist): the delivery time row, the "If
+  sold out: the store picks a close swap" line and the Buy again row.
+
 ### Shopper accounts: account pages and addresses (feature/shopper-account)
 - Step 7, part two, built on feature/shopper-auth. Screens as drawn on
   canvas 2, phone and computer, for Grocery stores: GR-details and
