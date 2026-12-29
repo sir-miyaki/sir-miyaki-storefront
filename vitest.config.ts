@@ -6,6 +6,10 @@ import path from "node:path";
 //  - "node"  → API / lib tests (*.test.ts, excluding *.dom.test.ts).
 //  - "jsdom" → component tests (*.test.tsx and *.dom.test.ts).
 const alias = { "@": path.resolve(__dirname, ".") };
+// Node 25 and later define their own localStorage, which is undefined unless
+// a file is given, and it hides jsdom's: component tests that use localStorage
+// break. Both projects' test workers run with Node's own Web Storage off.
+const execArgv = ["--no-experimental-webstorage"];
 
 export default defineConfig({
   test: {
@@ -43,6 +47,7 @@ export default defineConfig({
           include: ["**/*.test.ts"],
           exclude: ["node_modules", ".next", "dist", ".stryker-tmp", "**/*.dom.test.ts"],
           setupFiles: ["./vitest.setup.ts"],
+          execArgv,
         },
       },
       {
@@ -55,6 +60,7 @@ export default defineConfig({
           include: ["**/*.test.tsx", "**/*.dom.test.ts"],
           exclude: ["node_modules", ".next", "dist", ".stryker-tmp"],
           setupFiles: ["./vitest.setup.ts"],
+          execArgv,
         },
       },
     ],
