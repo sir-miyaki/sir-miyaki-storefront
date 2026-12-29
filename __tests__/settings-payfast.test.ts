@@ -27,7 +27,7 @@ import { prisma } from "@/lib/db";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
 import { fakeKey } from "./support/fake-keys";
 import PaymentsPage from "@/app/dashboard/[slug]/settings/payments/page";
-import { linkPayfastAction, linkPaystackAction, switchToPaystackAction } from "@/app/dashboard/actions";
+import { linkPayfastAction, linkPaystackAction, switchToPayfastAction, switchToPaystackAction } from "@/app/dashboard/actions";
 import { payfastProblemText } from "@/lib/dashboard/payments-tab";
 import { apiHeaders, apiSignature, pingPayfast, PING_URL } from "@/lib/payfast";
 import { createHash } from "node:crypto";
@@ -97,6 +97,7 @@ afterAll(async () => {
     if (v === undefined) delete process.env[k];
     else process.env[k] = v;
   }
+  await prisma.emailOutbox.deleteMany({ where: { storeId: { in: storeIds } } });
   await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
   await prisma.user.deleteMany({ where: { id: { in: userIds } } });
 });
@@ -266,7 +267,7 @@ describe("the PayFast screens", () => {
   it("FC-switch, and FC-switch-linked once Paystack is linked", async () => {
     const u = await makeUser("fcsw");
     const only = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY });
-    const both = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: "pk_test_8f3c21a9d04e6b7f5c1e", paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
+    const both = await makeStore(u.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "pubkey"), paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
     signIn(u);
     const rest =
       "From now on, shoppers pay on Paystack’s page. Orders already paid with PayFast stay as they are, and their refunds still go through PayFast. Your PayFast details stay saved, so you can switch back. Switch to Paystack Keep PayFast";
@@ -292,6 +293,14 @@ describe("linking PayFast", () => {
     expect(after.payfastPassphrase).not.toContain(PASS);
     expect(decryptSecret(after.payfastPassphrase)).toBe(PASS);
     expect(after.payfastLinkedAt).toBeInstanceOf(Date);
+    // EM-payfast-linked, to the owner, with no key or passphrase in it.
+    const mails = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "payfast_linked" } });
+    expect(mails).toHaveLength(1);
+    expect(mails[0].to).toBe(u.email);
+    expect(mails[0].body).toContain("PayFast is linked, Amahle.");
+    expect(mails[0].body).toMatch(new RegExp(`PayFast merchant ID\n${MID}, linked on \\d+ \\w+ \\d{4} at \\d\\d:\\d\\d`));
+    expect(mails[0].body + mails[0].html).not.toContain(PASS);
+    expect(mails[0].body + mails[0].html).not.toContain(MKEY);
   });
 
   it("keeps a store on its linked Paystack: saves the details and opens the switch screen", async () => {
@@ -304,6 +313,15 @@ describe("linking PayFast", () => {
     expect([after.paymentProvider, after.payfastMerchantId, after.payfastMerchantKey]).toEqual(["paystack", MID, MKEY]);
     // The drawn PS-switch-linked screen asks before shoppers move.
     expect(text(await html(page(store.slug, "switch")))).toContain("Switch shoppers to PayFast? PayFast is already linked");
+    // Shoppers still pay with Paystack, so EM-payfast-linked waits.
+    const linked = () => prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "payfast_linked" } });
+    expect(await linked()).toHaveLength(0);
+    // "Switch to PayFast": now shoppers pay with PayFast, and it goes once.
+    expect(await outcome(() => switchToPayfastAction(store.slug))).toBe(`REDIRECT /dashboard/${store.slug}/settings/payments`);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).paymentProvider).toBe("payfast");
+    const mails = await linked();
+    expect(mails).toHaveLength(1);
+    expect(mails[0].body).toMatch(new RegExp(`PayFast merchant ID\n${MID}, linked on`));
   });
 
   it("never logs the passphrase while linking", async () => {
@@ -349,6 +367,7 @@ describe("linking PayFast", () => {
     expect((await tryWith(details({ passphrase: "two\nlines" }))).problem).toBe("bad_passphrase");
     expect((await tryWith(form({}))).problem).toBe("bad_merchant_id");
     expect(fetch).not.toHaveBeenCalled();
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id } })).toBe(0);
     process.env.PAYFAST_MODE = "off";
     expect((await tryWith(details())).problem).toBe("unavailable");
     const after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
@@ -385,7 +404,7 @@ describe("linking PayFast", () => {
     const owner = await makeUser("own");
     const staff = await makeUser("staff");
     const other = await makeUser("other");
-    const store = await makeStore(owner.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: "pk_test_8f3c21a9d04e6b7f5c1e", paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
+    const store = await makeStore(owner.id, { payfastMerchantId: MID, payfastMerchantKey: MKEY, paystackPublicKey: fakeKey("pk", "test", "pubkey"), paystackSecretKey: "sealed", paystackLinkedAt: new Date() });
     await prisma.storeMember.create({ data: { storeId: store.id, userId: staff.id, role: "staff" } });
     payfastAnswers(200);
     for (const who of [staff, other]) {
@@ -436,6 +455,7 @@ describe("switching to Paystack", () => {
       const newSk = fakeKey("sk", "test", "sp3new");
       vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 401, json: async () => ({ status: false }) })));
       expect(await linkPaystackAction(store.slug, { publicKey: "" }, form({ publicKey: newPk, secretKey: newSk }))).toEqual({ publicKey: newPk, problem: "rejected" });
+      expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "paystack_linked" } })).toBe(0);
       let after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
       expect([after.paymentProvider, after.paystackPublicKey, after.paystackSecretKey]).toEqual(["payfast", oldPk, "sealed-but-unreadable"]);
 
@@ -447,6 +467,11 @@ describe("switching to Paystack", () => {
       after = await prisma.store.findUniqueOrThrow({ where: { id: store.id } });
       expect([after.paymentProvider, after.paystackPublicKey, after.payfastMerchantId]).toEqual(["paystack", newPk, MID]);
       expect(decryptSecret(after.paystackSecretKey as string)).toBe(newSk);
+      // EM-paystack-linked: only the public key's last three characters.
+      const [mail] = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "paystack_linked" } });
+      expect(mail.body).toContain(`Paystack, test mode\nPublic key ending ${newPk.slice(-3)}, linked on`);
+      expect(mail.body + mail.html).not.toContain(newPk);
+      expect(mail.body + mail.html).not.toContain(newSk);
       // Readable again: the re-enter step now falls back to the plain form.
       expect(text(await html(page(store.slug, "paystack-reenter")))).not.toContain("Paste your Paystack keys again");
     } finally {

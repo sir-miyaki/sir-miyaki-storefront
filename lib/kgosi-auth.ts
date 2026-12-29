@@ -8,6 +8,7 @@ import { clearFailures, emailKey, releaseTry, reserveTry } from "@/lib/login-gua
 import { authSecret, publicUrl, trustedOrigins } from "@/lib/secret";
 import { queueOwnerConfirm } from "@/lib/email/owner-emails";
 import { spendTotpCode } from "@/lib/totp-step";
+import { completesSignIn, queueNewSignin, queueOwnerReset } from "@/lib/email/owner-queue";
 
 /** The confirm link lands on /dashboard/email-confirmed, which opens the
  *  owner's Overview with TH-overview-email-confirmed's note. */
@@ -48,6 +49,14 @@ export const SERVER_ONLY_PATHS = new Set([
   "/revoke-session",
   "/revoke-sessions",
   "/revoke-other-sessions",
+  // The forgot-password steps (KW-forgot, KW-reset) go only through their
+  // own server actions (lib/password-reset.ts), which add per-address and
+  // per-IP limits and sign the person in afterwards. The email's link
+  // (GET /reset-password/<token>) stays open: it only checks the token and
+  // passes it on to /signin/reset.
+  "/request-password-reset",
+  "/forget-password",
+  "/reset-password",
 ]);
 
 const VERIFY_TOTP = "/two-factor/verify-totp";
@@ -115,6 +124,19 @@ export const auth = betterAuth({
     minPasswordLength: 12,
     maxPasswordLength: 128,
     autoSignIn: true,
+    // EM-owner-reset: "The link works for 30 minutes and only once." Better
+    // Auth makes the token, keeps it for 30 minutes and deletes it when it is
+    // used. Only a store owner gets the email (lib/email/owner-queue.ts). The
+    // answer to the request is the same either way, so it tells nobody
+    // whether an address has an account: the email is queued without waiting
+    // for it (the extra lookup adds no time to the answer), and a queue
+    // failure never shows.
+    resetPasswordTokenExpiresIn: 30 * 60,
+    // KW-reset-done: "we signed you out on your other devices".
+    revokeSessionsOnPasswordReset: true,
+    sendResetPassword: async ({ user, url }) => {
+      void queueOwnerReset(user.id, url).catch(() => undefined);
+    },
   },
   // EM-owner-confirm: Better Auth signs the link (HS256 with AUTH_SECRET) and
   // it runs out after 24 hours; once the email is confirmed the same link
@@ -137,6 +159,21 @@ export const auth = betterAuth({
     },
   },
   databaseHooks: {
+    session: {
+      create: {
+        // EM-new-signin: only a session that completes a sign-in. That is
+        // the password step for someone without two-step sign-in, or the code
+        // step for someone with it. With two-step on, the password step's
+        // session is deleted by the two-factor plugin while the code is
+        // pending, so it is no sign-in: nothing goes out on a password alone,
+        // or on a missing or wrong code. Never one from a password change.
+        after: async (session, ctx) => {
+          // A sign-in never fails because its email couldn't be queued.
+          if (!(await completesSignIn(ctx?.path, session.userId).catch(() => false))) return;
+          await queueNewSignin(session).catch(() => undefined);
+        },
+      },
+    },
     user: {
       create: {
         // The sign-up form (FA-details) sends acceptTerms: true only when its
@@ -166,6 +203,7 @@ export const auth = betterAuth({
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/sign-up/email": { window: 60, max: 3 },
+      "/reset-password/*": { window: 60, max: 10 },
     },
   },
   // Per-account lock on top of the per-IP limits above (lib/login-guard.ts).

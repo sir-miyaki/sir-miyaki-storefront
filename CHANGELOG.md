@@ -5,6 +5,58 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Step 4 owner emails (feature/step4-emails)
+
+- The sign-in page's approved pictures (desktop and phone) now show the
+  "Forgot your password?" link under the password, as KW-signin draws it
+  and as approved with the KW-forgot screens on 28 Dec. Nothing else on the
+  page moved.
+- Merged develop (PR 122). The step 4 account and payments emails now live in
+  lib/email/account-emails.ts beside develop's step 2 lib/email/owner-emails.ts.
+  KW-forgot and KW-reset use the shared useServerForm, and the reset and
+  security actions return goTo(...), so a fetched press lands on the next page
+  and a no-script post still gets the 303.
+- Build plan step 4, emails approved 28 Dec: EM-owner-reset (replaces the
+  older EM-reset sample, without its "Kgosi · Johannesburg." line),
+  EM-owner-password, EM-2fa-on, EM-2fa-off, EM-new-signin, EM-payfast-linked
+  and EM-paystack-linked, word for word in the approved frame, each with a
+  plain-text part. The frame gains a bold-label detail line as the designs
+  draw it ("Changed from", "PayFast merchant ID").
+- Queued in the EmailOutbox at their real moments: Better Auth's password
+  reset request (its own token, now 30 minutes, used once), a saved password
+  on Settings, Security, two-step sign-in confirmed or turned off, a sign-in
+  that completed a sign-in on a device the owner has never signed in on
+  before (kept in a new kgosi_signin_device table; once per device, never
+  the very first sign-in), and a PayFast or Paystack link that passed its
+  check. EM-payfast-linked goes only once shoppers pay with PayFast, so a
+  store still on Paystack gets it when it switches.
+- With two-step sign-in on, only the code step counts as a sign-in: the
+  password step's session is deleted by the two-factor plugin, so a password
+  alone, or a missing or wrong code, sends nothing.
+- A failed queue never turns an already-made change, a sign-in or a reset
+  request into an error; it is logged by kind and status only. The reset
+  email is queued without holding up the answer.
+- Only store owners get them; staff and unknown addresses get nothing, and
+  a reset request answers the same either way. No email holds a password,
+  passphrase, secret key or code; Paystack shows only the public key's last
+  three characters. Nothing is queued on a failed check or refused password.
+- EM-plan-changed isn't built: an owner can't change plan after sign-up yet.
+- The owner's forgot-password steps (KW-forgot, KW-forgot-sent, KW-reset,
+  KW-reset-done, phone and computer, approved 28 Dec) at /signin/forgot,
+  /signin/reset and /signin/reset/done, with "Forgot your password?" on the
+  sign-in page as KW-signin draws it. They use Better Auth's own reset request
+  and reset (token 30 minutes, used once). The sent answer is the same for
+  every address and stays on the page, never in the address bar. Asks are
+  counted per IP and per address (over the address limit it still reads as
+  sent, but nothing more goes out); saves are counted per IP. Better Auth's
+  own reset endpoints now answer only the server; the email's link stays
+  open. Saving ends every sign-in, clears the account lock, then signs in here
+  (or asks for the code first when two-step sign-in is on). A used, old or
+  missing link goes back to KW-forgot.
+- EM-owner-reset's link opens KW-reset; EM-owner-password's "Set a new
+  password" opens KW-forgot. EM-new-signin with no name reads "A new sign-in
+  to your store."
+- Tests build Paystack keys with fakeKey() in place of key-shaped text.
 ### Package updates from Dependabot, Dec 28 (chore/drop-bcryptjs-types)
 
 - Small updates merged (PR 105): better-auth 1.7.31, Playwright 1.66.1,
