@@ -48,6 +48,19 @@ for (const f of files.sort()) {
   }
   const el = a["largest-contentful-paint-element"];
   if (el && !el.details) console.log(`  element audit: ${el.scoreDisplayMode ?? ""} ${String(el.errorMessage ?? el.explanation ?? "").slice(0, 160)}`);
+  // A page over the paint budget: print what the screen showed just before
+  // and after the largest paint, and at the end, as base64 JPEG lines
+  // ("shot <label> <data>") that can be decoded from the job log.
+  if (typeof lcp === "number" && lcp > 3000) {
+    const thumbs = a["screenshot-thumbnails"]?.details?.items ?? [];
+    const before = [...thumbs].reverse().find((t) => t.timing < lcp - 200);
+    const after = thumbs.find((t) => t.timing >= lcp);
+    for (const [label, t] of [["before", before], ["after", after]]) {
+      if (t?.data) console.log(`  shot ${label}-${Math.round(t.timing)}ms ${t.data}`);
+    }
+    const fin = a["final-screenshot"]?.details?.data;
+    if (fin) console.log(`  shot final ${fin}`);
+  }
   for (const it of (a["render-blocking-resources"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`  blocking: ${it.url} ${ms(it.wastedMs)}`);
   }
