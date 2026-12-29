@@ -4,10 +4,17 @@
 import { prisma } from "@/lib/db";
 import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
 
+/**
+ * Demo stores the Kgosi home page doesn't list yet. The Grocery demo (step 6)
+ * isn't on the approved Kgosi home drawing; it joins the list when the Kgosi
+ * site's step puts it there (build list, Temporary links).
+ */
+export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery"] as const;
+
 export async function loadDemos(): Promise<MarketingDemo[]> {
   try {
     const stores = await prisma.store.findMany({
-      where: { isDemo: true, status: "open" },
+      where: { isDemo: true, status: "open", slug: { notIn: [...DEMOS_NOT_ON_HOME] } },
       orderBy: { name: "asc" },
       select: {
         slug: true,

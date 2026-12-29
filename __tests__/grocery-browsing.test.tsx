@@ -17,6 +17,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { prisma } from "@/lib/db";
+import { DEMOS_NOT_ON_HOME, loadDemos } from "@/components/marketing/DemoStores";
 import StoreLayout from "@/app/[store]/layout";
 import StoreHomePage from "@/app/[store]/(home)/page";
 import StoreAislesPage, { metadata as aislesMetadata } from "@/app/[store]/aisles/page";
@@ -273,6 +274,15 @@ describe("Kgosi demo: Grocery (migration)", () => {
     ]);
     // No photos: the drawings only embed theirs.
     expect(products.every((x) => x.imageUrl === null)).toBe(true);
+  });
+});
+
+describe("the Kgosi home page's demo list", () => {
+  it("leaves the Grocery demo off until the Kgosi site step lists it, and keeps the others", async () => {
+    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-grocery"]);
+    const slugs = (await loadDemos()).map((d) => d.slug);
+    expect(slugs).not.toContain("kgosi-demo-grocery");
+    expect(slugs).toEqual(expect.arrayContaining(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty"]));
   });
 });
 

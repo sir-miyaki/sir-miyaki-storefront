@@ -6,6 +6,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Grocery store browsing (feature/grocery-browsing)
+- The Kgosi home page keeps its approved list of three demo stores: the
+  Grocery demo joins it when the Kgosi site step draws it there
+  (DEMOS_NOT_ON_HOME in components/marketing/DemoStores.tsx).
 - "Kgosi demo: Grocery" (kgosi-demo-grocery, kind Grocery) in a new
   migration: the eight aisles with their icons, Fruit & veg's sub-aisles
   (Fruit, Vegetables, Salad and herbs) and the seven drawn products with their
