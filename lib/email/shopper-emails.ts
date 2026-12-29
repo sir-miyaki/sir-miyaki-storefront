@@ -1,6 +1,7 @@
 // Emails a store sends to its shoppers. Pure: builds the email, sends nothing.
 import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { inSentenceName } from "@/lib/email/words";
+import { dayAt } from "@/lib/email/account-emails";
 
 /** EM-back-in-stock (approved 20 Dec): the one email a shopper asked for when
  *  a sold-out product is back. Words as drawn. */
@@ -59,6 +60,31 @@ export function shopResetEmail(p: { storeName: string; email: string; resetUrl: 
   });
 }
 
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "20 December" in South Africa's time (UTC+2 all year). */
+function sastDay(d: Date): string {
+  const t = new Date(d.getTime() + 2 * 3_600_000);
+  return `${t.getUTCDate()} ${MONTHS[t.getUTCMonth()]}`;
+}
+
+/** EM-shop-password (design file 3, approved 28 Dec): after GR-password.
+ *  `forgotUrl` is the store's own GR-forgot page; nothing in it is secret. */
+export function shopPasswordEmail(p: { storeName: string; firstName: string; at: Date; forgotUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your ${p.storeName} password was changed`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: `Your password was changed, ${p.firstName}.`,
+    parts: [
+      { type: "paragraph", text: `The password for your ${p.storeName} account was changed on ${dayAt(p.at)}. Other phones and computers signed in to this account were signed out.` },
+      { type: "paragraph", text: "Wasn’t you? Set a new password now.", size: 14 },
+      { type: "button", label: "Set a new password", href: p.forgotUrl },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
 /** EM-shop-confirm (new, approved in principle 29 Dec; built in the style of
  *  EM-shop-reset): the link that finishes a sign-up. `confirmUrl` carries the
  *  one-time token. */
@@ -74,6 +100,40 @@ export function shopConfirmEmail(p: { storeName: string; email: string; confirmU
       { type: "paragraph", text: "Didn’t make this account? Ignore this email. Nothing is set up without it.", size: 14 },
     ],
     footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-email-changed (new, approved in principle 29 Dec; built in the
+ *  style of EM-shop-password): goes to the OLD address after GR-details
+ *  changes the email. `forgotUrl` is the store's own GR-forgot page. */
+export function shopEmailChangedEmail(p: { storeName: string; firstName: string; newEmail: string; forgotUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your email at ${p.storeName} was changed`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: `Your email was changed, ${p.firstName}.`,
+    parts: [
+      { type: "paragraph", text: `The email on your ${p.storeName} account was changed to ${p.newEmail}. If this wasn't you, reset your password and contact the store.` },
+      { type: "button", label: "Reset password", href: p.forgotUrl },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-deleted (design file 3, approved 28 Dec): after GR-delete. */
+export function shopDeletedEmail(p: { storeName: string; firstName: string; email: string; at: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your ${p.storeName} account is closed`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: `Your account is closed, ${p.firstName}.`,
+    parts: [
+      { type: "paragraph", text: `You closed your ${p.storeName} account on ${sastDay(p.at)}. You can’t sign in with ${p.email} any more.` },
+      { type: "paragraph", text: `Thank you for shopping with ${p.storeName}. You can still shop here as a guest, or make a new account any time.` },
+    ],
+    footer: `You get this email because you closed your account with ${p.storeName}. Store runs on Kgosi.`,
     siteUrl: site,
   });
 }

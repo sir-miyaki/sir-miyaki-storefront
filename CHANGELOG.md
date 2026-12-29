@@ -5,6 +5,47 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Shopper accounts: account pages and addresses (feature/shopper-account)
+- Step 7, part two, built on feature/shopper-auth. Screens as drawn on
+  canvas 2, phone and computer, for Grocery stores: GR-details and
+  GR-details-saved, GR-password (then GR-reset-done), GR-emails (then
+  GR-details-saved, as drawn), GR-delete with GR-deleted in place, GR-addresses,
+  GR-address-new and GR-address-saved, in one account frame (mast, menu, Sign
+  out) that ST-account shares.
+- New migration 20261230100000_shopper_account_pages: shopper phone and
+  back-in-stock choice, a per-store ShopperAddress table (fields as drawn,
+  checked and capped, at most 20 per shopper) and EmailOutbox.replyTo.
+  shopper_address.storeId now references Store (ON DELETE CASCADE), with an
+  index on (shopperId, storeId) and a partial unique index on (shopperId)
+  WHERE isDefault, so a shopper has one default address at most.
+- Review fixes (29 Dec): GR-password's hint reads "At least 12 characters."
+  (the drawn line with the approved 12); adding, defaulting and removing an
+  address lock the shopper's row in one transaction, so the 20 cap and the
+  single default hold under saves at once (a default clash retries once); an
+  email change moves the shopper's row on the store's mailing list in the same
+  transaction, keeping consent and unsubscribe state (an existing row for the
+  new address wins); a note that a future wishlist table must cascade on
+  delete, as GR-delete promises.
+- Emails EM-shop-password and EM-shop-deleted, words as drawn, through the
+  outbox. EM-welcome's reply-to is the store's contact email when it is valid.
+- The sign-up news box, and GR-emails' News and offers, join the store's own
+  mailing list with the same consent as its list form (never undoing an
+  unsubscribe); switching it off leaves the list.
+- Hidden until their pages exist (lib/shop/account-shown.ts): Orders (step
+  10; /<store>/account opens Details until then), Returns (step 12), an
+  address's Edit (no edit screen drawn), Your data (GR-data) and Streetwear
+  accounts (ST-account; no ST-signup drawn).
+- Security: every page and form finds the shopper from this store's session;
+  addresses are read and changed only by id, shopper and store together; the
+  current password goes through the sign-in login guard and per-IP limits;
+  a password change ends every other session; delete removes the shopper,
+  their sessions, reset links, addresses, list place and back-in-stock asks
+  in that store only, and keeps order records.
+
+- Merged helper A's confirm-first sign-up: the news box joins the store's list and EM-welcome gets the store's Reply-To when the link is opened, not at sign-up.
+- GR-password needs 12 characters, as sign-up and reset, with sign-up's hint and error line.
+- GR-details (approved in principle 29 Dec): a new email asks for the current password (shown only while the email differs), checked through the sign-in login guard and per-IP limit; a change ends every other session and open reset links (this browser stays signed in) and sends EM-shop-email-changed to the old address. An email another shopper here has gets the generic "Too many tries" line, never "taken".
+
 ### Shopper accounts: sign-up, sign-in and reset (feature/shopper-auth)
 - Step 7, part one: a shopper's account belongs to one store only. New tables
   Shopper (store, email unique within the store, first and last name, bcrypt

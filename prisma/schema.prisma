@@ -431,6 +431,7 @@ model Store {
   restockRequests       StoreRestockRequest[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
+  shopperAddresses      ShopperAddress[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
@@ -779,6 +780,9 @@ model EmailOutbox {
   /// Set on an email that must go once only (e.g. a plan receipt to one
   /// owner), so a repeated payment notice can't queue it twice.
   dedupeKey    String?   @unique
+  /// Where the shopper's reply goes (EM-welcome: the store's contact email,
+  /// checked); null leaves Reply-To out.
+  replyTo      String?
   sendAfter    DateTime  @default(now())
   sentAt       DateTime?
   createdAt    DateTime  @default(now())
@@ -921,14 +925,19 @@ model Shopper {
   lastName     String
   /// bcrypt (lib/auth.ts hashPassword), never the password.
   passwordHash String
-  /// GR-signup's "Send me news and offers" box.
+  /// GR-signup's "Send me news and offers" box, and GR-emails' News and offers.
   newsOptIn    Boolean  @default(false)
+  /// GR-details' "Phone (optional)": only for delivery drivers.
+  phone        String?
+  /// GR-emails' "Back in stock" switch.
+  backInStockOptIn Boolean @default(true)
   /// Set when the confirmation link is opened; until then the account can't sign in.
   confirmedAt  DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   sessions     ShopperSession[]
   resetTokens  ShopperResetToken[]
+  addresses    ShopperAddress[]
   confirmTokens ShopperConfirmToken[]
 
   @@unique([storeId, email])
@@ -966,6 +975,37 @@ model ShopperResetToken {
 
   @@index([shopperId])
   @@map("shopper_reset_token")
+}
+
+/// A shopper's saved delivery address in one store (GR-addresses,
+/// GR-address-new). Owned by the shopper: every read and write is by
+/// (id, shopperId, storeId), never by id alone.
+model ShopperAddress {
+  id         String   @id @default(cuid())
+  shopperId  String
+  shopper    Shopper  @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  storeId    String
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "Name for this address": Home, Work, Mom's place.
+  label      String
+  recipient  String
+  phone      String
+  street     String
+  /// "Complex or building (optional)".
+  complex    String?
+  suburb     String
+  city       String
+  province   String
+  postalCode String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([shopperId])
+  @@index([shopperId, storeId])
+  /// Also a partial unique index ("shopperId") WHERE "isDefault", in SQL only
+  /// (migration 20261230100000): one default address per shopper.
+  @@map("shopper_address")
 }
 
 // A "finish setting up your account" link (approved 29 Dec): random, kept

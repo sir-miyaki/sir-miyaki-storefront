@@ -86,6 +86,8 @@ interface Row {
   body: string;
   html: string | null;
   attachments: unknown;
+  /** Reply-To (a shopper email's store contact); null or absent leaves it out. */
+  replyTo?: string | null;
 }
 
 /** The exact request Resend gets for one row. */
@@ -97,6 +99,7 @@ export function resendRequest(row: Row, config: SenderConfig, attachments: Attac
     text: row.body,
   };
   if (row.html) payload.html = row.html;
+  if (row.replyTo) payload.reply_to = row.replyTo;
   if (attachments.length > 0) payload.attachments = attachments;
   return {
     method: "POST",
@@ -168,7 +171,7 @@ export async function sendDueEmails(
     if (claimed.count !== 1) continue;
     const row = await prisma.emailOutbox.findUnique({
       where: { id },
-      select: { id: true, to: true, subject: true, body: true, html: true, attachments: true, sendAttempts: true },
+      select: { id: true, to: true, subject: true, body: true, html: true, attachments: true, replyTo: true, sendAttempts: true },
     });
     if (!row) continue;
     try {

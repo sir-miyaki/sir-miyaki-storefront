@@ -54,7 +54,9 @@ import { hashPassword, verifyPassword } from "@/lib/auth";
 import { clearFailures, isLocked, releaseTry, reserveTry } from "@/lib/login-guard";
 import { clientIp, hit, rateLimitEnabled, type Limit } from "@/lib/rate-limit";
 import { publicUrl } from "@/lib/secret";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isAccountKind } from "@/lib/shop/account-kinds";
+import { joinListFromAccount } from "@/lib/shop/subscribers";
+import { safeEmail } from "@/lib/shop/theme";
 import { confirmPath, forgotPath, resetPath, signinPath } from "@/lib/shop/shopper-paths";
 import { shopConfirmEmail, shopRegisteredEmail, shopResetEmail, welcomeEmail } from "@/lib/email/shopper-emails";
 import type { RenderedEmail } from "@/lib/email/frame";
@@ -104,10 +106,12 @@ export interface ShopperView {
   firstName: string;
   lastName: string;
   newsOptIn: boolean;
+  backInStockOptIn: boolean;
+  phone: string | null;
   createdAt: Date;
 }
 
-const VIEW = { id: true, storeId: true, email: true, firstName: true, lastName: true, newsOptIn: true, createdAt: true } as const;
+export const VIEW = { id: true, storeId: true, email: true, firstName: true, lastName: true, newsOptIn: true, backInStockOptIn: true, phone: true, createdAt: true } as const;
 
 /** A store whose shoppers can have accounts: open, and a kind with drawn
  *  account screens (Grocery). */
@@ -115,13 +119,16 @@ export interface AccountStore {
   id: string;
   slug: string;
   name: string;
+  kind: string;
+  /** The store's contact email when it is a well-formed address, else null. */
+  contactEmail: string | null;
 }
 
 export async function accountStore(slug: string): Promise<AccountStore | null> {
   if (typeof slug !== "string" || slug.length > 64) return null;
-  const s = await prisma.store.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, kind: true, status: true } });
-  if (!s || s.status !== "open" || !isGroceryKind(s.kind)) return null;
-  return { id: s.id, slug: s.slug, name: s.name };
+  const s = await prisma.store.findUnique({ where: { slug }, select: { id: true, slug: true, name: true, kind: true, status: true, contactEmail: true } });
+  if (!s || s.status !== "open" || !isAccountKind(s.kind)) return null;
+  return { id: s.id, slug: s.slug, name: s.name, kind: s.kind, contactEmail: safeEmail(s.contactEmail) };
 }
 
 // ─────────────────────────── tokens and cookies ───────────────────────────
@@ -258,9 +265,11 @@ function timingHash(): Promise<string> {
 
 // ─────────────────────────── emails ───────────────────────────
 
-async function queue(to: string, storeId: string, kind: string, email: RenderedEmail): Promise<void> {
+/** Puts one shopper email in the outbox. `replyTo` must already be checked
+ *  (safeEmail); null leaves Reply-To out. */
+export async function queueShopperEmail(to: string, storeId: string, kind: string, email: RenderedEmail, replyTo: string | null = null): Promise<void> {
   try {
-    await prisma.emailOutbox.create({ data: { to, storeId, kind, subject: email.subject, body: email.text, html: email.html } });
+    await prisma.emailOutbox.create({ data: { to, storeId, kind, subject: email.subject, body: email.text, html: email.html, replyTo } });
   } catch {
     // The account change has already happened; a lost email never turns it into an error.
     console.error("[shopper-email] not queued", { kind, status: "failed" });
@@ -343,7 +352,7 @@ export async function sendSignupEmail(store: AccountStore, p: PendingSignup, now
     }
   }
   if (shopper.confirmedAt) {
-    await queue(p.email, store.id, "shopper_registered", shopRegisteredEmail({ storeName: store.name, email: p.email, signinUrl: `${base()}${signinPath(store.slug)}`, resetUrl: `${base()}${forgotPath(store.slug)}` }, publicUrl()));
+    await queueShopperEmail(p.email, store.id, "shopper_registered", shopRegisteredEmail({ storeName: store.name, email: p.email, signinUrl: `${base()}${signinPath(store.slug)}`, resetUrl: `${base()}${forgotPath(store.slug)}` }, publicUrl()));
     return;
   }
   const token = newToken();
@@ -352,7 +361,7 @@ export async function sendSignupEmail(store: AccountStore, p: PendingSignup, now
     prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } }),
     prisma.shopperConfirmToken.create({ data: { tokenHash: hashToken(token), shopperId: shopper.id, storeId: store.id, expiresAt: new Date(now.getTime() + CONFIRM_TTL_MS), createdAt: now } }),
   ]);
-  await queue(p.email, store.id, "shopper_confirm", shopConfirmEmail({ storeName: store.name, email: p.email, confirmUrl: `${base()}${confirmPath(store.slug, token)}` }, publicUrl()));
+  await queueShopperEmail(p.email, store.id, "shopper_confirm", shopConfirmEmail({ storeName: store.name, email: p.email, confirmUrl: `${base()}${confirmPath(store.slug, token)}` }, publicUrl()));
 }
 
 export type ConfirmResult = { ok: true; shopper: ShopperView } | { ok: false };
@@ -377,7 +386,11 @@ export async function confirmShopper(slug: string, rawToken: unknown, now = new 
   await prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } });
   await dropOldSession();
   await setCookie(store.slug, await startShopperSession(shopper, now));
-  await queue(shopper.email, store.id, "shopper_welcome", welcomeEmail({ storeName: store.name, firstName: shopper.firstName, email: shopper.email, shopUrl: `${base()}/${store.slug}` }, publicUrl()));
+  // The news box (ticked at sign-up) joins the store's own list once the
+  // mailbox is proven, as its list form does: never undoing an unsubscribe.
+  if (shopper.newsOptIn) await joinListFromAccount(store.id, shopper.email);
+  // EM-welcome's "Reply to this email" reaches the store when it has a contact email.
+  await queueShopperEmail(shopper.email, store.id, "shopper_welcome", welcomeEmail({ storeName: store.name, firstName: shopper.firstName, email: shopper.email, shopUrl: `${base()}/${store.slug}` }, publicUrl()), store.contactEmail);
   return { ok: true, shopper };
 }
 
@@ -479,7 +492,7 @@ export async function sendResetLink(store: AccountStore, email: string, now = ne
     prisma.shopperResetToken.create({ data: { tokenHash: hashToken(token), shopperId: shopper.id, storeId: store.id, expiresAt: new Date(now.getTime() + RESET_TTL_MS), createdAt: now } }),
   ]);
   const url = `${base()}${resetPath(store.slug, token)}`;
-  await queue(shopper.email, store.id, "shopper_reset", shopResetEmail({ storeName: store.name, email: shopper.email, resetUrl: url }, publicUrl()));
+  await queueShopperEmail(shopper.email, store.id, "shopper_reset", shopResetEmail({ storeName: store.name, email: shopper.email, resetUrl: url }, publicUrl()));
 }
 
 /** The shopper a reset token is for, in this store, while it is unused and in its 30 minutes. */
@@ -531,6 +544,18 @@ export async function resetShopperPassword(slug: string, rawToken: unknown, next
  * every session of this shopper, clears any sign-in lock, and signs this
  * browser in again with a new token. The caller checks the password's rules.
  */
+/** After a change of sign-in email (GR-details): every session of this
+ *  shopper ends, open reset and confirm links die, and this browser gets a
+ *  fresh session. */
+export async function endOtherShopperSessions(shopper: { id: string; storeId: string }, slug: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.shopperSession.deleteMany({ where: { shopperId: shopper.id } }),
+    prisma.shopperResetToken.deleteMany({ where: { shopperId: shopper.id } }),
+    prisma.shopperConfirmToken.deleteMany({ where: { shopperId: shopper.id } }),
+  ]);
+  await setCookie(slug, await startShopperSession(shopper));
+}
+
 export async function setShopperPassword(shopper: { id: string; storeId: string; email: string }, plain: string, slug: string): Promise<void> {
   const passwordHash = await hashPassword(plain);
   await prisma.$transaction([prisma.shopper.update({ where: { id: shopper.id }, data: { passwordHash } }), prisma.shopperSession.deleteMany({ where: { shopperId: shopper.id } })]);
