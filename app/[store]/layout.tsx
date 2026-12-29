@@ -11,6 +11,7 @@ import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
 import { formatRand } from "@/lib/plans";
 import { activeProducts, loadStore, storefrontShows, type StorefrontStore } from "@/lib/shop/store";
 import { brandStyle, facebookUrl, instagramUrl, safeEmail, safeImageSrc, whatsappDigits } from "@/lib/shop/theme";
+import { groceryExtras, groceryKicker, isGrocery } from "@/lib/shop/grocery";
 import { hasAboutBand, isStoreHome, storeAnnouncement, storeCategories } from "@/lib/shop/view";
 import { StoreShell, type StoreContact } from "@/components/storefront/StoreShell";
 import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
@@ -67,6 +68,8 @@ export default async function StoreLayout({ children, params }: { children: Reac
     const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
     preload(hero.href, hero.options);
   }
+  // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
+  const grocery = open && isGrocery(store.kind) ? await groceryExtras(store.id, products.map((p) => p.id)) : null;
   const shell = {
     slug: store.slug,
     name: store.name,
@@ -77,6 +80,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
     brand: brandStyle(store),
     hasAbout: hasAboutBand(store.about),
     productIds: products.map((p) => p.id),
+    ...(grocery
+      ? { groceryBag: { kickers: Object.fromEntries(products.map((p) => [p.id, groceryKicker(p, grocery.get(p.id))])), freeFromCents: store.freeDeliveryFromCents } }
+      : {}),
   };
   return (
     <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>

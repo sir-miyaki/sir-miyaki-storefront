@@ -1,5 +1,6 @@
 // A store's products. Every query is scoped by storeId, so a product id from
 // another store simply isn't found.
+import { backInStockAfterSave } from "@/lib/shop/restock";
 import { dropUnusedPhotos } from "./product-photos";
 import { Prisma, type Store, type StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
@@ -307,7 +308,7 @@ export async function updateProduct(store: Pick<Store, "id">, id: string, raw: R
     // Lock the product and its sizes so an order can't take stock between this read and the write.
     const locked = await tx.$queryRaw<{ stock: number }[]>`
       SELECT "stock" FROM "StoreProduct" WHERE "id" = ${id} AND "storeId" = ${store.id} FOR UPDATE`;
-    if (locked.length === 0) return false;
+    if (locked.length === 0) return null;
     let sizes = sent;
     let stock = fields.stock;
     if (base) {
@@ -328,9 +329,11 @@ export async function updateProduct(store: Pick<Store, "id">, id: string, raw: R
       await tx.storeProductSize.createMany({ data: sizeRows(sizes).map((r) => ({ ...r, productId: id })) });
     }
     await linkProductGroup(tx, store.id, id, fields.category);
-    return true;
+    return { before: locked[0].stock, after: stock };
   });
   if (!found) return { ok: false, values, message: "That product isn't in this store." };
+  // Back from sold out: everyone who asked gets their one email (EM-back-in-stock).
+  if (found.before <= 0 && found.after > 0) await backInStockAfterSave(store.id, id);
   return { ok: true, id };
 }
 

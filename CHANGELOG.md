@@ -5,6 +5,31 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery product page, wishlist and bag (feature/grocery-product)
+- GA-product: a Grocery store's product page (sold without sizes) as drawn on
+  canvas 2, phone and computer: breadcrumb Aisles / aisle / product, the
+  sub-aisle over the name, price with the price per kilo or litre (from the
+  pack size in the name or description, for products sold by the kilo or
+  litre), quantity, Add to bag, the wishlist heart, Share this product, the
+  store's rows (first open) and "More from the store" in the small grid.
+- GR-product-soldout / GR-product-notify: "Sold out" tag, "Sold out for now.
+  Leave your email and we’ll tell you once, when it’s back.", Email box and
+  "Email me when it’s back"; then "We’ll email … once, when … are back.
+  Nothing else." and "You’ll get an email". Asks are stored in the new
+  StoreRestockRequest table (store, product, email, created, sent): email
+  validated, lower-cased and capped, one open ask per email and product,
+  honeypot, rate limited like the mailing list form, the product always
+  looked up inside the store in the address.
+- EM-back-in-stock: when an owner's save takes a product from 0 to more than
+  0, every open ask gets the drawn email once through the email queue and is
+  marked sent in the same transaction. A failed queue never fails the save.
+- GR-product-saved: the heart saves the product; saved, it is filled and goes
+  to the wishlist.
+- GR-wishlist and GR-drawer for Grocery stores, as drawn ("Saved · N pieces",
+  "Fruit · R180/kg", "R266 away from free delivery", "Delivery is worked out
+  at checkout.", Checkout, View bag). Streetwear, Bakery and Beauty pages are
+  unchanged.
+
 ### Approved 29 Dec: the last stand-ins (feature/approved-29dec)
 - OO-first-email-confirmed: the green "Your email is confirmed" note now shows
   on the first-visit Overview too (under the heading, above Get your store

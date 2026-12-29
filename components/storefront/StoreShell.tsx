@@ -21,6 +21,7 @@ import { KGOSI_LEGAL } from "@/lib/legal";
 import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
+import { GroceryDrawer, type GroceryDrawerProps } from "./GroceryDrawer";
 
 export interface StoreContact {
   email: string | null;
@@ -52,6 +53,8 @@ export interface StoreShellProps {
    * store on hold, which shows no shop header links.
    */
   categoryBar?: Omit<CategoryBarProps, "current">;
+  /** A Grocery store's bag drawer (GR-drawer) in place of the original one. */
+  groceryBag?: GroceryDrawerProps;
   children: ReactNode;
 }
 
@@ -150,7 +153,7 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds }: Omi
 }
 
 export function StoreShell(props: StoreShellProps) {
-  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, children } = props;
+  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, children } = props;
   const pathname = usePathname();
   return (
     <div
@@ -168,7 +171,7 @@ export function StoreShell(props: StoreShellProps) {
         copyright={`© ${new Date().getFullYear()} ${name}`}
         legal={KGOSI_LEGAL}
       />
-      {showCart ? <CartDrawer /> : null}
+      {showCart ? groceryBag ? <GroceryDrawer {...groceryBag} /> : <CartDrawer /> : null}
     </div>
   );
 }
