@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Mutation tests run again after the Stryker 10.2 update (fix/stryker-typecheck-header)
+
+- Stryker 10.2 (merged with the Dec 28 Dependabot group) started putting
+  `// @ts-nocheck` at the top of every copied file, ahead of the CRM's
+  `"use server"` lines, so the test that finds every server action found none
+  and the mutation run stopped before it began.
+- `stryker.config.mjs` now limits that header to the files Stryker mutates
+  (`lib/`). Vitest doesn't type-check, so nothing else changes.
+
 ### Package updates from Dependabot, Dec 28 (chore/drop-bcryptjs-types)
 
 - Small updates merged (PR 105): better-auth 1.7.31, Playwright 1.66.1,
