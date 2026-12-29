@@ -5,6 +5,66 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Products: add, edit and delete as drawn, product photos, and the stock email (feature/products)
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still filled the
+  older form's "Price (rand)" and pressed "Add product". It now uses FD-form's
+  Price and Save product, and checks FD-saved's note. No visual change.
+- Merged develop (PR 122). Save product, Hide instead and Delete product now
+  return `goTo(...)` and are sent with useServerForm / ActionForm, so a form
+  that remounts after revalidation still lands on the next page; the no-script
+  post still gets the 303. Same addresses and notes as before. No visual change.
+- Fix (review): saving the edit form no longer undoes stock that orders took
+  while it was open. The form sends each size's stock as it loaded (hidden
+  fields); the save locks the product and its sizes and, in one transaction,
+  applies only the owner's changes: untouched sizes keep their live stock, a
+  sold-out size the owner didn't edit stays sold out, a changed number is
+  the owner's. Same for a product without sizes. No visual change.
+- Tests: an order taking stock while the form is open, then a save; the
+  low-only stock email's subject, heading and footer.
+- Approved 28 Dec (design file 3): FD-saved-hidden (the Hidden tag and its
+  note), FD-edit-hidden ("Hidden from your store · 24 in stock"),
+  FD-form-sizes (the Sizes box opens to a tick and a stock for each size;
+  Stock reads "24, from the sizes"; per-size stock is the owner's to set, so
+  the shared-stock stand-in and the refused-total check are gone),
+  FD-photos-error (move left, move right and remove on each photo; "<file>
+  can’t be used. Use a JPG, PNG or WebP photo.") and FD-limit (Add product
+  paused at the plan's limit, Starter 150 and Middle 500, with the amber note
+  and Change plan to the Plan page). Approved wording: "Add a name." / "Add a
+  price." in the banner, "Use numbers only, like 380." and "Changes saved.
+  They show in your store now." Import from a spreadsheet is off the page
+  until it is designed.
+- EM-owner-stock is on: the approved footer ("You get this email when
+  something sells out or runs low, at most once a day."), a low-only version
+  ("Running low in <store>" / "Something is running low, <name>."), 3 or
+  fewer left, at most one a day for each owner; Update stock opens Products.
+- Review fixes: EM-owner-stock is no longer queued (OWNER_STOCK_EMAIL_ON, off)
+  because its footer names a Stock page setting that isn't built yet; per-size
+  stock is never re-split (a changed Stock total on a product with per-size
+  stock is refused with the form's banner, nothing saved); uploaded photos
+  never saved go after 24 hours and photos taken off a product go on save or
+  delete; a store's owner and staff still see its photos while it is hidden.
+
+- Build plan step 5, part 1. The owner's Products screens, phone and
+  computer, inside the owner frame (with the bell's new alerts): FD-empty (no
+  products yet), FD-saved (the table and its "saved and showing" note),
+  FD-form and FD-uploading (Add product, photos going up with their bars),
+  FD-missing (what to fix, in the drawn words; "Make this shorter." for a
+  field that is too long), FD-edit ("Was R380." under a changed price),
+  FD-edited (the new price note) and FD-delete (the dialog, with Hide it
+  instead). They replace the older products pages at the same addresses, so
+  the Overview's "Add your first product", Search and Alerts open them.
+- Product photos are uploaded files now: JPG, PNG or WebP under 5 MB, checked
+  by their bytes, owner and staff only, same-origin, rate limited per store,
+  kept in StoreProductPhoto and served to <img> only from
+  /api/product-photos/<id> (hidden while the store is on hold). A save keeps
+  only this store's photos.
+- What the drawn form doesn't show stays as it was (category, hover photo,
+  label); a price at or above the was-price ends the sale. Sizes are a list
+  ("S, M, L, XL") with one Stock, shared out across the sizes when either
+  changes.
+- EM-owner-stock: after a paid order sells a size out, each owner gets the
+  drawn email (running-low rows, 3 or fewer left, under the sold-out ones),
+  queued at most once a day.
 ### Step 4 owner emails (feature/step4-emails)
 
 - The sign-in page's approved pictures (desktop and phone) now show the

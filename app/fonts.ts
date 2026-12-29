@@ -55,6 +55,7 @@ export const fontVariables = [
 export const ICON_NAMES = [
   "add",
   "add_business",
+  "add_photo_alternate",
   "arrow_back",
   "arrow_downward",
   "arrow_forward",
@@ -74,6 +75,7 @@ export const ICON_NAMES = [
   "content_copy",
   "credit_card",
   "dashboard",
+  "delete",
   "description",
   "done_all",
   "download",
@@ -129,6 +131,7 @@ export const ICON_NAMES = [
   "verified",
   "view_list",
   "visibility",
+  "visibility_off",
   "warning",
   "workspace_premium",
 ] as const;

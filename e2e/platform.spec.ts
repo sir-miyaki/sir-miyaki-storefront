@@ -85,18 +85,17 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByText("R575").first()).toBeVisible();
   await expect(page.getByText(/Free trial ends/).first()).toBeVisible();
 
-  // Add a product and see it in the shop.
+  // Add a product (FD-form) and see it in the shop. Saving lands on Products
+  // (FD-saved) with its "saved and showing" note.
   await page.goto(`/dashboard/${slug}/products/new`);
+  await waitForHydration(page);
   await page.getByLabel("Name", { exact: true }).fill("Rooibos Candle");
-  await page.getByLabel("Price (rand)", { exact: true }).fill("250");
+  await page.getByLabel("Price", { exact: true }).fill("250");
   await page.getByLabel("Stock", { exact: true }).fill("12");
-  const saved = wholePageLoad(
-    page,
-    (url) => url.pathname === `/dashboard/${slug}/products` && url.searchParams.get("saved") === "1",
-  );
-  await page.getByRole("button", { name: "Add product" }).click();
+  const saved = wholePageLoad(page, (url) => url.pathname === `/dashboard/${slug}/products` && Boolean(url.searchParams.get("saved")));
+  await page.getByRole("button", { name: "Save product" }).click();
   await saved;
-  await page.waitForURL(`**/dashboard/${slug}/products?saved=1`);
+  await expect(page.getByText("Rooibos Candle saved and showing in your store")).toBeVisible();
   await page.goto(`/${slug}`);
   // The store's name is its mark in the header (it has no logo yet), linking
   // to the store's home, and names the page. The page has one main heading.

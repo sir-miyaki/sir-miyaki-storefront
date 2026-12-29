@@ -16,7 +16,7 @@
 //
 // Each alert links to its page. Until that page's approved screen is built
 // the link goes to today's older page (build plan, "Temporary links"): orders
-// open today's order page, a product today's edit page, PayFast today's
+// open today's order page, a product Edit product (FD-edit), PayFast today's
 // settings page. The trial opens the built Plan tab.
 import type { Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";

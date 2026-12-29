@@ -11,7 +11,8 @@ import { cancelPlan } from "@/lib/billing";
 import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { formToRaw, type FormState } from "@/lib/dashboard/forms";
 import { fulfilOrder } from "@/lib/dashboard/orders";
-import { createProduct, deleteProduct, setProductActive, updateProduct } from "@/lib/dashboard/products";
+import { deleteProduct, getProduct, setProductActive } from "@/lib/dashboard/products";
+import { saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
 import { markShared } from "@/lib/dashboard/share";
@@ -34,12 +35,19 @@ function cleanId(id: unknown): string {
 export async function saveProductAction(slugArg: string, idArg: string | null, _prev: FormState, form: FormData): Promise<FormState> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
-  const raw = formToRaw(form);
-  const res = idArg === null ? await createProduct(store, raw) : await updateProduct(store, cleanId(idArg), raw);
+  const id = idArg === null ? null : cleanId(idArg);
+  const before = id === null ? null : await getProduct(store.id, id);
+  const res = await saveDrawnProduct(store, id, formToRaw(form));
   if (!res.ok) return res;
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  return goTo(`/dashboard/${slug}/products?saved=1`);
+  if (id === null) return goTo(`/dashboard/${slug}/products?saved=${res.id}`);
+  // FD-edited: the note says the new price shows, when the price changed.
+  const after = await getProduct(store.id, res.id);
+  // Approved 28 Dec: an edit that keeps the price says "Changes saved. They show
+  // in your store now." A hidden product's edit isn't drawn: no note.
+  const changed = !after?.active ? "" : before && before.priceCents !== after.priceCents ? "?changed=price" : "?changed=1";
+  return goTo(`/dashboard/${slug}/products${changed}`);
 }
 
 export async function setProductActiveAction(slugArg: string, idArg: string, active: boolean): Promise<ActionTarget> {
@@ -48,17 +56,18 @@ export async function setProductActiveAction(slugArg: string, idArg: string, act
   await setProductActive(store, cleanId(idArg), active === true);
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  return goTo(`/dashboard/${slug}/products/${cleanId(idArg)}`);
+  return goTo(`/dashboard/${slug}/products`);
 }
 
+/** FD-delete's Delete product: the dialog is the confirmation. */
 export async function deleteProductAction(slugArg: string, idArg: string, form: FormData): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
-  if (form.get("confirm") !== "on") return goTo(`/dashboard/${slug}/products/${cleanId(idArg)}?delete=confirm`);
+  if (form.get("confirm") !== "on") return goTo(`/dashboard/${slug}/products/${cleanId(idArg)}?delete=1`);
   await deleteProduct(store, cleanId(idArg));
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
-  return goTo(`/dashboard/${slug}/products?deleted=1`);
+  return goTo(`/dashboard/${slug}/products`);
 }
 
 export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<ActionTarget> {

@@ -333,6 +333,21 @@ lesson changes how work is done, also update the matching playbook file.
   - Never chain add and commit after a step that can fail.
 - **Also:** when two branches each add an owner page, the newer page has to pass the bell's `newAlerts`. Test files that render owner pages need a `cookies` stand-in in their next/headers mock.
 
+### 28 Dec: a field's error inside its <label> changed the field's name
+- **What went wrong:** the Products form first wrapped each input, its hint and its error in one <label>, as the drawing nests them. Once an error showed, the field's accessible name became "Name Add a name so shoppers know what this is.", so screen readers and the tests lost the field.
+- **Rule:** keep the drawn nesting with a <div> for the field and a <label htmlFor> around the field's name only; the error is tied by aria-describedby.
+
+### 28 Dec: an email promised a setting that didn't exist, and a stock change wiped per-size stock
+- **What went wrong:** EM-owner-stock's footer said a Stock page setting was ticked, but no such setting exists, and it went to every owner. Changing the Stock total re-split every size evenly, so a sold-out size could come back in stock.
+- **Rule:** never send an email whose words aren't true yet: keep the template, turn the trigger off with a named flag that defaults off, and test that nothing is queued. Never overwrite data the owner set per item with a derived value; refuse the change until the design says how to edit it.
+
+### 28 Dec: a test changed a label element instead of its file input
+- **What went wrong:** the new photo test fired a change on getByLabelText("Add more photos"), which returns the <label> carrying the aria-label, not the hidden file input inside it, so nothing was chosen and the refused-photo line never showed.
+- **Rule:** when a control's aria-label sits on a wrapping <label>, reach the input with `.querySelector("input")` (or label the input itself) before firing change.
+
+### 28 Dec: the edit form's save wrote back stock that orders had taken
+- **What went wrong:** the per-size stock came straight from the form and the save deleted and recreated the sizes, so an order paid while the form was open was undone and the size could oversell.
+- **Rule:** a form that edits a counter other code changes sends the value as it loaded; the save locks the row and applies only what the owner changed, in one transaction. Test an order between load and save.
 - **Miss (step 4 emails):** EM-new-signin was queued from Better Auth's session.create.after hook on /sign-in/email. For an owner with two-step sign-in on, that step makes a session that the two-factor plugin deletes while the code is pending, so the password alone sent "Someone signed in…" and used up the device's once-only email.
   - **Rule:** a session hook must not treat every created session as a sign-in. Count the password step only for someone without two-step sign-in, and the code step (verify-totp, verify-backup-code) for someone with it.
   - **Also:** decide "new device" and "first sign-in" from a stored record of devices, not from which sessions are live now, and never let a failed email queue turn a finished change into an error.
@@ -351,4 +366,6 @@ lesson changes how work is done, also update the matching playbook file.
 - **What went wrong:** Look was fixed for the server-action redirect that the client router sometimes drops after a revalidation remounts a keyed form, but Store details and Delivery used the same pattern (redirect to ?saved=1, revalidatePath on the layout, form keyed on updatedAt) and failed the same way on mobile e2e on develop.
 - **Rule:** when a fix is for a pattern, grep for every other use of the pattern and fix them in the same change. Owner forms whose action revalidates and redirects return `goTo(...)` (lib/dashboard/go-to.ts) and are sent with useServerForm or ActionForm (components/platform/serverForm.tsx), which follow `{ target }` from the answer itself; test each with a remount during the save.
 - 28 Dec (fix/pdp-cold-lcp): the product page failed the phone LCP budget only on its first run, and the guess was Next's image optimizer. It doesn't use it: the photo is a plain `<img>` from the image host, and timing the standalone server showed no cold cost (53 ms first hit after `/`). The real gap was discovery: the photo was only in the streamed page, behind a lazy thumbnail of the same file. Rules: check how the LCP picture is actually served before blaming a layer, and every page whose content streams after a loading outline preloads its LCP picture from the guard or layout that already has the data.
+- 28 Dec (feature/products, develop merge): a test ran `setInterval.mock.calls[0]` as the photo sweep, but develop's server start now opens other intervals first (unpaid-plan holds), so the sweep never ran, the test failed before `vi.unstubAllEnvs()`, and NODE_ENV=production leaked into later tests as unrelated email failures. Rules: pick a spied call by its arguments, not its position, and undo env stubs in afterEach so one failure can't cascade.
 - 28 Dec (step4-emails merge): two branches each added lib/email/owner-emails.ts with different emails (add/add conflict). Keep both by moving one side to its own module and its own test, not by splicing two files with clashing exports such as firstName.
+- 29 Dec (feature/products, PR 127): the new FD-form renamed "Price (rand)" to "Price" and the button to "Save product", but the end-to-end trial walk-through still used the old labels and timed out on CI. Rule: when a screen's labels or buttons change, grep e2e/ for the old words and update every spec in the same commit; unit tests alone don't cover the walk-throughs.

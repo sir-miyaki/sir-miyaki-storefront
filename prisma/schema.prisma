@@ -427,6 +427,7 @@ model Store {
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   logo                  StoreLogo?
+  productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
 
@@ -722,4 +723,21 @@ model StoreVisitTag {
 
   @@index([day])
   @@index([storeId, day])
+}
+
+/// A product photo an owner or staff member uploaded on Add product or Edit
+/// product (FD-uploading, FD-edit): a JPG, PNG or WebP under 5 MB, checked by
+/// its bytes, served from /api/product-photos/<id> to <img> only. The product
+/// keeps the photo's address in imageUrl or galleryUrls.
+model StoreProductPhoto {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "image/jpeg" | "image/png" | "image/webp"
+  mime      String
+  size      Int
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
 }
