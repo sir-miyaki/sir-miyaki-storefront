@@ -35,7 +35,9 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // A store's own pages load the smaller icon font (STORE_ICON_NAMES); every
   // other page keeps the full set. Middleware sets x-kgosi-path on every page.
-  const onStore = isStorePath((await headers()).get("x-kgosi-path"));
+  const kgosiPath = (await headers()).get("x-kgosi-path");
+  // TEMPORARY speed bisect: the product page keeps the full font for one CI run.
+  const onStore = isStorePath(kgosiPath) && !(kgosiPath ?? "").includes("/p/");
   return (
     // The consent check below may add data-cookie-choice to <html> before React
     // takes over, so <html> alone is let off the hydration comparison.
