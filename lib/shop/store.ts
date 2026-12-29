@@ -37,6 +37,13 @@ export const PUBLIC_PRODUCT_SELECT = {
   tag: true,
   description: true,
   category: true,
+  // Grocery aisles and the price per kilo line (step 6).
+  categoryId: true,
+  subCategoryId: true,
+  soldBy: true,
+  unitAmount: true,
+  unitApprox: true,
+  featured: true,
   stock: true,
   createdAt: true,
   sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
@@ -59,6 +66,15 @@ export interface PublicProduct {
   tag: string;
   description: string;
   category: string;
+  /** The aisle or category it sits in, and its sub-aisle (step 5). */
+  categoryId: string | null;
+  subCategoryId: string | null;
+  /** "each", "kilo" or "litre", and how much one buys (lib/shop/unit-line.ts). */
+  soldBy: string;
+  unitAmount: number | null;
+  unitApprox: boolean;
+  /** Shown under Popular this week on a Grocery home page. */
+  featured: boolean;
   stock: number;
   createdAt: Date;
   /** Sizes in picker order; empty for a product sold without sizes. */
@@ -121,3 +137,28 @@ export function decodeParam(value: string): string | null {
     return null;
   }
 }
+
+/** A store's aisle (Grocery) or category, as shoppers see it. */
+export interface PublicAisle {
+  id: string;
+  name: string;
+  icon: string;
+  showInBar: boolean;
+  subs: { id: string; name: string }[];
+}
+
+/** A store's aisles or categories in the owner's order, with their sub-aisles.
+ *  Cached for the request, so the layout's aisle bar and the page share it. */
+export const storeAisles = cache(async (storeId: string): Promise<PublicAisle[]> =>
+  prisma.storeCategory.findMany({
+    where: { storeId },
+    select: {
+      id: true,
+      name: true,
+      icon: true,
+      showInBar: true,
+      subs: { select: { id: true, name: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+  }),
+);

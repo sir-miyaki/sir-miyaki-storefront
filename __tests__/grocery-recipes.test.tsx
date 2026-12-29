@@ -410,4 +410,17 @@ describe("recipe wording and bag rules", () => {
     for (const l of inserts.filter((x) => x.includes('INTO "StoreRecipe" '))) expect(l).toContain(`WHERE "slug" = 'kgosi-demo-grocery'`);
     expect(sql).not.toMatch(/data:image/);
   });
+
+  it("gives the migrated Grocery demo store its recipes, every drawn ingredient linked to its own product", async () => {
+    const store = await prisma.store.findUniqueOrThrow({ where: { slug: "kgosi-demo-grocery" } });
+    const recipes = await prisma.storeRecipe.findMany({ where: { storeId: store.id }, include: { ingredients: { include: { product: true } } }, orderBy: { sortOrder: "asc" } });
+    expect(recipes.map((r) => r.slug)).toEqual(["strawberry-and-mint-salad", "crispy-roast-potatoes", "onion-and-rice-pilaf"]);
+    const linked = new Map(recipes.flatMap((r) => r.ingredients).map((i) => [i.name, i.product]));
+    for (const name of ["Strawberries", "Red onions (2 kg)", "Olive oil (500 ml)", "Potatoes (7 kg)", "Long-grain rice (2 kg)"]) {
+      const product = linked.get(name);
+      expect(product, name).toBeTruthy();
+      expect(product!.storeId).toBe(store.id);
+      expect(product!.name).toBe(name);
+    }
+  });
 });
