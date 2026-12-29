@@ -431,6 +431,7 @@ model Store {
   restockRequests       StoreRestockRequest[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
+  shopperAddresses      ShopperAddress[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
@@ -984,6 +985,7 @@ model ShopperAddress {
   shopperId  String
   shopper    Shopper  @relation(fields: [shopperId], references: [id], onDelete: Cascade)
   storeId    String
+  store      Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// "Name for this address": Home, Work, Mom's place.
   label      String
   recipient  String
@@ -1000,6 +1002,9 @@ model ShopperAddress {
   updatedAt  DateTime @updatedAt
 
   @@index([shopperId])
+  @@index([shopperId, storeId])
+  /// Also a partial unique index ("shopperId") WHERE "isDefault", in SQL only
+  /// (migration 20261230100000): one default address per shopper.
   @@map("shopper_address")
 }
 

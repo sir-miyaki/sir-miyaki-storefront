@@ -10,6 +10,11 @@
  *  - yourData: GR-details' "Your data" row, which opens GR-data (not built).
  *  - streetwear: ST-account for Streetwear stores. Its shoppers can't make an
  *    account until ST-signup (not drawn) and its sign-in pages are built.
+ *
+ * Wishlist: GR-delete promises the shopper's saved items go with the account.
+ * A future shopper wishlist table must reference shopper(id) with
+ * ON DELETE CASCADE (as shopper_address does), so deleteAccount's single
+ * shopper delete removes it too.
  */
 export const ACCOUNT_SHOWN = {
   menuOrders: false,

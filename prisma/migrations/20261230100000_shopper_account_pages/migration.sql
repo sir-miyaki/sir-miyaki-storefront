@@ -32,3 +32,12 @@ CREATE INDEX "shopper_address_shopperId_idx" ON "shopper_address"("shopperId");
 
 -- AddForeignKey
 ALTER TABLE "shopper_address" ADD CONSTRAINT "shopper_address_shopperId_fkey" FOREIGN KEY ("shopperId") REFERENCES "shopper"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- CreateIndex
+CREATE INDEX "shopper_address_shopperId_storeId_idx" ON "shopper_address"("shopperId", "storeId");
+
+-- One default address per shopper (not expressible in schema.prisma).
+CREATE UNIQUE INDEX "shopper_address_one_default" ON "shopper_address"("shopperId") WHERE "isDefault";
+
+-- AddForeignKey
+ALTER TABLE "shopper_address" ADD CONSTRAINT "shopper_address_storeId_fkey" FOREIGN KEY ("storeId") REFERENCES "Store"("id") ON DELETE CASCADE ON UPDATE CASCADE;

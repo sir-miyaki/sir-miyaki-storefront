@@ -119,6 +119,18 @@ export function detailsErrors(i: { firstName: string; lastName: string; email: s
 
 export type SaveResult<E> = { ok: true } | { ok: false; errors: E };
 
+/** Moves this store's mailing-list row from `from` to `to`, keeping its
+ *  consent and unsubscribe state. If `to` already has a row in this store,
+ *  that row is kept and the old one dropped. Runs inside the email change's
+ *  transaction. */
+async function moveSubscriber(tx: Prisma.TransactionClient, storeId: string, from: string, to: string): Promise<void> {
+  const old = await tx.storeSubscriber.findUnique({ where: { storeId_email: { storeId, email: from } }, select: { id: true } });
+  if (!old) return;
+  const existing = await tx.storeSubscriber.findUnique({ where: { storeId_email: { storeId, email: to } }, select: { id: true } });
+  if (existing) await tx.storeSubscriber.delete({ where: { id: old.id } });
+  else await tx.storeSubscriber.update({ where: { id: old.id }, data: { email: to } });
+}
+
 /** GR-details' "Save details". A new email needs the current password
  *  (through the sign-in login guard, as GR-password), ends every other
  *  session (this browser stays signed in) and emails the old address. An
@@ -144,9 +156,13 @@ export async function saveDetails(shopper: ShopperView, input: DetailsInput, hea
     if (check === "wrong") return { ok: false, errors: { current: ACCOUNT_ERRORS.wrongPassword } };
   }
   try {
-    const n = await prisma.shopper.updateMany({
-      where: { id: shopper.id, storeId: shopper.storeId },
-      data: { firstName: f.firstName, lastName: f.lastName, email: f.email, phone: f.phone || null },
+    const n = await prisma.$transaction(async (tx) => {
+      const updated = await tx.shopper.updateMany({
+        where: { id: shopper.id, storeId: shopper.storeId },
+        data: { firstName: f.firstName, lastName: f.lastName, email: f.email, phone: f.phone || null },
+      });
+      if (updated.count === 1 && emailChanged) await moveSubscriber(tx, shopper.storeId, shopper.email, f.email);
+      return updated;
     });
     if (n.count !== 1) return { ok: false, errors: { form: emailChanged ? SHOPPER_ERRORS.emailNotChanged : SHOPPER_ERRORS.tooMany } };
   } catch (err) {
@@ -255,6 +271,7 @@ export async function deleteAccount(shopper: ShopperView, input: { password: unk
     prisma.storeSubscriber.deleteMany({ where: { storeId: store.id, email: shopper.email } }),
     prisma.storeRestockRequest.deleteMany({ where: { storeId: store.id, email: shopper.email } }),
     // Sessions, reset links and addresses go with it (onDelete: Cascade).
+    // A future shopper wishlist table must cascade too (see account-shown.ts).
     prisma.shopper.deleteMany({ where: { id: shopper.id, storeId: store.id } }),
   ]);
   await clearFailures(shopperLoginKey(store.id, shopper.email));
@@ -333,16 +350,41 @@ export async function addAddress(shopper: ShopperView, input: Record<string, unk
   if (Object.keys(errors).length) return { ok: false, errors };
   if (!allowed(`shopper-save:${shopper.id}`, ACCOUNT_LIMITS.savesPerShopper)) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
   const where = { shopperId: shopper.id, storeId: shopper.storeId };
-  const count = await prisma.shopperAddress.count({ where });
-  if (count >= MAX_ADDRESSES) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
-  // The first address is the default; "Make this my default address" moves it.
-  const makeDefault = count === 0 || input.isDefault === "on" || input.isDefault === true;
-  const data = { ...f, complex: f.complex || null, ...where, isDefault: makeDefault };
-  const row = await prisma.$transaction(async (tx) => {
-    if (makeDefault) await tx.shopperAddress.updateMany({ where, data: { isDefault: false } });
-    return tx.shopperAddress.create({ data, select: { id: true } });
-  });
+  const wantDefault = input.isDefault === "on" || input.isDefault === true;
+  const save = () =>
+    prisma.$transaction(async (tx) => {
+      // Locks this shopper's row so two saves at once take turns: the count
+      // and the create below then see each other, and the cap holds.
+      if (!(await lockShopper(tx, shopper))) return null;
+      const count = await tx.shopperAddress.count({ where });
+      if (count >= MAX_ADDRESSES) return null;
+      // The first address is the default; "Make this my default address" moves it.
+      const makeDefault = count === 0 || wantDefault;
+      if (makeDefault) await tx.shopperAddress.updateMany({ where, data: { isDefault: false } });
+      return tx.shopperAddress.create({ data: { ...f, complex: f.complex || null, ...where, isDefault: makeDefault }, select: { id: true } });
+    });
+  const row = await retryOnDefaultClash(save);
+  if (!row) return { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } };
   return { ok: true, id: row.id };
+}
+
+/** Takes a row lock on the shopper (in its own store) for the rest of `tx`;
+ *  false when the shopper is gone. */
+async function lockShopper(tx: Prisma.TransactionClient, shopper: ShopperView): Promise<boolean> {
+  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "shopper" WHERE "id" = ${shopper.id} AND "storeId" = ${shopper.storeId} FOR UPDATE`;
+  return rows.length === 1;
+}
+
+/** The partial unique index on shopper_address ("shopperId") WHERE "isDefault"
+ *  allows one default per shopper. If two writes still clash on it, the
+ *  loser tries once more. */
+export async function retryOnDefaultClash<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") return run();
+    throw err;
+  }
 }
 
 /** "Make default": only on the shopper's own address in this store. */
@@ -350,13 +392,16 @@ export async function makeDefaultAddress(shopper: ShopperView, rawId: unknown): 
   const id = cleanId(rawId);
   if (!id) return false;
   const where = { shopperId: shopper.id, storeId: shopper.storeId };
-  const own = await prisma.shopperAddress.findFirst({ where: { id, ...where }, select: { id: true } });
-  if (!own) return false;
-  await prisma.$transaction([
-    prisma.shopperAddress.updateMany({ where, data: { isDefault: false } }),
-    prisma.shopperAddress.updateMany({ where: { id, ...where }, data: { isDefault: true } }),
-  ]);
-  return true;
+  return retryOnDefaultClash(() =>
+    prisma.$transaction(async (tx) => {
+      if (!(await lockShopper(tx, shopper))) return false;
+      const own = await tx.shopperAddress.findFirst({ where: { id, ...where }, select: { id: true } });
+      if (!own) return false;
+      await tx.shopperAddress.updateMany({ where, data: { isDefault: false } });
+      await tx.shopperAddress.updateMany({ where: { id, ...where }, data: { isDefault: true } });
+      return true;
+    }),
+  );
 }
 
 /** "Remove": only the shopper's own address in this store. Removing the
@@ -365,14 +410,19 @@ export async function removeAddress(shopper: ShopperView, rawId: unknown): Promi
   const id = cleanId(rawId);
   if (!id) return false;
   const where = { shopperId: shopper.id, storeId: shopper.storeId };
-  const own = await prisma.shopperAddress.findFirst({ where: { id, ...where }, select: { isDefault: true } });
-  if (!own) return false;
-  await prisma.shopperAddress.deleteMany({ where: { id, ...where } });
-  if (own.isDefault) {
-    const next = await prisma.shopperAddress.findFirst({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
-    if (next) await prisma.shopperAddress.updateMany({ where: { id: next.id, ...where }, data: { isDefault: true } });
-  }
-  return true;
+  return retryOnDefaultClash(() =>
+    prisma.$transaction(async (tx) => {
+      if (!(await lockShopper(tx, shopper))) return false;
+      const own = await tx.shopperAddress.findFirst({ where: { id, ...where }, select: { isDefault: true } });
+      if (!own) return false;
+      await tx.shopperAddress.deleteMany({ where: { id, ...where } });
+      if (own.isDefault) {
+        const next = await tx.shopperAddress.findFirst({ where, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true } });
+        if (next) await tx.shopperAddress.updateMany({ where: { id: next.id, ...where }, data: { isDefault: true } });
+      }
+      return true;
+    }),
+  );
 }
 
 /** For tests and tools: the fresh view of a shopper, or null once deleted. */

@@ -134,7 +134,7 @@ export function PasswordForm({ action, cancelHref, forgotHref }: { action: Act<P
     <form {...formProps} className={styles.stack} noValidate>
       <ErrorLine id="password-form-error" text={e.form} />
       <Field id="password-current" name="current" label="Current password" type="password" autoComplete="current-password" max={MAX_PASSWORD} error={e.current} />
-      <Field id="password-next" name="next" label="New password" type="password" autoComplete="new-password" max={MAX_PASSWORD} hint={`At least ${CHANGE_MIN_PASSWORD} characters. A short sentence works well.`} error={e.next} />
+      <Field id="password-next" name="next" label="New password" type="password" autoComplete="new-password" max={MAX_PASSWORD} hint={`At least ${CHANGE_MIN_PASSWORD} characters.`} error={e.next} />
       <Field id="password-again" name="again" label="New password again" type="password" autoComplete="new-password" max={MAX_PASSWORD} error={e.again} />
       <div className={styles.btns}>
         <button type="submit" className={`${styles.b} ${styles.solid}`} disabled={pending}>

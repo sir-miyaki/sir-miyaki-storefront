@@ -32,6 +32,7 @@ vi.mock("next/navigation", async (orig) => ({
 }));
 
 import { prisma } from "@/lib/db";
+import { Prisma } from "@prisma/client";
 import * as auth from "@/lib/shop/shopper-auth";
 import * as acct from "@/lib/shop/shopper-account";
 import { LOCK_AFTER, recordFailure } from "@/lib/login-guard";
@@ -393,7 +394,9 @@ describe("GR-password", () => {
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Change your password");
     has("You’ll stay signed in here. Other phones and computers signed in to this account are signed out.");
     for (const l of ["Current password", "New password", "New password again"]) expect((screen.getByLabelText(l) as HTMLInputElement).type).toBe("password");
-    has("At least 12 characters. A short sentence works well.");
+    // GR-password draws "At least 10 characters."; the owner approved 12 (29 Dec).
+    has("At least 12 characters.");
+    expect(screen.queryByText(/A short sentence works well/)).toBeNull();
     expect(screen.getByRole("button", { name: "Change password" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Cancel" }).getAttribute("href")).toBe(`/${A.slug}/account/details`);
     expect(screen.getByRole("link", { name: "Forgot your current password?" }).getAttribute("href")).toBe(`/${A.slug}/account/forgot`);
@@ -763,5 +766,91 @@ describe("the drawn sizes", () => {
       ".rows { margin-top: 48px; }",
       ".what li { padding: 6px 0; }",
     ]) expect(css).toContain(v);
+  });
+});
+
+describe("addresses under saves at once (review, 29 Dec)", () => {
+  it(`two posts at once never pass ${MAX_ADDRESSES} addresses`, async () => {
+    const s = await makeShopper(A, "arace");
+    await prisma.shopperAddress.createMany({ data: Array.from({ length: MAX_ADDRESSES - 1 }, (_, i) => ({ ...HOME, complex: null, label: `R${i}`, shopperId: s.id, storeId: A.id, isDefault: i === 0 })) });
+    const results = await Promise.all([acct.addAddress(s, { ...HOME, label: "One" }), acct.addAddress(s, { ...HOME, label: "Two" }), acct.addAddress(s, { ...HOME, label: "Three" })]);
+    expect(results.filter((r) => r.ok).length).toBe(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } }, { ok: false, errors: { form: SHOPPER_ERRORS.tooMany } }]);
+    expect(await prisma.shopperAddress.count({ where: { shopperId: s.id } })).toBe(MAX_ADDRESSES);
+  });
+
+  it("only one default can exist, even when two first addresses or two defaults are saved at once", async () => {
+    const s = await makeShopper(A, "adefrace");
+    const firsts = await Promise.all([acct.addAddress(s, HOME), acct.addAddress(s, { ...HOME, label: "Work" })]);
+    expect(firsts.every((r) => r.ok)).toBe(true);
+    expect(await prisma.shopperAddress.count({ where: { shopperId: s.id, isDefault: true } })).toBe(1);
+    const ids = firsts.map((r) => (r.ok ? r.id : ""));
+    await Promise.all([acct.makeDefaultAddress(s, ids[0]), acct.makeDefaultAddress(s, ids[1]), acct.addAddress(s, { ...HOME, label: "Gran", isDefault: "on" } as Record<string, unknown>)]);
+    expect(await prisma.shopperAddress.count({ where: { shopperId: s.id, isDefault: true } })).toBe(1);
+    // The database itself refuses a second default.
+    await expect(prisma.shopperAddress.create({ data: { ...HOME, complex: null, label: "Sneak", shopperId: s.id, storeId: A.id, isDefault: true } })).rejects.toMatchObject({ code: "P2002" });
+  });
+
+  it("a default clash is tried once more, and other errors pass through", async () => {
+    const clash = new Prisma.PrismaClientKnownRequestError("clash", { code: "P2002", clientVersion: "test" });
+    let calls = 0;
+    expect(await acct.retryOnDefaultClash(async () => (++calls === 1 ? Promise.reject(clash) : "ok"))).toBe("ok");
+    expect(calls).toBe(2);
+    await expect(acct.retryOnDefaultClash(() => Promise.reject(clash))).rejects.toBe(clash);
+    await expect(acct.retryOnDefaultClash(() => Promise.reject(new Error("other")))).rejects.toThrow("other");
+  });
+
+  it("a gone shopper's add, default and remove do nothing", async () => {
+    const s = await makeShopper(A, "agone");
+    const a = await acct.addAddress(s, HOME);
+    if (!a.ok) throw new Error("no address");
+    const ghost = { ...s, id: "c0000000000000000000ghost" };
+    expect(await acct.addAddress(ghost, HOME)).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.tooMany } });
+    expect(await acct.makeDefaultAddress(ghost, a.id)).toBe(false);
+    expect(await acct.removeAddress(ghost, a.id)).toBe(false);
+  });
+
+  it("deleting a store removes its shoppers' addresses (storeId cascades)", async () => {
+    const C = await makeStore("acasc");
+    const s = await makeShopper(C, "acasc");
+    await acct.addAddress(s, HOME);
+    await prisma.store.delete({ where: { id: C.id } });
+    expect(await prisma.shopperAddress.count({ where: { storeId: C.id } })).toBe(0);
+  });
+});
+
+describe("GR-details: the store mailing list follows a new email (review, 29 Dec)", () => {
+  const save = (s: Parameters<typeof acct.saveDetails>[0], email: string) => acct.saveDetails(s, { firstName: "Thandi", lastName: "Mokoena", email, phone: "", current: PASSWORD }, hdrs());
+
+  it("moves the row and keeps its consent and unsubscribe state", async () => {
+    const s = await makeShopper(A, "lmove");
+    const consentAt = new Date("2026-11-01T08:00:00Z");
+    const unsubscribedAt = new Date("2026-12-01T08:00:00Z");
+    const row = await prisma.storeSubscriber.create({ data: { storeId: A.id, email: emailOf("lmove"), consentAt, unsubscribedAt } });
+    const inB = await prisma.storeSubscriber.create({ data: { storeId: B.id, email: emailOf("lmove"), consentAt } });
+    expect(await save(s, emailOf("lmove-new"))).toEqual({ ok: true });
+    const moved = await prisma.storeSubscriber.findUniqueOrThrow({ where: { id: row.id } });
+    expect([moved.email, moved.consentAt, moved.unsubscribedAt]).toEqual([emailOf("lmove-new"), consentAt, unsubscribedAt]);
+    // Another store's list is left alone.
+    expect((await prisma.storeSubscriber.findUniqueOrThrow({ where: { id: inB.id } })).email).toBe(emailOf("lmove"));
+  });
+
+  it("keeps the new address's own row and drops the old one", async () => {
+    const s = await makeShopper(A, "lkeep");
+    await prisma.storeSubscriber.create({ data: { storeId: A.id, email: emailOf("lkeep"), consentAt: new Date() } });
+    const kept = await prisma.storeSubscriber.create({ data: { storeId: A.id, email: emailOf("lkeep-new"), consentAt: new Date("2026-10-01T08:00:00Z") } });
+    expect(await save(s, emailOf("lkeep-new"))).toEqual({ ok: true });
+    expect(await prisma.storeSubscriber.findMany({ where: { storeId: A.id, email: { in: [emailOf("lkeep"), emailOf("lkeep-new")] } }, select: { id: true } })).toEqual([{ id: kept.id }]);
+  });
+
+  it("a shopper not on the list adds no row; a failed change moves nothing", async () => {
+    const s = await makeShopper(A, "lnone");
+    expect(await save(s, emailOf("lnone-new"))).toEqual({ ok: true });
+    expect(await prisma.storeSubscriber.count({ where: { storeId: A.id, email: { in: [emailOf("lnone"), emailOf("lnone-new")] } } })).toBe(0);
+    const t = await makeShopper(A, "ltaken");
+    await makeShopper(A, "ltaken-other");
+    const row = await prisma.storeSubscriber.create({ data: { storeId: A.id, email: emailOf("ltaken"), consentAt: new Date() } });
+    expect(await save(t, emailOf("ltaken-other"))).toEqual({ ok: false, errors: { form: SHOPPER_ERRORS.emailNotChanged } });
+    expect((await prisma.storeSubscriber.findUniqueOrThrow({ where: { id: row.id } })).email).toBe(emailOf("ltaken"));
   });
 });

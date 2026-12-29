@@ -15,6 +15,17 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - New migration 20261230100000_shopper_account_pages: shopper phone and
   back-in-stock choice, a per-store ShopperAddress table (fields as drawn,
   checked and capped, at most 20 per shopper) and EmailOutbox.replyTo.
+  shopper_address.storeId now references Store (ON DELETE CASCADE), with an
+  index on (shopperId, storeId) and a partial unique index on (shopperId)
+  WHERE isDefault, so a shopper has one default address at most.
+- Review fixes (29 Dec): GR-password's hint reads "At least 12 characters."
+  (the drawn line with the approved 12); adding, defaulting and removing an
+  address lock the shopper's row in one transaction, so the 20 cap and the
+  single default hold under saves at once (a default clash retries once); an
+  email change moves the shopper's row on the store's mailing list in the same
+  transaction, keeping consent and unsubscribe state (an existing row for the
+  new address wins); a note that a future wishlist table must cascade on
+  delete, as GR-delete promises.
 - Emails EM-shop-password and EM-shop-deleted, words as drawn, through the
   outbox. EM-welcome's reply-to is the store's contact email when it is valid.
 - The sign-up news box, and GR-emails' News and offers, join the store's own
