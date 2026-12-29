@@ -5,6 +5,24 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Store pages load a smaller icon font (fix/store-icon-font)
+- The phone speed check failed on a store home: the 120 KB icon font
+  downloaded beside the hero photo and pushed its paint past 3 seconds. A
+  store's own pages (kgosi.shop/<store>/...) now load a second copy of the
+  same Google font that holds only the icons they can show (STORE_ICON_NAMES
+  in app/fonts.ts, 18 icons, about 16 KB). Same family, axes and rules, so
+  every icon draws exactly as before; a test compares each icon's outline in
+  both files at several weights and fills. The Kgosi site, sign-up, the
+  dashboard and the CRM keep the full font.
+- `node scripts/fetch-icon-font.mjs` saves both copies. `npm run style:check`
+  follows every import from app/[store] (and the root layout, not-found and
+  error pages) and fails on a store-page icon missing from STORE_ICON_NAMES,
+  icons picked by a variable included, and on a list out of order or with an
+  icon the full font lacks.
+- A visit that starts on a store and moves on in the browser to a Kgosi page
+  (the privacy notice from the footer, say) adds the full font then, so no
+  icon is ever missing.
+
 ### Settings, Plan: change plan (feature/change-plan)
 - Review fix: putting PayFast's amount back after a change or Keep loses a
   race is one shared step, which skips an unknown waiting plan, and if PayFast

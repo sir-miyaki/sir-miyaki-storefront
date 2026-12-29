@@ -102,12 +102,12 @@ describe("style rules check", () => {
   it("finds a saved icon font that is missing, stale or changed", () => {
     const font = Buffer.from("wOF2-font");
     const sha256 = createHash("sha256").update(font).digest("hex");
-    const css = "@font-face { font-display: block; src: url(/fonts/material-symbols-outlined.woff2) format('woff2'); }";
+    const css = "@font-face { font-family: 'Material Symbols Outlined'; font-display: block; src: url(/fonts/material-symbols-outlined.woff2) format('woff2'); }";
     const good = { manifest: JSON.stringify({ iconNames: ["add", "lock"], sha256 }), css, font };
     const icons = new Set(["add", "lock"]);
     expect(savedIconFontProblems(icons, good)).toEqual([]);
     expect(savedIconFontProblems(icons, { ...good, font: null })).toEqual([
-      "public/fonts is missing the icon font; run node scripts/fetch-icon-font.mjs",
+      "public/fonts is missing the icon font material-symbols-outlined; run node scripts/fetch-icon-font.mjs",
     ]);
     expect(savedIconFontProblems(icons, { ...good, manifest: "{" })[0]).toMatch(/not valid JSON/);
     expect(savedIconFontProblems(new Set(["add", "lock", "mail"]), good)[0]).toMatch(/other icons than ICON_NAMES/);

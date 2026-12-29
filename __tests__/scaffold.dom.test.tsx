@@ -7,16 +7,21 @@
  * directly and inspect the produced React element tree (rendering <html> into
  * jsdom's existing document is invalid, so we assert on the element props).
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import type { ReactElement } from "react";
 import { render, screen } from "@testing-library/react";
 import RootLayout from "@/app/layout";
+
+const h = vi.hoisted(() => ({ path: null as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(h.path ? { "x-kgosi-path": h.path } : {}),
+}));
 import HomePage from "@/app/page";
 import { TAGLINE, VISION } from "@/components/marketing/Home";
 
 describe('AC3 — root layout sets data-theme="base" on <html>', () => {
-  it('RootLayout renders an <html> element carrying data-theme="base"', () => {
-    const el = RootLayout({ children: null }) as ReactElement<
+  it('RootLayout renders an <html> element carrying data-theme="base"', async () => {
+    const el = (await RootLayout({ children: null })) as ReactElement<
       Record<string, unknown>
     >;
     expect(el.type).toBe("html");

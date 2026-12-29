@@ -20,6 +20,8 @@ let mockPathname = "/";
 vi.mock("next/navigation", () => ({
   usePathname: () => mockPathname,
 }));
+// The root layout reads the page's path to pick the icon font (no request here).
+vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("next/link", () => ({
   default: ({ children, href, ...rest }: { children: React.ReactNode; href: string }) => (
     <a href={href} {...rest}>
@@ -168,14 +170,14 @@ describe("AC3 — Header responsive contract (Header.module.css)", () => {
 });
 
 describe("AC5 — root layout carries data-theme=base and wraps every route", () => {
-  it("RootLayout returns <html data-theme='base'>", () => {
-    const el = RootLayout({ children: null }) as ReactElement<Record<string, unknown>>;
+  it("RootLayout returns <html data-theme='base'>", async () => {
+    const el = (await RootLayout({ children: null })) as ReactElement<Record<string, unknown>>;
     expect(el.type).toBe("html");
     expect(el.props["data-theme"]).toBe("base");
   });
 
-  it("applies the next/font variable classes on <html>", () => {
-    const el = RootLayout({ children: null }) as ReactElement<{ className?: string }>;
+  it("applies the next/font variable classes on <html>", async () => {
+    const el = (await RootLayout({ children: null })) as ReactElement<{ className?: string }>;
     expect(typeof el.props.className).toBe("string");
     expect(el.props.className?.length).toBeGreaterThan(0);
   });
@@ -195,7 +197,7 @@ describe("AC5 — root layout carries data-theme=base and wraps every route", ()
   it("layout links the Material Symbols stylesheet in <head>", () => {
     const src = read("app/layout.tsx");
     expect(src).toMatch(/MATERIAL_SYMBOLS_HREF/);
-    expect(src).toMatch(/<link[^>]*rel="stylesheet"[^>]*href=\{MATERIAL_SYMBOLS_HREF\}/);
+    expect(src).toMatch(/<link[^>]*rel="stylesheet"[^>]*href=\{onStore \? STORE_SYMBOLS_HREF : MATERIAL_SYMBOLS_HREF\}/);
     // The icon font comes from this site, so the page opens no connection to Google.
     expect(src).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/);
   });
