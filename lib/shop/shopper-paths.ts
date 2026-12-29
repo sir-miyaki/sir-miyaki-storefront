@@ -44,3 +44,20 @@ export function safeNext(slug: string, raw: unknown): string | null {
   if (raw.includes("//") || /(^|\/)\.\.?(\/|$|\?)/.test(raw)) return null;
   return raw;
 }
+
+// The account pages of step 7's second helper (canvas 2 GR-account,
+// GR-details, GR-password, GR-emails, GR-delete, GR-addresses, GR-address-new).
+//   /<store>/account/details          GR-details (?saved=1: GR-details-saved)
+//   /<store>/account/password         GR-password (then GR-reset-done)
+//   /<store>/account/emails           GR-emails
+//   /<store>/account/delete           GR-delete, GR-deleted in place
+//   /<store>/account/addresses        GR-addresses (?added=<id>: GR-address-saved)
+//   /<store>/account/addresses/new    GR-address-new
+export const detailsPath = (slug: string) => `/${slug}/account/details`;
+export const detailsSavedPath = (slug: string) => `/${slug}/account/details?saved=1`;
+export const passwordPath = (slug: string) => `/${slug}/account/password`;
+export const emailsPath = (slug: string) => `/${slug}/account/emails`;
+export const deletePath = (slug: string) => `/${slug}/account/delete`;
+export const addressesPath = (slug: string) => `/${slug}/account/addresses`;
+export const addressNewPath = (slug: string) => `/${slug}/account/addresses/new`;
+export const addressSavedPath = (slug: string, id: string) => `/${slug}/account/addresses?added=${encodeURIComponent(id)}`;

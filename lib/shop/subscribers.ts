@@ -152,3 +152,22 @@ export async function leaveList(slug: string, token: unknown): Promise<LeaveResu
   });
   return { ok: true };
 }
+
+/**
+ * GR-signup's "Send me news and offers" box and GR-emails' News and offers
+ * switch: joins the store's list with the same consent as the list form (the
+ * moment they agreed), and like it never undoes someone's own unsubscribe.
+ * The caller has already checked the store and the email.
+ */
+export async function joinListFromAccount(storeId: string, email: string, now = new Date()): Promise<void> {
+  try {
+    await prisma.storeSubscriber.create({ data: { storeId, email: email.trim().toLowerCase(), consentAt: now } });
+  } catch (err) {
+    if (!(err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")) throw err;
+  }
+}
+
+/** GR-emails' News and offers switched off: the same as the unsubscribe link. */
+export async function leaveListFromAccount(storeId: string, email: string, now = new Date()): Promise<void> {
+  await prisma.storeSubscriber.updateMany({ where: { storeId, email: email.trim().toLowerCase(), unsubscribedAt: null }, data: { unsubscribedAt: now } });
+}

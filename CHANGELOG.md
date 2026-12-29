@@ -5,6 +5,32 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Shopper accounts: account pages and addresses (feature/shopper-account)
+- Step 7, part two, built on feature/shopper-auth. Screens as drawn on
+  canvas 2, phone and computer, for Grocery stores: GR-details and
+  GR-details-saved, GR-password (then GR-reset-done), GR-emails (then
+  GR-details-saved, as drawn), GR-delete with GR-deleted in place, GR-addresses,
+  GR-address-new and GR-address-saved, in one account frame (mast, menu, Sign
+  out) that ST-account shares.
+- New migration 20261230100000_shopper_account_pages: shopper phone and
+  back-in-stock choice, a per-store ShopperAddress table (fields as drawn,
+  checked and capped, at most 20 per shopper) and EmailOutbox.replyTo.
+- Emails EM-shop-password and EM-shop-deleted, words as drawn, through the
+  outbox. EM-welcome's reply-to is the store's contact email when it is valid.
+- The sign-up news box, and GR-emails' News and offers, join the store's own
+  mailing list with the same consent as its list form (never undoing an
+  unsubscribe); switching it off leaves the list.
+- Hidden until their pages exist (lib/shop/account-shown.ts): Orders (step
+  10; /<store>/account opens Details until then), Returns (step 12), an
+  address's Edit (no edit screen drawn), Your data (GR-data) and Streetwear
+  accounts (ST-account; no ST-signup drawn).
+- Security: every page and form finds the shopper from this store's session;
+  addresses are read and changed only by id, shopper and store together; the
+  current password goes through the sign-in login guard and per-IP limits;
+  a password change ends every other session; delete removes the shopper,
+  their sessions, reset links, addresses, list place and back-in-stock asks
+  in that store only, and keeps order records.
+
 ### Shopper accounts: sign-up, sign-in and reset (feature/shopper-auth)
 - Step 7, part one: a shopper's account belongs to one store only. New tables
   Shopper (store, email unique within the store, first and last name, bcrypt

@@ -165,3 +165,187 @@
 
 /* GR-signin draws its tabs with 12px above and below instead of a 44px row. */
 .tabPad { padding: 12px 0; min-height: 0; }
+
+/* ───────── The signed-in account pages (GR-account, GR-details,
+   GR-details-saved, GR-password, GR-emails, GR-delete, GR-deleted,
+   GR-addresses, GR-address-new, GR-address-saved; ST-account). ───────── */
+
+/* Under the mast: the account menu beside the page. */
+.acct {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 40px;
+  padding: 32px var(--gutter) 72px;
+  align-items: start;
+}
+.menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--border-default);
+  padding-right: 24px;
+  margin: 0;
+}
+.mi {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font: 600 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--fg-muted);
+  border-left: 2px solid transparent;
+  padding-left: 14px;
+  text-decoration: none;
+}
+.mi:hover { text-decoration: none; color: var(--fg-heading); }
+.miOn { composes: mi; color: var(--fg-heading); border-left-color: var(--fg-heading); }
+/* Sign out: underlined, as drawn; a button so it posts. */
+.miOut {
+  composes: mi;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin: 0;
+}
+.menuForm { margin: 0; display: flex; }
+
+.h2 { font-family: var(--font-display); font-weight: 400; color: var(--fg-heading); margin: 0; font-size: 32px; line-height: 1; }
+.head { margin-bottom: 20px; }
+.lede { composes: body15; margin-top: 8px; max-width: 560px; }
+.w640 { max-width: 640px; }
+.w480 { max-width: 480px; }
+.stack { display: flex; flex-direction: column; gap: 18px; margin: 0; }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.ghost { background: transparent; color: var(--fg-body); }
+.danger { color: #9a3b26; border-color: #9a3b26; }
+.select { composes: inp; appearance: none; cursor: pointer; padding-right: 40px; }
+.selWrap { position: relative; display: block; }
+.selIcon { position: absolute; right: 14px; top: 13px; pointer-events: none; color: var(--fg-heading); }
+.linkBtn { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; font: inherit; }
+
+/* GR-details-saved and GR-address-saved. */
+.saved {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  border: 1px solid var(--primary);
+  color: var(--primary);
+  border-radius: 2px;
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+
+/* GR-details: Password, Emails from this store, Your data, Delete account. */
+.rows { margin-top: 48px; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-default);
+  color: var(--fg-heading);
+  text-decoration: none;
+}
+.row:hover { text-decoration: none; }
+.rowText { display: flex; flex-direction: column; gap: 4px; }
+.nm { font-size: 13px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.sub { font-size: 13px; color: var(--fg-muted); }
+
+/* GR-emails' switches. */
+.pref {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+.sw { display: inline-flex; align-items: center; gap: 10px; flex: none; cursor: pointer; }
+.swLabel { composes: k; font-size: 10px; }
+.track {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  border-radius: 12px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: var(--bg-page);
+}
+.track:checked { background: var(--primary); }
+.track:checked::after { left: 22px; }
+.track:disabled { opacity: 0.55; cursor: default; }
+
+/* GR-delete. */
+.panel { border: 1px solid var(--border-default); border-radius: 2px; padding: 20px; background: var(--bg-surface); }
+.panelIn { display: flex; flex-direction: column; gap: 10px; }
+.what { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.what li { padding: 6px 0; }
+.mt24 { margin-top: 24px; }
+
+/* GR-addresses. */
+.cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+.cardTop { display: flex; gap: 10px; align-items: center; }
+.addr { font-size: 14px; line-height: 1.6; }
+.cardLinks { display: flex; gap: 16px; flex-wrap: wrap; }
+.cardLink {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+}
+.cardLinkMuted { composes: cardLink; color: var(--fg-muted); }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid;
+}
+.tagVolt { composes: tag; background: var(--primary); color: var(--fg-on-primary); border-color: var(--primary); }
+.tagLive { composes: tag; background: transparent; color: var(--primary); border-color: var(--primary); }
+.forgotLink {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
+  .acct { grid-template-columns: 1fr; gap: 20px; }
+  .menu { flex-direction: row; gap: 0; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border-default); padding-right: 0; }
+  .mi { border-left: 0; border-bottom: 2px solid transparent; padding: 0 14px; }
+  .miOn { border-bottom-color: var(--fg-heading); }
+  .miOut { padding: 0 0 0 14px; }
+  .cards { grid-template-columns: 1fr; }
+}

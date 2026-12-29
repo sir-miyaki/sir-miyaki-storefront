@@ -34,3 +34,50 @@ export type ResetErrors = Partial<Record<"next" | "again", string>>;
 export function looksLikeEmail(email: string): boolean {
   return email.length <= MAX_EMAIL && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
+
+// ─────────── the account pages (GR-details, GR-password, GR-delete, GR-address-new) ───────────
+
+/** GR-password: "At least 10 characters." */
+export const CHANGE_MIN_PASSWORD = 10;
+export const MAX_PHONE = 20;
+/** Saved addresses one shopper may keep in one store. "Add an address" hides at this many. */
+export const MAX_ADDRESSES = 20;
+
+export const ADDRESS_MAX = {
+  label: 40,
+  recipient: 80,
+  phone: MAX_PHONE,
+  street: 120,
+  complex: 80,
+  suburb: 80,
+  city: 80,
+  postalCode: 4,
+} as const;
+
+/** GR-address-new's Province list (drawn: a select showing "Gauteng"). */
+export const PROVINCES = ["Eastern Cape", "Free State", "Gauteng", "KwaZulu-Natal", "Limpopo", "Mpumalanga", "Northern Cape", "North West", "Western Cape"] as const;
+
+/** Lines no GR screen draws: the checkout's own words (CheckoutForm) and the
+ *  owner's approved password lines (lib/dashboard/security-text.ts). */
+export const ACCOUNT_ERRORS = {
+  required: "Required",
+  phone: "Use only numbers, spaces and + ( ) -",
+  /** Not drawn anywhere: needs the owner's yes (listed in the report). */
+  postalCode: "Use the 4 digits of the postal code.",
+  wrongPassword: "That isn't your current password. Try again.",
+  sameAsCurrent: "Use a new password, not your current one.",
+} as const;
+
+export type DetailsField = "firstName" | "lastName" | "email" | "phone";
+export type DetailsErrors = Partial<Record<DetailsField | "form", string>>;
+export type PasswordErrors = Partial<Record<"current" | "next" | "again" | "form", string>>;
+export type DeleteErrors = Partial<Record<"password" | "confirm" | "form", string>>;
+export type AddressField = keyof typeof ADDRESS_MAX | "province";
+export type AddressErrors = Partial<Record<AddressField | "form", string>>;
+
+/** Digits, spaces and + ( ) -, with 9 to 15 digits (the checkout's rule). */
+export function looksLikePhone(v: string): boolean {
+  if (!/^[0-9 +()-]+$/.test(v)) return false;
+  const digits = v.replace(/\D/g, "").length;
+  return digits >= 9 && digits <= 15;
+}
