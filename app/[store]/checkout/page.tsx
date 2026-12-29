@@ -7,11 +7,29 @@ import { loadStore } from "@/lib/shop/store";
 import { PageHead } from "@/app/cart/CartPageView";
 import { SMButton } from "@/components/ui";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
-import { checkoutAction } from "./actions";
+import dynamic from "next/dynamic";
+import { isGroceryKind } from "@/lib/shop/grocery";
+import { groceryShelf } from "@/lib/shop/grocery-data";
+import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
+import { readSlotChoice } from "@/lib/shop/slot-choice";
+import { slotLine } from "@/lib/shop/slots";
+import { checkSlot, storeSlots } from "@/lib/shop/slots-data";
+import { applyCodeAction, checkoutAction } from "./actions";
+
+// Only Grocery draws GN-checkout, so its part loads on its own (lessons).
+const GroceryCheckoutForm = dynamic(() =>
+  import("@/components/storefront/grocery-checkout/GroceryCheckoutForm").then((m) => m.GroceryCheckoutForm),
+);
 
 export const metadata: Metadata = { title: "Checkout" };
 
-export default async function CheckoutPage({ params }: { params: Promise<{ store: string }> }) {
+export default async function CheckoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ store: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { store: slug } = await params;
   const store = await loadStore(slug);
   if (!store) notFound();
@@ -28,6 +46,31 @@ export default async function CheckoutPage({ params }: { params: Promise<{ store
           </SMButton>
         </section>
       </main>
+    );
+  }
+  if (isGroceryKind(store.kind)) {
+    const now = new Date();
+    const slots = await storeSlots(store);
+    const [choice, prefill, shelf] = await Promise.all([readSlotChoice(store.slug), checkoutPrefill(store.slug), groceryShelf(store.id)]);
+    // The kept time shows only while it can still be booked.
+    const kept = slots && choice ? await checkSlot(store.id, slots, choice.date, choice.slotId, now) : null;
+    const slot =
+      kept?.ok && choice ? { date: choice.date, slotId: choice.slotId, line: slotLine(choice.date, kept.slot.startMinute, kept.slot.endMinute, now) } : null;
+    const query = (await searchParams) ?? {};
+    const collectLine = store.collectionOn
+      ? `Free.${store.collectionWhen.trim() ? ` ${store.collectionWhen.trim().replace(/\.?$/, ".")}` : ""} We email you when it’s ready.`
+      : null;
+    return (
+      <GroceryCheckoutForm
+        prefill={prefill ? { ...prefill, province: prefill.province || "Gauteng" } : null}
+        slot={slot}
+        slotHref={slots ? `/${store.slug}/checkout/slot` : null}
+        collect={collectLine}
+        initialHow={query.how === "collect" ? "collect" : "deliver"}
+        groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
+        action={checkoutAction.bind(null, store.slug)}
+        applyCode={applyCodeAction.bind(null, store.slug)}
+      />
     );
   }
   return <CheckoutForm slug={store.slug} isDemo={store.isDemo} action={checkoutAction.bind(null, store.slug)} />;

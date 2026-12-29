@@ -567,7 +567,7 @@ describe("other stores keep their look", () => {
     ]);
     expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
     expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes"]);
-    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerRecipes", "heroRecipes", "menuRecipes"]);
+    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerRecipes", "heroRecipes", "menuRecipes", "nextDelivery"]);
     expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
     expect(storeSearchHref("s")).toBe("/s/shop#search");
     expect(cardGroupLabel("Vegetables")).toBe("Veg");

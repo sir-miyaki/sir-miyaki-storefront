@@ -11,6 +11,8 @@ import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
 import { markOrderFailed, markOrderPaid } from "./paid";
 import { isReference } from "./reference";
+import { holdPaymentFailed, queuePaymentFailed } from "./payment-failed";
+import { slotStillFits } from "./slots-data";
 
 export type ItnKind = "order" | "subscription" | "unknown";
 
@@ -122,10 +124,18 @@ async function handleOrder(
   if (status === "COMPLETE") {
     const pfPaymentId = get("pf_payment_id").trim().slice(0, 64) || null;
     const paid = await markOrderPaid(order, { payfastPaymentId: pfPaymentId });
-    return { ...base, valid: true, reason: "ok", applied: paid ? "order_paid" : "none" };
+    if (!paid) return { ...base, valid: true, reason: "ok", applied: "none" };
+    await safely(() => holdPaymentFailed(order.id));
+    // The delivery time is checked again now. The money is taken, so the
+    // order stays paid; a time that filled up meanwhile is logged (the owner
+    // screen for it is undrawn).
+    const fits = await slotStillFits(order);
+    if (!fits) console.warn(`payfast itn: order ${order.reference} paid into a full delivery time`);
+    return { ...base, valid: true, reason: "ok", applied: fits ? "order_paid" : "order_paid_slot_full" };
   }
   if (status === "FAILED") {
     const failed = await markOrderFailed(order);
+    if (failed) await safely(() => queuePaymentFailed(order.id));
     return { ...base, valid: true, reason: "ok", applied: failed ? "order_failed" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };
@@ -224,6 +234,15 @@ async function handleSubscription(
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };
+}
+
+/** A mail problem never undoes a payment notice. */
+async function safely(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch {
+    console.error("itn: couldn't update the payment-failed email");
+  }
 }
 
 /** Reads a request body as text, giving up past maxBytes. */

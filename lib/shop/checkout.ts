@@ -11,6 +11,10 @@ import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
 import { deliveryCharge } from "./delivery";
 import { loadStore, shownProductIds } from "./store";
+import { isGroceryKind } from "./grocery";
+import { checkSlot, storeSlots } from "./slots-data";
+import { checkCode } from "./discount";
+import { discountCents as codeDiscount } from "./discount-words";
 
 const lineSchema = z.object({
   productId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -31,13 +35,23 @@ export const checkoutSchema = z.object({
     .trim()
     .max(20, "That phone number is too long.")
     .regex(/^[0-9+() -]*$/, "Use only numbers, spaces and + ( ) - in the phone number."),
-  address: z.string().trim().min(1, "Please add a delivery address.").max(500, "The address is too long."),
+  address: z.string().trim().max(500, "The address is too long."),
   lines: z
     .array(lineSchema, {
       error: (issue) => (issue.input === undefined ? "Your cart is empty." : "Your cart couldn't be read."),
     })
     .min(1, "Your cart is empty.")
     .max(MAX_LINES, `A cart can hold up to ${MAX_LINES} different items.`),
+  // A Grocery checkout (GN-checkout) only: delivery or collection, the
+  // delivery time (GN-slot) and a discount code (GR-checkout-code). Every
+  // other store ignores them.
+  how: z.enum(["deliver", "collect"]).default("deliver"),
+  slotDate: z.string().max(10).default(""),
+  slotId: z.string().max(40).default(""),
+  code: z.string().max(40).default(""),
+}).superRefine((v, ctx) => {
+  // A collection needs no address; whether the store collects is checked later.
+  if (!v.address && v.how !== "collect") ctx.addIssue({ code: "custom", path: ["address"], message: "Please add a delivery address." });
 });
 
 export type CheckoutInput = z.input<typeof checkoutSchema>;
@@ -56,7 +70,12 @@ export function parseLinesField(value: unknown): unknown {
   }
 }
 
-export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutResult> {
+export interface PlaceOptions {
+  now?: Date;
+}
+
+export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions = {}): Promise<CheckoutResult> {
+  const now = opts.now ?? new Date();
   const store = await loadStore(slug);
   if (!store) return { ok: false, error: "We couldn't find this store." };
   if (!storeTakesOrders(store, store.subscription) || !storeCanTakePayments(store)) {
@@ -123,8 +142,29 @@ export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutRe
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
-  const deliveryCents = deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
-  const totalCents = subtotalCents + deliveryCents;
+  const grocery = isGroceryKind(store.kind);
+  // Collection only where the store offers it (Settings > Delivery).
+  const collect = grocery && input.how === "collect" && store.collectionOn;
+  let deliveryCents = collect ? 0 : deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
+  let slot: { slotDate: string; slotId: string; slotStartMinute: number; slotEndMinute: number } | null = null;
+  let discount: { discountCode: string; discountCents: number } | null = null;
+  if (grocery) {
+    // A Grocery store with delivery times needs one for a delivery; it is
+    // checked here, on the server, against the bookings now.
+    const slots = collect ? null : await storeSlots(store);
+    if (slots) {
+      const check = await checkSlot(store.id, slots, input.slotDate, input.slotId, now);
+      if (!check.ok) return { ok: false, error: check.error, fieldErrors: { slot: check.error } };
+      slot = { slotDate: input.slotDate, slotId: check.slot.id, slotStartMinute: check.slot.startMinute, slotEndMinute: check.slot.endMinute };
+    }
+    if (input.code.trim()) {
+      const code = await checkCode(store.id, input.code, input.email, now);
+      if (!code.ok) return { ok: false, error: code.error, fieldErrors: { code: code.error } };
+      discount = { discountCode: code.code, discountCents: codeDiscount(subtotalCents, code.percentOff) };
+    }
+  }
+  if (!collect && !input.address) return { ok: false, error: "Please check the highlighted details.", fieldErrors: { address: "Please add a delivery address." } };
+  const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents;
   if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
 
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -140,6 +180,9 @@ export async function placeOrder(slug: string, raw: unknown): Promise<CheckoutRe
           email: input.email,
           phone: input.phone,
           address: input.address,
+          collect,
+          ...(slot ?? {}),
+          ...(discount ?? {}),
           subtotalCents,
           deliveryCents,
           totalCents,

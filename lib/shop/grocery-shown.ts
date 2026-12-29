@@ -7,7 +7,9 @@
  *  - footerFaq: the FAQ page (step 15).
  *  - footerAccount: on, now that shopper accounts exist (step 7,
  *    feature/shopper-auth); it opens /<store>/account.
- *  - nextDelivery (GA-home's "Next delivery" card): delivery times (step 8).
+ *  - nextDelivery (GA-home's "Next delivery" card): on, now that delivery
+ *    times exist (step 8, feature/grocery-checkout); it shows only for a
+ *    store with times, while one can still be booked.
  */
 export const GROCERY_SHOWN = {
   footerRecipes: true,
@@ -17,6 +19,6 @@ export const GROCERY_SHOWN = {
   menuRecipes: true,
   menuBuyAgain: false,
   heroRecipes: true,
-  nextDelivery: false,
+  nextDelivery: true,
 } as const;
 export type GroceryShown = Record<keyof typeof GROCERY_SHOWN, boolean>;

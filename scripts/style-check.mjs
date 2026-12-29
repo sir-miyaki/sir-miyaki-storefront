@@ -109,6 +109,7 @@ export function fileProblems(file, text) {
 export const ICON_EXPRESSION_FILES = new Set([
   "components/ui/SMButton.tsx",
   "components/storefront/OrderPanel.tsx",
+  "components/storefront/grocery-checkout/GroceryPayPanels.tsx",
   "components/marketing/Sections.tsx",
   "app/contact/page.tsx",
   "app/about/LegacyAbout.tsx",

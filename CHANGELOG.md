@@ -5,6 +5,17 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery checkout and payment (feature/grocery-checkout)
+
+- Step 8, Grocery stores, as canvas 2 draws them at 1440 and 390: GN-slot (choose a delivery time, /<store>/checkout/slot), GN-checkout, GR-checkout-code (discount applied), GR-pay (PayFast handover), GR-pending (waiting, updates by itself), GR-failed, GR-cancelled and GN-order. Other stores' checkout, pay and order pages are unchanged.
+- Payment safety: an order still becomes paid only through a verified PayFast notice (signature, PayFast's own check, amount and merchant). GN-order shows only for a paid order; a waiting one shows GR-pending, PayFast's cancel brings the shopper to GR-cancelled (the order keeps waiting, "Pay now" works), a failed one GR-failed, and "Try again on PayFast" lets a failed Grocery order wait for payment again.
+- Delivery times: new DeliverySlot table (per store: start, end, capacity) and Store.slotCutoffMinute / slotClosedDays / slotArea; the order keeps its day and time. A time is checked on the server when kept, when the order is placed (full, past the 11:00 cut-off, closed day or started: refused) and again when PayFast's notice arrives (a paid order is never refused; a clash is logged). Waiting orders hold their place for an hour. The demo Grocery store is seeded as drawn (08:00 to 18:00, order by 11:00, no Sundays). GA-home's Next delivery card is on (GROCERY_SHOWN.nextDelivery).
+- Discount codes: the code base had none, so a small DiscountCode table (per store: code, percent off, active, expiry, uses per email). Checked on the server on Apply and again when the order is placed; one per order; whole rand off the items only, never the delivery fee; WELCOME10 once per email. Only the demo store's WELCOME10 is seeded.
+- EM-payment-failed: queued 30 minutes after PayFast's FAILED notice, once per order (dedupe key, as the plan-failed email); trying again or paying takes it back, a later failure puts the same row back.
+- Signed-in shoppers: GN-checkout's fields fill from their details and default saved address; GN-slot's card names the address.
+- New icon: undo (GR-cancelled).
+- Undrawn, not built: the owner's delivery-time and discount-code screens; a wrong or used code's message (a plain line for now); no time chosen; a paid order whose time filled up; collect orders' pages and summary line; Paystack Grocery orders keep the shared pages.
+
 ### Shopper accounts: account pages and addresses (feature/shopper-account)
 - Step 7, part two, built on feature/shopper-auth. Screens as drawn on
   canvas 2, phone and computer, for Grocery stores: GR-details and

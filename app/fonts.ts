@@ -147,6 +147,7 @@ export const ICON_NAMES = [
   "tablet",
   "thumb_up",
   "tour",
+  "undo",
   "verified",
   "view_list",
   "visibility",
