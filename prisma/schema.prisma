@@ -355,46 +355,46 @@ model LoginFailure {
 
 // A store on Kgosi, served at kgosi.shop/<slug>.
 model Store {
-  id                    String             @id @default(cuid())
-  slug                  String             @unique
+  id                    String              @id @default(cuid())
+  slug                  String              @unique
   name                  String
-  kind                  String             @default("Other")
-  tagline               String             @default("")
-  about                 String             @default("")
-  isDemo                Boolean            @default(false)
+  kind                  String              @default("Other")
+  tagline               String              @default("")
+  about                 String              @default("")
+  isDemo                Boolean             @default(false)
   /// "setup" (still in sign-up: card step done or under way, not named yet)
   /// | "open" | "on_hold" (Kgosi put the store on hold, or its plan ended)
-  status                String             @default("open")
+  status                String              @default("open")
   /// Why the store is on hold: "plan_unpaid" | "plan_ended" | "kgosi"; null when open.
   holdReason            String?
   /// Owner email a Kgosi admin set when creating the store before the owner had an account.
   pendingOwnerEmail     String?
-  colorPrimary          String             @default("#1F4D3A")
-  colorAccent           String             @default("#B8954F")
-  colorBackground       String             @default("#F3EEE4")
+  colorPrimary          String              @default("#1F4D3A")
+  colorAccent           String              @default("#B8954F")
+  colorBackground       String              @default("#F3EEE4")
   /// "classic" | "modern" | "mono"
-  fontPairing           String             @default("classic")
+  fontPairing           String              @default("classic")
   logoUrl               String?
   /// Settings, Look's "Your dashboard" switch: the owner dashboard uses the
   /// store's colours (on) or Kgosi's own (off). The store keeps its colours.
-  dashboardStoreColours Boolean            @default(true)
+  dashboardStoreColours Boolean             @default(true)
   /// Wide photo behind the store's home page hero.
   heroImageUrl          String?
   contactEmail          String?
   whatsapp              String?
   instagram             String?
   facebook              String?
-  deliveryCents         Int                @default(0)
+  deliveryCents         Int                 @default(0)
   /// Orders worth this much or more get free delivery (Settings > Delivery); null = always charge.
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
-  deliveryTime          String             @default("")
+  deliveryTime          String              @default("")
   /// Shoppers may collect for free (Settings > Delivery, Collection).
-  collectionOn          Boolean            @default(false)
+  collectionOn          Boolean             @default(false)
   /// Where shoppers collect; shown to them only after they pay.
-  collectionWhere       String             @default("")
+  collectionWhere       String              @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
-  collectionWhen        String             @default("")
+  collectionWhen        String              @default("")
   payfastMerchantId     String?
   payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
@@ -402,9 +402,9 @@ model Store {
   /// When the owner last linked PayFast on the Payments tab (FC-linked).
   payfastLinkedAt       DateTime?
   /// Staging only: take test payments with Kgosi's own PayFast sandbox account.
-  usePlatformSandbox    Boolean            @default(false)
+  usePlatformSandbox    Boolean             @default(false)
   /// Which payment company the store's checkout uses: "payfast" | "paystack".
-  paymentProvider       String             @default("payfast")
+  paymentProvider       String              @default("payfast")
   /// The store's own Paystack secret key, encrypted with lib/crypto
   /// (never stored or shown in plain text).
   paystackSecretKey     String?
@@ -418,15 +418,17 @@ model Store {
   /// When the owner first used a share tool (Share your store, OS-share):
   /// ticks "Share your store" on the dashboard's to-do list.
   sharedAt              DateTime?
-  createdAt             DateTime           @default(now())
-  updatedAt             DateTime           @updatedAt
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
   members               StoreMember[]
   subscription          StoreSubscription?
   planPayments          PlanPayment[]
   products              StoreProduct[]
+  categories            StoreCategory[]
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   logo                  StoreLogo?
+  productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
 
@@ -530,6 +532,16 @@ model StoreProduct {
   name           String
   description    String             @default("")
   category       String             @default("")
+  /// The aisle (Grocery) or category (every other store) it sits in; category
+  /// above keeps that group's name so the storefront reads it as before.
+  categoryId     String?
+  categoryRef    StoreCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subCategoryId  String?
+  subCategory    StoreSubCategory?  @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
+  soldBy         String             @default("each")
+  /// "Show it on the home page under Popular this week" (CT-product).
+  featured       Boolean            @default(false)
   priceCents     Int
   compareAtCents Int?
   imageUrl       String?
@@ -549,6 +561,43 @@ model StoreProduct {
 
   @@unique([storeId, slug])
   @@index([storeId, active])
+  @@index([categoryId])
+}
+
+/// A store's aisle (Grocery) or category (every other kind), in the order
+/// shoppers see them (CT-list, CT-list-categories).
+model StoreCategory {
+  id        String             @id @default(cuid())
+  storeId   String
+  store     Store              @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name      String
+  /// A Material Symbols name from the owner's icon choices (CT-edit).
+  icon      String             @default("category")
+  sortOrder Int                @default(0)
+  /// "Show this aisle in my store's aisle bar" (CT-edit).
+  showInBar Boolean            @default(true)
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  subs      StoreSubCategory[]
+  products  StoreProduct[]
+
+  // One per name per store whatever its case: the unique index on
+  // ("storeId", lower("name")) is in migration 20261228150000 (Prisma can't
+  // describe an index on lower()).
+  @@index([storeId, sortOrder])
+}
+
+/// A sub-aisle or sub-category under one aisle or category (CT-edit).
+model StoreSubCategory {
+  id         String         @id @default(cuid())
+  categoryId String
+  category   StoreCategory  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  sortOrder  Int            @default(0)
+  products   StoreProduct[]
+
+  @@unique([categoryId, name])
+  @@index([categoryId, sortOrder])
 }
 
 /// One size of a store product (S, M, 42, 500 ml…) with its own stock.
@@ -722,4 +771,21 @@ model StoreVisitTag {
 
   @@index([day])
   @@index([storeId, day])
+}
+
+/// A product photo an owner or staff member uploaded on Add product or Edit
+/// product (FD-uploading, FD-edit): a JPG, PNG or WebP under 5 MB, checked by
+/// its bytes, served from /api/product-photos/<id> to <img> only. The product
+/// keeps the photo's address in imageUrl or galleryUrls.
+model StoreProductPhoto {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// "image/jpeg" | "image/png" | "image/webp"
+  mime      String
+  size      Int
+  bytes     Bytes
+  createdAt DateTime @default(now())
+
+  @@index([storeId])
 }
