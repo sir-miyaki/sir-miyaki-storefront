@@ -66,6 +66,40 @@ export async function ownerChangePlan(
   return { ok: true, plan: plan.id, from };
 }
 
+export type KeepResult = { ok: true } | { ok: false; reason: "too_many" | "not_allowed" | "payfast" };
+
+/** "Keep Middle instead" on FG-plan-waiting: the waiting change is taken back.
+ *  PayFast is told the store's own amount first; if it refuses, the change
+ *  stays waiting. Callers check that the person is the store's owner first. */
+export async function ownerKeepPlan(storeId: string, viewer: { id: string }, opts: { fetcher?: Fetcher } = {}): Promise<KeepResult> {
+  if (rateLimitEnabled()) {
+    const person = hit(`plan-change:${viewer.id}`, LIMITS.planChange).ok;
+    const store = hit(`plan-change-store:${storeId}`, LIMITS.planChange).ok;
+    if (!person || !store) return { ok: false, reason: "too_many" };
+  }
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
+  if (!canChangePlan(sub) || sub.status === "cancelled" || !sub.nextPlan) return { ok: false, reason: "not_allowed" };
+  const creds = platformMerchant();
+  if (!creds || !sub.payfastToken) return { ok: false, reason: "payfast" };
+  if (!(await updateSubscriptionAmount(creds, sub.payfastToken, sub.amountCents, opts.fetcher))) return { ok: false, reason: "payfast" };
+  const saved = await prisma.storeSubscription.updateMany({
+    where: { storeId, status: sub.status, plan: sub.plan, nextPlan: sub.nextPlan, payfastToken: sub.payfastToken },
+    data: { nextPlan: null, nextPlanFrom: null },
+  });
+  if (saved.count === 0) {
+    // Something changed in between: put PayFast back to what the plan now holds.
+    const fresh = await prisma.storeSubscription.findUnique({ where: { storeId } });
+    if (fresh?.payfastToken && fresh.status !== "cancelled") {
+      const back = fresh.nextPlan ? getPlan(fresh.nextPlan).priceCents : fresh.amountCents;
+      if (!(await updateSubscriptionAmount(creds, fresh.payfastToken, back, opts.fetcher))) {
+        console.error(`billing: PayFast amount for store ${storeId} may not match its plan; check it in PayFast`);
+      }
+    }
+    return { ok: false, reason: "not_allowed" };
+  }
+  return { ok: true };
+}
+
 /** EM-plan-changed to every owner of the store, sent after FG-confirm. */
 async function queuePlanChanged(storeId: string, storeName: string, from: PlanId, to: PlanId, changedAt: Date, startsOn: Date): Promise<void> {
   const owners = await prisma.storeMember.findMany({ where: { storeId, role: "owner" }, select: { user: { select: { email: true, name: true } } } });

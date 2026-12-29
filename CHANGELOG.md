@@ -6,6 +6,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Settings, Plan: change plan (feature/change-plan)
+- Approved 29 Dec 08:58. The stand-ins are replaced by the drawings, phone
+  and computer. FG-pick no longer shows Pay yearly (until yearly billing
+  exists). FG-plan-waiting: while a change waits for its day or its payment,
+  FG-plan shows "Moving to Starter on 31 December" with "Keep Middle
+  instead", and Next charge reads "R575 on 31 December, for Starter". Keep
+  tells PayFast the store's own amount first, then takes the change back; if
+  PayFast refuses, the change stays waiting. FG-confirm-error: when PayFast
+  refuses or the change fails, FG-confirm comes back with "PayFast didn’t
+  accept the change / You’re still on Middle. Try again in a few minutes."
+  instead of going quietly back to FG-plan.
 - Merged develop (step 5, PRs 127 and 128). The plan in force (a move down
   counts from its day, a move up waits for PayFast's verified payment) now
   sets the limit on the new Products screens (FD-limit and Add product) and

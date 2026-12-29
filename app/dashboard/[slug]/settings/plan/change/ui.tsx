@@ -92,7 +92,6 @@ export function PickForm(props: { action: string; options: PickOption[]; picked:
       {props.options.map((o) => (
         <PickCard key={o.id} value={o.id} name={o.name} price={o.price} note={o.note} disabled={!o.open} checked={o.id === props.picked} />
       ))}
-      <PickCard value="yearly" name="Pay yearly" price={null} note="10 months' price for 12 months." disabled={false} checked={false} />
       <div style={actions}>
         <button type="submit" style={primaryBtn}>
           Continue
@@ -136,6 +135,8 @@ export function ConfirmDialog(props: {
   closeHref: string;
   action: (form: FormData) => Promise<unknown>;
   plan: string;
+  /** FG-confirm-error: PayFast refused or the change failed. */
+  error?: { heading: string; text: string } | null;
 }) {
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 20, background: "rgba(30,42,36,.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16, boxSizing: "border-box" }}>
@@ -175,6 +176,15 @@ export function ConfirmDialog(props: {
             </div>
           </div>
         ) : null}
+        {props.error ? (
+          <div role="alert" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "#8C2F23", color: "#F3EEE4", borderRadius: 2 }}>
+            <SMIcon name="error" />
+            <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
+              <span style={{ fontWeight: 600, fontSize: 15 }}>{props.error.heading}</span>
+              <span style={{ fontSize: 14, lineHeight: 1.5 }}>{props.error.text}</span>
+            </div>
+          </div>
+        ) : null}
         <ActionForm action={props.action} style={actions}>
           <input type="hidden" name="plan" value={props.plan} />
           <button type="submit" style={primaryBtn}>
@@ -185,6 +195,25 @@ export function ConfirmDialog(props: {
           </a>
         </ActionForm>
       </div>
+    </div>
+  );
+}
+
+/** FG-plan-waiting's note: a change waits for its day or its payment, with
+ *  "Keep Middle instead" to take it back. */
+export function WaitingNote(props: { title: string; text: string; keep: string; action: (form: FormData) => Promise<unknown> }) {
+  return (
+    <div role="status" style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-start", padding: 16, background: "#E5DCCB", color: "#1E2A24", borderRadius: 2 }}>
+      <SMIcon name="schedule" />
+      <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 220px" }}>
+        <span style={{ fontWeight: 600, fontSize: 15 }}>{props.title}</span>
+        <span style={{ fontSize: 14, lineHeight: 1.5 }}>{props.text}</span>
+      </div>
+      <ActionForm action={props.action} style={{ display: "contents" }}>
+        <button type="submit" style={{ ...btn, background: "transparent", color: "#1E2A24", border: "1px solid #1E2A24" }}>
+          {props.keep}
+        </button>
+      </ActionForm>
     </div>
   );
 }

@@ -63,13 +63,24 @@ export function fgPlanCard(sub: ChangeSub, staffCount: number) {
   const next = nextPaymentDay(sub);
   const trial = sub.status === "trialing";
   const price = formatRand(sub.amountCents);
+  // FG-plan-waiting: a change waits for its day or its payment.
+  const waiting = sub.nextPlan && isPlanId(sub.nextPlan) ? getPlan(sub.nextPlan) : null;
+  const from = sub.nextPlanFrom ?? next;
   return {
     heading: `${plan.name} plan`,
+    /** FG-plan-waiting's note, drawn while a change waits. */
+    waiting: waiting
+      ? {
+          title: `Moving to ${waiting.name} on ${sastDayMonth(from)}`,
+          text: `${waiting.name} is ${formatRand(waiting.priceCents)} a month. Until then you keep everything in ${plan.name}.`,
+          keep: `Keep ${plan.name} instead`,
+        }
+      : null,
     line: trial
       ? `Free trial until ${sastDayMonth(new Date(next.getTime() - DAY_MS))}. Then ${price} a month, charged on PayFast.`
       : `${price} a month, charged on PayFast.`,
     rows: [
-      { label: "Next charge", value: `${price} on ${sastDayMonth(next)}` },
+      { label: "Next charge", value: waiting ? `${formatRand(waiting.priceCents)} on ${sastDayMonth(from)}, for ${waiting.name}` : `${price} on ${sastDayMonth(next)}` },
       { label: "Card", value: "Kept by PayFast" },
       { label: "Extra staff", value: `${staffCount === 0 ? "None" : String(staffCount)} · ${formatRand(STAFF_SEAT_CENTS)} a month each` },
     ],
@@ -126,6 +137,8 @@ export function confirmText(sub: ChangeSub, target: PlanId) {
     lose: smaller ? { heading: "You'll lose 1 thing", text: `${to.name} has a smaller product limit than ${from.name}. Products over the limit are hidden, not deleted.` } : null,
     move: `Move to ${to.name}`,
     keep: `Keep ${from.name}`,
+    /** FG-confirm-error's alert, shown when PayFast refuses or the change fails. */
+    error: { heading: "PayFast didn’t accept the change", text: `You’re still on ${from.name}. Try again in a few minutes.` },
   };
 }
 

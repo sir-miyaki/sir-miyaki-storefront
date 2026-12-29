@@ -41,6 +41,7 @@ describe("FG-plan", () => {
   it("reads as the drawing for a free trial", () => {
     expect(fgPlanCard(TRIAL, 0)).toEqual({
       heading: "Middle plan",
+      waiting: null,
       line: "Free trial until 30 December. Then R1,035 a month, charged on PayFast.",
       rows: [
         { label: "Next charge", value: "R1,035 on 31 December" },
@@ -57,6 +58,20 @@ describe("FG-plan", () => {
     expect(c.rows[0].value).toBe("R1,035 on 30 January");
     expect(c.rows[2].value).toBe("2 · R69 a month each");
     expect(c.receipts).toBeNull();
+  });
+
+  it("FG-plan-waiting: a waiting move reads as the drawing", () => {
+    const c = fgPlanCard({ ...TRIAL, nextPlan: "starter", nextPlanFrom: TRIAL.trialEndsAt }, 0);
+    expect(c.waiting).toEqual({
+      title: "Moving to Starter on 31 December",
+      text: "Starter is R575 a month. Until then you keep everything in Middle.",
+      keep: "Keep Middle instead",
+    });
+    expect(c.line).toBe("Free trial until 30 December. Then R1,035 a month, charged on PayFast.");
+    expect(c.rows[0].value).toBe("R575 on 31 December, for Starter");
+    // No day saved: the next payment's day.
+    expect(fgPlanCard({ ...TRIAL, nextPlan: "starter" }, 0).waiting?.title).toBe("Moving to Starter on 31 December");
+    expect(fgPlanCard({ ...TRIAL, nextPlan: "nonsense" }, 0).waiting).toBeNull();
   });
 
   it("dates are South African days", () => {
@@ -109,6 +124,7 @@ describe("FG-confirm", () => {
       lose: { heading: "You'll lose 1 thing", text: "Starter has a smaller product limit than Middle. Products over the limit are hidden, not deleted." },
       move: "Move to Starter",
       keep: "Keep Middle",
+      error: { heading: "PayFast didn’t accept the change", text: "You’re still on Middle. Try again in a few minutes." },
     });
   });
   it("moving up loses nothing; a paid plan has no trial words", () => {

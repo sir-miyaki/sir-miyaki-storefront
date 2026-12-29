@@ -32,14 +32,14 @@ const realFetch = globalThis.fetch;
 
 import { prisma } from "@/lib/db";
 import { resetRateLimits, LIMITS } from "@/lib/rate-limit";
-import { ownerChangePlan } from "@/lib/plan-change";
+import { ownerChangePlan, ownerKeepPlan } from "@/lib/plan-change";
 import { planInForce } from "@/lib/plan-change-words";
 import { cancelPlan } from "@/lib/billing";
 import { handleItn } from "@/lib/shop/itn";
 import { paramString, pfEncode, type Fetcher } from "@/lib/payfast";
 import { activeProduct, activeProducts, shownProductIds } from "@/lib/shop/store";
 import { createProduct } from "@/lib/dashboard/products";
-import { changeOwnerPlanAction } from "@/app/dashboard/actions";
+import { changeOwnerPlanAction, keepOwnerPlanAction } from "@/app/dashboard/actions";
 import ChangePlanPage from "@/app/dashboard/[slug]/settings/plan/change/page";
 import PickPlanPage from "@/app/dashboard/[slug]/settings/plan/change/pick/page";
 import ConfirmPlanPage from "@/app/dashboard/[slug]/settings/plan/change/confirm/page";
@@ -211,14 +211,15 @@ describe("the screens", () => {
       "Fewer products and no extra staff.",
       "Your plan now.",
       "Coming soon.",
-      "Pay yearly",
-      "10 months&#x27; price for 12 months.",
       "Continue",
       "Cancel",
       `action="/dashboard/${s.slug}/settings/plan/change/confirm"`,
     ]) {
       expect(pick).toContain(w);
     }
+    // Pay yearly comes off until yearly billing exists (29 Dec).
+    expect(pick).not.toContain("Pay yearly");
+    expect(pick).not.toContain("value=\"yearly\"");
     expect(pick).toMatch(/checked="" value="starter"/);
     expect(pick).toMatch(/disabled="" name="plan" value="pro"/);
 
@@ -234,6 +235,8 @@ describe("the screens", () => {
     ]) {
       expect(confirm).toContain(w);
     }
+    expect(confirm).not.toContain('role="alert"');
+    expect(confirm).not.toContain("PayFast didn’t accept the change");
     for (const bad of ["middle", "pro", "yearly", ""]) {
       expect(await outcome(() => ConfirmPlanPage({ ...p(s.slug), searchParams: Promise.resolve({ plan: bad }) }))).toBe(
         `REDIRECT /dashboard/${s.slug}/settings/plan/change/pick`,
@@ -318,7 +321,33 @@ describe("the change", () => {
     as(owner);
     const f = new FormData();
     f.set("plan", "starter");
-    expect(await outcome(() => changeOwnerPlanAction(s.slug, f))).toBe(`REDIRECT /dashboard/${s.slug}/settings/plan/change`);
+    expect(await outcome(() => changeOwnerPlanAction(s.slug, f))).toBe(`REDIRECT /dashboard/${s.slug}/settings/plan/change/confirm?plan=starter&error=1`);
+    // FG-confirm-error, as drawn: the dialog with the red alert under the loss note.
+    const err = await html(ConfirmPlanPage({ ...p(s.slug), searchParams: Promise.resolve({ plan: "starter", error: "1" }) }));
+    expect(err).toMatch(/You&#x27;ll lose 1 thing[^]*role="alert"[^]*background:#8C2F23;color:#F3EEE4[^]*error[^]*PayFast didn’t accept the change[^]*You’re still on Middle\. Try again in a few minutes\.[^]*Move to Starter[^]*Keep Middle/);
+    expect(err).toContain("R1,035 on 31 December");
+    expect((await sub(s.id)).nextPlan).toBeNull();
+  });
+
+  it("a change that fails after PayFast's answer also shows FG-confirm-error", async () => {
+    const owner = await makeUser("failerr");
+    const s = await makeStore("failerr", owner.id);
+    as(owner);
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      payfast.calls.push({ url: String(url), body: String(init?.body ?? "") });
+      if (payfast.calls.length === 1) await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { status: "active", paidUntil: new Date(Date.now() + 10 * DAY) } });
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    const f = new FormData();
+    f.set("plan", "starter");
+    try {
+      expect(await outcome(() => changeOwnerPlanAction(s.slug, f))).toBe(`REDIRECT /dashboard/${s.slug}/settings/plan/change/confirm?plan=starter&error=1`);
+    } finally {
+      globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        payfast.calls.push({ url: String(url), body: String(init?.body ?? "") });
+        return new Response("{}", { status: payfast.ok ? 200 : 400 });
+      }) as typeof fetch;
+    }
   });
 
   it("no PayFast account set up: nothing changes", async () => {
@@ -404,6 +433,99 @@ describe("the change", () => {
     await ownerChangePlan(s.id, "starter", owner);
     await cancelPlan(s.id, owner.id);
     expect(await sub(s.id)).toMatchObject({ status: "cancelled", nextPlan: null, nextPlanFrom: null });
+  });
+});
+
+describe("FG-plan-waiting: a change waiting for its day or its payment", () => {
+  it("shows the waiting note and the next charge for the new plan, as drawn", async () => {
+    const owner = await makeUser("wait");
+    const s = await makeStore("wait", owner.id);
+    as(owner);
+    const before = await html(ChangePlanPage({ ...p(s.slug), searchParams: Promise.resolve({}) }));
+    expect(before).not.toContain("Moving to");
+    expect(before).toContain("R1,035 on 31 December");
+    expect(await ownerChangePlan(s.id, "starter", owner)).toMatchObject({ ok: true });
+    const page = await html(ChangePlanPage({ ...p(s.slug), searchParams: Promise.resolve({}) }));
+    expect(page).toMatch(
+      /role="status" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;padding:16px;background:#E5DCCB;color:#1E2A24;border-radius:2px"[^]*schedule[^]*Moving to Starter on 31 December[^]*Starter is R575 a month\. Until then you keep everything in Middle\.[^]*<button type="submit"[^>]*border:1px solid #1E2A24[^>]*>Keep Middle instead<\/button>[^]*Middle plan[^]*Free trial until 30 December\. Then R1,035 a month, charged on PayFast\.[^]*R575 on 31 December, for Starter[^]*Kept by PayFast[^]*Receipts/,
+    );
+  });
+
+  it("a move up waiting for its payment past its day still shows the note", async () => {
+    const owner = await makeUser("waitup");
+    const s = await makeStore("waitup", owner.id, { plan: "starter", amountCents: 57500, nextPlan: "middle", nextPlanFrom: new Date(Date.now() - DAY) });
+    as(owner);
+    const page = await html(ChangePlanPage({ ...p(s.slug), searchParams: Promise.resolve({}) }));
+    expect(page).toContain("Moving to Middle on");
+    expect(page).toContain("Middle is R1,035 a month. Until then you keep everything in Starter.");
+    expect(page).toContain("Keep Starter instead");
+  });
+
+  it("Keep Middle instead: PayFast back to Middle's amount first, then the change is taken back", async () => {
+    const owner = await makeUser("keep");
+    const s = await makeStore("keep", owner.id);
+    await ownerChangePlan(s.id, "starter", owner);
+    payfast.calls = [];
+    as(owner);
+    expect(await outcome(() => keepOwnerPlanAction(s.slug))).toBe(`REDIRECT /dashboard/${s.slug}/settings/plan/change`);
+    expect(payfast.calls.map((c) => c.body)).toEqual(["amount=103500"]);
+    expect(await sub(s.id)).toMatchObject({ plan: "middle", nextPlan: null, nextPlanFrom: null });
+    const page = await html(ChangePlanPage({ ...p(s.slug), searchParams: Promise.resolve({}) }));
+    expect(page).not.toContain("Moving to");
+  });
+
+  it("Keep refuses others, keeps the change if PayFast refuses, and has nothing to take back without one", async () => {
+    const owner = await makeUser("keepno");
+    const staff = await makeUser("keepno-s");
+    const s = await makeStore("keepno", owner.id, {}, staff.id);
+    expect(await ownerKeepPlan(s.id, owner)).toEqual({ ok: false, reason: "not_allowed" });
+    await ownerChangePlan(s.id, "starter", owner);
+    as(staff);
+    expect(await outcome(() => keepOwnerPlanAction(s.slug))).not.toMatch(/plan\/change$/);
+    payfast.ok = false;
+    expect(await ownerKeepPlan(s.id, owner)).toEqual({ ok: false, reason: "payfast" });
+    expect((await sub(s.id)).nextPlan).toBe("starter");
+    const mode = process.env.PAYFAST_MODE;
+    process.env.PAYFAST_MODE = "off";
+    try {
+      expect(await ownerKeepPlan(s.id, owner)).toEqual({ ok: false, reason: "payfast" });
+    } finally {
+      process.env.PAYFAST_MODE = mode;
+    }
+    expect(await ownerKeepPlan("no-such-store", owner)).toEqual({ ok: false, reason: "not_allowed" });
+  });
+
+  it("Keep is rate limited with the change, and a change landing in between puts PayFast back", async () => {
+    const owner = await makeUser("keeprl");
+    const s = await makeStore("keeprl", owner.id);
+    await ownerChangePlan(s.id, "starter", owner);
+    process.env.RATE_LIMIT = "on";
+    try {
+      for (let i = 0; i < LIMITS.planChange.limit; i++) await ownerChangePlan(s.id, "pro", owner);
+      expect(await ownerKeepPlan(s.id, owner)).toEqual({ ok: false, reason: "too_many" });
+      as(owner);
+      expect(await outcome(() => keepOwnerPlanAction(s.slug))).toBe(`REDIRECT /dashboard/${s.slug}/settings/plan/change?limit=1`);
+    } finally {
+      delete process.env.RATE_LIMIT;
+      if (savedEnv.RATE_LIMIT !== undefined) process.env.RATE_LIMIT = savedEnv.RATE_LIMIT;
+    }
+    resetRateLimits();
+    payfast.calls = [];
+    globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      payfast.calls.push({ url: String(url), body: String(init?.body ?? "") });
+      if (payfast.calls.length === 1) await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { nextPlan: "middle" } });
+      if (payfast.calls.length === 2) return new Response("{}", { status: 400 });
+      return new Response("{}", { status: 200 });
+    }) as typeof fetch;
+    try {
+      expect(await ownerKeepPlan(s.id, owner)).toEqual({ ok: false, reason: "not_allowed" });
+    } finally {
+      globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        payfast.calls.push({ url: String(url), body: String(init?.body ?? "") });
+        return new Response("{}", { status: payfast.ok ? 200 : 400 });
+      }) as typeof fetch;
+    }
+    expect(payfast.calls.map((c) => c.body)).toEqual(["amount=103500", "amount=103500"]);
   });
 });
 

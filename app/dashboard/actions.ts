@@ -15,7 +15,7 @@ import { deleteProduct, getProduct, setProductActive } from "@/lib/dashboard/pro
 import { saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { updateSettings } from "@/lib/dashboard/settings";
 import { emailPlanReceipt } from "@/lib/plan-documents";
-import { ownerChangePlan } from "@/lib/plan-change";
+import { ownerChangePlan, ownerKeepPlan } from "@/lib/plan-change";
 import { markShared } from "@/lib/dashboard/share";
 import { linkPaystack, paystackView, switchProvider } from "@/lib/dashboard/paystack";
 import { linkPayfast } from "@/lib/dashboard/payfast";
@@ -132,9 +132,22 @@ export async function changeOwnerPlanAction(slugArg: string, form: FormData): Pr
     revalidatePath(`/dashboard/${slug}`, "layout");
     return goTo(`${base}/done`);
   }
-  // The rate limit uses the site's own words on FG-plan. Any other refusal
-  // has no approved screen yet, so it goes back to FG-plan with nothing changed.
-  return goTo(res.reason === "too_many" ? `${base}?limit=1` : base);
+  // The rate limit uses the site's own words on FG-plan. PayFast refusing, or
+  // the change failing, shows FG-confirm-error with nothing changed.
+  if (res.reason === "too_many") return goTo(`${base}?limit=1`);
+  return goTo(`${base}/confirm?plan=${encodeURIComponent(plan)}&error=1`);
+}
+
+/** "Keep Middle instead" on FG-plan-waiting (owner only): the waiting change
+ *  is taken back, PayFast first. Its failure has no drawn screen, so every
+ *  answer lands on FG-plan, which shows the plan as it now is. */
+export async function keepOwnerPlanAction(slugArg: string): Promise<ActionTarget> {
+  const slug = cleanSlug(slugArg);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const res = await ownerKeepPlan(store.id, viewer);
+  const base = `/dashboard/${slug}/settings/plan/change`;
+  if (res.ok) revalidatePath(`/dashboard/${slug}`, "layout");
+  return goTo(!res.ok && res.reason === "too_many" ? `${base}?limit=1` : base);
 }
 
 /** "Check and link" on Your Paystack details (PS-form): the keys are checked
