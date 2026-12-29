@@ -388,3 +388,4 @@ lesson changes how work is done, also update the matching playbook file.
 ### 28 Dec: FH-done missed the new cancel email kinds
 - **What went wrong:** cancelEmailQueued looked only for `plan_cancelled`, so after the trial and PayFast cancel emails arrived, a trial cancel's FH-done left out "We emailed you a note of this." though an email was queued.
 - **Rule:** when a new email kind joins a family, search for every query on the old kind name and keep the kinds in one shared list.
+- 29 Dec (feature/cancel-refund, PR 130): the same miss as PR 127 a few hours later: the FH screens replaced the cancel tick box, and the end-to-end walk-through still ticked it. The earlier lesson was written but not applied to the branches already in flight. Rule: when a lesson is added, apply it at once to every open branch it touches (here: grep e2e/ on each open branch for the words its screens replaced).

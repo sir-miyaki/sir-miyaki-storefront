@@ -190,6 +190,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Vitest 5) and the Node 26 server image alone (CI and the image move to Node
   26 together in their own change).
 ### Plan: cancel and refund steps (feature/cancel-refund)
+- Fix (CI): the trial walk-through in e2e/platform.spec.ts still ticked the
+  older cancel box. It now goes FH-start, FH-reason, FH-confirm and FH-done.
+  No visual change.
 - Brought up to today's develop (step 2 catch-up through step 5 products).
   The branch was built on the step 2 branch before it went in squashed, so
   only this branch's own changes were laid on develop. FH-reason's Continue,

@@ -240,23 +240,25 @@ test("an owner starts a free trial, adds a product, sees it in the store and can
   await expect(page.getByLabel("Delivery fee")).toHaveValue("80");
   await expect(page.getByLabel("Free delivery from")).toHaveValue("600");
 
-  // Cancel before any card went on: needs the box ticked, nothing is charged
-  // and the store doesn't start taking orders.
+  // Cancel before any card went on, through the approved steps: FH-start,
+  // FH-reason (optional), FH-confirm, then FH-done. Nothing is charged and the
+  // store doesn't start taking orders.
   await page.goto(`/dashboard/${slug}/billing`);
   await page.getByRole("link", { name: "Cancel my plan" }).click();
-  // The link opens the confirm step as a new page: wait until it is ready, as
-  // a person would, before ticking the box and pressing the button.
-  await page.waitForURL(`**/dashboard/${slug}/billing?cancel=confirm`);
+  await page.waitForURL(`**/dashboard/${slug}/billing?step=start`);
+  await expect(page.getByRole("heading", { name: "Cancel your plan" })).toBeVisible();
+  await page.getByRole("link", { name: "Continue to cancel" }).click();
+  await page.waitForURL(`**/dashboard/${slug}/billing?step=reason`);
   await waitForHydration(page);
-  await page.getByLabel("Yes, cancel my plan").check();
-  const cancelled = wholePageLoad(
-    page,
-    (url) => url.pathname === `/dashboard/${slug}/billing` && url.searchParams.get("cancelled") === "1",
-  );
-  await page.getByRole("button", { name: "Cancel my plan" }).click();
-  await cancelled;
-  await page.waitForURL(`**/dashboard/${slug}/billing?cancelled=1**`);
-  await expect(page.getByText(/Your plan is cancelled\. No card was added, so nothing was charged/)).toBeVisible();
+  const confirm = wholePageLoad(page, (url) => url.pathname === `/dashboard/${slug}/billing` && url.searchParams.get("step") === "confirm");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await confirm;
+  await waitForHydration(page);
+  const done = wholePageLoad(page, (url) => url.pathname === `/dashboard/${slug}/billing` && url.searchParams.get("step") === "done");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel my plan" }).click();
+  await done;
+  await expect(page.getByText("Your plan is cancelled")).toBeVisible();
+  await expect(page.getByText(/No card was added, so nothing was charged, and your store doesn't take orders\./)).toBeVisible();
 
   // Someone else's store and the CRM stay closed to this owner.
   await expectNotFound(page, "/dashboard/kgosi-demo-streetwear");
