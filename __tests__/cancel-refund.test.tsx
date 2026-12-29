@@ -38,6 +38,7 @@ import {
   cleanNote,
   cleanReason,
   confirmText,
+  ON_HOLD_NOW,
   doneText,
   parseStep,
   refundablePayments,
@@ -154,7 +155,8 @@ describe("the pure helpers", () => {
       line: "You're still in your free trial, so nothing will be charged. Your store goes on hold on 31 December. Nothing is deleted.",
     });
     const paid = { ...trial, status: "active", trialEndsAt: new Date("2026-11-30T22:00:00Z"), paidUntil: new Date("2027-01-01T22:00:00Z") };
-    expect(confirmText(paid, now).line).toBe("You won't be charged again. Your store stays open until 1 January, then goes on hold. Nothing is deleted.");
+    // FH-confirm-paid.
+    expect(confirmText(paid, now).line).toBe("No more money is taken. Your store stays open until 1 January, the end of the month you paid for, then goes on hold. Nothing is deleted.");
     expect(confirmText({ ...trial, cardAddedAt: null }, now).line).toMatch(/^No card is on file yet/);
     expect(confirmText({ ...paid, paidUntil: null }, now).line).toBe("Cancelling stops all future charges, and shoppers can no longer order from your store.");
   });
@@ -165,6 +167,21 @@ describe("the pure helpers", () => {
     expect(doneText(cancelled, false, now)).toBe("Your store stays open until 30 December, then goes on hold.");
     expect(doneText({ ...cancelled, trialEndsAt: new Date("2026-12-01T00:00:00Z") }, false, now)).toBe("Your store no longer takes orders.");
     expect(doneText({ ...cancelled, cardAddedAt: null }, false, now)).toBe("No card was added, so nothing was charged, and your store doesn't take orders.");
+  });
+
+  it("words FH-done-pending as drawn when PayFast hasn't confirmed, without the email line", () => {
+    const cancelled = { ...trial, status: "cancelled" };
+    expect(doneText(cancelled, true, now, true)).toBe(
+      "We’ve asked PayFast to stop your payments. Your store stays open until 30 December, then goes on hold. We’ll email you once PayFast confirms.",
+    );
+  });
+
+  it("says the store is on hold now once the paid month has ended (approved 29 Dec)", () => {
+    const ended = { ...trial, status: "cancelled", trialEndsAt: new Date("2026-11-01T00:00:00Z"), paidUntil: new Date("2026-12-27T22:00:00Z") };
+    expect(doneText(ended, true, now)).toBe(ON_HOLD_NOW);
+    expect(ON_HOLD_NOW).toBe("Your plan is cancelled, and your store is on hold now, because the month you paid for has ended.");
+    // PayFast pending doesn't change it: there's nothing left open.
+    expect(doneText(ended, false, now, true)).toBe(ON_HOLD_NOW);
   });
 });
 
@@ -302,7 +319,13 @@ describe("cancelling, step by step", () => {
     expect(screen.queryByText(/PayFast didn't confirm/)).toBeNull();
     cleanup();
     await show(s.slug, { step: "done", pf: "0" });
-    expect(screen.getByText(/PayFast didn't confirm the cancellation straight away/)).toBeInTheDocument();
+    // FH-done-pending: the drawn line replaces the green note's text.
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Your plan is cancelledWe’ve asked PayFast to stop your payments\. Your store stays open until \d+ \w+, then goes on hold\. We’ll email you once PayFast confirms\.$/,
+    );
+    expect(screen.queryByText(/PayFast didn't confirm/)).toBeNull();
+    // Reopen my store opens the Plan page (approved 29 Dec).
+    expect(screen.getByRole("link", { name: "Reopen my store" })).toHaveAttribute("href", `/dashboard/${s.slug}/settings/plan`);
   });
 
   it("FH-done says the email went for a paid month, and offers the refund box", async () => {
@@ -312,7 +335,7 @@ describe("cancelling, step by step", () => {
     await pay(s.id, paidAt);
     session.current = { user: owner };
     await show(s.slug, { step: "confirm" });
-    expect(screen.getByRole("dialog")).toHaveTextContent(/You won't be charged again\. Your store stays open until \d+ \w+, then goes on hold\. Nothing is deleted\./);
+    expect(screen.getByRole("dialog")).toHaveTextContent(/No more money is taken\. Your store stays open until \d+ \w+, the end of the month you paid for, then goes on hold\. Nothing is deleted\./);
     cleanup();
     await cancelPlanAction(s.slug).catch(() => undefined);
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
@@ -386,9 +409,16 @@ describe("asking for a refund", () => {
     // From a cancelled plan, Back to plan returns to FH-done.
     expect(screen.getByRole("link", { name: "Back to plan" })).toHaveAttribute("href", `/dashboard/${s.slug}/billing?step=done`);
     cleanup();
-    // Asked once: it's gone from the list, a second ask is refused, and the empty form isn't shown.
+    // Asked once: it's gone from the list, a second ask is refused, and FH-refund-none shows.
     expect(await outcome(() => requestRefundAction(s.slug, formOf({ payment: String(p.number) })))).toBe(`REDIRECT /dashboard/${s.slug}/billing?step=refund`);
-    expect(await outcome(() => html(s.slug, { step: "refund" }))).toBe(`REDIRECT /dashboard/${s.slug}/billing?step=done`);
+    await show(s.slug, { step: "refund" });
+    expect(screen.getByRole("heading", { level: 2, name: "Ask for a refund" })).toBeInTheDocument();
+    expect(screen.getByText("For a plan charge in the last 30 days.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Nothing to refund" })).toBeInTheDocument();
+    expect(screen.getByText("You haven’t paid for a plan in the last 30 days, or those payments are already refunded.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to plan" })).toHaveAttribute("href", `/dashboard/${s.slug}/billing?step=done`);
+    expect(screen.queryByRole("button", { name: "Send request" })).toBeNull();
+    cleanup();
     expect(await prisma.planRefundRequest.count({ where: { storeId: s.id } })).toBe(1);
   });
 

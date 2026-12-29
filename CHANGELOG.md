@@ -190,6 +190,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Vitest 5) and the Node 26 server image alone (CI and the image move to Node
   26 together in their own change).
 ### Plan: cancel and refund steps (feature/cancel-refund)
+- Stand-ins swapped for the screens and words approved 29 Dec, phone and
+  computer: FH-confirm-paid ("No more money is taken. Your store stays open
+  until …, the end of the month you paid for, then goes on hold. Nothing is
+  deleted."), FH-done-pending (PayFast not confirming while the store is
+  open: the drawn line replaces the green note's text), and FH-refund-none
+  (Ask for a refund with "Nothing to refund" and Back to plan, instead of a
+  redirect). FH-done after the paid month has ended reads "Your plan is
+  cancelled, and your store is on hold now, because the month you paid for
+  has ended." Reopen my store opens the Plan page.
+- EM-plan-cancelled-trial gets the two approved variants: PayFast cancels
+  during the trial ("Your Middle plan was cancelled on PayFast on …, during
+  your free trial. Nothing was charged.", sent from the PayFast notice, which
+  sent nothing before), and the owner cancels after the trial with nothing
+  paid ("You cancelled the Middle plan on …. No payment went through, so
+  nothing was charged.", no hold-day line, since the store is on hold
+  straight away).
 - Fix (CI): the trial walk-through in e2e/platform.spec.ts still ticked the
   older cancel box. It now goes FH-start, FH-reason, FH-confirm and FH-done.
   No visual change.

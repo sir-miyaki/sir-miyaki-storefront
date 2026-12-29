@@ -611,10 +611,12 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
 
 /** Which cancel email an owner's cancel gets, and the day its store goes on
  *  hold: "paid" while a paid month runs, "trial" during the free trial with
- *  no paid month. Null when the store already doesn't take orders. */
-export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial"; until: Date } | null {
+ *  no paid month, "trial_unpaid" after the trial with nothing paid. Null with
+ *  no card, or a paid month already over. */
+export function cancelEmailKind(sub: EndFields, at: Date): { kind: "paid" | "trial" | "trial_unpaid"; until: Date } | null {
   const until = openUntil(sub, at);
-  if (!until) return null;
+  // After the trial with no payment through: on hold straight away (approved 29 Dec).
+  if (!until) return sub.cardAddedAt && !sub.paidUntil ? { kind: "trial_unpaid", until: at } : null;
   if (sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) return { kind: "paid", until };
   if (!sub.paidUntil && at.getTime() < trialEndsAt(sub).getTime()) return { kind: "trial", until };
   return null;

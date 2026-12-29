@@ -169,12 +169,14 @@ async function handleSubscription(
       where: { storeId, status: { not: "cancelled" } },
       data: { status: "cancelled", cancelledAt, cancelledBy: "payfast" },
     });
-    // EM-plan-cancelled-payfast is drawn for a plan with a paid month still
-    // running; a PayFast cancel in the trial has no design, so sends nothing.
+    // EM-plan-cancelled-payfast for a plan with a paid month still running;
+    // during the free trial, the trial email's PayFast line (approved 29 Dec).
     const until = cancelled.count ? openUntil(sub, cancelledAt) : null;
-    if (until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime()) {
+    const paid = until && sub.paidUntil && until.getTime() === sub.paidUntil.getTime();
+    const inTrial = until && !sub.paidUntil;
+    if (until && (paid || inTrial)) {
       try {
-        await queuePlanCancelled(storeId, cancelledAt, until, "payfast");
+        await queuePlanCancelled(storeId, cancelledAt, until, paid ? "payfast" : "trial_payfast");
       } catch {
         console.error(`itn: couldn't queue the PayFast cancel email for store ${storeId}`);
       }

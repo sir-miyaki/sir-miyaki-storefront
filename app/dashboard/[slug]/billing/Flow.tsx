@@ -1,6 +1,6 @@
 // The cancel and refund steps on /dashboard/<slug>/billing, each copied from
 // its approved design (FH-start, FH-reason, FH-confirm, FH-done, FH-refund,
-// FH-refund-sent, phone and computer: the same blocks, in the frame's phone
+// FH-refund-none, FH-refund-sent, phone and computer: the same blocks, in the frame's phone
 // or computer layout). Server components; the forms post to server actions.
 import type { CSSProperties, ReactNode } from "react";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -251,6 +251,25 @@ export function RefundForm({ options, action, cancelHref }: { options: RefundOpt
         </a>
       </div>
     </ActionForm>
+  );
+}
+
+/** FH-refund-none: no plan charge left to refund. */
+export function RefundNone({ backHref }: { backHref: string }) {
+  return (
+    <section style={card}>
+      <Head title="Ask for a refund" line="For a plan charge in the last 30 days." />
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 12, padding: "32px 16px", textAlign: "center" }}>
+        <SMIcon name="receipt_long" size={48} color="#A8874A" />
+        <h3 style={{ margin: 0, font: `400 22px/1.1 ${serif}`, color: "#1E2A24" }}>Nothing to refund</h3>
+        <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, maxWidth: 420 }}>You haven’t paid for a plan in the last 30 days, or those payments are already refunded.</p>
+      </div>
+      <div className={styles.actions}>
+        <a style={quietBtn} href={backHref}>
+          Back to plan
+        </a>
+      </div>
+    </section>
   );
 }
 

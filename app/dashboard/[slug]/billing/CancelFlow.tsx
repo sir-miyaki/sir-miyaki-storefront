@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import type { Store, StoreSubscription } from "@prisma/client";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SettingsTabs } from "@/components/platform/SettingsTabs";
+import { openUntil } from "@/lib/billing";
 import { prisma } from "@/lib/db";
 import type { StoreRole, Viewer } from "@/lib/platform";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
@@ -14,7 +15,7 @@ import { changePlanHref, planSummary, planTabShows, settingsTabs } from "@/lib/d
 import { cancelEmailQueued, confirmText, doneText, refundablePayments, type FlowStep } from "@/lib/dashboard/cancel-refund";
 import { cancelPlanAction, cancelReasonAction, requestRefundAction } from "../../actions";
 import { PageHead, PlanCard } from "../settings/plan/ui";
-import { BackLink, CancelConfirm, CancelDone, CancelReason, CancelStart, RefundForm, RefundSent } from "./Flow";
+import { BackLink, CancelConfirm, CancelDone, CancelReason, CancelStart, RefundForm, RefundNone, RefundSent } from "./Flow";
 
 /** How long after a request FH-refund-sent still shows. */
 const SENT_SHOWS_MS = 60 * 60_000;
@@ -74,26 +75,30 @@ export async function CancelFlow({
     const [emailed, refundable] = await Promise.all([cancelEmailQueued(store.id, sub.cancelledAt), refundablePayments(store.id)]);
     body = (
       <CancelDone
-        text={doneText(sub, emailed)}
-        // Undrawn: PayFast not confirming the cancel. Today's billing line.
+        text={doneText(sub, emailed, new Date(), pf === "0")}
+        // FH-done-pending covers a PayFast cancel not confirmed while the
+        // store is still open. With the store already closed it is undrawn:
+        // today's billing line stays as a stand-in.
         note={
-          pf === "0"
+          pf === "0" && !openUntil(sub)
             ? "PayFast didn't confirm the cancellation straight away. The Kgosi team will finish cancelling it with PayFast, and you won't be charged."
             : undefined
         }
-        // Reopening a store isn't built yet: the Plan page (billing) for now.
+        // Reopen my store opens the Plan page (approved 29 Dec).
         reopenHref={planTab}
         refundHref={refundable.length > 0 ? flow("refund") : null}
       />
     );
   } else if (step === "refund") {
     const options = await refundablePayments(store.id);
-    // Nothing left to refund has no drawn state: back where they came from.
-    if (options.length === 0) redirect(refundBack);
     body = (
       <>
         <BackLink href={refundBack}>Plan</BackLink>
-        <RefundForm options={options} action={requestRefundAction.bind(null, store.slug)} cancelHref={refundBack} />
+        {options.length === 0 ? (
+          <RefundNone backHref={refundBack} />
+        ) : (
+          <RefundForm options={options} action={requestRefundAction.bind(null, store.slug)} cancelHref={refundBack} />
+        )}
       </>
     );
   } else {

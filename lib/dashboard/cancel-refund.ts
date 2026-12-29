@@ -50,9 +50,10 @@ type FlowSub = Pick<StoreSubscription, "plan" | "status" | "cardAddedAt" | "tria
 /** The day before `d` in South Africa: the last open day before a hold. */
 const lastOpenDay = (d: Date) => dayMonth(new Date(d.getTime() - DAY_MS));
 
-/** FH-confirm: the dialog's heading and its line. Only the trial's line is
- *  drawn; the others are stand-ins built from the approved FH-done and
- *  billing wording (listed as undrawn in the build report). */
+/** FH-confirm: the dialog's heading and its line. The trial's line is
+ *  FH-confirm, the paid month's FH-confirm-paid (approved 29 Dec). A plan
+ *  with nothing left to run (no card, or trial and paid month both over) is
+ *  undrawn: today's billing wording stays as a stand-in. */
 export function confirmText(sub: FlowSub, now = new Date()): { heading: string; line: string } {
   const heading = `Cancel your ${getPlan(sub.plan).name} plan?`;
   const until = openUntil(sub, now);
@@ -66,15 +67,23 @@ export function confirmText(sub: FlowSub, now = new Date()): { heading: string; 
   }
   const inTrial = sub.status !== "active" && until.getTime() === trialEndsAt(sub).getTime();
   if (inTrial) return { heading, line: `You're still in your free trial, so nothing will be charged. Your store goes on hold on ${dayMonth(until)}. Nothing is deleted.` };
-  return { heading, line: `You won't be charged again. Your store stays open until ${lastOpenDay(until)}, then goes on hold. Nothing is deleted.` };
+  return { heading, line: `No more money is taken. Your store stays open until ${lastOpenDay(until)}, the end of the month you paid for, then goes on hold. Nothing is deleted.` };
 }
 
-/** FH-done's green note under "Your plan is cancelled". */
-export function doneText(sub: FlowSub, emailed: boolean, now = new Date()): string {
+/** The line under "Your plan is cancelled" on the last paid day (approved
+ *  29 Dec, wording with no drawing of its own). */
+export const ON_HOLD_NOW = "Your plan is cancelled, and your store is on hold now, because the month you paid for has ended.";
+
+/** FH-done's green note under "Your plan is cancelled". `payfastPending`:
+ *  PayFast didn't confirm the cancel straight away (FH-done-pending). */
+export function doneText(sub: FlowSub, emailed: boolean, now = new Date(), payfastPending = false): string {
   const until = openUntil(sub, now);
+  if (until && payfastPending) return `We’ve asked PayFast to stop your payments. Your store stays open until ${lastOpenDay(until)}, then goes on hold. We’ll email you once PayFast confirms.`;
   const mail = emailed ? " We emailed you a note of this." : "";
   if (until) return `Your store stays open until ${lastOpenDay(until)}, then goes on hold.${mail}`;
-  // Undrawn: today's billing wording, as a stand-in.
+  if (sub.cardAddedAt && sub.paidUntil) return ON_HOLD_NOW;
+  // Undrawn: no card, or the trial ended with nothing paid. Today's billing
+  // wording stays as a stand-in.
   return sub.cardAddedAt
     ? `Your store no longer takes orders.${mail}`
     : `No card was added, so nothing was charged, and your store doesn't take orders.${mail}`;

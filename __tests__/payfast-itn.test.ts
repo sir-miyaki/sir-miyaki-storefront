@@ -343,6 +343,38 @@ describe("subscription ITN", () => {
     errors.mockRestore();
   });
 
+  it("CANCELLED during the free trial sends the trial email's PayFast line (approved 29 Dec)", async () => {
+    const user = await prisma.user.create({ data: { id: `itn-tuser-${suffix}`, name: "Owner", email: `itn-towner-${suffix}@example.com` } });
+    userIds.push(user.id);
+    const trialEnd = new Date(Date.now() + 9 * 86_400_000);
+    const s = await prisma.store.create({
+      data: {
+        slug: `itn-tsub-${suffix}`,
+        name: "ITN trial shop",
+        members: { create: { userId: user.id, role: "owner" } },
+        subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500, cardAddedAt: new Date(), trialEndsAt: trialEnd } },
+      },
+    });
+    storeIds.push(s.id);
+    const pairs = signed(
+      [
+        ["m_payment_id", `s_${s.id}`],
+        ["pf_payment_id", String(8_000_000_000 + Math.floor(Math.random() * 1e9))],
+        ["payment_status", "CANCELLED"],
+        ["item_name", "Kgosi Starter plan"],
+        ["amount_gross", "575.00"],
+        ["merchant_id", PLATFORM.id],
+      ],
+      PLATFORM.pass,
+    );
+    expect(await handleItn(pairs, { fetcher: valid })).toMatchObject({ valid: true, applied: "subscription_cancelled" });
+    const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: s.id } });
+    const mails = await prisma.emailOutbox.findMany({ where: { storeId: s.id, kind: { startsWith: "plan_cancelled" } } });
+    expect(mails.map((m) => m.kind)).toEqual(["plan_cancelled_trial"]);
+    expect(mails[0].body).toContain(`Your Starter plan was cancelled on PayFast on ${dayMonth(after.cancelledAt!)}, during your free trial. Nothing was charged.`);
+    expect(mails[0].body).toContain(`Your store goes on hold on ${dayMonth(trialEnd)}, when the trial ends.`);
+  });
+
   it("a card that lands after the owner cancelled stays cancelled and is stopped at PayFast", async () => {
     const s = await prisma.store.create({
       data: {
