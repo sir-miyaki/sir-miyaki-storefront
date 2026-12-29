@@ -591,7 +591,9 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   const cancelledAt = new Date();
   const updated = await prisma.storeSubscription.update({
     where: { storeId },
-    data: { status: "cancelled", cancelledAt, cancelledBy: by },
+    // PayFast didn't confirm the stop: FH-done-pending promises the email
+    // once it does, so it waits for PayFast's verified cancel notice.
+    data: { status: "cancelled", cancelledAt, cancelledBy: by, payfastCancelPendingAt: payfastCancelled === false ? cancelledAt : null },
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });
@@ -599,7 +601,7 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
   // EM-plan-cancelled-trial during the free trial. A cancel by the Kgosi
   // team sends no email (approved 28 Dec).
   const kind = by.startsWith("kgosi:") ? null : cancelEmailKind(updated, cancelledAt);
-  if (kind) {
+  if (kind && payfastCancelled !== false) {
     try {
       await queuePlanCancelled(storeId, cancelledAt, kind.until, kind.kind);
     } catch {

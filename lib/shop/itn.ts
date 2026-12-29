@@ -3,7 +3,7 @@
 // the amount we expect, records it, and only then changes anything.
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
+import { cancelEmailKind, cardAdded, chargeFailed, chargeSucceeded, openUntil } from "@/lib/billing";
 import { queuePlanCancelled, queuePlanFailed } from "@/lib/email/owner-emails";
 import { platformMerchant, verifyItn, type Fetcher } from "@/lib/payfast";
 import { storeMerchant } from "@/lib/store-pay";
@@ -179,6 +179,27 @@ async function handleSubscription(
         await queuePlanCancelled(storeId, cancelledAt, until, paid ? "payfast" : "trial_payfast");
       } catch {
         console.error(`itn: couldn't queue the PayFast cancel email for store ${storeId}`);
+      }
+    }
+    if (!cancelled.count) {
+      // The owner's own cancel that PayFast hadn't confirmed (FH-done-pending,
+      // "We'll email you once PayFast confirms"): now it has, so the owner's
+      // cancel email goes out, once.
+      const confirmed = await prisma.storeSubscription.updateMany({
+        where: { storeId, status: "cancelled", payfastCancelPendingAt: { not: null } },
+        data: { payfastCancelPendingAt: null },
+      });
+      if (confirmed.count) {
+        const now = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
+        const kind = now.cancelledAt && now.cancelledBy && !now.cancelledBy.startsWith("kgosi:") ? cancelEmailKind(now, now.cancelledAt) : null;
+        if (kind && now.cancelledAt) {
+          try {
+            await queuePlanCancelled(storeId, now.cancelledAt, kind.until, kind.kind);
+          } catch {
+            console.error(`itn: couldn't queue the confirmed cancel email for store ${storeId}`);
+          }
+        }
+        return { ...base, valid: true, reason: "ok", applied: "cancel_confirmed" };
       }
     }
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };

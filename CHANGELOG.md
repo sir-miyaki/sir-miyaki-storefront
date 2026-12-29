@@ -190,6 +190,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   Vitest 5) and the Node 26 server image alone (CI and the image move to Node
   26 together in their own change).
 ### Plan: cancel and refund steps (feature/cancel-refund)
+- Review fix: FH-done-pending says "We'll email you once PayFast confirms",
+  so when PayFast doesn't confirm an owner's cancel the owner's cancel email
+  waits (new StoreSubscription.payfastCancelPendingAt). PayFast's verified
+  cancel notice then clears it and queues that same approved email, once.
 - Stand-ins swapped for the screens and words approved 29 Dec, phone and
   computer: FH-confirm-paid ("No more money is taken. Your store stays open
   until …, the end of the month you paid for, then goes on hold. Nothing is

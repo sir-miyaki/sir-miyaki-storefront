@@ -466,40 +466,44 @@ model StoreMember {
 
 // The store's Kgosi plan: free trial, card on file (PayFast), then monthly.
 model StoreSubscription {
-  id             String    @id @default(cuid())
-  storeId        String    @unique
-  store          Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  id                     String    @id @default(cuid())
+  storeId                String    @unique
+  store                  Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// "starter" | "middle" | "pro"
-  plan           String    @default("starter")
+  plan                   String    @default("starter")
   /// "pending_card" | "trialing" | "active" | "cancelled"
-  status         String    @default("pending_card")
-  amountCents    Int
-  trialEndsAt    DateTime?
-  cardAddedAt    DateTime?
-  payfastToken   String?
-  cancelledAt    DateTime?
-  cancelledBy    String?
+  status                 String    @default("pending_card")
+  amountCents            Int
+  trialEndsAt            DateTime?
+  cardAddedAt            DateTime?
+  payfastToken           String?
+  cancelledAt            DateTime?
+  cancelledBy            String?
+  /// When the owner cancelled but PayFast didn't confirm stopping the
+  /// payments (FH-done-pending). Cleared, and the owner's cancel email sent,
+  /// once PayFast's verified cancel notice arrives.
+  payfastCancelPendingAt DateTime?
   /// Why the owner is leaving (FH-reason, optional): "price" | "sales" |
   /// "broken" | "other", and their own words, kept for the Kgosi team.
-  cancelReason   String?
-  cancelNote     String?
+  cancelReason           String?
+  cancelNote             String?
   /// First day after the month the owner last paid for (set by each charge).
   /// A cancelled plan keeps its store open until then, then it goes on hold.
-  paidUntil      DateTime?
+  paidUntil              DateTime?
   /// When this cancel's store was put on hold because the plan ran out. A
   /// store a Kgosi admin reopens after that is not put on hold again.
-  planEndHeldAt  DateTime?
+  planEndHeldAt          DateTime?
   /// The first failed plan charge since the last successful one (PayFast's
   /// FAILED notice). The store stays open; 10 days on with no payment it goes
   /// on hold (OS-plan-failed, EM-plan-failed). A successful charge clears it.
-  chargeFailedAt DateTime?
+  chargeFailedAt         DateTime?
   /// When the store was put on hold for that unpaid charge. A store a Kgosi
   /// admin reopens after that is not put on hold again for the same charge.
-  failHeldAt     DateTime?
+  failHeldAt             DateTime?
   /// Set when Kgosi comps a store (no card needed), e.g. demo stores.
-  complimentary  Boolean   @default(false)
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  complimentary          Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   @@index([status, trialEndsAt])
 }
