@@ -39,6 +39,18 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   email; ten wrong passwords lock an email in that store for 15 minutes.
   Reset links: random, hashed, 30 minutes, single use, store-bound. Sign-in's
   return address is kept only when it is a path in the same store.
+- Email confirmation (owner approved 29 Dec, "Yes, all three"): after Create
+  account every sign-up shows "Check your email to finish" in place (built in
+  GR-forgot-sent's style) and signs nobody in. After the answer, a new email
+  gets an unconfirmed account and EM-shop-confirm (random link, stored hashed,
+  24 hours, single use, store-bound; a new one replaces the old); opening it
+  (/<store>/account/confirm) confirms, signs that browser in with a new
+  session, shows GR-signup-done and sends EM-welcome. An existing email gets
+  EM-shop-registered (same-store sign-in and reset links) and nothing changes;
+  an unconfirmed one gets the confirmation again. Unconfirmed accounts get the
+  wrong-details line at sign-in; a reset link confirms the email too. New
+  ShopperConfirmToken table and Shopper.confirmedAt (second migration); the
+  GR-signup-done cookie is gone. Passwords need 12 characters on sign-up too.
 
 ### Grocery product page, wishlist and bag (feature/grocery-product)
 - The Grocery bag drawer and search panel load as their own chunks, only

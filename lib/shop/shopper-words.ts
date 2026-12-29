@@ -4,8 +4,8 @@
 // drawn on any GR screen, so they reuse the owner's approved lines word for
 // word (components/auth/errors.ts, lib/dashboard/security-text.ts).
 
-/** GR-signup: "At least 10 characters. A short sentence works well." */
-export const SIGNUP_MIN_PASSWORD = 10;
+/** GR-signup: "At least 12 characters. A short sentence works well." (12, approved 29 Dec) */
+export const SIGNUP_MIN_PASSWORD = 12;
 /** GR-reset: "Use at least 12 characters. …" */
 export const RESET_MIN_PASSWORD = 12;
 export const MAX_PASSWORD = 128;
@@ -19,7 +19,7 @@ export const SHOPPER_ERRORS = {
   badEmail: "That doesn't look like an email address. Check it and try again.",
   name: `Enter your name (up to ${MAX_NAME} characters).`,
   signupShort: `Use a password of at least ${SIGNUP_MIN_PASSWORD} characters.`,
-  resetShort: "Use at least 12 characters.",
+  resetShort: `Use at least ${RESET_MIN_PASSWORD} characters.`,
   noMatch: "These don’t match. Type the new password again.",
   /** Approved 28 Dec: under a field that is too long. */
   tooLong: "Make this shorter.",

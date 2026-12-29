@@ -58,3 +58,42 @@ export function shopResetEmail(p: { storeName: string; email: string; resetUrl: 
     siteUrl: site,
   });
 }
+
+/** EM-shop-confirm (new, approved in principle 29 Dec; built in the style of
+ *  EM-shop-reset): the link that finishes a sign-up. `confirmUrl` carries the
+ *  one-time token. */
+export function shopConfirmEmail(p: { storeName: string; email: string; confirmUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Finish setting up your account at ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: "Finish setting up your account",
+    parts: [
+      { type: "paragraph", text: `Someone made an account for ${p.email} at ${p.storeName}. If it was you, confirm your email below. The link works for 24 hours and only once.` },
+      { type: "button", label: "Confirm my email", href: p.confirmUrl },
+      { type: "paragraph", text: "Didn’t make this account? Ignore this email. Nothing is set up without it.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}
+
+/** EM-shop-registered (new, approved in principle 29 Dec; built in the style
+ *  of EM-shop-reset): sign-up with an email that already has an account here.
+ *  Both links are this store's own pages; nothing in them is secret. */
+export function shopRegisteredEmail(p: { storeName: string; email: string; signinUrl: string; resetUrl: string }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `You already have an account at ${p.storeName}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: ACCOUNT_KICKER,
+    heading: "You already have an account",
+    parts: [
+      { type: "paragraph", text: `Someone tried to make an account for ${p.email} at ${p.storeName}. This email already has one here, so nothing changed. Sign in, or reset your password if you’ve forgotten it.` },
+      { type: "button", label: "Sign in", href: p.signinUrl },
+      { type: "button", label: "Reset password", href: p.resetUrl },
+      { type: "paragraph", text: "Didn’t try this? Ignore this email. Your account stays the same.", size: 14 },
+    ],
+    footer: accountFooter(p.storeName),
+    siteUrl: site,
+  });
+}

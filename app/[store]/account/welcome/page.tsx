@@ -1,10 +1,10 @@
-// GR-signup-done (canvas 2, 1440 and 390): right after Create account, for a
-// new email and an existing one alike.
+// GR-signup-done (canvas 2, 1440 and 390): after the confirmation link signs
+// the new shopper in (approved 29 Dec).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "@/components/storefront/account/Account.module.css";
-import { getShopper, signupDone } from "@/lib/shop/shopper-auth";
+import { getShopper } from "@/lib/shop/shopper-auth";
 import { redirect } from "next/navigation";
 import { aislesHref } from "@/lib/shop/grocery";
 import { accountPath, signinPath, welcomePath } from "@/lib/shop/shopper-paths";
@@ -16,9 +16,7 @@ export default async function WelcomePage({ params }: { params: Promise<{ store:
   const { store: slug } = await params;
   const store = await pageStore(slug);
   if (!store) return null;
-  // The words typed at sign-up, on a new and an existing email alike, so the
-  // screen never tells the two apart; a signed-in shopper's own otherwise.
-  const shopper = (await signupDone()) ?? (await getShopper(store.slug));
+  const shopper = await getShopper(store.slug);
   if (!shopper) redirect(signinPath(store.slug, welcomePath(store.slug)));
   return (
     <main>
