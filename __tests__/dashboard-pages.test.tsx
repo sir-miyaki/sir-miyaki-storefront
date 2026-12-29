@@ -57,6 +57,8 @@ type SubData = {
   plan?: string;
   status?: string;
   amountCents?: number;
+  nextPlan?: string | null;
+  nextPlanFrom?: Date | null;
   trialEndsAt?: Date | null;
   cardAddedAt?: Date | null;
   complimentary?: boolean;
@@ -82,6 +84,8 @@ async function makeStore(tag: string, owner: Viewer, opts: { sub?: SubData; staf
               trialEndsAt: sub.trialEndsAt === undefined ? new Date(Date.now() + 14 * DAY) : sub.trialEndsAt,
               cardAddedAt: sub.cardAddedAt ?? null,
               complimentary: sub.complimentary ?? false,
+              nextPlan: sub.nextPlan ?? null,
+              nextPlanFrom: sub.nextPlanFrom ?? null,
             },
           }
         : undefined,
@@ -786,6 +790,21 @@ describe("/dashboard/<slug>/products", () => {
     await show(list("pr-limit"));
     expect(screen.getByRole("link", { name: "Add product" })).toHaveAttribute("href", `/dashboard/${slug("pr-limit")}/products/new`);
     expect(screen.queryByText(/the most Starter allows/)).toBeNull();
+  });
+
+  it("FD-limit goes by the plan in force: a move down to Starter counts from its day, a move up waits for its payment", async () => {
+    const DAY = 86_400_000;
+    const down = await makeStore("pr-down", owner, { sub: { plan: "middle", amountCents: 103500, nextPlan: "starter", nextPlanFrom: new Date(Date.now() - DAY) } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ storeId: down.id, slug: `d-${i}`, name: `D ${i}`, priceCents: 100 })) });
+    const up = await makeStore("pr-up", owner, { sub: { plan: "starter", amountCents: 57500, nextPlan: "middle", nextPlanFrom: new Date(Date.now() - DAY) } });
+    await prisma.storeProduct.createMany({ data: Array.from({ length: 150 }, (_, i) => ({ storeId: up.id, slug: `u-${i}`, name: `U ${i}`, priceCents: 100 })) });
+    signIn(owner);
+    for (const tag of ["pr-down", "pr-up"]) {
+      await show(list(tag));
+      expect(screen.getByText("You’ve added 150 products, the most Starter allows")).toBeInTheDocument();
+      cleanup();
+      expect(await nextError(NewProductPage({ params: p({ slug: slug(tag) }) }))).toMatch(new RegExp(`/dashboard/${slug(tag)}/products;`));
+    }
   });
 
   it("guards the list", async () => {

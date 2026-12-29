@@ -5,6 +5,60 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Settings, Plan: change plan (feature/change-plan)
+- Review fix: putting PayFast's amount back after a change or Keep loses a
+  race is one shared step, which skips an unknown waiting plan, and if PayFast
+  won't take the amount back it records a failed subscription event on the
+  store, which the Kgosi CRM lists, so the team can fix it by hand.
+- Approved 29 Dec 08:58. The stand-ins are replaced by the drawings, phone
+  and computer. FG-pick no longer shows Pay yearly (until yearly billing
+  exists). FG-plan-waiting: while a change waits for its day or its payment,
+  FG-plan shows "Moving to Starter on 31 December" with "Keep Middle
+  instead", and Next charge reads "R575 on 31 December, for Starter". Keep
+  tells PayFast the store's own amount first, then takes the change back; if
+  PayFast refuses, the change stays waiting. FG-confirm-error: when PayFast
+  refuses or the change fails, FG-confirm comes back with "PayFast didn’t
+  accept the change / You’re still on Middle. Try again in a few minutes."
+  instead of going quietly back to FG-plan.
+- Merged develop (step 5, PRs 127 and 128). The plan in force (a move down
+  counts from its day, a move up waits for PayFast's verified payment) now
+  sets the limit on the new Products screens (FD-limit and Add product) and
+  the Aisles save cap too. EM-plan-changed and EM-owner-stock both drew the
+  same rows part, so the email frame keeps one. No visual change.
+- Merged develop (PRs 122 to 124). FG-confirm's Move press now returns
+  `goTo(...)` and is sent with ActionForm, like every other owner form, so a
+  remount after the plan revalidates still lands on FG-done; the no-script post
+  still gets the 303. A failed PayFast notice on a move up is now recorded as
+  a failed charge (step 2's OS-plan-failed) and still never moves the plan.
+  No visual change.
+
+- Approved 28 Dec 21:02. The owner's plan change, phone and computer, as
+  FG-plan, FG-pick, FG-confirm and FG-done draw it. The Plan tab's "Change
+  plan" now opens FG-plan instead of today's billing page; FG-plan's "Cancel
+  plan" still opens the billing page until the FH-* cancel screens are built.
+- The new plan starts on the day of the next payment ("from 31 December when
+  your trial ends"; "You keep Middle until then"). PayFast is told the new
+  amount first (its subscription update call, sandbox with ?testing=true); if
+  it refuses, nothing changes. The store's plan only becomes the new one when
+  PayFast's verified notice for that payment arrives; nothing is marked paid
+  before. A late notice at the old price is kept as the old plan.
+- EM-plan-changed goes to every owner after FG-confirm (a new rows part in the
+  email frame draws its two-line table).
+- Owner only (requireStoreAccess), five tries per person and per store in
+  ten minutes ("Too many tries. Wait a minute, then try again." on FG-plan).
+  Pro (coming soon), the store's own plan and Pay yearly can't be picked.
+- The product limit follows the plan in force: from the new plan's first day
+  Add product stops at its limit, and the store shows only the first products
+  in shelf order up to it (hidden, not deleted), checkout included.
+- A cancel drops a waiting change. New columns: StoreSubscription.nextPlan,
+  nextPlanFrom, planChangedAt. New icon: info.
+- Review fixes: FG-done shows the drawn "Plan changed" toast (check_circle).
+  A move up gets its bigger limits only once PayFast's verified notice at the
+  new price switches the plan, so a failed or missing payment keeps the old
+  limits; a move down still takes effect by date. A verified notice at the old
+  price that arrives after the switch is kept as a payment for the old plan's
+  month, never dropped (new columns previousPlan, previousAmountCents,
+  previousPlanUntil).
 ### The server image and CI run on Node 26 (chore/node-26)
 
 - Node 26 is the current long-term release; the site ran on Node 22, which
