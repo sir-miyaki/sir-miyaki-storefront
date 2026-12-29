@@ -209,6 +209,15 @@ describe("back-in-stock asks", () => {
     await prisma.storeRestockRequest.deleteMany({ where: { email: mail("x") } });
   });
 
+  it("asks only for a Grocery store's product sold without sizes", async () => {
+    const tee = await makeProduct(street.id, { slug: "tee", name: "Tee", stock: 0 });
+    expect(await requestRestock(street.slug, "tee", { email: mail("tee") })).toEqual({ ok: false, error: RESTOCK_ERRORS.closed });
+    const sized = await makeProduct(grocer.id, { slug: "sized-box", name: "Sized box", stock: 0, sizes: { create: [{ label: "Small", stock: 0 }] } });
+    expect(await requestRestock(grocer.slug, "sized-box", { email: mail("sized") })).toEqual({ ok: false, error: RESTOCK_ERRORS.closed });
+    expect(await asks(tee.id)).toHaveLength(0);
+    expect(await asks(sized.id)).toHaveLength(0);
+  });
+
   it("keeps nothing for a filled-in honeypot or a product in stock, though it answers the same", async () => {
     expect(await requestRestock(grocer.slug, "potatoes", { email: mail("bot"), company: "Spam Co" })).toEqual({ ok: true, email: mail("bot") });
     expect(await requestRestock(grocer.slug, "milk", { email: mail("milk") })).toEqual({ ok: true, email: mail("milk") });

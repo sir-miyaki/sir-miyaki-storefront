@@ -6,6 +6,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## Unreleased
 
 ### Grocery product page, wishlist and bag (feature/grocery-product)
+- Review fix: a back-in-stock ask is kept only for a Grocery store's product
+  sold without sizes, the only page that draws the form (GR-product-notify).
 - GA-product: a Grocery store's product page (sold without sizes) as drawn on
   canvas 2, phone and computer: breadcrumb Aisles / aisle / product, the
   sub-aisle over the name, price with the price per kilo or litre (from the
