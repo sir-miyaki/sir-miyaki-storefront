@@ -2,14 +2,14 @@
  * fix/pdp-blocking-time: the long link lists on store pages (product cards,
  * the category bar, the header's nav strip and the footer) render with
  * prefetch off, so a page in view doesn't fetch and parse a router payload
- * for every link after load. The logo, the header icons and "Back to shop"
- * keep Next's default prefetch.
+ * for every link after load. The logo and the header icons keep Next's
+ * default prefetch; "Back to shop" on the product page has it off (29 Dec).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/kgosi-demo-streetwear/p/tee-x9" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/kgosi-demo-streetwear/p/tee-x9", useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("next/link", () => ({
   default: ({ children, href, prefetch, ...rest }: { children: ReactNode; href: string; prefetch?: boolean | null }) => (
     <a href={href} data-prefetch={prefetch === false ? "off" : "default"} {...rest}>
@@ -22,6 +22,7 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { CategoryBar } from "@/components/storefront/CategoryBar";
 import { Header } from "@/components/shell/Header";
 import { Footer } from "@/components/shell/Footer";
+import { PdpView } from "@/app/product/[id]/Pdp";
 
 afterEach(cleanup);
 
@@ -72,5 +73,13 @@ describe("store link lists render without prefetch", () => {
     expect(navLinks).toHaveLength(2);
     for (const a of navLinks) expect(a.getAttribute("data-prefetch")).toBe("off");
     expect(container.querySelector('a[href="/s-x9"]')?.getAttribute("data-prefetch")).toBe("default");
+  });
+
+  it("the product page's Back to shop (its prefetch was the page's one long task after load)", () => {
+    const tee = { id: "p-x9", name: "Tee", collection: "Tees", price: 38000, image: "https://img.example.test/a.jpg" };
+    const { container } = render(
+      <PdpView product={tee} images={[tee.image]} sizes={null} onAdd={() => undefined} related={[]} backHref="/s-x9/shop" />,
+    );
+    expect(prefetchOf(container, "/s-x9/shop")).toBe("off");
   });
 });
