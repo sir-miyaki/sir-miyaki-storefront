@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState } from "react";
 import { CART_EVENT, cartKey, readCart, writeCart, type CartLine } from "@/lib/shop/cart";
 
 /** The cart for one store, kept in step across tabs and components. */
@@ -9,8 +9,16 @@ export function useCart(slug: string): { lines: CartLine[]; ready: boolean; save
 
   useEffect(() => {
     const refresh = () => setLines(readCart(slug));
-    refresh();
-    setReady(true);
+    // The first read runs as a transition. This hook feeds the store's cart
+    // context, which wraps every page; an urgent change to it while a page's
+    // own code is still downloading makes React throw away the server-drawn
+    // page, show the loading outline and draw the page again, one long task
+    // on a phone (speed check, fix/pdp-tbt). A transition waits for the page
+    // to hydrate instead. Later reads (a tap, another tab) stay urgent.
+    startTransition(() => {
+      refresh();
+      setReady(true);
+    });
     const onCustom = (e: Event) => {
       if ((e as CustomEvent<{ slug?: string }>).detail?.slug === slug) refresh();
     };

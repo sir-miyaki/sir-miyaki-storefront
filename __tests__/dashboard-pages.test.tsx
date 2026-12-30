@@ -12,6 +12,8 @@ const session: { current: null | { user: { id: string; email: string; name: stri
 vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+// The order page's document buttons (DocLink) use the router once clicked.
+vi.mock("next/navigation", async (orig) => ({ ...(await orig<typeof import("next/navigation")>()), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 import { prisma } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
@@ -628,24 +630,51 @@ describe("/dashboard/<slug>/orders", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("lists orders newest first with their status, for staff too", async () => {
+  it("lists orders newest first with their tags and next step, for staff too (OwnerOrders)", async () => {
     signIn(staff);
     await show(OrdersPage({ params: p({ slug: storeSlug }) }));
-    const rows = screen.getAllByRole("row").slice(1);
+    expect(screen.getByRole("heading", { level: 1, name: "Orders" })).toBeInTheDocument();
+    expect(screen.getByText("Send paid orders, and see what shoppers bought.")).toBeInTheDocument();
+    // Export CSV is the owner's only.
+    expect(screen.queryByRole("link", { name: /Export CSV/ })).toBeNull();
+    const table = screen.getByRole("table", { name: "Orders" });
+    const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(6);
     // The paid order was made a day earlier, so it is last.
-    expect(within(rows[5]).getByRole("link", { name: ref("PAID") })).toHaveAttribute(
-      "href",
-      `/dashboard/${storeSlug}/orders/${ref("PAID")}`,
-    );
-    const statusOf = (name: string) => within(screen.getByText(name).closest("tr") as HTMLElement).getAllByRole("cell")[4].textContent;
-    expect(statusOf("Thandi Buyer")).toBe("Paid");
-    expect(statusOf("Sipho Waiting")).toBe("Waiting for payment");
-    expect(statusOf("Done Person")).toBe("Fulfilled");
-    expect(statusOf("Fail Person")).toBe("Payment failed");
-    expect(statusOf("Cancel Person")).toBe("Cancelled");
-    expect(statusOf("Odd Person")).toBe("refunded");
-    expect(screen.getAllByText("R250").length).toBe(6);
+    expect(within(rows[5]).getByRole("link", { name: ref("PAID") })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders/${ref("PAID")}`);
+    const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+    const statusOf = (name: string) => within(rowOf(name)).getAllByRole("cell")[3].textContent;
+    expect(statusOf("Thandi B.")).toBe("paymentsPaid");
+    expect(statusOf("Sipho W.")).toBe("scheduleWaiting for payment");
+    expect(statusOf("Done P.")).toBe("local_shippingFulfilled");
+    expect(statusOf("Fail P.")).toBe("errorPayment failed");
+    expect(statusOf("Cancel P.")).toBe("blockCancelled");
+    expect(within(rowOf("Thandi B.")).getByRole("link", { name: "Mark sent" })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders/${ref("PAID")}`);
+    expect(within(rowOf("Done P.")).getByRole("link", { name: "View" })).toBeInTheDocument();
+    expect(within(table).getAllByText("R250").length).toBe(6);
+    expect(screen.getByRole("link", { name: "All 6" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("link", { name: "To send 1" })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders?show=send`);
+    expect(screen.getByText("Shoppers pay you straight through PayFast. Kgosi takes nothing from your sales.")).toBeInTheDocument();
+    // The paid and the fulfilled order count in the chart.
+    expect(screen.getByText("Orders per day · last 30 days")).toBeInTheDocument();
+    expect(screen.getByText("2 orders")).toBeInTheDocument();
+    expect(screen.getByText("R500 in sales")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Orders each day for 30 days, 2 in total" })).toBeInTheDocument();
+  });
+
+  it("filters, switches range and shows the table (OwnerOrders)", async () => {
+    signIn(owner);
+    await show(OrdersPage({ params: p({ slug: storeSlug }), searchParams: p({ show: "send", range: "12m", view: "table" }) }));
+    expect(screen.getByRole("link", { name: /Export CSV/ })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders/export`);
+    const table = screen.getByRole("table", { name: "Orders" });
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(screen.getByText("Orders per month · last 12 months")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Month" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "7 days" })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders?range=7d&view=table&show=send`);
+    expect(screen.getByRole("link", { name: "Show the figures as a chart" })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders?range=12m&show=send`);
+    cleanup();
+    await show(OrdersPage({ params: p({ slug: storeSlug }), searchParams: p({ range: "7d" }) }));
+    expect(screen.getByRole("img", { name: "Orders each day for 7 days, 2 in total" })).toBeInTheDocument();
   });
 
   it("guards the list", async () => {
@@ -656,37 +685,46 @@ describe("/dashboard/<slug>/orders", () => {
 
   const order = (r: string, sp: Record<string, string> = {}) => OrderPage({ params: p({ slug: storeSlug, ref: r }), searchParams: p(sp) });
 
-  it("shows a paid order's items, customer and payment, with the fulfil button", async () => {
+  it("FI-order: a paid order's items, address, Mark as sent and the invoice and receipt", async () => {
     signIn(owner);
     await show(order(ref("PAID")));
     expect(screen.getByRole("heading", { level: 1, name: ref("PAID") })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to orders" })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders`);
-    const mug = screen.getByText("Clay mug").closest("tr") as HTMLElement;
-    expect(within(mug).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Clay mug", "2", "R50", "R100"]);
-    expect(screen.getByText("Subtotal").nextSibling).toHaveTextContent("R200");
+    expect(screen.getAllByRole("link", { name: "Orders" }).every((a) => a.getAttribute("href") === `/dashboard/${storeSlug}/orders`)).toBe(true);
+    expect(screen.getByText("Clay mug × 2").nextSibling).toHaveTextContent("R100");
     expect(screen.getByText("Delivery").nextSibling).toHaveTextContent("R50");
-    expect(screen.getByText("+27 82 000 0000")).toBeInTheDocument();
+    expect(screen.getByText("Total paid on PayFast").nextSibling).toHaveTextContent("R250");
     expect(screen.getByText(/1 Main Rd/)).toBeInTheDocument();
-    expect(screen.getByText(/^Paid on /)).toBeInTheDocument();
-    expect(screen.getByText("PF123")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Mark as fulfilled" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mark as sent/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Invoice and receipt" })).toBeInTheDocument();
+    const code = ref("PAID").slice(3);
+    expect(screen.getByText(`Invoice INV-${code}`)).toBeInTheDocument();
+    expect(screen.getByText(`Receipt RCT-${code}`)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Download PDF/ })[0]).toHaveAttribute("href", `/dashboard/${storeSlug}/orders/${ref("PAID")}/INV-${code}.pdf`);
+    expect(screen.getByRole("button", { name: /Email them to Thandi again/ })).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("shows an unpaid order with blanks filled in and no fulfil button", async () => {
+  it("FI-order: staff see the order without its documents", async () => {
+    signIn(staff);
+    await show(order(ref("PAID")));
+    expect(screen.queryByRole("heading", { name: "Invoice and receipt" })).toBeNull();
+  });
+
+  it("FI-unpaid: no invoice or receipt yet, and no Mark as sent", async () => {
     signIn(owner);
     await show(order(ref("WAIT")));
-    expect(screen.getByText("Waiting for payment")).toBeInTheDocument();
-    expect(screen.getAllByText("Not given")).toHaveLength(2);
-    expect(screen.getByText("None yet")).toBeInTheDocument();
-    expect(screen.queryByText(/^Paid on /)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Mark as fulfilled" })).toBeNull();
+    expect(screen.getAllByText("Waiting for payment").length).toBeGreaterThan(0);
+    expect(screen.getByText("Total to pay on PayFast")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Not made yet" })).toBeInTheDocument();
+    expect(screen.getByText("Kgosi makes the invoice and receipt as soon as PayFast confirms Sipho’s payment. They’re emailed to Sipho then, and show here.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Download PDF/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark as sent/ })).toBeNull();
   });
 
   it("shows the fulfilled and refused notices", async () => {
     signIn(owner);
     await show(order(ref("DONE"), { fulfilled: "1" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Marked as fulfilled.");
+    expect(await screen.findByText("Marked as fulfilled.")).toBeInTheDocument();
     cleanup();
     await show(order(ref("WAIT"), { fulfil: "refused" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Only a paid order can be marked fulfilled.");

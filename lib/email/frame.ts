@@ -40,7 +40,7 @@ export type EmailPart =
   | { type: "button"; label: string; href: string }
   /** Label and amount rows with a line under each (EM-plan-changed), and an
    *  optional bold last row with no line (EM-owner-new-order's "Total paid",
-   *  EM-order-cancelled's "Refunded"). */
+   *  EM-order-cancelled's "Refunded", EM-order-receipt's last row). */
   | { type: "rows"; rows: { label: string; value: string }[]; total?: { label: string; value: string } }
   | { type: "attachments"; files: string[] }
   /** A bold label over one line of detail, 14px (EM-owner-password's
