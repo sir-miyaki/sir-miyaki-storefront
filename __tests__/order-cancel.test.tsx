@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
 
 import { prisma } from "@/lib/db";
 import { publicUrl } from "@/lib/secret";
-import { resetRateLimits, LIMITS } from "@/lib/rate-limit";
+import { hit, resetRateLimits, LIMITS } from "@/lib/rate-limit";
 import { markOrderPaid } from "@/lib/shop/paid";
 import {
   lineRows,
@@ -202,6 +202,8 @@ describe("words", () => {
     expect(collected.text).toContain("You have a new order.");
     expect(collected.text).toContain("through Paystack");
     expect(collected.text).toContain("Discount · SAVE: −R10");
+    const free = ownerNewOrderEmail({ ...facts, deliveryCents: 0, totalCents: 62000 }, "https://kgosi.example");
+    expect(free.text).not.toContain("Delivery");
     expect(ownerNewOrderEmail({ ...facts, address: " " }, "https://kgosi.example").text).toContain("Deliver to\nLerato M.\n");
   });
 
@@ -379,7 +381,13 @@ describe("OR-cancel and OR-cancelled pages", () => {
     signIn(owner);
     // Shut: back to the order, nothing changes.
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe(`REDIRECT ${target}`);
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(shirt.stock);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(socks.stock);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id } })).toBe(0);
     process.env.ORDER_CANCEL = "on";
+    // The success address on a paid order goes back to the order's page.
+    expect(await outcome(() => page(store.slug, order.reference, true))).toBe(`REDIRECT ${target}`);
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "whatever" })))).toBe(`REDIRECT ${target}/cancel`);
     expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}/cancel?done=1`);
@@ -411,6 +419,10 @@ describe("OR-cancel and OR-cancelled pages", () => {
     process.env.RATE_LIMIT = "on";
     const target = `/dashboard/${store.slug}/orders/${order.reference}/cancel`;
     for (let i = 0; i < LIMITS.orderCancel.limit; i++) await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })));
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}`);
+    // And per store, whoever presses.
+    resetRateLimits();
+    for (let i = 0; i < LIMITS.orderCancel.limit; i++) hit(`order-cancel-store:${store.id}`, LIMITS.orderCancel);
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}`);
   });
 });

@@ -47,6 +47,8 @@ export default async function CancelOrderPage({
   if (!order) notFound();
   const cancelled = order.status === "cancelled" && order.refundCents !== null;
   if (order.status !== CANCELLABLE_STATUS && !cancelled) redirect(orderPath);
+  // The success line only for an order that really is cancelled.
+  if (done && !cancelled) redirect(orderPath);
 
   const base = `/dashboard/${store.slug}`;
   const ownPath = `${base}/orders/${encodeURIComponent(order.reference)}`;

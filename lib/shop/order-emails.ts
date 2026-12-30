@@ -84,7 +84,8 @@ export function ownerNewOrderEmail(o: NewOrderFacts, site: string): RenderedEmai
       { type: "paragraph", text: `${who} paid ${total} through ${provider} on ${dayMonth(o.paidAt)}. The money goes to your ${provider} account.` },
       {
         type: "rows",
-        rows: [...lineRows(o.lines), ...discountRows(o), { label: "Delivery", value: formatRand(o.deliveryCents) }],
+        // A free or collected order has no delivery charge; a zero row isn't drawn, so it is left out.
+        rows: [...lineRows(o.lines), ...discountRows(o), ...(o.deliveryCents > 0 ? [{ label: "Delivery", value: formatRand(o.deliveryCents) }] : [])],
         total: { label: "Total paid", value: total },
       },
       // A collected order has no address to deliver to (undrawn): the line is left out.

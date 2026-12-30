@@ -18,8 +18,12 @@ export async function cancelOrderAction(slugArg: string, refArg: string, form: F
   const order = `/dashboard/${slug}/orders/${encodeURIComponent(ref)}`;
   const page = `${order}/cancel`;
   if (!orderCancelOpen()) return goTo(order);
-  // It sends the shopper an email: a few tries per owner in ten minutes.
-  if (rateLimitEnabled() && !hit(`order-cancel:${viewer.id}`, LIMITS.orderCancel).ok) return goTo(page);
+  // It sends the shopper an email: a few tries per owner and per store in ten minutes.
+  if (rateLimitEnabled()) {
+    const person = hit(`order-cancel:${viewer.id}`, LIMITS.orderCancel).ok;
+    const shop = hit(`order-cancel-store:${store.id}`, LIMITS.orderCancel).ok;
+    if (!person || !shop) return goTo(page);
+  }
   const reason = cleanOrderCancelReason(form.get("reason"));
   if (!reason) return goTo(page);
   const res = await cancelOrder(store.id, ref, reason);
