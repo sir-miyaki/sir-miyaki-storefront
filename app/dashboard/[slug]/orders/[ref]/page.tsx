@@ -19,9 +19,10 @@
 // the note without its email line), and Mark collected on OC-collected
 // (?collected=1). The invoice and receipt panel stays under them (FI-order).
 //
-// Left out until their step lands: "Print packing slip" (no page is drawn)
-// and "Cancel order" (OR-cancel, built on its own branch and linked here once
-// it merges). Not drawn, built plain: the "Too many tries" line after the
+// Left out until their step lands: "Print packing slip" (no page is drawn).
+// "Cancel order" (OR-cancel) shows to the owner only while the cancel steps
+// are open (orderCancelOpen) and the order is one they accept (paid, not sent).
+// Not drawn, built plain: the "Too many tries" line after the
 // email limit, and the "Payment failed" and "Not paid" tags.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -36,6 +37,7 @@ import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { shortName } from "@/lib/dashboard/alerts";
 import { getOrder } from "@/lib/dashboard/orders";
+import { CANCELLABLE_STATUS, orderCancelOpen } from "@/lib/shop/order-cancel";
 import { orderTag } from "@/lib/dashboard/order-list";
 import {
   clock,
@@ -126,6 +128,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const canDeliver = owner && order.status === "fulfilled" && !order.collect && order.sentAt !== null && order.deliveredAt === null;
   const sendErr = isTrackingError(sp.err) ? sp.err : null;
   const pickedCourier = (COURIERS as readonly string[]).includes(sp.courier ?? "") ? (sp.courier as string) : COURIERS[0];
+  const canCancel = owner && orderCancelOpen() && order.status === CANCELLABLE_STATUS;
   const addressLines = order.address
     .split(/\r?\n/)
     .map((l) => l.trim())
@@ -217,6 +220,14 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           where={store.collectionWhere}
           ordersHref={`/dashboard/${store.slug}/orders`}
           mark={owner && stage === "order" ? markReady : owner && stage === "ready" ? markCollected : null}
+          cancel={
+            canCancel && stage !== "collected" ? (
+              <a href={`${page}/cancel`} className={`${o.btn} ${o.btnQuiet} ${styles.cancelBtn}`}>
+                <SMIcon name="cancel" />
+                Cancel order
+              </a>
+            ) : null
+          }
         />
       ) : (
         <div className={styles.grid}>
@@ -259,6 +270,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   <SMIcon name="local_shipping" />
                   Mark as sent
                 </a>
+                {canCancel ? (
+                  <a href={`${page}/cancel`} className={`${o.btn} ${o.btnQuiet} ${styles.cancelBtn}`}>
+                    <SMIcon name="cancel" />
+                    Cancel order
+                  </a>
+                ) : null}
               </div>
             ) : null}
             {canDeliver ? (

@@ -737,6 +737,15 @@ model StoreOrder {
   /// same one-use code was paid first), "paid_after_cancel" (a verified
   /// payment for an order that was cancelled). The money was taken each time.
   paymentNote           String?
+  /// OR-cancel: when the owner cancelled a paid order, and why ("stock" |
+  /// "asked" | "other").
+  cancelledAt           DateTime?
+  cancelReason          String?
+  /// The refund the cancel owes the shopper, in cents (the order's total).
+  /// Only recorded: no money moves from Kgosi. refundState is "owed" until a
+  /// refund through the store's payment company is built (before step 12).
+  refundCents           Int?
+  refundState           String?
   /// The shopper who placed it, when they were signed in to this store at
   /// checkout (set on the server from the session, never from the form). Their
   /// paid orders make up GN-buyagain. Unlinked, not deleted, with the account.

@@ -2,6 +2,7 @@
 // OC-order (paid, to pack), OC-ready (marked ready: the shopper was emailed)
 // and OC-collected (done), phone and computer. Mark ready to collect and Mark
 // collected are the owner's only; staff see the same page without them.
+import type React from "react";
 import { Panel, ownerStyles as o } from "@/components/owner/OwnerPage";
 import { ActionForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -31,6 +32,8 @@ export interface CollectOrderProps {
   ordersHref: string;
   /** The owner's mark for this stage, or null for staff. */
   mark: ((form: FormData) => Promise<void>) | null;
+  /** OR-cancel's Cancel order link beside the mark, when the owner may cancel. */
+  cancel?: React.ReactNode;
 }
 
 /** The note after a mark (OC-ready, OC-collected). */
@@ -63,7 +66,7 @@ export function CollectTags({ stage }: { stage: CollectOrderProps["stage"] }) {
   );
 }
 
-export function CollectOrder({ stage, order, first, short, provider, where, ordersHref, mark }: CollectOrderProps) {
+export function CollectOrder({ stage, order, first, short, provider, where, ordersHref, mark, cancel }: CollectOrderProps) {
   if (stage === "collected") {
     return (
       <>
@@ -127,14 +130,17 @@ export function CollectOrder({ stage, order, first, short, provider, where, orde
           </div>
         </Panel>
       </div>
-      {mark ? (
+      {mark || cancel ? (
         <div className={c.row}>
-          <ActionForm action={mark} className={c.form}>
-            <button type="submit" className={`${o.btn} ${o.btnMain}`}>
-              <SMIcon name={stage === "order" ? "inventory_2" : "check"} />
-              {stage === "order" ? "Mark ready to collect" : "Mark collected"}
-            </button>
-          </ActionForm>
+          {mark ? (
+            <ActionForm action={mark} className={c.form}>
+              <button type="submit" className={`${o.btn} ${o.btnMain}`}>
+                <SMIcon name={stage === "order" ? "inventory_2" : "check"} />
+                {stage === "order" ? "Mark ready to collect" : "Mark collected"}
+              </button>
+            </ActionForm>
+          ) : null}
+          {cancel}
         </div>
       ) : null}
     </>
