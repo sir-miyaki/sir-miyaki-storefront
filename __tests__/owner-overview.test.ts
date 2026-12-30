@@ -137,7 +137,7 @@ describe("the first-visit Overview (OO-first)", () => {
       "Get your store ready 1 of 5 done check_circle Make your store radio_button_checked Add your first product Start radio_button_unchecked Link PayFast so shoppers can pay you Open radio_button_unchecked Choose your colours and logo Open radio_button_unchecked Share your store Open",
     );
     expect(t).toContain(
-      "Your store so far Sales, orders and visits show here after your first order. receipt_long Orders None yet chevron_right group Customers None yet visibility Store visits None yet",
+      "Your store so far Sales, orders and visits show here after your first order. receipt_long Orders None yet chevron_right group Customers None yet chevron_right visibility Store visits None yet chevron_right",
     );
     expect(markup).toContain('role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="5" aria-label="1 of 5 steps done"');
     expect(markup).toContain('style="width:20%"');

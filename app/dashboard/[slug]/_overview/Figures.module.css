@@ -264,3 +264,6 @@ a.prowTitle:hover { color: #1E2A24; text-decoration: none; }
   font-size: 14px;
   line-height: 1.5;
 }
+
+/* Store visits' label opens FO-visits (FO-overview: color inherit, no underline). */
+.tileKickLink, .tileKickLink:hover { color: inherit; text-decoration: none; }

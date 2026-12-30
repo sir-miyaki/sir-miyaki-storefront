@@ -18,6 +18,7 @@ import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 import { PRIVACY_HREF } from "@/lib/legal";
 import { CONSENT_STORAGE_KEY as STORAGE_KEY } from "@/lib/cookie-consent";
+import { VISIT_PING_PATH, consentCookie } from "@/lib/visit-consent";
 
 export interface CookieConsent {
   essential: true;
@@ -46,6 +47,21 @@ function persist(consent: CookieConsent) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
   } catch {
     /* storage unavailable — banner simply re-shows next visit. */
+  }
+  // Store visits are counted only with the OK (Analytics; lib/visit-consent.ts).
+  try {
+    document.cookie = consentCookie(consent.analytics, window.location.protocol === "https:");
+  } catch {
+    /* no cookies: nothing is counted. */
+  }
+  // The page this was chosen on loaded before the choice: count it now.
+  if (consent.analytics) {
+    void fetch(VISIT_PING_PATH, {
+      method: "POST",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ path: window.location.pathname, referrer: document.referrer }),
+    }).catch(() => undefined);
   }
 }
 

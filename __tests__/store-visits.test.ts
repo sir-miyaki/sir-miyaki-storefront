@@ -23,10 +23,13 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 
 import { prisma } from "@/lib/db";
 import { readFileSync } from "node:fs";
+import { VISIT_CONSENT_COOKIE } from "@/lib/visit-consent";
 import { dayKey } from "@/lib/dashboard/figures";
 import { loadFigures } from "@/lib/dashboard/figures-data";
-import { TAG_CAP_PER_DAY, VISIT_LIMIT, countVisit, handleStoreView, heldSecretDay, isBot, isPrefetch, pruneVisitTags, pruneVisitTagsDaily, recordStoreView, visitDay, visitTag } from "@/lib/visits";
+import { STORE_VISIT_LIMIT, TAG_CAP_PER_DAY, VISIT_LIMIT, countVisit, ipLimitKey, handleStoreView, heldSecretDay, isBot, isPrefetch, pruneVisitTags, pruneVisitTagsDaily, recordStoreView, visitDay, visitTag } from "@/lib/visits";
+import { hit } from "@/lib/rate-limit";
 
+const OK = `${VISIT_CONSENT_COOKIE}=1`;
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 let storeId = "";
@@ -93,20 +96,20 @@ describe("counting a visit", () => {
     const today = visitDay();
     const before = await total(today);
     session.current = { user: { id: ownerId } };
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.1" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.1" }));
     expect(await total(today)).toBe(before);
     session.current = { user: { id: "someone-else" } };
-    await handleStoreView(storeId, new Headers({ "user-agent": "Googlebot/2.1", "x-real-ip": "203.0.113.2" }));
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.3", "next-router-prefetch": "1" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": "Googlebot/2.1", "x-real-ip": "203.0.113.2" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.3", "next-router-prefetch": "1" }));
     expect(await total(today)).toBe(before);
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.4" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.4" }));
     expect(await total(today)).toBe(before + 1);
   });
 
   it("counts after the page is sent, and never breaks the page", async () => {
     const today = visitDay();
     const before = await total(today);
-    requestHeaders = new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.9" });
+    requestHeaders = new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.9" });
     await recordStoreView(storeId);
     expect(await total(today)).toBe(before);
     expect(afterCalls).toHaveLength(1);
@@ -168,6 +171,45 @@ describe("privacy and abuse limits", () => {
     expect(await total(visitDay(at))).toBe(VISIT_LIMIT.limit);
     // An hour later the address may count again.
     expect(await countVisit(storeId, "198.51.100.30", `${CHROME} later`, new Date(at.getTime() + 3_600_001))).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
+  it("limits an IPv6 address by its /64 network and an IPv4 address by itself", () => {
+    expect(ipLimitKey("2001:db8:aa:bb:1:2:3:4")).toBe("2001:db8:aa:bb::/64");
+    expect(ipLimitKey("2001:0DB8:00aa:00bb::9")).toBe("2001:db8:aa:bb::/64");
+    expect(ipLimitKey("[2001:db8::1]:443")).toBe("2001:db8:0:0::/64");
+    expect(ipLimitKey("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(ipLimitKey("::")).toBe("0:0:0:0::/64");
+    expect(ipLimitKey("::ffff:198.51.100.7")).toBe("198.51.100.7");
+    expect(ipLimitKey("::198.51.100.7")).toBe("198.51.100.7");
+    expect(ipLimitKey("198.51.100.7")).toBe("198.51.100.7");
+    expect(ipLimitKey("unknown")).toBe("unknown");
+    expect(ipLimitKey("1:2:3")).toBe("1:2:3");
+    expect(ipLimitKey("1::2::3")).toBe("1::2::3");
+    expect(ipLimitKey("zz:1::")).toBe("zz:1::");
+    expect(ipLimitKey("12345:1:2:3::")).toBe("12345:1:2:3::");
+  });
+
+  it("caps a flood of rotating IPv6 addresses from one /64 network", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    const at = new Date("2035-05-05T09:00:00Z");
+    let counted = 0;
+    for (let i = 0; i < VISIT_LIMIT.limit + 10; i++) if (await countVisit(storeId, `2001:db8:5:6:${i.toString(16)}::1`, CHROME, at)) counted++;
+    expect(counted).toBe(VISIT_LIMIT.limit);
+    expect(await total(visitDay(at))).toBe(VISIT_LIMIT.limit);
+    // Another network still counts.
+    expect(await countVisit(storeId, "2001:db8:5:7::1", CHROME, at)).toBe(true);
+    vi.unstubAllEnvs();
+  });
+
+  it("caps a store's new visits an hour from all addresses together", async () => {
+    vi.stubEnv("RATE_LIMIT", "on");
+    const at = new Date("2035-06-06T09:00:00Z");
+    for (let i = 0; i < STORE_VISIT_LIMIT.limit - 1; i++) hit(`visit-store:${storeId}`, STORE_VISIT_LIMIT, at.getTime());
+    expect(await countVisit(storeId, "198.51.100.60", CHROME, at)).toBe(true);
+    expect(await countVisit(storeId, "198.51.100.61", CHROME, at)).toBe(false);
+    expect(await total(visitDay(at))).toBe(1);
+    expect(await countVisit(storeId, "198.51.100.62", CHROME, new Date(at.getTime() + 3_600_001))).toBe(true);
     vi.unstubAllEnvs();
   });
 
