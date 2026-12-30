@@ -31,6 +31,8 @@ export async function loadTrack(storeId: string, rawRef: string, shopperId: stri
       courier: true,
       trackingNumber: true,
       deliveredAt: true,
+      readyAt: true,
+      collectedAt: true,
       name: true,
       address: true,
       shopperId: true,
@@ -38,7 +40,10 @@ export async function loadTrack(storeId: string, rawRef: string, shopperId: stri
     },
   });
   if (!row) return { kind: "none" };
-  const { shopperId: owner, ...order } = row;
+  const { shopperId: owner, readyAt, collectedAt, ...rest } = row;
+  // A collect order's steps (step 11): marked ready and collected by the
+  // owner (OC-ready, OC-collected) stand where a delivery's sent and delivered do.
+  const order = rest.collect ? { ...rest, sentAt: readyAt, deliveredAt: collectedAt } : rest;
   if (owner) {
     if (!shopperId) return { kind: "signin", reference };
     if (owner !== shopperId) return { kind: "none" };

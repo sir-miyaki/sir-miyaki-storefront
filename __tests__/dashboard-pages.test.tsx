@@ -723,10 +723,10 @@ describe("/dashboard/<slug>/orders", () => {
     expect(screen.queryByRole("link", { name: /Mark as sent/ })).toBeNull();
   });
 
-  it("shows the fulfilled and refused notices", async () => {
+  it("shows the refused notice (the one-step fulfilled note went with step 11)", async () => {
     signIn(owner);
     await show(order(ref("DONE"), { fulfilled: "1" }));
-    expect(await screen.findByText("Marked as fulfilled.")).toBeInTheDocument();
+    expect(screen.queryByText("Marked as fulfilled.")).toBeNull();
     cleanup();
     await show(order(ref("WAIT"), { fulfil: "refused" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Only a paid order can be marked fulfilled.");

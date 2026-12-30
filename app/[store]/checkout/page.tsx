@@ -13,10 +13,11 @@ import { isGroceryKind } from "@/lib/shop/grocery";
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
-import { slotLine } from "@/lib/shop/slots";
+import { clock, slotLine } from "@/lib/shop/slots";
 import { checkSlot, storeSlots } from "@/lib/shop/slots-data";
 import { checkoutIpAllowed } from "@/lib/shop/checkout-limit";
 import { wantsCollect } from "@/lib/shop/bag-delivery-time";
+import { checkoutCollectLine, collectFromLine, openLine } from "@/lib/dashboard/collection";
 import { applyCodeAction, checkoutAction } from "./actions";
 
 // Only Grocery draws GN-checkout, so its part loads on its own (lessons).
@@ -62,15 +63,17 @@ export default async function CheckoutPage({
     const slot =
       kept?.ok && choice ? { date: choice.date, slotId: choice.slotId, line: slotLine(choice.date, kept.slot.startMinute, kept.slot.endMinute, now) } : null;
     const query = (await searchParams) ?? {};
-    const collectLine = store.collectionOn
-      ? `Free.${store.collectionWhen.trim() ? ` ${store.collectionWhen.trim().replace(/\.?$/, ".")}` : ""} We email you when it’s ready.`
-      : null;
+    // Collection only while the owner has it on (OC-settings); the server checks it again.
+    const collectLine = store.collectionOn ? checkoutCollectLine(store) : null;
+    const collectFrom = store.collectionOn ? { place: collectFromLine(store.name, store.collectionWhere), open: openLine(store.collectionWhen) } : null;
     return (
       <GroceryCheckoutForm
         prefill={prefill ? { ...prefill, province: prefill.province || "Gauteng" } : null}
         slot={slot}
         slotHref={slots ? `/${store.slug}/checkout/slot` : null}
         collect={collectLine}
+        collectFrom={collectFrom}
+        sameDayBy={slots ? clock(slots.rules.cutoffMinute) : null}
         initialHow={wantsCollect(query) ? "collect" : "deliver"}
         groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
         action={checkoutAction.bind(null, store.slug)}

@@ -9,6 +9,7 @@ import { sendDueEmails, senderConfig } from "@/lib/email/send";
 import { revalidatePath } from "next/cache";
 import { hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { DELIVERED_KIND, SHIPPED_KIND, TRACKING_LIMIT, markDelivered, markSent, parseSend } from "@/lib/dashboard/order-tracking";
+import { COLLECTED_KIND, READY_KIND, markCollected, markReady } from "@/lib/dashboard/collection";
 
 const clean = (v: unknown, re: RegExp) => (typeof v === "string" && re.test(v) ? v : "-");
 
@@ -60,6 +61,32 @@ export async function markDeliveredAction(slugArg: string, refArg: string): Prom
   revalidatePath(`/dashboard/${slug}/orders`);
   if (res.ok && res.mailId) await sendNow(DELIVERED_KIND, res.mailId);
   redirect(`${page}?${res.ok ? "delivered=1" : "fulfil=refused"}`);
+}
+
+/** OC-order's Mark ready to collect (OC-ready, EM-collect-ready). Owner only. */
+export async function markReadyAction(slugArg: string, refArg: string): Promise<void> {
+  const slug = clean(slugArg, /^[a-z0-9-]{1,40}$/);
+  const ref = clean(refArg, /^[A-Za-z0-9-]{1,40}$/);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const page = `/dashboard/${slug}/orders/${ref}`;
+  if (rateLimitEnabled() && !hit(`order-track:${viewer.id}`, TRACKING_LIMIT).ok) redirect(`${page}?email=limit`);
+  const res = await markReady(store.id, ref);
+  revalidatePath(`/dashboard/${slug}/orders`);
+  if (res.ok && res.mailId) await sendNow(READY_KIND, res.mailId);
+  redirect(`${page}?${!res.ok ? "fulfil=refused" : res.mailId ? "ready=emailed" : "ready=1"}`);
+}
+
+/** OC-ready's Mark collected (OC-collected, EM-collected). Owner only. */
+export async function markCollectedAction(slugArg: string, refArg: string): Promise<void> {
+  const slug = clean(slugArg, /^[a-z0-9-]{1,40}$/);
+  const ref = clean(refArg, /^[A-Za-z0-9-]{1,40}$/);
+  const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
+  const page = `/dashboard/${slug}/orders/${ref}`;
+  if (rateLimitEnabled() && !hit(`order-track:${viewer.id}`, TRACKING_LIMIT).ok) redirect(`${page}?email=limit`);
+  const res = await markCollected(store.id, ref);
+  revalidatePath(`/dashboard/${slug}/orders`);
+  if (res.ok && res.mailId) await sendNow(COLLECTED_KIND, res.mailId);
+  redirect(`${page}?${res.ok ? "collected=1" : "fulfil=refused"}`);
 }
 
 /** Where the sender is on, the email just queued goes now; otherwise (or on

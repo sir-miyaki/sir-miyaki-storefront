@@ -36,7 +36,7 @@ export function PanelSummary({ order }: { order: PanelOrder }) {
       ) : null}
       <div className={styles.sumRow}>
         <span className={styles.sumLabel}>{order.collect ? "Collection" : "Delivery"}</span>
-        <span className={styles.pr}>{formatRand(order.deliveryCents)}</span>
+        <span className={styles.pr}>{order.collect && order.deliveryCents === 0 ? "Free" : formatRand(order.deliveryCents)}</span>
       </div>
       <div className={styles.sumTotal}>
         <span className={styles.totalLabel}>Total</span>
@@ -57,6 +57,7 @@ export function PayPanel({
   children,
   actions,
   after,
+  card,
   order,
 }: {
   icon: string;
@@ -65,6 +66,8 @@ export function PayPanel({
   children: ReactNode;
   actions: ReactNode;
   after?: ReactNode;
+  /** GR-order-collect's Collect from card, under the words. */
+  card?: ReactNode;
   order: PanelOrder;
 }) {
   return (
@@ -77,6 +80,7 @@ export function PayPanel({
           </span>
           <h1 className={styles.h1p}>{title}</h1>
           <p className={styles.panelBody}>{children}</p>
+          {card}
           <div className={styles.btns}>{actions}</div>
           {after}
         </div>
@@ -94,6 +98,20 @@ export function PanelLink({ href, kind, icon, iconAfter, children }: { href: str
       {children}
       {iconAfter ? <SMIcon name={iconAfter} size={16} /> : null}
     </a>
+  );
+}
+
+/** GR-order-collect's Collect from card. */
+export function CollectCard({ place, open }: { place: string; open: string }) {
+  return (
+    <div className={`${styles.collectCard} ${styles.collectCardNarrow}`}>
+      <span className={styles.k10}>Collect from</span>
+      <span className={styles.collectPlace}>
+        <SMIcon name="storefront" size={18} />
+        <span>{place}</span>
+      </span>
+      <span className={styles.collectOpen}>{open}</span>
+    </div>
   );
 }
 

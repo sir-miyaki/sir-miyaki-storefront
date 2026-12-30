@@ -1,0 +1,19 @@
+/* OC-order, OC-ready and OC-collected (second canvas), phone and computer:
+   the green note after a mark, the collection tags, the collection lines and
+   the button row under the panels. Every value is copied from those drawings;
+   the head, panels and buttons are the shared owner parts. */
+
+.done { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: var(--frame-text); border: 1px solid var(--frame-primary); border-left: 4px solid var(--frame-primary); border-radius: 2px; color: #1E2A24; font-size: 14px; line-height: 1.5; }
+.doneIcon { display: flex; color: var(--frame-primary); }
+
+.tagSoft { background: #E5DCCB; color: #3A4740; }
+.tagReady { background: #F1E3C4; color: #6B4E12; }
+
+.lines { display: flex; flex-direction: column; gap: 8px; }
+.lines6 { display: flex; flex-direction: column; gap: 6px; }
+.big { margin: 0; font-size: 15px; line-height: 1.6; color: #1E2A24; }
+.small { margin: 0; font-size: 14px; line-height: 1.6; color: #3A4740; }
+.event { margin: 0; font-size: 14px; line-height: 1.6; color: #1E2A24; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form { display: contents; }

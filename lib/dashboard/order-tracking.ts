@@ -233,7 +233,7 @@ export async function markSent(storeId: string, reference: string, input: SendIn
 /** Mark as delivered (not drawn): a sent order of this store, once. */
 export async function markDelivered(storeId: string, reference: string, now = new Date()): Promise<{ ok: true; mailId: string | null } | { ok: false }> {
   const order = await prisma.storeOrder.findFirst({
-    where: { storeId, reference, status: "fulfilled", sentAt: { not: null }, deliveredAt: null },
+    where: { storeId, reference, status: "fulfilled", collect: false, sentAt: { not: null }, deliveredAt: null },
     select: { id: true },
   });
   if (!order) return { ok: false };

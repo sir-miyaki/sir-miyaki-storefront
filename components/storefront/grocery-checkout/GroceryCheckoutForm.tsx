@@ -3,6 +3,8 @@
 // collection with the delivery time from GN-slot, the address, then "Continue
 // to PayFast". The bag and the order summary sit on the right. The server
 // prices the order again and checks the time and the code (lib/shop/checkout.ts).
+// GR-checkout-collect (step 11): with Collect picked, the Collect from card,
+// "Who’s collecting?" in place of the address, and Collection, Free in the summary.
 "use client";
 import { useState } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
@@ -91,7 +93,9 @@ export function GroceryCheckoutForm({
   slot,
   slotHref,
   collect,
+  collectFrom = null,
   initialHow,
+  sameDayBy = null,
   groups,
   action,
   applyCode,
@@ -101,8 +105,14 @@ export function GroceryCheckoutForm({
   slot: { date: string; slotId: string; line: string } | null;
   /** GN-slot's address, or null when the store has no delivery times. */
   slotHref: string | null;
+  /** The store's same-day cut-off, as "11:00", for the unpicked Deliver
+   *  option on GR-checkout-collect; null when the store has no delivery times. */
+  sameDayBy?: string | null;
   /** The collection card's line, or null when the store doesn't collect. */
   collect: string | null;
+  /** GR-checkout-collect's Collect from card: the store and its address, and
+   *  the open times line. */
+  collectFrom?: { place: string; open: string } | null;
   initialHow: "deliver" | "collect";
   /** Each product's aisle name, for the line under its name. */
   groups: Record<string, string>;
@@ -182,7 +192,11 @@ export function GroceryCheckoutForm({
                     <span className={how === w ? styles.dotOn : styles.dot}>{how === w ? <span className={styles.dotIn} /> : null}</span>
                     <span className={styles.wayText}>
                       <span className={styles.nm}>{w === "deliver" ? "Deliver to me" : "Collect from the store"}</span>
-                      <span className={styles.waySub}>{w === "deliver" ? `${slot ? `${slot.line}. ` : ""}${formatRand(cart.shipping)}` : collect}</span>
+                      <span className={styles.waySub}>{w === "deliver"
+                          ? how === "collect" && sameDayBy
+                            ? `Same day if you order by ${sameDayBy}, otherwise the next day. ${formatRand(cart.shipping)}`
+                            : `${slot ? `${slot.line}. ` : ""}${formatRand(cart.shipping)}`
+                          : collect}</span>
                     </span>
                   </label>
                 ))}
@@ -203,7 +217,27 @@ export function GroceryCheckoutForm({
               </div>
             ) : null}
             {how === "deliver" && fe.slot ? <p className={styles.err}>{fe.slot}</p> : null}
-            <Field name="name" label="Full name" autoComplete="name" placeholder="Your name" value={f.name} onChange={set("name")} error={fe.name} maxLength={120} />
+            {how === "collect" && collectFrom ? (
+              <div className={styles.collectCard}>
+                <span className={styles.k10}>Collect from</span>
+                <span className={styles.collectPlace}>
+                  <SMIcon name="storefront" size={18} />
+                  <span>{collectFrom.place}</span>
+                </span>
+                <span className={styles.collectOpen}>{`${collectFrom.open ? `${collectFrom.open} ` : ""}Bring your order number. You can also show the email we send you.`}</span>
+              </div>
+            ) : null}
+            <Field
+              name="name"
+              label={how === "collect" ? "Who’s collecting?" : "Full name"}
+              autoComplete="name"
+              placeholder="Your name"
+              value={f.name}
+              onChange={set("name")}
+              error={fe.name}
+              maxLength={120}
+            />
+            {how === "collect" ? <p className={styles.collectNote}>Someone else collecting? Put their name here so the store knows who to give it to.</p> : null}
             {how === "deliver" ? (
               <>
                 <Field name="street" label="Street address" autoComplete="street-address" placeholder="12 Example Street" value={f.street} onChange={set("street")} error={fe.address} maxLength={300} />
@@ -279,14 +313,17 @@ export function GroceryCheckoutForm({
           </div>
           <aside className={styles.summary} aria-label="Order summary">
             <span className={styles.sumKick}>Order summary</span>
-            <p className={styles.packNote}>If something sells out before we pack, we follow the choice you made for that item, and you only pay for what you get.</p>
+            {/* GR-checkout-collect draws the summary without this note. */}
+            {how === "collect" ? null : (
+              <p className={styles.packNote}>If something sells out before we pack, we follow the choice you made for that item, and you only pay for what you get.</p>
+            )}
             <div className={styles.sumRow}>
               <span className={styles.sumLabel}>Subtotal</span>
               <span className={styles.pr}>{formatRand(cart.subtotal)}</span>
             </div>
             <div className={styles.sumRow}>
-              <span className={styles.sumLabel}>Delivery</span>
-              <span className={styles.pr}>{formatRand(deliveryFee)}</span>
+              <span className={styles.sumLabel}>{how === "collect" ? "Collection" : "Delivery"}</span>
+              <span className={styles.pr}>{how === "collect" ? "Free" : formatRand(deliveryFee)}</span>
             </div>
             {code ? (
               <>
