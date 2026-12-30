@@ -146,3 +146,11 @@ export function shopperTag(status: string): { word: string; tone: "soft" | "live
 
 /** Which OR-returns tab a request is on: still the owner's to finish, or done. */
 export const isDone = (status: string) => status === "refunded" || status === "declined";
+
+/** OR-refund-failed's first line, by the payment company's name and its
+ *  short answer code. "too_old" is drawn; any other code (today always
+ *  "not_available") is a plain stand-in with the drawn first sentence. */
+export function failedLine(provider: string, code: string | null): string {
+  const first = `${provider} didn’t accept the refund, so no money has moved.`;
+  return code === "too_old" ? `${first} ${provider} said the payment is too old to refund from here.` : first;
+}
