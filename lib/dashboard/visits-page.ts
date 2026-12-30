@@ -161,7 +161,14 @@ export interface ChartDrawing {
   labels: { x: number; text: string; anchor: "start" | "middle" | "end" }[];
 }
 
-const f = (n: number) => n.toFixed(1);
+/** One decimal, a half going to the even digit, as the drawings' numbers are written (115.25 → 115.2). */
+function f(n: number): string {
+  const s = n * 10;
+  const low = Math.floor(s);
+  const d = s - low;
+  const r = Math.abs(d - 0.5) < 1e-9 ? (low % 2 === 0 ? low : low + 1) : Math.round(s);
+  return (r / 10).toFixed(1);
+}
 
 /** The top of the scale: five steps of 1, 2, 2.5 or 5 times a power of ten (206 → 250). */
 export function scaleTop(max: number): { top: number; step: number } {

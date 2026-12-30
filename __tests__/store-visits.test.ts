@@ -23,10 +23,12 @@ vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/ser
 
 import { prisma } from "@/lib/db";
 import { readFileSync } from "node:fs";
+import { VISIT_CONSENT_COOKIE } from "@/lib/visit-consent";
 import { dayKey } from "@/lib/dashboard/figures";
 import { loadFigures } from "@/lib/dashboard/figures-data";
 import { TAG_CAP_PER_DAY, VISIT_LIMIT, countVisit, handleStoreView, heldSecretDay, isBot, isPrefetch, pruneVisitTags, pruneVisitTagsDaily, recordStoreView, visitDay, visitTag } from "@/lib/visits";
 
+const OK = `${VISIT_CONSENT_COOKIE}=1`;
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const CHROME = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36";
 let storeId = "";
@@ -93,20 +95,20 @@ describe("counting a visit", () => {
     const today = visitDay();
     const before = await total(today);
     session.current = { user: { id: ownerId } };
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.1" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.1" }));
     expect(await total(today)).toBe(before);
     session.current = { user: { id: "someone-else" } };
-    await handleStoreView(storeId, new Headers({ "user-agent": "Googlebot/2.1", "x-real-ip": "203.0.113.2" }));
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.3", "next-router-prefetch": "1" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": "Googlebot/2.1", "x-real-ip": "203.0.113.2" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.3", "next-router-prefetch": "1" }));
     expect(await total(today)).toBe(before);
-    await handleStoreView(storeId, new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.4" }));
+    await handleStoreView(storeId, new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.4" }));
     expect(await total(today)).toBe(before + 1);
   });
 
   it("counts after the page is sent, and never breaks the page", async () => {
     const today = visitDay();
     const before = await total(today);
-    requestHeaders = new Headers({ "user-agent": CHROME, "x-real-ip": "203.0.113.9" });
+    requestHeaders = new Headers({ cookie: OK, "user-agent": CHROME, "x-real-ip": "203.0.113.9" });
     await recordStoreView(storeId);
     expect(await total(today)).toBe(before);
     expect(afterCalls).toHaveLength(1);
