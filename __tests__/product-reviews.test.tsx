@@ -270,6 +270,16 @@ describe("who can review", () => {
     expect(await prisma.storeReview.count({ where: { storeId: grocery.id, shopperId: sipho.id } })).toBe(0);
   });
 
+  it("refuses a store that isn't Grocery inside submitReview, as closed", async () => {
+    const wear = await makeStore("wear", owner.id, undefined, "Streetwear");
+    const tee = await makeProduct(wear, "tee", "Tee");
+    const s = await makeShopper(wear, "wear1");
+    const o = await makeOrder(wear, s.id, tee.id);
+    expect(await reviewablePurchase(wear.id, s.id, o.reference, tee.slug)).not.toBeNull();
+    expect(await submitReview(wear, s, o.reference, tee.slug, { rating: "5", body: "Nice" })).toEqual({ ok: false, errors: { form: REVIEW_ERRORS.closed } });
+    expect(await prisma.storeReview.count({ where: { storeId: wear.id } })).toBe(0);
+  });
+
   it("checks the rating and the length first", async () => {
     const s = await makeShopper(grocery, "len");
     const o = await makeOrder(grocery, s.id, loaf.id);
@@ -417,7 +427,7 @@ describe("RV-list, RV-none, RV-one and RV-approved", () => {
     const bread = await makeProduct(store, "bread", "Bread");
     const params = { params: Promise.resolve({ slug: store.slug }) };
     browser.session = { user: staff };
-    expect(await threw(ReviewsPage(params))).not.toBe("no error");
+    expect(await threw(ReviewsPage(params))).toBe("NOT_FOUND");
     browser.session = { user: owner };
     const none = await html(ReviewsPage(params));
     expect(none).toContain("No reviews yet");
@@ -446,7 +456,12 @@ describe("RV-list, RV-none, RV-one and RV-approved", () => {
     form.set("do", "approve");
     form.set("reply", "Thanks Thabo");
     browser.session = { user: staff };
-    expect(await threw(decideReviewAction(store.slug, id, { error: null, reply: "" }, form))).not.toBe("no error");
+    expect(await threw(ReviewPage(one))).toBe("NOT_FOUND");
+    expect(await threw(decideReviewAction(store.slug, id, { error: null, reply: "" }, form))).toBe("NOT_FOUND");
+    const staffHide = new FormData();
+    staffHide.set("do", "hide");
+    expect(await threw(decideReviewAction(store.slug, id, { error: null, reply: "" }, staffHide))).toBe("NOT_FOUND");
+    expect((await prisma.storeReview.findUniqueOrThrow({ where: { id } })).status).toBe("waiting");
     browser.session = { user: owner };
     const long = new FormData();
     long.set("reply", "x".repeat(400));

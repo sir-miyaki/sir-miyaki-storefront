@@ -18,6 +18,7 @@ import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { firstName as firstWord, storeOwners } from "@/lib/email/owner-emails";
 import { publicUrl } from "@/lib/secret";
 import { clientIp, hit, rateLimitEnabled } from "@/lib/rate-limit";
+import { isGroceryKind } from "./grocery";
 import { isReference } from "./reference";
 import { cleanText, readRating, REVIEW_ERRORS, REVIEW_MAX, REVIEWS_READ, starsWords } from "./review-words";
 
@@ -113,7 +114,7 @@ export type SubmitResult = { ok: true; created: boolean } | { ok: false; errors:
 
 /** GR-review-write's Send review. */
 export async function submitReview(
-  store: { id: string; slug: string; name: string },
+  store: { id: string; slug: string; name: string; kind: string | null },
   shopper: { id: string; firstName: string; lastName: string },
   reference: string,
   productSlug: string,
@@ -125,6 +126,8 @@ export async function submitReview(
   if (rating === null) errors.rating = REVIEW_ERRORS.noRating;
   if (body.length > REVIEW_MAX.body) errors.body = REVIEW_ERRORS.tooLong;
   if (rating === null || errors.body) return { ok: false, errors };
+  // Only Grocery draws reviews: any other store gets the same closed answer.
+  if (!isGroceryKind(store.kind)) return { ok: false, errors: { form: REVIEW_ERRORS.closed } };
   const bought = await reviewablePurchase(store.id, shopper.id, reference, productSlug);
   if (!bought) return { ok: false, errors: { form: REVIEW_ERRORS.closed } };
   if (await ownReview(shopper.id, bought.product.id)) return { ok: true, created: false };
