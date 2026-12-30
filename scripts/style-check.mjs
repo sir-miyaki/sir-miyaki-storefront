@@ -122,6 +122,8 @@ export const ICON_EXPRESSION_FILES = new Set([
   "components/owner/ResultList.tsx",
   // check_box, block, check_box_outline_blank (ICONS in the file).
   "components/storefront/recipes/RecipeDetail.tsx",
+  // The aisle's own icon (the owner's pick on CT-edit) where a product has no photo.
+  "components/storefront/account/BuyAgain.tsx",
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",
   // Aisle and category icons come from lib/dashboard/aisle-words.ts (GROUP_ICONS).
   "app/dashboard/[slug]/products/aisles/AisleList.tsx",

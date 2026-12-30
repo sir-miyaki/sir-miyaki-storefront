@@ -144,11 +144,12 @@ afterAll(async () => {
 
 describe("what shows, and for which stores", () => {
   it("hides Orders, Returns, Edit, Your data and Streetwear accounts until their pages exist", () => {
-    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: false, menuReturns: false, addressEdit: false, yourData: false, streetwear: false });
-    expect(accountMenu("g").map((i) => i.label)).toEqual(["Addresses", "Details"]);
-    const all = { menuOrders: true, menuReturns: true, addressEdit: true, yourData: true, streetwear: true };
+    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: false, menuBuyAgain: true, menuReturns: false, addressEdit: false, yourData: false, streetwear: false });
+    expect(accountMenu("g").map((i) => i.label)).toEqual(["Buy again", "Addresses", "Details"]);
+    const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, addressEdit: true, yourData: true, streetwear: true };
     expect(accountMenu("g", all).map((i) => [i.label, i.href])).toEqual([
       ["Orders", "/g/account"],
+      ["Buy again", "/g/buy-again"],
       ["Addresses", "/g/account/addresses"],
       ["Returns", "/g/account/returns"],
       ["Details", "/g/account/details"],
@@ -170,7 +171,7 @@ describe("what shows, and for which stores", () => {
     has("you@email.com · Member since Mar 2026");
     has("Account");
     const nav = screen.getByRole("navigation", { name: "Account" });
-    expect([...nav.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Addresses", "Returns", "Details", "Sign out"]);
+    expect([...nav.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details", "Sign out"]);
     expect(screen.getByRole("link", { name: "Addresses" }).getAttribute("aria-current")).toBe("page");
   });
 });

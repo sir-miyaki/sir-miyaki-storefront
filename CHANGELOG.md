@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery buy again (feature/grocery-buyagain)
+- GN-buyagain at /<store>/buy-again (canvas 2, 1440 and 390): a signed-in shopper's products from this store's paid orders (status paid or fulfilled with a payment time, which only a verified PayFast ITN or Paystack check sets): "Your account" mast, account menu, search box, Most bought / Last order / group tabs, "Bought N times · last on <date>", today's price, was-price and unit line, Sold out, Add (one into the bag, never past stock) and "Add your last order again · R…" (last order's quantities, capped by stock, then the bag). Prices and stock come from the products now, never the old order.
+- Orders remember the shopper signed in to that store at checkout (StoreOrder.shopperId, migration 20261231000200_order_shopper). The server action reads it from the session (getShopper) and placeOrder checks the shopper belongs to the store; a form field can't set it, and older orders are not attached by email. Deleting an account unlinks its orders.
+- Buy again switched on in the account menu (ACCOUNT_SHOWN.menuBuyAgain) and in the Grocery menu and footer (GROCERY_SHOWN). Signed out opens GR-signin and comes back; other kinds 404; a store on hold draws nothing.
+- Not drawn, plain stand-ins: no paid orders yet; a search with no match.
+
 ### Grocery checkout and payment (feature/grocery-checkout)
 
 - Step 8, Grocery stores, as canvas 2 draws them at 1440 and 390: GN-slot (choose a delivery time, /<store>/checkout/slot), GN-checkout, GR-checkout-code (discount applied), GR-pay (PayFast handover), GR-pending (waiting, updates by itself), GR-failed, GR-cancelled and GN-order. Other stores' checkout, pay and order pages are unchanged.
