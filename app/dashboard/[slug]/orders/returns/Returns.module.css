@@ -126,7 +126,7 @@ button.quiet, button.quiet:hover { color: #1E2A24; border: 1px solid #CBBC9E; }
 /* The tabs (Waiting for you, Done). */
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid #DDD2BE; }
 .tab, .tab:hover { display: flex; align-items: center; min-height: 44px; padding: 0 14px; color: #3A4740; font-size: 14px; text-decoration: none; }
-.tabOn, .tabOn:hover { composes: tab; border-bottom: 2px solid var(--frame-primary); color: #1E2A24; font-weight: 600; }
+.tabOn, .tabOn:hover { display: flex; align-items: center; min-height: 44px; padding: 0 14px; font-size: 14px; text-decoration: none; border-bottom: 2px solid var(--frame-primary); color: #1E2A24; font-weight: 600; }
 
 /* The list: cards on a phone, the table on a computer. */
 .cards { display: flex; flex-direction: column; gap: 12px; }

@@ -143,9 +143,9 @@ afterAll(async () => {
 });
 
 describe("what shows, and for which stores", () => {
-  it("shows Orders (step 10); hides Returns, Edit, Your data and Streetwear accounts until their pages exist", () => {
+  it("shows Orders (step 10); shows Returns (step 12); hides Edit, Your data and Streetwear accounts until their pages exist", () => {
     expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: false, addressEdit: false, yourData: false, streetwear: false });
-    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
+    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details"]);
     const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: true, addressEdit: true, yourData: true, streetwear: true };
     expect(accountMenu("g", all).map((i) => [i.label, i.href])).toEqual([
       ["Orders", "/g/account"],
@@ -238,7 +238,7 @@ describe("GR-details and GR-details-saved", () => {
     }
     expect(screen.queryByText("Your data")).toBeNull();
     expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe(`/${A.slug}/account`);
-    expect(screen.queryByText("Returns")).toBeNull();
+    expect(screen.getByRole("link", { name: "Returns" }).getAttribute("href")).toMatch(/\/account\/returns$/);
     cleanup();
     await show(await DetailsPage({ params: params(A.slug), searchParams: sp({ saved: "1" }) }));
     expect(screen.getByRole("status").textContent).toContain("Your details are saved.");

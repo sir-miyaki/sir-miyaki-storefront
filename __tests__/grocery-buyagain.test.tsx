@@ -301,7 +301,7 @@ describe("GN-buyagain page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Buy again");
     expect(screen.queryByText(/Member since/)).toBeNull();
     const menu = screen.getByRole("navigation", { name: "Account" });
-    expect([...menu.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Buy again", "Addresses", "Details", "Sign out"]);
+    expect([...menu.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details", "Sign out"]);
     expect(screen.getByRole("link", { name: "Buy again" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Search what you’ve bought")).toBeTruthy();
     expect(screen.getByPlaceholderText("Eggs, rice, onions…")).toBeTruthy();

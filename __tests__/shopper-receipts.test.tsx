@@ -565,8 +565,8 @@ describe("GN-order-detail", () => {
     has("PaymentPaid with PayFast on 17 DecView receipt");
     expect(screen.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe(shopDocPath(grocery.slug, order.reference, orderDocFiles(order.reference).receipt));
     expect(screen.getByRole("link", { name: /Track this order/ }).getAttribute("href")).toBe(trackPath(grocery.slug, order.reference));
-    // Step 12 and the contact page aren't built: hidden, as listed.
-    expect(screen.queryByText("Return or report a problem")).toBeNull();
+    // Step 12: Return or report a problem opens GR-return-new. The contact page isn't built: hidden.
+    expect(screen.getByRole("link", { name: "Return or report a problem" }).getAttribute("href")).toBe(`/${grocery.slug}/account/returns/new?order=${order.reference}`);
     expect(screen.queryByText("Get help")).toBeNull();
     // Add all to bag again: what can be added now goes into the bag.
     expect(await orderBagItems(grocery.id, order.lines)).toEqual([{ productId: product.id, size: "", qty: 2, max: 9 }]);
