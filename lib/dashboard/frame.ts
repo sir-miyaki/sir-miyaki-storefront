@@ -5,7 +5,8 @@
 // older page where there is one, and is left out where there isn't (decided
 // 23 Dec 2026; every such link is listed under "Temporary links" in the build
 // plan, and switches to the approved screen when that step lands):
-//   - Customers (step 14): no page yet, left out.
+//   - Customers (step 14): built; the owner's only (a shopper's details are
+//     shown to no one else), so staff don't see it.
 // The search box and the bell (TH-overview-search, TH-overview-alerts) open
 // /dashboard/<slug>/search and /dashboard/<slug>/alerts; the page passes the
 // bell's count of new alerts (newAlertCount in lib/dashboard/alerts-seen.ts).
@@ -33,6 +34,7 @@ export function storeFrame(
     { href: base, label: "Overview", icon: "dashboard" },
     { href: `${base}/products`, label: "Products", icon: "inventory_2" },
     { href: `${base}/orders`, label: "Orders", icon: "receipt_long" },
+    ...(owner ? [{ href: `${base}/customers`, label: "Customers", icon: "group" } satisfies FrameLink] : []),
     { href: `${base}/settings`, label: "Settings", icon: "settings" },
   ];
   return {
