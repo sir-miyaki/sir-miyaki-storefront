@@ -12,6 +12,12 @@ const session: { current: null | { user: { id: string; email: string; name: stri
 vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const mail = vi.hoisted(() => ({ config: null as null | object, sendDueEmails: vi.fn(async () => ({})) }));
+vi.mock("@/lib/email/send", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email/send")>()),
+  senderConfig: () => mail.config,
+  sendDueEmails: mail.sendDueEmails,
+}));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT ${url}`);
@@ -189,6 +195,14 @@ describe("parseCollection (OC-settings' form)", () => {
     expect(r).toEqual({ ok: false, errors: { collectionWhere: "Make this shorter.", collectionWhen: "Make this shorter.", collectionReadyIn: "Make this shorter." } });
     expect(parseCollection({ collectionReadyIn: "a".repeat(COLLECTION_MAX.collectionReadyIn) }).ok).toBe(true);
   });
+  it("takes an address of exactly 200 characters, and says Make this shorter. at 201", () => {
+    expect(COLLECTION_MAX.collectionWhere).toBe(200);
+    expect(parseCollection({ collectionOn: "on", collectionWhere: "a".repeat(200), collectionWhen: "Mondays" }).ok).toBe(true);
+    expect(parseCollection({ collectionOn: "on", collectionWhere: "a".repeat(201), collectionWhen: "Mondays" })).toEqual({
+      ok: false,
+      errors: { collectionWhere: "Make this shorter." },
+    });
+  });
 });
 
 describe("the words", () => {
@@ -336,6 +350,25 @@ describe("the owner's actions", () => {
     expect(await err(markCollectedAction(store.slug, o.reference))).toMatch(/fulfil=refused/);
     expect(await err(markReadyAction("Bad slug!", "x"))).toBe("NOT_FOUND");
   });
+  it("sends now only the row just queued, with its own kind", async () => {
+    const o = await makeOrder(store.id);
+    const cfg = { from: "test" };
+    mail.config = cfg;
+    mail.sendDueEmails.mockClear();
+    try {
+      signIn(owner);
+      await err(markReadyAction(store.slug, o.reference));
+      const [ready] = await outbox(o.id, READY_KIND);
+      expect(mail.sendDueEmails).toHaveBeenCalledTimes(1);
+      expect(mail.sendDueEmails).toHaveBeenLastCalledWith(cfg, undefined, READY_KIND, [ready.id]);
+      await err(markCollectedAction(store.slug, o.reference));
+      const [done] = await outbox(o.id, COLLECTED_KIND);
+      expect(mail.sendDueEmails).toHaveBeenCalledTimes(2);
+      expect(mail.sendDueEmails).toHaveBeenLastCalledWith(cfg, undefined, COLLECTED_KIND, [done.id]);
+    } finally {
+      mail.config = null;
+    }
+  });
   it("says ready=1 when no email could be queued", async () => {
     const o = await makeOrder(store.id, { email: "nope" });
     signIn(owner);
@@ -449,8 +482,10 @@ describe("OC-settings and OC-settings-saved", () => {
   });
   it("saves only for the owner, and turns collection off and on", async () => {
     const s = await makeStore("save", owner, staff);
+    const before = await prisma.store.findUniqueOrThrow({ where: { id: s.id } });
     signIn(staff);
-    expect(await err(saveCollectionAction(s.slug, {}, formOf({})))).toBe("NOT_FOUND");
+    expect(await err(saveCollectionAction(s.slug, {}, formOf({ collectionOn: "on", collectionWhere: "Staff Road", collectionWhen: "Never" })))).toBe("NOT_FOUND");
+    expect(await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).toEqual(before);
     signIn(owner);
     expect(await err(saveCollectionAction(s.slug, {}, formOf({ collectionWhere: "1 A Road", collectionWhen: "Mondays", collectionReadyIn: "" })))).toBe(
       `REDIRECT /dashboard/${s.slug}/settings/collection?saved=1`,
