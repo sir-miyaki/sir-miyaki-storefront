@@ -382,6 +382,15 @@ model Store {
   heroImageUrl          String?
   contactEmail          String?
   whatsapp              String?
+  /// GR-contact's Phone, Hours and Studio rows; each row shows only when set.
+  /// No owner screen sets these yet (undrawn); the Grocery demo is seeded.
+  contactPhone          String                @default("")
+  contactHours          String                @default("")
+  contactAddress        String                @default("")
+  /// GR-shipping's "Delivery area" ("Johannesburg and Pretoria"); empty hides the row.
+  deliveryArea          String                @default("")
+  /// GR-shipping and GR-faq: a shopper reports food that isn't fresh within this many hours.
+  returnsWindowHours    Int                   @default(24)
   instagram             String?
   facebook              String?
   deliveryCents         Int                   @default(0)
@@ -442,6 +451,7 @@ model Store {
   subscribers           StoreSubscriber[]
   restockRequests       StoreRestockRequest[]
   reviews               StoreReview[]
+  popiaRequests         StorePopiaRequest[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
@@ -1150,4 +1160,22 @@ model StoreReview {
   @@index([storeId, status, createdAt])
   @@index([productId, status, createdAt])
   @@map("store_review")
+}
+
+/// A shopper's POPIA request (GR-data). The owner answers it by replying to
+/// EM-owner-data, whose Reply-To is the shopper's checked address; Kgosi keeps
+/// this row as the record that it was asked. Deleted with the store only.
+model StorePopiaRequest {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// POPIA-0417: numbered per store from 1.
+  number    Int
+  email     String
+  /// "copy" | "fix" | "delete" | "marketing"
+  kind      String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, number])
 }
