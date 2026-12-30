@@ -161,6 +161,8 @@ export async function sendDueEmails(
   now: () => Date = () => new Date(),
   /** Only rows of this kind (tests keep to their own rows). */
   kind?: string,
+  /** Only these rows (a send-now for one queued email). */
+  ids?: string[],
 ): Promise<RunResult> {
   const result: RunResult = { sent: 0, retried: 0, failed: 0 };
   const start = now();
@@ -170,6 +172,7 @@ export async function sendDueEmails(
       failedAt: null,
       sendAfter: { lte: start },
       ...(kind ? { kind } : {}),
+      ...(ids ? { id: { in: ids } } : {}),
       OR: [{ sendingUntil: null }, { sendingUntil: { lt: start } }],
     },
     orderBy: [{ sendAfter: "asc" }, { createdAt: "asc" }],

@@ -168,8 +168,14 @@ describe("attachments and sending", () => {
     const fetchMock = vi.fn(async () => new Response("down", { status: 500 }));
     vi.stubGlobal("fetch", fetchMock);
     try {
+      // Another store's due email of the same kind is left for the sender.
+      const stranger = await prisma.emailOutbox.create({
+        data: { storeId: theirs.id, kind: ORDER_RECEIPT_AGAIN_KIND, to: "someone@example.test", subject: "x", body: "x", dedupeKey: `stranger-${SUFFIX}` },
+      });
       expect(await err(emailOrderAgainAction(store.slug, paid.reference))).toMatch(/emailed=1$/);
       expect(fetchMock).toHaveBeenCalledTimes(1);
+      const left = await prisma.emailOutbox.findUnique({ where: { id: stranger.id } });
+      expect(left).toMatchObject({ sentAt: null, failedAt: null, sendAttempts: 0 });
       const body = JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string);
       expect(body.to).toEqual(["lerato@example.test"]);
       expect(body.attachments.map((a: { filename: string }) => a.filename)).toEqual(Object.values(orderDocFiles(paid.reference)));

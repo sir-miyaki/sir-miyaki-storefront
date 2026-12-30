@@ -292,6 +292,11 @@ describe("only a paid order has documents", () => {
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_RECEIPT_KIND } })).toBe(1);
   });
 
+  it("a second paid notice for the same order queues no second receipt", async () => {
+    expect(await markOrderPaid({ id: paid.id, storeId: store.id, lines: [] }, { payfastPaymentId: "22148890" })).toBe(false);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_RECEIPT_KIND } })).toBe(1);
+  });
+
   it("an unpaid order, another store's order and a bad reference are never found", async () => {
     expect(await loadOrderDocument(store.id, waiting.id)).toBeNull();
     expect(await loadOrderDocument(store.id, theirOrder.id)).toBeNull();
