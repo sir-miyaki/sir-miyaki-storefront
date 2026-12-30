@@ -4,7 +4,7 @@
 // never need an account.
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
 import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
@@ -17,6 +17,8 @@ import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
 import { recordStoreView } from "@/lib/visits";
+import { CONSENT_COOKIE, mayCountVisits } from "@/lib/shop/cookie-consent";
+import { GroceryOnHold } from "@/components/storefront/help/HelpPages";
 import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
 import { storeAisles } from "@/lib/shop/store";
 import { productHref } from "@/lib/shop/view";
@@ -50,7 +52,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // The layout runs once per full page load (not on in-store client
   // navigation), and that is intended: visits are counted per person per day,
   // so repeat loads by the same person that day add nothing.
-  await recordStoreView(store.id);
+  // A Grocery store asks first (GR-cookies: "With your OK, we also count
+  // visits"), so it counts only after Accept all.
+  if (!isGroceryKind(store.kind) || mayCountVisits((await cookies()).get(CONSENT_COOKIE)?.value)) await recordStoreView(store.id);
   // A cancelled plan that has run out puts the store on hold (it is never
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);
@@ -108,6 +112,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
         }
       : {}),
   };
+  // GR-onhold: a Grocery store on hold shows only its name and the break
+  // page; it is never deleted, and opens again as drawn when it pays.
+  if (!open && isGroceryKind(store.kind)) return <GroceryOnHold name={store.name} style={shell.brand && "--bg-page" in shell.brand ? { ...shell.brand, background: "var(--bg-page)" } : shell.brand} year={new Date().getFullYear()} />;
   return (
     <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>
       {open ? (

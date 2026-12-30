@@ -288,6 +288,93 @@ export function refundAskedEmail(p: { name: string; storeName: string; plan: str
   });
 }
 
+/** EM-store-onhold (design file 3, approved 28 Dec): a failed plan charge
+ *  went unpaid, so the store went on hold. */
+export function storeOnHoldEmail(p: { name: string; storeName: string; slug: string; plan: string; amountCents: number; heldAt: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `${p.storeName} is on hold`,
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Store on hold",
+    heading: `Your store is on hold, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `PayFast still couldn’t take ${formatRand(p.amountCents)} for your ${getPlan(p.plan).name} plan, so ${p.storeName} stopped taking orders on ${dayMonth(p.heldAt)}. Shoppers see a page that says the store is closed for now.`,
+      },
+      { type: "paragraph", size: 15, text: "Nothing is lost. Your products, orders, customers and look are all kept. Pay and your store opens again straight away." },
+      { type: "button", label: "Pay now on PayFast", href: planTab(site, p.slug) },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-store-ended (approved 28 Dec): a cancelled plan ran out, so the store
+ *  went on hold (never deleted). */
+export function storeEndedEmail(p: { name: string; storeName: string; slug: string; plan: string; endedAt: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: "Your Kgosi plan has ended",
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Store on hold",
+    heading: "Your plan has ended, so your store is on hold.",
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `You cancelled your ${getPlan(p.plan).name} plan, so ${p.storeName} stopped taking orders on ${dayMonth(p.endedAt)}, at the end of the month you paid for. No more money is taken.`,
+      },
+      { type: "paragraph", size: 15, text: "Nothing is lost. Your products, orders, customers and look are all kept. Pick a plan and your store opens again straight away." },
+      { type: "button", label: "Pick a plan and reopen", href: planTab(site, p.slug) },
+      { type: "paragraph", size: 14, text: "Want your data removed instead? Ask Kgosi to delete it from your dashboard." },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-store-reopened (approved 28 Dec): the unpaid charge was paid, so the
+ *  store takes orders again. */
+export function storeReopenedEmail(p: { name: string; storeName: string; slug: string; plan: string; amountCents: number; paidAt: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `${p.storeName} is open again`,
+    brand: { kind: "kgosi" },
+    kicker: "Kgosi · Store open",
+    heading: `Your store is open again, ${firstName(p.name, p.storeName)}.`,
+    parts: [
+      {
+        type: "paragraph",
+        size: 15,
+        text: `PayFast took ${formatRand(p.amountCents)} for your ${getPlan(p.plan).name} plan on ${dayMonth(p.paidAt)}, so ${p.storeName} takes orders again. Your invoice and receipt come in their own email.`,
+      },
+      { type: "button", label: "Open your dashboard", href: `${base(site)}/dashboard/${p.slug}` },
+    ],
+    footer: PLAN_FOOTER,
+    siteUrl: site,
+  });
+}
+
+/** EM-owner-data (approved 28 Dec): a shopper's POPIA request (GR-data). The
+ *  owner answers by replying: its Reply-To is the shopper's checked address.
+ *  The shopper's own words, when they wrote any, follow the request
+ *  (undrawn: the drawing has none). */
+export function ownerDataEmail(p: { storeName: string; reference: string; email: string; asked: string; line: string; note: string; at: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `POPIA request ${p.reference} from a shopper`,
+    brand: { kind: "kgosi" },
+    kicker: `${p.storeName} · POPIA request`,
+    heading: "A shopper asked about their data.",
+    parts: [
+      { type: "paragraph", size: 15, text: `${p.email} asked ${p.storeName} ${p.asked} them, on ${dayMonth(p.at)}.` },
+      { type: "detail", label: "Request", value: `${p.reference}, ${p.line}` },
+      ...(p.note ? [{ type: "quote" as const, text: p.note }] : []),
+      { type: "paragraph", size: 15, text: "Check that the request is theirs before you share or delete anything. Reply to this email and your answer goes to the shopper." },
+    ],
+    footer: "You keep 100% of your sales. You get this email because you have a store on Kgosi.",
+    siteUrl: site,
+  });
+}
+
 // --------------------------------------------------------------- queueing --
 
 interface Owner {
@@ -388,4 +475,42 @@ export async function queueRefundAsked(storeId: string, number: number, owner: O
   const site = publicUrl();
   await queueForOwners(storeId, "refund_asked", [owner], (o) => refundAskedEmail({ ...payment, name: o.name, storeName: store.name }, site), String(number));
   return true;
+}
+
+/** A store went on hold (holdUnpaidPlans or holdEndedPlans changed it):
+ *  EM-store-onhold or EM-store-ended, once per hold. */
+export async function queueStoreHeld(storeId: string, reason: "unpaid" | "ended", at: Date): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
+  if (!sub) return;
+  const site = publicUrl();
+  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan };
+  // Once per charge (its first failed try) or per cancel.
+  const key = reason === "unpaid" ? (sub.chargeFailedAt ?? at).toISOString() : (sub.cancelledAt ?? at).toISOString();
+  const render = (o: Owner): RenderedEmail =>
+    reason === "unpaid"
+      ? storeOnHoldEmail({ ...facts, name: o.name, amountCents: sub.amountCents, heldAt: at }, site)
+      : storeEndedEmail({ ...facts, name: o.name, endedAt: at }, site);
+  await queueForOwners(storeId, reason === "unpaid" ? "store_onhold" : "store_ended", await storeOwners(storeId), render, key);
+}
+
+/** A store held for an unpaid charge opened again on its payment:
+ *  EM-store-reopened, once per reopening. */
+export async function queueStoreReopened(storeId: string, paidAt: Date): Promise<void> {
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
+  if (!sub) return;
+  const site = publicUrl();
+  const facts = { storeName: sub.store.name || "your store", slug: sub.store.slug, plan: sub.plan, amountCents: sub.amountCents, paidAt };
+  await queueForOwners(storeId, "store_reopened", await storeOwners(storeId), (o) => storeReopenedEmail({ ...facts, name: o.name }, site), paidAt.toISOString());
+}
+
+/** A shopper's POPIA request reaches every owner of the store, with Reply-To
+ *  set to the shopper's address (already checked as a real email). */
+export async function queueOwnerData(storeId: string, requestId: string, p: Parameters<typeof ownerDataEmail>[0]): Promise<void> {
+  const site = publicUrl();
+  const owners = await storeOwners(storeId);
+  const data = owners.map((o) => {
+    const email = ownerDataEmail(p, site);
+    return { to: o.email, storeId, kind: "owner_data", subject: email.subject, body: email.text, html: email.html, replyTo: p.email, dedupeKey: `owner_data:${requestId}:${o.email.toLowerCase()}` };
+  });
+  if (data.length > 0) await prisma.emailOutbox.createMany({ data, skipDuplicates: true });
 }

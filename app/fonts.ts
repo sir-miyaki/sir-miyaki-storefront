@@ -121,6 +121,7 @@ export const ICON_NAMES = [
   "nutrition",
   "open_in_new",
   "palette",
+  "pause_circle",
   "payments",
   "person",
   "photo_camera",
