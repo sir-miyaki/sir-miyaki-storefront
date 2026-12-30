@@ -48,7 +48,10 @@ export type EmailPart =
   | { type: "attachments"; files: string[] }
   /** A bold label over one line of detail, 14px (EM-owner-password's
    *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
-  | { type: "detail"; label: string; value: string };
+  | { type: "detail"; label: string; value: string }
+  /** A quoted passage on #ECE5D8 with a 3px brass line on its left, 15px
+   *  (EM-owner-review's review text). */
+  | { type: "quote"; text: string };
 
 export interface EmailSpec {
   /** The subject line. */
@@ -135,6 +138,8 @@ function partHtml(part: EmailPart, base: string): string {
     }
     case "detail":
       return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b><br>${escapeHtml(part.value)}</p>`;
+    case "quote":
+      return `<div style="background:${EMAIL_COLOURS.page};border-left:3px solid #B8954F;padding:14px 16px;font-family:${SANS};font-size:15px;line-height:1.6;color:${EMAIL_COLOURS.heading}">${escapeHtml(part.text)}</div>`;
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
   }
@@ -152,6 +157,8 @@ function partText(part: EmailPart): string {
       return [...part.rows, ...(part.total ? [part.total] : [])].map((r) => `${r.label}: ${r.value}`).join("\n");
     case "detail":
       return `${part.label}\n${part.value}`;
+    case "quote":
+      return part.text;
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
   }

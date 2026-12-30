@@ -10,6 +10,9 @@ import { GroceryPdp } from "@/components/storefront/GroceryPdp";
 import { aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
 import { unitLine } from "@/lib/shop/unit-line";
 import { restockAction } from "./restock-action";
+import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
+import { productReviews } from "@/lib/shop/reviews";
+import { accountPath } from "@/lib/shop/shopper-paths";
 
 type Params = Promise<{ store: string; product: string }>;
 
@@ -53,6 +56,7 @@ export default async function ProductPage({ params }: { params: Params }) {
     const aisles = await storeAisles(store.id);
     const item = groceryItem(product, aisles);
     const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
+    const reviews = await productReviews(store.id, product.id);
     return (
       <GroceryPdp
         slug={store.slug}
@@ -76,6 +80,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         wishlistHref={`/${store.slug}/wishlist`}
         shareUrl={shareUrl}
         restock={restockAction.bind(null, store.slug, product.slug)}
+        reviews={<ProductReviews reviews={reviews.shown} ratings={reviews.ratings} ordersHref={accountPath(store.slug)} />}
       />
     );
   }

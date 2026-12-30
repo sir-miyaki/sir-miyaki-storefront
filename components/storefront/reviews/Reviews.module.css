@@ -1,0 +1,84 @@
+/* A Grocery product's reviews (canvas 2, approved: GA-product's "What
+   shoppers say" and GR-product-noreviews), the review form (GR-review-write)
+   and its answer (GR-review-sent). Values copied from the drawings at 390
+   (phones) and 1440 (from 720px, the repo's desktop breakpoint). */
+
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.stars { display: inline-flex; gap: 1px; align-items: center; position: relative; }
+
+.k { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-muted); }
+.k10 { composes: k; font-size: 10px; }
+.disp { font-family: var(--font-display); font-weight: 400; color: var(--fg-heading); margin: 0; }
+.body15 { font-size: 15px; line-height: 1.6; color: var(--fg-body); margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.nm { font-size: 13px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.pr { font: 500 13px var(--font-mono); color: var(--fg-heading); letter-spacing: -0.01em; }
+.muted { margin: 0; font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
+
+/* The section on the product page. */
+.sec { padding: 64px var(--gutter); border-top: 1px solid var(--border-default); }
+.head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
+.head .k { display: block; margin-bottom: 10px; }
+.h2 { composes: disp; font-size: 32px; }
+.grid { display: grid; grid-template-columns: 1fr; gap: 40px; align-items: start; }
+.summary { display: flex; flex-direction: column; gap: 14px; }
+.avgRow { display: flex; align-items: baseline; gap: 10px; }
+.avg { composes: disp; font-size: 56px; line-height: 1; }
+.outOf { font-size: 13px; color: var(--fg-muted); }
+.bars { display: flex; flex-direction: column; gap: 6px; }
+.bar { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+.barNum { composes: pr; width: 14px; }
+.barCount { composes: pr; width: 18px; text-align: right; }
+.track { flex: 1; height: 6px; background: var(--bg-raised); border-radius: 3px; overflow: hidden; }
+.fill { display: block; height: 100%; background: var(--fg-heading); }
+.review { padding: 20px 0; border-top: 1px solid var(--border-default); }
+.reviewHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tag { display: inline-flex; align-items: center; gap: 5px; font: 500 10px var(--font-mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 8px; border-radius: 2px; border: 1px solid transparent; background: var(--bg-raised); color: var(--fg-body); }
+.date { composes: k10; margin-left: auto; }
+.text { composes: body15; margin: 10px 0 0; }
+.reply { margin-top: 10px; padding: 12px 14px; background: var(--bg-surface); border-left: 2px solid var(--border-strong); font-size: 13px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.reply .k10 { display: block; margin-bottom: 4px; }
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 700 12px var(--font-sans); text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid transparent; border-radius: 2px; height: 44px; padding: 0 22px; box-sizing: border-box; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.b:hover { text-decoration: none; }
+.out { background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.out:hover { border-color: var(--fg-heading); background: var(--bg-raised); color: var(--fg-heading); }
+.solid { background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.solid:hover { background: transparent; color: var(--fg-heading); }
+.ghost { background: transparent; color: var(--fg-body); }
+.showAll { margin-top: 16px; }
+.more { display: none; }
+.more:target { display: block; }
+.more:target + .showAll { display: none; }
+
+/* GR-product-noreviews. */
+.none { max-width: 560px; display: flex; flex-direction: column; gap: 12px; }
+.none .nm { margin: 0; }
+.ordersLink { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); align-self: flex-start; }
+
+/* GR-review-write and GR-review-sent: inside the account frame. */
+.itemHead { margin-bottom: 20px; }
+.itemTitle { composes: disp; font-size: 32px; line-height: 1; }
+.itemLine { composes: body15; margin-top: 8px; max-width: 560px; }
+.w640 { max-width: 640px; }
+.form { display: flex; flex-direction: column; gap: 18px; margin: 0; }
+.fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.legend { composes: k10; padding: 0; margin-bottom: 4px; }
+.radios { display: flex; margin-left: -8px; }
+.radio { position: relative; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.radioInput { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.radioInput:focus-visible + span { outline: 2px solid var(--fg-heading); outline-offset: 2px; }
+.fld { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.label { composes: k10; display: block; }
+.area { min-height: 96px; padding: 12px 14px 0; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 2px; color: var(--fg-heading); font: 14px var(--font-sans); line-height: 1.5; box-sizing: border-box; width: 100%; resize: vertical; }
+.wrong { border-color: #8C2F23; border-width: 2px; }
+.err { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8C2F23; font-weight: 500; }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+.sent { max-width: 640px; display: flex; flex-direction: column; gap: 18px; }
+.done { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--primary); color: var(--primary); border-radius: 2px; font-size: 14px; line-height: 1.5; }
+.card { border: 1px solid var(--border-default); border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.card .body15 { margin: 0; }
+.cardBtns { display: flex; gap: 12px; flex-wrap: wrap; }
+
+@media (min-width: 720px) {
+  .h2 { font-size: 38px; }
+  .grid { grid-template-columns: 280px minmax(0, 1fr); }
+}

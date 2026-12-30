@@ -142,6 +142,7 @@ export const ICON_NAMES = [
   "show_chart",
   "smartphone",
   "spa",
+  "star",
   "storefront",
   "straighten",
   "support_agent",
