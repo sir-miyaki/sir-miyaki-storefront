@@ -12,19 +12,28 @@ export function itemsWord(lines: number): string {
 
 export type OrderTag = { word: string; tone: "soft" | "live" };
 
-/** The tag on an order row. Drawn: Paid (soft); Delivered (GR-account) and
- *  Shipped (ST-account), both live, for an order the store sent. Not drawn,
- *  plain stand-ins: Not paid, and Cancelled. */
-export function orderTag(status: string, kind: string | null | undefined): OrderTag {
+/** The tag on an order row. Drawn: Paid (soft); Delivered (GR-account, an
+ *  order with deliveredAt) and Shipped (ST-account, sentAt), both live. Not
+ *  drawn, plain stand-ins: Delivered in a store other than Grocery, Sent for a
+ *  Grocery order on its way, Not paid, and Cancelled. */
+export function orderTag(
+  status: string,
+  kind: string | null | undefined,
+  times: { sentAt?: Date | null; deliveredAt?: Date | null } = {},
+): OrderTag {
+  if (status === "fulfilled" || times.sentAt) {
+    if (times.deliveredAt) return { word: "Delivered", tone: "live" };
+    return { word: isGroceryKind(kind) ? "Sent" : "Shipped", tone: "live" };
+  }
   if (status === "paid") return { word: "Paid", tone: "soft" };
-  if (status === "fulfilled") return { word: isGroceryKind(kind) ? "Delivered" : "Shipped", tone: "live" };
   if (status === "cancelled") return { word: "Cancelled", tone: "soft" };
   return { word: "Not paid", tone: "soft" };
 }
 
 /** Where a row opens. A paid Grocery order: GN-order-detail. An order the
- *  store sent: its tracking page (step 10, feature/order-tracking), as both
- *  drawings link it. Anything else: the order's own page. */
+ *  store sent: its tracking page (GR-track, ST-track), as both drawings link
+ *  it. Anything else, a paid order in another store included: the order's own
+ *  page, as ST-account's View on a Paid row points to ST-order. */
 export function orderHref(slug: string, order: { reference: string; status: string }, kind: string | null | undefined): string {
   if (order.status === "fulfilled") return trackPath(slug, order.reference);
   if (order.status === "paid" && isGroceryKind(kind)) return orderDetailPath(slug, order.reference);

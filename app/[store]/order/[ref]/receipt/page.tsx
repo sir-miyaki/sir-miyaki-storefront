@@ -12,7 +12,7 @@ import { docDate } from "@/lib/plan-documents";
 import { orderDocFiles, providerName } from "@/lib/dashboard/order-documents";
 import { isAccountKind } from "@/lib/shop/account-kinds";
 import { accountPath, signinPath } from "@/lib/shop/shopper-paths";
-import { receiptPath, shopDocPath, shopInvoiceSpec, shopReceiptSpec, shopperOrderAccess, type ShopperDocAccess } from "@/lib/shop/receipts";
+import { copyRecentlyQueued, receiptErrorFacts, receiptPath, shopDocPath, shopInvoiceSpec, shopReceiptSpec, shopperOrderAccess, type ShopperDocAccess } from "@/lib/shop/receipts";
 import { decodeParam, loadStore } from "@/lib/shop/store";
 import styles from "@/components/storefront/receipt/Receipt.module.css";
 import { emailCopyAction } from "./actions";
@@ -48,18 +48,21 @@ export default async function ReceiptPage({ params, searchParams }: { params: Pr
   // elsewhere (no account page) the order's own page. Not drawn for those stores.
   const backHref = isAccountKind(store.kind) ? accountPath(store.slug) : `/${store.slug}/order/${reference}`;
   const limited = query.email === "limit";
+  const sent = ctx !== null && query.sent === "1" && (await copyRecentlyQueued(ctx.order.id).catch(() => false));
+  // ST-receipt-error: the paid date and provider from a light query; left out when unknown.
+  const facts = ctx ? { paidAt: ctx.order.paidAt, paymentProvider: ctx.order.paymentProvider } : await receiptErrorFacts(store, reference);
   return (
     <main>
       <section className={styles.mast}>
-        <span className={styles.kick}>{ctx ? `Order ${ctx.order.reference} · ${docDate(ctx.order.paidAt)}` : `Order ${reference}`}</span>
+        <span className={styles.kick}>{facts ? `Order ${ctx?.order.reference ?? reference} · ${docDate(facts.paidAt)}` : `Order ${reference}`}</span>
         <h1 className={styles.disp}>Receipt and invoice</h1>
-        <p className={styles.intro}>{`From ${store.name}, for the order you paid on ${providerName(ctx?.order.paymentProvider ?? "payfast")}.`}</p>
+        <p className={styles.intro}>{facts ? `From ${store.name}, for the order you paid on ${providerName(facts.paymentProvider)}.` : `From ${store.name}, for the order you paid.`}</p>
       </section>
       <section className={styles.body}>
         <div className={styles.docs}>
           {ctx ? (
             <>
-              {query.sent === "1" ? (
+              {sent ? (
                 <p role="status" className={styles.sent}>
                   We emailed both PDFs to the email on your account.
                 </p>

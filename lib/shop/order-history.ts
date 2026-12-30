@@ -17,6 +17,8 @@ export interface ListedOrder {
   createdAt: Date;
   totalCents: number;
   lines: number;
+  sentAt: Date | null;
+  deliveredAt: Date | null;
 }
 
 export async function shopperOrders(storeId: string, shopperId: string): Promise<ListedOrder[]> {
@@ -24,9 +26,9 @@ export async function shopperOrders(storeId: string, shopperId: string): Promise
     where: { storeId, shopperId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_LISTED,
-    select: { reference: true, status: true, createdAt: true, totalCents: true, _count: { select: { lines: true } } },
+    select: { reference: true, status: true, createdAt: true, totalCents: true, sentAt: true, deliveredAt: true, _count: { select: { lines: true } } },
   });
-  return rows.map((r) => ({ reference: r.reference, status: r.status, createdAt: r.createdAt, totalCents: r.totalCents, lines: r._count.lines }));
+  return rows.map((r) => ({ reference: r.reference, status: r.status, createdAt: r.createdAt, totalCents: r.totalCents, lines: r._count.lines, sentAt: r.sentAt, deliveredAt: r.deliveredAt }));
 }
 
 /** One of the shopper's paid orders, for GN-order-detail; null for any other
@@ -44,6 +46,8 @@ export async function shopperPaidOrder(storeId: string, shopperId: string, refer
       collect: true,
       createdAt: true,
       paidAt: true,
+      sentAt: true,
+      deliveredAt: true,
       paymentProvider: true,
       subtotalCents: true,
       deliveryCents: true,

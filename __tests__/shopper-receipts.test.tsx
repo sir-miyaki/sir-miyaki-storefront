@@ -28,6 +28,7 @@ vi.mock("next/navigation", async (orig) => ({
 }));
 
 import { NextRequest } from "next/server";
+import { docDate } from "@/lib/plan-documents";
 import { prisma } from "@/lib/db";
 import * as auth from "@/lib/shop/shopper-auth";
 import { resetRateLimits } from "@/lib/rate-limit";
@@ -38,11 +39,14 @@ import { readCart } from "@/lib/shop/cart";
 import { ORDER_RECEIPT_KIND, loadOrderDocument, orderDocFiles, receiptEmails, type OrderDocContext } from "@/lib/dashboard/order-documents";
 import {
   COPY_ORDER_LIMIT,
+  COPY_SENT_WINDOW_MS,
   COPY_VISITOR_LIMIT,
   SHOP_RECEIPT_COPY_KIND,
+  copyRecentlyQueued,
   emailShopperCopy,
   isShopDocRef,
   queueShopReceipt,
+  receiptErrorFacts,
   receiptPath,
   shopDocPath,
   shopInvoiceSpec,
@@ -373,6 +377,15 @@ describe("ST-receipt, ST-receipt-sent and ST-receipt-error", () => {
   });
 
   it("ST-receipt-sent says where both PDFs went; the limit gets a plain line", async () => {
+    // A typed ?sent=1 with no copy queued claims nothing.
+    await prisma.emailOutbox.deleteMany({ where: { dedupeKey: { startsWith: `shop_receipt:${guestPaid.id}:` } } });
+    await show(await ReceiptPage({ params: params(street.slug, guestPaid.reference), searchParams: q({ sent: "1" }) }));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText(/We emailed/)).toBeNull();
+    cleanup();
+    const res = await emailShopperCopy({ ctx: (await loadOrderDocument(street.id, guestPaid.id))!, accountEmail: null }, "sent-check");
+    expect(res.ok).toBe(true);
+    expect(await copyRecentlyQueued(guestPaid.id, new Date(Date.now() + COPY_SENT_WINDOW_MS + 1000))).toBe(false);
     await show(await ReceiptPage({ params: params(street.slug, guestPaid.reference), searchParams: q({ sent: "1" }) }));
     expect(screen.getByRole("status").textContent).toBe("We emailed both PDFs to the email on your account.");
     cleanup();
@@ -381,6 +394,7 @@ describe("ST-receipt, ST-receipt-sent and ST-receipt-error", () => {
   });
 
   it("ST-receipt-error when it can't be read: the order and payment are safe, and Try again", async () => {
+    await prisma.storeOrder.update({ where: { id: guestPaid.id }, data: { paymentProvider: "paystack" } });
     vi.spyOn(prisma.storeOrder, "findFirst").mockRejectedValueOnce(new Error("db down"));
     vi.spyOn(console, "error").mockImplementation(() => {});
     await show(await ReceiptPage({ params: params(street.slug, guestPaid.reference), searchParams: undefined }));
@@ -389,6 +403,26 @@ describe("ST-receipt, ST-receipt-sent and ST-receipt-error", () => {
     expect(screen.getByRole("link", { name: "Try again" }).getAttribute("href")).toBe(receiptPath(street.slug, guestPaid.reference));
     expect(screen.queryByRole("article")).toBeNull();
     has("Your copies");
+    // The kicker keeps the paid date and the line names the real provider (a light query).
+    has(`Order ${guestPaid.reference} · ${docDate(PAID_AT)}`);
+    has(`From ${street.name}, for the order you paid on Paystack.`);
+    // The downloads still point at this order's own PDFs.
+    const files = orderDocFiles(guestPaid.reference);
+    expect(screen.getByRole("link", { name: "Download receipt PDF" }).getAttribute("href")).toBe(shopDocPath(street.slug, guestPaid.reference, files.receipt));
+    expect(screen.getByRole("link", { name: "Download invoice PDF" }).getAttribute("href")).toBe(shopDocPath(street.slug, guestPaid.reference, files.invoice));
+    await prisma.storeOrder.update({ where: { id: guestPaid.id }, data: { paymentProvider: "payfast" } });
+  });
+
+  it("ST-receipt-error leaves the date and provider out when even the light query fails", async () => {
+    vi.spyOn(prisma.storeOrder, "findFirst").mockRejectedValue(new Error("db down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await show(await ReceiptPage({ params: params(street.slug, guestPaid.reference), searchParams: q({ sent: "1" }) }));
+    has(`Order ${guestPaid.reference}`);
+    has(`From ${street.name}, for the order you paid.`);
+    expect(screen.queryByText(/PayFast|Paystack/)).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    vi.restoreAllMocks();
+    expect(await receiptErrorFacts(street, "nope")).toBeNull();
   });
 
   it("an unpaid, missing or another store's order is a 404; a held store draws nothing; an account order asks to sign in", async () => {
@@ -415,8 +449,13 @@ describe("the words of a shopper's orders", () => {
     expect(itemsWord(1)).toBe("1 item");
     expect(itemsWord(3)).toBe("3 items");
     expect(orderTag("paid", "Grocery")).toEqual({ word: "Paid", tone: "soft" });
-    expect(orderTag("fulfilled", "Grocery")).toEqual({ word: "Delivered", tone: "live" });
+    const sentAt = new Date("2026-12-17T12:05:00Z");
+    expect(orderTag("fulfilled", "Grocery", { sentAt, deliveredAt: new Date("2026-12-18T08:00:00Z") })).toEqual({ word: "Delivered", tone: "live" });
+    expect(orderTag("fulfilled", "Grocery", { sentAt })).toEqual({ word: "Sent", tone: "live" });
+    expect(orderTag("fulfilled", "Clothing", { sentAt })).toEqual({ word: "Shipped", tone: "live" });
     expect(orderTag("fulfilled", "Clothing")).toEqual({ word: "Shipped", tone: "live" });
+    // ST-account: a paid order outside Grocery opens its order page (ST-order).
+    expect(orderHref("s", { reference: "KG-A", status: "paid" }, "Clothing")).toBe("/s/order/KG-A");
     expect(orderTag("cancelled", "Grocery")).toEqual({ word: "Cancelled", tone: "soft" });
     expect(orderTag("pending_payment", "Grocery")).toEqual({ word: "Not paid", tone: "soft" });
     expect(orderTag("failed", null)).toEqual({ word: "Not paid", tone: "soft" });
@@ -437,7 +476,7 @@ describe("the words of a shopper's orders", () => {
 describe("the account's orders (GR-account, ST-account's body)", () => {
   it("lists only this shopper's orders in this store, newest first, as drawn", async () => {
     const s = await makeShopper(grocery, "list");
-    const older = await makeOrder(grocery, { shopperId: s.id, createdAt: new Date("2026-12-02T08:00:00Z"), totalCents: 18900, status: "fulfilled", paidAt: PAID_AT });
+    const older = await makeOrder(grocery, { shopperId: s.id, createdAt: new Date("2026-12-02T08:00:00Z"), totalCents: 18900, status: "fulfilled", paidAt: PAID_AT, sentAt: new Date("2026-12-02T12:00:00Z"), deliveredAt: new Date("2026-12-03T08:00:00Z") });
     const newer = await makeOrder(
       grocery,
       { shopperId: s.id, createdAt: new Date("2026-12-17T08:00:00Z"), totalCents: 23400 },
@@ -532,9 +571,14 @@ describe("GN-order-detail", () => {
     const s = await makeShopper(grocery, "sent");
     const order = await makeOrder(grocery, { shopperId: s.id, collect: true, discountCode: "HELLO", discountCents: 1000, deliveryCents: 9500 });
     await pay(grocery, order);
-    await prisma.storeOrder.update({ where: { id: order.id }, data: { status: "fulfilled" } });
+    await prisma.storeOrder.update({ where: { id: order.id }, data: { status: "fulfilled", sentAt: new Date("2026-12-17T12:05:00Z") } });
     await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
-    expect(screen.getByRole("list", { name: "Order progress" }).textContent).toBe("checkPaid2 Dec, 10:14checkPackedcheckSentscheduleDelivered");
+    // Sent shows the time the owner marked it, as drawn; Packed has no time (no owner step records it).
+    expect(screen.getByRole("list", { name: "Order progress" }).textContent).toBe("checkPaid2 Dec, 10:14checkPackedcheckSent17 Dec, 14:05scheduleDelivered");
+    cleanup();
+    await prisma.storeOrder.update({ where: { id: order.id }, data: { deliveredAt: new Date("2026-12-18T07:30:00Z") } });
+    await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
+    expect(screen.getByRole("list", { name: "Order progress" }).textContent).toBe("checkPaid2 Dec, 10:14checkPackedcheckSent17 Dec, 14:05checkDelivered18 Dec, 09:30");
     has("Discount · HELLO−R10");
     has("DeliveryR95");
     expect(screen.queryByText("Delivery time")).toBeNull();

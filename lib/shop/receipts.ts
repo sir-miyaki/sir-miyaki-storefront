@@ -167,3 +167,34 @@ export async function shopperOrderAccess(store: { id: string; slug: string }, re
   if (!shopper || shopper.id !== row.shopperId) return { ok: false, reason: "sign_in" };
   return { ok: true, ctx, accountEmail: shopper.email };
 }
+
+/** ST-receipt-error's kicker and line: the paid date and provider, read with
+ *  one light query, or null when even that can't be read (the page then
+ *  leaves them out rather than guess). Same store, paid and shopper rule as the page. */
+export async function receiptErrorFacts(store: { id: string; slug: string }, reference: string): Promise<{ paidAt: Date; paymentProvider: string } | null> {
+  if (!isReference(reference)) return null;
+  try {
+    const row = await prisma.storeOrder.findFirst({
+      where: { storeId: store.id, reference, paidAt: { not: null }, status: { in: ["paid", "fulfilled"] } },
+      select: { paidAt: true, paymentProvider: true, shopperId: true },
+    });
+    // An account order's facts show only to that shopper, as the page's rule.
+    if (row?.shopperId && (await getShopper(store.slug))?.id !== row.shopperId) return null;
+    return row?.paidAt && row.paymentProvider ? { paidAt: row.paidAt, paymentProvider: row.paymentProvider } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** How long after "Email me a copy" ST-receipt-sent's line may show. */
+export const COPY_SENT_WINDOW_MS = 10 * 60_000;
+
+/** ST-receipt-sent shows only when a copy for this order really was queued a
+ *  moment ago, so a typed ?sent=1 never claims an email that didn't go. */
+export async function copyRecentlyQueued(orderId: string, now: Date = new Date()): Promise<boolean> {
+  const row = await prisma.emailOutbox.findFirst({
+    where: { kind: SHOP_RECEIPT_COPY_KIND, dedupeKey: { startsWith: `shop_receipt:${orderId}:` }, createdAt: { gte: new Date(now.getTime() - COPY_SENT_WINDOW_MS) } },
+    select: { id: true },
+  });
+  return row !== null;
+}

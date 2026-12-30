@@ -49,7 +49,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ st
   const order = await shopperPaidOrder(store.id, shopper.id, reference);
   if (!order || !order.paidAt) notFound();
   const bag = await orderBagItems(store.id, order.lines);
-  const sent = order.status === "fulfilled";
+  const sent = order.sentAt !== null;
   const files = orderDocFiles(order.reference);
   const hasSlot = order.slotDate !== null && order.slotStartMinute !== null && order.slotEndMinute !== null;
   return (
@@ -66,12 +66,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ st
         <div className={styles.main}>
           <ol aria-label="Order progress" className={styles.steps}>
             <Step done title="Paid" when={dayTime(order.paidAt)} />
-            {/* Packed and Sent: the store marks an order sent (step 10,
-                feature/order-tracking); their times aren't kept yet, so a
-                done step shows no time (not drawn). */}
+            {/* Packed shows no time: no owner drawing records packing, so a
+                done Packed step is a listed stand-in. Sent and Delivered read
+                the times the owner's Mark as sent and Mark as delivered keep. */}
             <Step done={sent} title="Packed" when={null} />
-            <Step done={sent} title="Sent" when={null} />
-            <Step done={false} title="Delivered" when={order.slotDate ? `Expected ${slotDay(order.slotDate)}` : null} />
+            <Step done={sent} title="Sent" when={order.sentAt ? dayTime(order.sentAt) : null} />
+            <Step
+              done={order.deliveredAt !== null}
+              title="Delivered"
+              when={order.deliveredAt ? dayTime(order.deliveredAt) : order.slotDate ? `Expected ${slotDay(order.slotDate)}` : null}
+            />
           </ol>
           {order.lines.map((l, i) => (
             <div key={i} className={styles.line}>

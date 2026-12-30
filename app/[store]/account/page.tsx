@@ -32,7 +32,7 @@ export default async function AccountPage({ params }: { params: Promise<{ store:
       ) : (
         <div>
           {orders.map((o) => {
-            const tag = orderTag(o.status, store.kind);
+            const tag = orderTag(o.status, store.kind, o);
             const href = orderHref(store.slug, o, store.kind);
             const sub = <span className={styles.k}>{`${docDate(o.createdAt)} · ${itemsWord(o.lines)}`}</span>;
             const view = (
