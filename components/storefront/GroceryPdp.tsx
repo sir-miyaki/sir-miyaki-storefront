@@ -4,7 +4,7 @@
 // computer as drawn (GroceryProduct.module.css). Adding opens the bag drawer.
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ProductCard, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
@@ -46,6 +46,9 @@ export interface GroceryPdpProps {
   wishlistHref: string;
   shareUrl: string;
   restock: RestockAction;
+  /** "What shoppers say" (step 13), drawn on the server and passed in, so
+   *  this page's script doesn't grow. */
+  reviews?: ReactNode;
 }
 
 function Thumbs({ images, name }: { images: string[]; name: string }) {
@@ -267,6 +270,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
           <Accordions rows={p.accordions} />
         </div>
       </section>
+      {p.reviews ?? null}
       {p.related.length > 0 ? (
         <section className={styles.sec}>
           <div className={styles.secHead}>

@@ -446,6 +446,7 @@ model Store {
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   restockRequests       StoreRestockRequest[]
+  reviews               StoreReview[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
@@ -628,6 +629,7 @@ model StoreProduct {
   sizes           StoreProductSize[]
   restockRequests StoreRestockRequest[]
   recipeUses      StoreRecipeIngredient[]
+  reviews         StoreReview[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
@@ -1100,6 +1102,7 @@ model Shopper {
   confirmTokens    ShopperConfirmToken[]
   orders           StoreOrder[]
   returns          StoreReturn[]
+  reviews          StoreReview[]
 
   @@unique([storeId, email])
   @@map("shopper")
@@ -1183,4 +1186,40 @@ model ShopperConfirmToken {
 
   @@index([shopperId])
   @@map("shopper_confirm_token")
+}
+
+// ─────────────────────────── Product reviews (step 13) ───────────────────────────
+// A review of one product by a shopper who bought it: a paid order of theirs
+// in the same store holding the product (RV-list, RV-one, RV-approved,
+// GR-review-write, GR-review-sent, GA-product's reviews). It shows on the
+// product page only once the owner approves it. One review per shopper and
+// product. The name is copied when it is written, as the drawings show it:
+// "Thandi" on the product page, "Thandi M." to the owner.
+model StoreReview {
+  id             String       @id @default(cuid())
+  storeId        String
+  store          Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId      String
+  product        StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Deleting the account deletes the shopper's reviews with it.
+  shopperId      String
+  shopper        Shopper      @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  /// The order that bought it ("Bought on order KG-10482").
+  orderReference String
+  firstName      String
+  lastInitial    String       @default("")
+  /// 1 to 5.
+  rating         Int
+  body           String       @default("")
+  /// The owner's reply, shown under the review once approved.
+  reply          String       @default("")
+  /// "waiting" | "approved" | "hidden"
+  status         String       @default("waiting")
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([shopperId, productId])
+  @@index([storeId, status, createdAt])
+  @@index([productId, status, createdAt])
+  @@map("store_review")
 }

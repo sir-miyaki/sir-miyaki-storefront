@@ -50,7 +50,8 @@ export type EmailPart =
    *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
   | { type: "detail"; label: string; value: string | string[] }
   /** The shopper's or the store's own words, in a sand box with a brass
-   *  line on the left (EM-owner-return, EM-return-copy, EM-refunded). */
+   *  line on the left (EM-owner-return, EM-return-copy, EM-refunded), and
+   *  EM-owner-review's review text (15px). */
   | { type: "quote"; text: string };
 
 export interface EmailSpec {
