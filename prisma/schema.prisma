@@ -1283,3 +1283,37 @@ model StorePopiaRequest {
 
   @@unique([storeId, number])
 }
+
+/// One change made in the Kgosi CRM, or one sensitive read there (an export,
+/// a client profile), for the audit log (CA-audit-full). Written only by
+/// recordAudit() in lib/crm/audit.ts, inside the same transaction as the
+/// change. The database refuses every UPDATE and DELETE on this table
+/// (migration 20261231001200_crm_audit_log), so nobody can edit or remove an
+/// entry from the app. No foreign keys: an entry outlives its store and person.
+model CrmAuditEntry {
+  id        String   @id @default(cuid())
+  /// The Kgosi staff member who did it, and their name and role then.
+  actorId   String
+  actorName String
+  actorRole String
+  /// What was done, as a fixed code from AUDIT_ACTIONS ("credit.given").
+  action    String
+  /// "money" | "access" | "store" | "signin" | "plan_price" | "read"
+  category  String
+  /// The store it touched, if any, and the item's name as shown then.
+  storeId   String?
+  item      String
+  before    String   @default("")
+  after     String   @default("")
+  /// The browser's own description of itself, cut to 300 characters.
+  userAgent String   @default("")
+  /// The address with its last two parts hidden ("102.65.••.••").
+  ipMasked  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([category, createdAt])
+  @@index([actorId, createdAt])
+  @@index([storeId, createdAt])
+  @@map("crm_audit_entry")
+}
