@@ -8,6 +8,7 @@ import { CartPageView } from "@/app/cart/CartPageView";
 import { GroceryBag } from "@/components/storefront/GroceryBag";
 import { groceryItem, isGroceryKind, popularChips } from "@/lib/shop/grocery";
 import { GROCERY_SHOWN } from "@/lib/shop/grocery-shown";
+import { bagDeliveryTime } from "@/lib/shop/bag-delivery-time";
 import { checkBagAction } from "./bag-action";
 
 export const metadata: Metadata = { title: "Cart" };
@@ -19,12 +20,18 @@ export default async function CartPage({ params }: { params: Promise<{ store: st
   // A store on hold shows the layout's break page instead.
   if (store.status !== "open") return null;
   if (isGroceryKind(store.kind)) {
-    const [products, aisles] = await Promise.all([activeProducts(store.id), storeAisles(store.id)]);
+    const [products, aisles, deliveryTime] = await Promise.all([activeProducts(store.id), storeAisles(store.id), bagDeliveryTime(store)]);
     // GR-cart-empty's "Start with" chips: the store's first three groups, by name.
     const startWith = popularChips(store.slug, products.map((p) => groceryItem(p, aisles)))
       .slice(1, 4)
       .map((c) => ({ label: c.label.replace(/ \(\d+\)$/, ""), href: c.href }));
-    return <GroceryBag slug={store.slug} check={checkBagAction} startWith={startWith} showRecipes={GROCERY_SHOWN.heroRecipes} />;
+    return (
+      <GroceryBag
+        slug={store.slug} check={checkBagAction} startWith={startWith} showRecipes={GROCERY_SHOWN.heroRecipes}
+        deliveryTime={deliveryTime}
+      />
+    );
   }
   return <CartPageView withDrawer={false} />;
 }
+

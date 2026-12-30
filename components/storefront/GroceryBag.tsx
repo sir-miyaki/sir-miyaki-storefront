@@ -32,6 +32,8 @@ import { useCart } from "./useCart";
 import styles from "./GroceryBag.module.css";
 
 export interface GroceryBagProps {
+  /** GN-cart's "Delivery time" row (kept or next open time), or null for no row. */
+  deliveryTime?: { line: string; href: string } | null;
   slug: string;
   check: (slug: string, lines: unknown, saved: unknown) => Promise<BagCheck | null>;
   /** GR-cart-empty's "Start with" chips: the store's first groups. */
@@ -63,7 +65,7 @@ function useSaved(slug: string): SavedLine[] {
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
-export function GroceryBag({ slug, check, startWith, showRecipes }: GroceryBagProps) {
+export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
   const saved = useSaved(slug);
   const [result, setResult] = useState<BagCheck | null>(null);
@@ -304,6 +306,17 @@ export function GroceryBag({ slug, check, startWith, showRecipes }: GroceryBagPr
                 <Link role="radio" aria-checked="false" className={styles.way} href={`/${slug}/checkout?way=collect`}>
                   <SMIcon name="storefront" size={16} />
                   Collect, free
+                </Link>
+              </div>
+            ) : null}
+            {deliveryTime ? (
+              <div className={styles.timeRow}>
+                <span className={styles.sumStack}>
+                  <span className={`${styles.k} ${styles.timeK}`}>Delivery time</span>
+                  <span className={`${styles.nm} ${styles.timeNm}`}>{deliveryTime.line}</span>
+                </span>
+                <Link className={styles.timeChange} href={deliveryTime.href}>
+                  Change
                 </Link>
               </div>
             ) : null}
