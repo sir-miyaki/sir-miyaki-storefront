@@ -22,6 +22,13 @@
 // (rotating fake browsers from one address), and a store takes at most
 // TAG_CAP_PER_DAY tags a day; past either, nothing more is counted.
 //
+// Step 14 (FO-visits): counting waits for the visitor's OK (GR-cookies; the
+// consent cookie in lib/visit-consent.ts). A counted visit also keeps where it
+// came from, as one coarse source read from the referring site's name
+// (visitSource below; the address itself is never kept), and a product page
+// view counts once per person per product per day by the same daily tag
+// (StoreProductViewDay), for Most viewed products.
+//
 // Server only: it reads the database and node:crypto.
 import { createHmac, randomBytes } from "node:crypto";
 import { after } from "next/server";
@@ -29,12 +36,15 @@ import { headers } from "next/headers";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/kgosi-auth";
 import { clientIp, hit, isBlocked, rateLimitEnabled, type Limit } from "@/lib/rate-limit";
+import { countingAllowed } from "@/lib/visit-consent";
 
 const SA_OFFSET_MS = 2 * 3_600_000; // South Africa is UTC+2 all year.
 
 /** New visits one IP address may add in an hour. */
 export const VISIT_LIMIT: Limit = { limit: 30, windowMs: 60 * 60_000 };
-/** Tags (so visits) one store may take in one day. */
+/** New product views one IP address may add in an hour. */
+export const PRODUCT_VIEW_LIMIT: Limit = { limit: 200, windowMs: 60 * 60_000 };
+/** Tags (visits and product views) one store may take in one day. */
 export const TAG_CAP_PER_DAY = 50_000;
 
 /** Today's date in South Africa, as midnight UTC of that date (a DATE column). */
@@ -55,6 +65,36 @@ export function isPrefetch(h: Headers): boolean {
   if (h.get("next-router-prefetch") || h.get("x-middleware-prefetch")) return true;
   const purpose = `${h.get("purpose") ?? ""} ${h.get("sec-purpose") ?? ""} ${h.get("x-purpose") ?? ""}`;
   return /prefetch|prerender|preview/i.test(purpose);
+}
+
+/** Where a visit came from, as FO-visits draws it. */
+export type VisitSource = "whatsapp" | "instagram" | "facebook" | "google" | "direct" | "other";
+export const VISIT_SOURCES: VisitSource[] = ["whatsapp", "instagram", "facebook", "google", "direct", "other"];
+
+const SOURCE_HOSTS: [VisitSource, RegExp][] = [
+  ["whatsapp", /(^|\.)(whatsapp\.com|whatsapp\.net|wa\.me)$|^com\.whatsapp(\.w4b)?$/],
+  ["instagram", /(^|\.)instagram\.com$|^com\.instagram\.android$/],
+  ["facebook", /(^|\.)(facebook\.com|fb\.com|fb\.me|messenger\.com)$|^com\.facebook\.(katana|lite|orca)$/],
+  ["google", /(^|\.)google\.[a-z.]{2,12}$|^com\.google\.android\.googlequicksearchbox$/],
+];
+
+/** The coarse source of a referrer: only its site's name is read, and only
+ *  the category is kept. No referrer, or this site itself, is "typed in or
+ *  saved". An app link (android-app://com.whatsapp/) counts as its app. */
+export function visitSource(referrer: string | null | undefined, ownHost: string | null | undefined): VisitSource {
+  const raw = (referrer ?? "").trim().slice(0, 2048);
+  if (!raw) return "direct";
+  let host: string;
+  try {
+    host = new URL(raw).hostname.toLowerCase();
+  } catch {
+    return "other";
+  }
+  if (!host) return "other";
+  const own = (ownHost ?? "").toLowerCase().replace(/:\d+$/, "");
+  if (own && host === own) return "direct";
+  for (const [source, re] of SOURCE_HOSTS) if (re.test(host)) return source;
+  return "other";
 }
 
 export function visitTag(secret: Buffer, storeId: string, ip: string, userAgent: string): string {
@@ -97,7 +137,7 @@ export async function pruneVisitTagsDaily(now = new Date()): Promise<void> {
 
 /** Counts one page view: a new visit when this person hasn't opened this
  *  store yet today. Returns whether it counted. */
-export async function countVisit(storeId: string, ip: string, userAgent: string, now = new Date()): Promise<boolean> {
+export async function countVisit(storeId: string, ip: string, userAgent: string, now = new Date(), source: VisitSource = "direct"): Promise<boolean> {
   await pruneVisitTagsDaily(now);
   const limitKey = `visit:${ip}`;
   const limited = rateLimitEnabled();
@@ -113,11 +153,44 @@ export async function countVisit(storeId: string, ip: string, userAgent: string,
       create: { storeId, day, count: 1 },
       update: { count: { increment: 1 } },
     });
+    await tx.storeVisitSource.upsert({
+      where: { storeId_day_source: { storeId, day, source } },
+      create: { storeId, day, source, count: 1 },
+      update: { count: { increment: 1 } },
+    });
     return true;
   });
   // Only new visits use up the address's hour, so one person browsing many
   // pages never runs into it.
   if (counted && limited) hit(limitKey, VISIT_LIMIT, now.getTime());
+  return counted;
+}
+
+/** Counts one view of a product page: once per person per product per day.
+ *  Returns whether it counted. */
+export async function countProductView(storeId: string, productId: string, ip: string, userAgent: string, now = new Date()): Promise<boolean> {
+  await pruneVisitTagsDaily(now);
+  const limitKey = `product-view:${ip}`;
+  const limited = rateLimitEnabled();
+  if (limited && !isBlocked(limitKey, PRODUCT_VIEW_LIMIT, now.getTime()).ok) return false;
+  const day = visitDay(now);
+  // A product's own tag: the same day's secret over the product too, so it
+  // never matches a visit's tag.
+  const tag = visitTag(todaysSecret(now), `${storeId}\nproduct:${productId}`, ip, userAgent);
+  const counted = await prisma.$transaction(async (tx) => {
+    if ((await tx.storeVisitTag.count({ where: { storeId, day } })) >= TAG_CAP_PER_DAY) return false;
+    const product = await tx.storeProduct.findFirst({ where: { id: productId, storeId }, select: { id: true } });
+    if (!product) return false;
+    const made = await tx.storeVisitTag.createMany({ data: [{ tag, storeId, day }], skipDuplicates: true });
+    if (made.count === 0) return false;
+    await tx.storeProductViewDay.upsert({
+      where: { storeId_productId_day: { storeId, productId, day } },
+      create: { storeId, productId, day, count: 1 },
+      update: { count: { increment: 1 } },
+    });
+    return true;
+  });
+  if (counted && limited) hit(limitKey, PRODUCT_VIEW_LIMIT, now.getTime());
   return counted;
 }
 
@@ -130,12 +203,31 @@ async function isStoreTeam(storeId: string, h: Headers): Promise<boolean> {
   return Boolean(member);
 }
 
-/** Counts this page view, if it is a person's, after the page is sent. */
-export async function handleStoreView(storeId: string, h: Headers): Promise<void> {
+/** Whether this request is a person who said OK to counting, and not a bot,
+ *  a prefetch or the store's own team. */
+async function countable(storeId: string, h: Headers): Promise<string | null> {
   const userAgent = (h.get("user-agent") ?? "").slice(0, 512);
-  if (isPrefetch(h) || isBot(userAgent)) return;
-  if (await isStoreTeam(storeId, h)) return;
-  await countVisit(storeId, clientIp(h), userAgent);
+  if (!countingAllowed(h.get("cookie"))) return null;
+  if (isPrefetch(h) || isBot(userAgent)) return null;
+  if (await isStoreTeam(storeId, h)) return null;
+  return userAgent;
+}
+
+/** Counts this page view, if it is a person's, after the page is sent.
+ *  `referrer` stands in for the request's own (the banner's count, sent from
+ *  the page the visitor opened). */
+export async function handleStoreView(storeId: string, h: Headers, referrer?: string): Promise<boolean> {
+  const userAgent = await countable(storeId, h);
+  if (userAgent === null) return false;
+  const source = visitSource(referrer ?? h.get("referer"), h.get("host"));
+  return countVisit(storeId, clientIp(h), userAgent, new Date(), source);
+}
+
+/** Counts this view of a product page, if it is a person's. */
+export async function handleProductView(storeId: string, productId: string, h: Headers): Promise<boolean> {
+  const userAgent = await countable(storeId, h);
+  if (userAgent === null) return false;
+  return countProductView(storeId, productId, clientIp(h), userAgent);
 }
 
 /** Called by the store's layout: reads the request and counts the visit once
@@ -153,5 +245,21 @@ export async function recordStoreView(storeId: string): Promise<void> {
     });
   } catch {
     // Outside a request (a static render or a test) there's no visit to count.
+  }
+}
+
+/** Called by a product page: counts the view once the page has been sent. */
+export async function recordProductView(storeId: string, productId: string): Promise<void> {
+  try {
+    const h = new Headers(await headers());
+    after(async () => {
+      try {
+        await handleProductView(storeId, productId, h);
+      } catch {
+        // Counting must never break a store page.
+      }
+    });
+  } catch {
+    // Outside a request there's no view to count.
   }
 }

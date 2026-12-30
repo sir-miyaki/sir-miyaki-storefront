@@ -449,6 +449,8 @@ model Store {
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
+  visitSources          StoreVisitSource[]
+  productViewDays       StoreProductViewDay[]
 
   @@index([pendingOwnerEmail])
 }
@@ -622,6 +624,7 @@ model StoreProduct {
   updatedAt       DateTime                @updatedAt
   sizes           StoreProductSize[]
   restockRequests StoreRestockRequest[]
+  viewDays        StoreProductViewDay[]
   recipeUses      StoreRecipeIngredient[]
   reviews         StoreReview[]
 
@@ -904,6 +907,33 @@ model StoreVisitDay {
   count   Int      @default(0)
 
   @@id([storeId, day])
+}
+
+/// Where a day's visits came from (FO-visits, step 14): one count per coarse
+/// source (whatsapp, instagram, facebook, google, direct, other), read from the
+/// referring site's name only. The address itself is never kept.
+model StoreVisitSource {
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  source  String
+  count   Int      @default(0)
+
+  @@id([storeId, day, source])
+}
+
+/// A product page's views on one day (FO-visits' Most viewed products): one
+/// person counts once per product per day, by the same daily tag as visits.
+model StoreProductViewDay {
+  storeId   String
+  store     Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  day       DateTime     @db.Date
+  count     Int          @default(0)
+
+  @@id([storeId, productId, day])
+  @@index([storeId, day])
 }
 
 /// Today's scrambled visit tags. Deleted once their day is over.
