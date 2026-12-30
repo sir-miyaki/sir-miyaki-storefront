@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Product page: no thrown-away page after hydration (fix/pdp-tbt)
+- Cause, measured in CI's trace: the store cart's first read of the browser's cart, right after hydration, changed the cart context while the product page's own chunk was still downloading (it arrives last on a phone). React then threw away the server-drawn page, showed the loading outline and drew the page again: one 220-360 ms task, about 210 ms of it in removeChild. The store home escaped only because its page chunk arrives before the store layout's.
+- Fix: useCart's first read runs in startTransition, so React waits for the page to hydrate. Later reads (a tap, another tab) stay urgent. Nothing a visitor sees changes, except that a slow phone no longer flashes the loading outline over the product.
+- Speed check medians (3 runs, TBT): product page 295 → 55 ms; store home 79 → 61; Kgosi home 137 → 140; pricing 55 → 53; sign-up 66 → 46.
+- scripts/lcp-report.mjs also prints the downloads after the first paint and the main thread's time by kind, so a late long task can be matched with what arrived just before it.
+
 ### Grocery buy again (feature/grocery-buyagain)
 - GN-buyagain at /<store>/buy-again (canvas 2, 1440 and 390): a signed-in shopper's products from this store's paid orders (status paid or fulfilled with a payment time, which only a verified PayFast ITN or Paystack check sets): "Your account" mast, account menu, search box, Most bought / Last order / group tabs, "Bought N times · last on <date>", today's price, was-price and unit line, Sold out, Add (one into the bag, never past stock) and "Add your last order again · R…" (last order's quantities, capped by stock, then the bag). Prices and stock come from the products now, never the old order.
 - Orders remember the shopper signed in to that store at checkout (StoreOrder.shopperId, migration 20261231000200_order_shopper). The server action reads it from the session (getShopper) and placeOrder checks the shopper belongs to the store; a form field can't set it, and older orders are not attached by email. Deleting an account unlinks its orders.
