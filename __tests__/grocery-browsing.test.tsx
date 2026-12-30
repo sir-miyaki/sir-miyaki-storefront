@@ -272,8 +272,8 @@ describe("Kgosi demo: Grocery (migration)", () => {
       ["Olive oil (500 ml)", 12900, null],
       ["Spanspek melon", 3900, null],
     ]);
-    // No photos: the drawings only embed theirs.
-    expect(products.every((x) => x.imageUrl === null)).toBe(true);
+    // Photos are served from the site (migration 20261230120000_grocery_demo_photos).
+    expect(products.every((x) => x.imageUrl?.startsWith("/demo/grocery/"))).toBe(true);
   });
 });
 
@@ -297,8 +297,11 @@ describe("GA-home", () => {
     expect(within(main).getByRole("link", { name: /Shop the collection/ }).getAttribute("href")).toBe(`/${DEMO}/aisles/demo_grocery_fruit-veg`);
     // GA-home's second hero button opens the recipes page.
     expect(within(main).getByRole("link", { name: "This week’s recipes" })).toHaveAttribute("href", `/${DEMO}/recipes`);
-    // No hero photo, no drop card, no film button.
-    expect(main.querySelector("section")!.querySelector(":scope > img")).toBeNull();
+    // The drawn hero photo at 42% opacity, no drop card, no film button.
+    const heroImg = main.querySelector("section")!.querySelector(":scope > img") as HTMLImageElement;
+    expect(heroImg.getAttribute("src")).toBe("/demo/grocery/hero.webp");
+    expect(heroImg.getAttribute("srcset")).toBeNull();
+    expect(heroImg.style.opacity).toBe("0.42");
     expect(within(main).queryByText("Watch the film")).toBeNull();
     // Shop by aisle: eight tiles with the drawn counts.
     expect(within(main).getByRole("heading", { name: "Shop by aisle" })).toBeInTheDocument();

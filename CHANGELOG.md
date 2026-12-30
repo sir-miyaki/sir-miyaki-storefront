@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery demo photos served from the site (feature/grocery-photos)
+- The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved
+  GA-home, GA-aisle, GA-search, GA-product, GN-recipes and GN-recipe drawings
+  (canvas 2), are now WebP files in public/demo/grocery/ (about 304 KB in all):
+  the home hero and the seven drawn products. No drawing files are committed.
+- New migration 20261230120000_grocery_demo_photos points the store's hero,
+  its seven products and its three recipes at those files (UPDATE only, on rows
+  of kgosi-demo-grocery). Recipes reuse the photos the recipe drawings show.
+- safeImageSrc and the img-src policy already allow site paths; no change.
+
 ### Shopper accounts: account pages and addresses (feature/shopper-account)
 - Step 7, part two, built on feature/shopper-auth. Screens as drawn on
   canvas 2, phone and computer, for Grocery stores: GR-details and
