@@ -72,6 +72,10 @@ export function parseLinesField(value: unknown): unknown {
 
 export interface PlaceOptions {
   now?: Date;
+  /** The shopper signed in to this store, read by the server action from the
+   *  session (getShopper). Never from the form: the order is theirs only when
+   *  this store's session says so, and it is checked again against the store. */
+  shopperId?: string | null;
 }
 
 export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions = {}): Promise<CheckoutResult> {
@@ -143,6 +147,10 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
   const grocery = isGroceryKind(store.kind);
+  // Only a shopper of this very store can own the order.
+  const shopperId = opts.shopperId
+    ? ((await prisma.shopper.findFirst({ where: { id: opts.shopperId, storeId: store.id }, select: { id: true } }))?.id ?? null)
+    : null;
   // Collection only where the store offers it (Settings > Delivery).
   const collect = grocery && input.how === "collect" && store.collectionOn;
   const deliveryCents = collect ? 0 : deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
@@ -186,6 +194,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
             phone: input.phone,
             address: input.address,
             collect,
+            shopperId,
             ...(slot ?? {}),
             ...(discount ?? {}),
             subtotalCents,

@@ -9,7 +9,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { randomBytes } from "node:crypto";
 
 const req = vi.hoisted(() => ({ headers: new Headers() }));
-vi.mock("next/headers", () => ({ headers: async () => req.headers }));
+// No shopper cookie: the cart page reads the session for GN-cart's Buy again row.
+vi.mock("next/headers", () => ({ headers: async () => req.headers, cookies: async () => ({ get: () => undefined }) }));
 vi.mock("next/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/navigation")>()),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn(), back: vi.fn(), replace: vi.fn() }),

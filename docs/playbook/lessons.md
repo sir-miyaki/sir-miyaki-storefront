@@ -426,3 +426,4 @@ lesson changes how work is done, also update the matching playbook file.
   (a database read) needs a real wait (a short timer inside act), not a
   zero-delay tick; the first run of the GN-cart tests failed on that alone.
 - A "use server" file may export only async functions: a constant (like a cap) exported from one passes vitest and tsc but fails `next build`. Put shared constants in a lib module. (grocery-bag, 30 Dec)
+- 30 Dec (feature/grocery-buyagain): Intl.DateTimeFormat("en-ZA", { day: "numeric" }) still gave "02 Dec", not the drawn "2 Dec", and only a test with a single-digit day caught it. Rule: format drawn dates from formatToParts and strip the day's leading zero, and test a day below 10.

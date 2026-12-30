@@ -3,7 +3,8 @@
  * hidden until its page lands; switch it on here then.
  *  - footerRecipes, menuRecipes, heroRecipes ("This week's recipes"): on,
  *    now that the recipes pages exist (step 6, feature/grocery-recipes).
- *  - footerBuyAgain, menuBuyAgain: shopper accounts (steps 7 and 8).
+ *  - footerBuyAgain, menuBuyAgain: on, now that GN-buyagain exists (step 8,
+ *    feature/grocery-buyagain); it opens /<store>/buy-again.
  *  - footerFaq: the FAQ page (step 15).
  *  - footerAccount: on, now that shopper accounts exist (step 7,
  *    feature/shopper-auth); it opens /<store>/account.
@@ -13,11 +14,11 @@
  */
 export const GROCERY_SHOWN = {
   footerRecipes: true,
-  footerBuyAgain: false,
+  footerBuyAgain: true,
   footerFaq: false,
   footerAccount: true,
   menuRecipes: true,
-  menuBuyAgain: false,
+  menuBuyAgain: true,
   heroRecipes: true,
   nextDelivery: true,
 } as const;
