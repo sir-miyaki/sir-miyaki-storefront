@@ -14,6 +14,7 @@
 import { prisma } from "@/lib/db";
 import type { DocumentRef } from "@/lib/plan-documents";
 import type { OrderDocumentRef } from "@/lib/dashboard/order-documents";
+import { isShopDocRef } from "@/lib/shop/doc-ref";
 
 export const RESEND_URL = "https://api.resend.com/emails";
 export const BATCH_SIZE = 10;
@@ -80,6 +81,15 @@ export async function buildAttachments(refs: unknown): Promise<Attachment[]> {
       const ctx = await loadOrderDocument(ref.storeId, ref.orderId);
       if (!ctx) throw new SendError("attachment_missing", false);
       const spec = ref.kind === "order-invoice" ? orderInvoiceSpec(ctx) : orderReceiptSpec(ctx);
+      const pdf = await renderDocumentPdf(spec, { createdAt: ctx.order.paidAt });
+      out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
+    } else if (isShopDocRef(ref)) {
+      const { loadOrderDocument } = await import("@/lib/dashboard/order-documents");
+      const { shopInvoiceSpec, shopReceiptSpec } = await import("@/lib/shop/receipts");
+      // The shopper's own copies (DOC-shop-invoice, DOC-shop-receipt): only a paid order of that store.
+      const ctx = await loadOrderDocument(ref.storeId, ref.orderId);
+      if (!ctx) throw new SendError("attachment_missing", false);
+      const spec = ref.kind === "shop-invoice" ? shopInvoiceSpec(ctx) : shopReceiptSpec(ctx);
       const pdf = await renderDocumentPdf(spec, { createdAt: ctx.order.paidAt });
       out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
     } else {

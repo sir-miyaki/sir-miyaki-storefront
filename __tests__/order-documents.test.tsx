@@ -279,14 +279,14 @@ describe("the documents, as drawn", () => {
 });
 
 describe("only a paid order has documents", () => {
-  it("the receipt is queued once when the order turns paid, to the shopper, with both PDFs", async () => {
+  it("the receipt is queued once when the order turns paid, to the shopper, with both PDFs (since step 10, EM-receipt with the shopper's copies)", async () => {
     const rows = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: ORDER_RECEIPT_KIND } });
     expect(rows).toHaveLength(1);
     expect(rows[0].to).toBe("lerato@example.test");
     expect(rows[0].replyTo).toBe("shop@example.test");
     expect(rows[0].attachments).toEqual([
-      { kind: "order-invoice", storeId: store.id, orderId: paid.id },
-      { kind: "order-receipt", storeId: store.id, orderId: paid.id },
+      { kind: "shop-invoice", storeId: store.id, orderId: paid.id },
+      { kind: "shop-receipt", storeId: store.id, orderId: paid.id },
     ]);
     await queueOrderReceipt(store.id, paid.id);
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_RECEIPT_KIND } })).toBe(1);

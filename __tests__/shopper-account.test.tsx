@@ -143,10 +143,10 @@ afterAll(async () => {
 });
 
 describe("what shows, and for which stores", () => {
-  it("hides Orders, Returns, Edit, Your data and Streetwear accounts until their pages exist", () => {
-    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: false, menuBuyAgain: true, menuReturns: false, addressEdit: false, yourData: false, streetwear: false });
-    expect(accountMenu("g").map((i) => i.label)).toEqual(["Buy again", "Addresses", "Details"]);
-    const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, addressEdit: true, yourData: true, streetwear: true };
+  it("shows Orders (step 10); hides Returns, Edit, Your data and Streetwear accounts until their pages exist", () => {
+    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: false, orderReturn: false, orderHelp: false, addressEdit: false, yourData: false, streetwear: false });
+    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
+    const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: true, addressEdit: true, yourData: true, streetwear: true };
     expect(accountMenu("g", all).map((i) => [i.label, i.href])).toEqual([
       ["Orders", "/g/account"],
       ["Buy again", "/g/buy-again"],
@@ -177,10 +177,11 @@ describe("what shows, and for which stores", () => {
 });
 
 describe("GR-account", () => {
-  it("signed out opens GR-signin; signed in opens Details until orders exist; other kinds 404; on hold draws nothing", async () => {
-    expect(await nextError(AccountPage({ params: params(A.slug) }))).toContain(`;/${A.slug}/account/signin;`);
+  it("signed out opens GR-signin and comes back; signed in shows the orders (step 10); other kinds 404; on hold draws nothing", async () => {
+    expect(await nextError(AccountPage({ params: params(A.slug) }))).toContain(`;/${A.slug}/account/signin?next=${encodeURIComponent(`/${A.slug}/account`)};`);
     await makeShopper(A, "acct");
-    expect(await nextError(AccountPage({ params: params(A.slug) }))).toContain(`;/${A.slug}/account/details;`);
+    await show(await AccountPage({ params: params(A.slug) }));
+    has("No orders yet. What you order here while signed in will show up on this page.");
     expect(await nextError(AccountPage({ params: params(bakery.slug) }))).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
     expect(await AccountPage({ params: params(held.slug) })).toBeNull();
     for (const P of [PasswordPage, EmailsPage, DeletePage, AddressNewPage]) expect(await P({ params: params(held.slug) })).toBeNull();
@@ -236,7 +237,7 @@ describe("GR-details and GR-details-saved", () => {
       expect(screen.getByRole("link", { name: new RegExp(title) }).getAttribute("href")).toBe(href);
     }
     expect(screen.queryByText("Your data")).toBeNull();
-    expect(screen.queryByText("Orders")).toBeNull();
+    expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe(`/${A.slug}/account`);
     expect(screen.queryByText("Returns")).toBeNull();
     cleanup();
     await show(await DetailsPage({ params: params(A.slug), searchParams: sp({ saved: "1" }) }));

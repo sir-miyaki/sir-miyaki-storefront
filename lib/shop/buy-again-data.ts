@@ -27,9 +27,10 @@ export async function paidOrders(storeId: string, shopperId: string): Promise<Bo
   return rows.map((r) => ({ placedAt: r.createdAt, lines: r.lines }));
 }
 
-export async function buyAgainFor(storeId: string, shopperId: string): Promise<BuyAgainView> {
-  const [orders, products, aisles] = await Promise.all([paidOrders(storeId, shopperId), activeProducts(storeId), storeAisles(storeId)]);
-  const shelf: ShelfProduct[] = products.map((p) => {
+/** Every product on sale in the store now, as GN-buyagain reads it. */
+export async function groceryShelf(storeId: string): Promise<ShelfProduct[]> {
+  const [products, aisles] = await Promise.all([activeProducts(storeId), storeAisles(storeId)]);
+  return products.map((p) => {
     const item = groceryItem(p, aisles);
     return {
       id: p.id,
@@ -46,6 +47,10 @@ export async function buyAgainFor(storeId: string, shopperId: string): Promise<B
       icon: aisles.find((a) => a.id === item.aisleId)?.icon ?? "grocery",
     };
   });
+}
+
+export async function buyAgainFor(storeId: string, shopperId: string): Promise<BuyAgainView> {
+  const [orders, shelf] = await Promise.all([paidOrders(storeId, shopperId), groceryShelf(storeId)]);
   return buyAgainView(orders, shelf);
 }
 

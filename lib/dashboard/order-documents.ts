@@ -8,7 +8,8 @@
 //   PayFast notice or Paystack check, so nothing here can make one early.
 // - The receipt email goes through the outbox (EmailOutbox) with both PDFs as
 //   references, made fresh when the email is sent (lib/email/send.ts). It is
-//   queued once when the order turns paid (queueOrderReceipt), and again each
+//   queued once when the order turns paid (since step 10 as the shopper's
+//   EM-receipt, lib/shop/receipts.ts; queueOrderReceipt stays for tests), and again each
 //   time the owner presses "Email them to <name> again" (emailOrderAgain),
 //   which is rate-limited.
 // - Every row's dedupe key starts with "order_receipt:<order id>:", so the

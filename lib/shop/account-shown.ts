@@ -2,8 +2,11 @@
  * Shopper-account items the drawings show whose pages don't exist yet. Each
  * stays hidden until its page lands; switch it on here then (the same
  * approach as lib/shop/grocery-shown.ts).
- *  - menuOrders: the account menu's Orders, and GR-account's orders list
- *    (step 10). Until then /<store>/account opens Details.
+ *  - menuOrders: the account menu's Orders, and the orders list (GR-account,
+ *    ST-account's body), on since step 10.
+ *  - orderReturn: GN-order-detail's "Return or report a problem", which opens
+ *    GR-return-new (step 12).
+ *  - orderHelp: GN-order-detail's "Get help", which opens GR-contact (not built).
  *  - menuBuyAgain: the account menu's Buy again (GN-buyagain), on now that
  *    the page exists (step 8, feature/grocery-buyagain).
  *  - menuReturns: the account menu's Returns (step 12).
@@ -19,9 +22,11 @@
  * shopper delete removes it too.
  */
 export const ACCOUNT_SHOWN = {
-  menuOrders: false,
+  menuOrders: true,
   menuBuyAgain: true,
   menuReturns: false,
+  orderReturn: false,
+  orderHelp: false,
   addressEdit: false,
   yourData: false,
   streetwear: false,

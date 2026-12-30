@@ -28,6 +28,10 @@ const nextConfig: NextConfig = {
     // whose "Email them again" sends the email with both PDFs straight away.
     "/dashboard/[slug]/orders/[ref]/[file]": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
     "/dashboard/[slug]/orders/[ref]": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
+    // The shopper's copies (step 10): the download, and ST-receipt, whose
+    // "Email me a copy" sends EM-receipt with both PDFs straight away.
+    "/[store]/order/[ref]/[file]": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
+    "/[store]/order/[ref]/receipt": ["./lib/documents/fonts/*.ttf", "./lib/documents/kgosi-seal.png"],
     // The Instagram story picture's fonts (lib/dashboard/story.ts).
     "/dashboard/[slug]/share/story": ["./lib/documents/fonts/InstrumentSerif-Regular.ttf", "./lib/documents/fonts/JetBrainsMono-Medium.ttf"],
   },

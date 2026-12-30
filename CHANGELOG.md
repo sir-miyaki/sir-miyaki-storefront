@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Shopper receipts and orders (feature/shopper-receipts)
+
+- Step 10, Helper F, as drawn at both widths, in every store: ST-receipt at /<store>/order/<ref>/receipt (Receipt / Invoice switch in CSS only, "Your copies" with Download receipt PDF, Download invoice PDF, Email me a copy and Back to your orders), ST-receipt-sent (?sent=1) and ST-receipt-error (when the order can't be read).
+- DOC-shop-invoice and DOC-shop-receipt: the shopper's own copies (full name; "You paid the store on …"), on the shared document page and PDF at /<store>/order/<ref>/INV-<code>.pdf and RCT-<code>.pdf, rate-limited per visitor. Only a paid order has them (lib/shop/paid.ts is the only place that marks paid); anything else is the same plain 404.
+- Who may see them: an order placed signed in (StoreOrder.shopperId from the session) only by that shopper, signed in to this store (else GR-signin, or 404 for a download); an order placed signed out keeps the order page's rule, its unguessable reference.
+- EM-receipt is now the first receipt (queued once from paid.ts, under the owner's "order_receipt:<id>:first" key, with the shopper's PDFs and a View your receipt button); the owner's "Email again" keeps EM-order-receipt. "Email me a copy" sends EM-receipt to the account's email (the order's email for a signed-out order), 3 a minute per visitor and 5 an hour per order, its own kind, sent straight away by row id where the sender is on.
+- The account's Orders are on (ACCOUNT_SHOWN.menuOrders): /<store>/account lists the shopper's orders in this store as GR-account / ST-account draw them (reference, date, lines, tag, total, View). A paid Grocery order opens GN-order-detail at /<store>/account/orders/<ref> (progress, lines, totals, delivery time and address, Payment with View receipt, Track this order, Add all to bag again); a sent order opens /<store>/track/<ref> (feature/order-tracking).
+- Shared: AccountShell's own mast takes a line under the title; GN-buyagain's product shelf is shared (groceryShelf). New icon: replay. The PDF fonts ship with the new download route and ST-receipt (next.config.ts).
+- Undrawn, plain stand-ins or left out: no orders yet; Not paid and Cancelled tags; "Too many emails" line; done Packed/Sent steps show no time; a discount row; collect orders show no delivery cards; Return or report a problem and Get help hidden (pages not built: ACCOUNT_SHOWN.orderReturn, orderHelp); Add all to bag again hidden when nothing can be added; ST-receipt-error shows no date; Back to your orders opens the order page in stores without accounts.
+
 ### Owner orders, invoices and receipts (feature/owner-orders)
 
 - Step 9, Helper D, as drawn at both widths: OwnerOrders (CRM canvas: orders-per-day bar chart, 7 days / 30 days / 12 months and Table as links, filters All / To send / Sent / Waiting for payment / Cancelled with counts, the table with Mark sent or View, Export CSV) and FE-none (no orders yet); the order page rebuilt to FI-order, FI-unpaid, FI-emailed and FI-email-failed in the owner frame.

@@ -1,0 +1,104 @@
+/* The account's orders list (GR-account on canvas 2, ST-account on the CRM
+   redesign canvas) and a Grocery order's page (GN-order-detail, canvas 2),
+   1440 and 390. Values copied from the drawings; "phone" is below the
+   repo's 720px breakpoint, as the account pages. */
+
+.k { font-family: var(--font-mono); font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-muted); font-size: 10px; }
+.nm { font-size: 13px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.pr { font: 500 13px var(--font-mono); color: var(--fg-heading); letter-spacing: -0.01em; }
+
+/* ───── Orders list ───── */
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-default);
+  text-decoration: none;
+  color: inherit;
+}
+.row:hover { text-decoration: none; }
+.meta { display: flex; flex-direction: column; gap: 6px; }
+.ref { composes: pr; font-size: 13px; color: var(--fg-heading); }
+.refLink {
+  composes: ref;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid;
+}
+.soft { composes: tag; background: var(--bg-raised); color: var(--fg-body); border-color: transparent; }
+.live { composes: tag; background: transparent; color: var(--primary); border-color: var(--primary); }
+.view {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 11px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  height: 36px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  text-decoration: none;
+  background: transparent;
+  color: var(--fg-body);
+}
+.view:hover { text-decoration: none; }
+.none { margin: 0; font-size: 14px; line-height: 1.6; color: var(--fg-body); }
+
+/* ───── GN-order-detail ───── */
+.backLink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--fg-heading); text-decoration: none; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 32px; margin-top: 12px; }
+.main { display: flex; flex-direction: column; gap: 0; }
+.steps { list-style: none; margin: 0 0 28px; padding: 0; display: flex; flex-direction: row; gap: 32px; }
+.step { display: flex; gap: 12px; align-items: center; min-height: 44px; }
+.dot { width: 22px; height: 22px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.dotDone { composes: dot; background: var(--primary); color: var(--fg-on-primary); }
+.dotWait { composes: dot; border: 1px solid var(--border-strong); color: var(--fg-muted); }
+.stepText { display: flex; flex-direction: column; }
+.when { font-size: 12px; color: var(--fg-muted); }
+.line { display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-default); }
+.thumb { width: 56px; height: 56px; background: var(--bg-raised); border-radius: 2px; }
+.lineText { display: flex; flex-direction: column; gap: 4px; }
+.sums { display: flex; flex-direction: column; gap: 8px; padding: 16px 0; font-size: 14px; }
+.sum { display: flex; justify-content: space-between; }
+.sumTotal { composes: sum; padding-top: 8px; border-top: 1px solid var(--border-default); }
+.side { display: flex; flex-direction: column; gap: 16px; }
+.card { border: 1px solid var(--border-default); border-radius: 2px; padding: 20px; background: var(--bg-surface); }
+.cardIn { display: flex; flex-direction: column; gap: 8px; }
+.cardText { font-size: 14px; }
+.cardAddr { font-size: 14px; line-height: 1.6; }
+.cardLink {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+
+@media (max-width: 720px) {
+  .row { grid-template-columns: 1fr auto; }
+  .rowView { display: none; }
+  .detail { grid-template-columns: 1fr; }
+  .steps { flex-direction: column; gap: 4px; }
+}
