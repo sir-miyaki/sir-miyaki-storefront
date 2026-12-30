@@ -21,14 +21,24 @@
  * ON DELETE CASCADE (as shopper_address does), so deleteAccount's single
  * shopper delete removes it too.
  */
+import { refundsOpen } from "./refunds-open";
+
 export const ACCOUNT_SHOWN = {
   menuOrders: true,
   menuBuyAgain: true,
-  menuReturns: false,
-  orderReturn: false,
+  menuReturns: true,
+  orderReturn: true,
   orderHelp: false,
   addressEdit: false,
   yourData: false,
   streetwear: false,
 } as const;
 export type AccountShown = Record<keyof typeof ACCOUNT_SHOWN, boolean>;
+
+/** ACCOUNT_SHOWN as it stands now: Returns and "Return or report a problem"
+ *  also wait for refunds to open (refundsOpen()), since an approved return
+ *  promises a refund that can't be sent yet. */
+export function accountShown(env: NodeJS.ProcessEnv = process.env): AccountShown {
+  const open = refundsOpen(env);
+  return { ...ACCOUNT_SHOWN, menuReturns: ACCOUNT_SHOWN.menuReturns && open, orderReturn: ACCOUNT_SHOWN.orderReturn && open };
+}

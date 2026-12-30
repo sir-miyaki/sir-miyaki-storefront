@@ -397,6 +397,11 @@ model Store {
   collectionWhen        String                @default("")
   /// "About 2 hours": how soon an order is usually ready to collect (OC-settings).
   collectionReadyIn     String                @default("")
+  /// Returns (step 12): where shoppers send returns (EM-return-approved's
+  /// "Send it to") and the returns time OR-decline names ("past your 14-day
+  /// returns time"). No owner screen sets these yet (undrawn); the demos are seeded.
+  returnsAddress        String                @default("")
+  returnsDays           Int                   @default(14)
   /// Delivery times (GN-slot): the same-day cut-off in minutes after midnight
   /// in South Africa (660 = 11:00); null means the store offers no delivery
   /// times. No owner screen sets these yet (undrawn); the demo is seeded.
@@ -445,6 +450,7 @@ model Store {
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
+  returns               StoreReturn[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
@@ -769,10 +775,75 @@ model StoreOrder {
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]
   paystackAttempts      PaystackAttempt[]
+  returnRequest         StoreReturn?
 
   @@index([storeId, createdAt])
   @@index([storeId, slotDate])
   @@index([shopperId, createdAt])
+}
+
+/// A shopper's return request (step 12: GR-return-new, OR-returns to
+/// OR-declined). One per order. status moves one step at a time:
+/// "waiting" -> "approved" | "declined"; "approved" -> "refunding" (while the
+/// refund is asked for) -> "refunded", or back to "approved" when the payment
+/// company refuses it (refundFailedAt, refundError). No money moves through
+/// Kgosi today: lib/shop/refund.ts sendRefund always answers "not available".
+model StoreReturn {
+  id              String            @id @default(cuid())
+  storeId         String
+  store           Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId         String            @unique
+  order           StoreOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The signed-in shopper who asked (from the session, never the form).
+  shopperId       String?
+  shopper         Shopper?          @relation(fields: [shopperId], references: [id], onDelete: SetNull)
+  status          String            @default("waiting")
+  /// What happened (lib/shop/return-words.ts RETURN_REASONS) and their words.
+  reason          String
+  message         String            @default("")
+  /// The items' total the shopper asked back, in cents (delivery not included).
+  askedCents      Int
+  /// OR-return's choice: "back" (refund when it comes back) or "now".
+  refundWhen      String?
+  approvedAt      DateTime?
+  /// OR-decline: the reason picked ("late" | "used" | "other") and the message.
+  declineReason   String?
+  declineMessage  String?
+  declinedAt      DateTime?
+  /// OR-refund's choices, kept from the first try (Try again and "I refunded
+  /// in PayFast" use them): the amount, with delivery or not, restock, note.
+  refundCents     Int?
+  refundDelivery  Boolean           @default(false)
+  restock         Boolean           @default(false)
+  refundNote      String?
+  refundFailedAt  DateTime?
+  /// A short code from the payment company's answer, never a body.
+  refundError     String?
+  refundedAt      DateTime?
+  /// The owner marked it refunded in their own payment account.
+  refundedByOwner Boolean           @default(false)
+  restockedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  lines           StoreReturnLine[]
+
+  @@index([storeId, status, createdAt])
+  @@index([shopperId, createdAt])
+}
+
+/// One order line a return asks back (the whole line's quantity).
+model StoreReturnLine {
+  id          String      @id @default(cuid())
+  returnId    String
+  request     StoreReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderLineId String
+  productId   String?
+  name        String
+  size        String      @default("")
+  unitCents   Int
+  qty         Int
+
+  @@index([returnId])
 }
 
 /// One Grocery delivery time a store offers every delivery day (GN-slot), e.g.
@@ -1030,6 +1101,7 @@ model Shopper {
   addresses        ShopperAddress[]
   confirmTokens    ShopperConfirmToken[]
   orders           StoreOrder[]
+  returns          StoreReturn[]
   reviews          StoreReview[]
 
   @@unique([storeId, email])

@@ -70,3 +70,7 @@ export const addressSavedPath = (slug: string, id: string) => `/${slug}/account/
 //   /<store>/account/orders/<ref>/review/<product>/sent   GR-review-sent
 export const reviewPath = (slug: string, reference: string, product: string) => `/${slug}/account/orders/${encodeURIComponent(reference)}/review/${encodeURIComponent(product)}`;
 export const reviewSentPath = (slug: string, reference: string, product: string) => `${reviewPath(slug, reference, product)}/sent`;
+/** GR-returns, GR-return-new (?order=) and GR-return-sent (?order=), step 12. */
+export const returnsPath = (slug: string) => `/${slug}/account/returns`;
+export const returnNewPath = (slug: string, reference: string) => `/${slug}/account/returns/new?order=${encodeURIComponent(reference)}`;
+export const returnSentPath = (slug: string, reference: string) => `/${slug}/account/returns/sent?order=${encodeURIComponent(reference)}`;
