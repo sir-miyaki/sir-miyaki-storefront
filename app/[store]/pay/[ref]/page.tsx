@@ -20,7 +20,6 @@ import { OrderPanel } from "@/components/storefront/OrderPanel";
 import { OrderSummary } from "@/components/storefront/OrderSummary";
 import { PayPanel, panelStyles } from "@/components/storefront/grocery-checkout/GroceryPayPanels";
 import { isGroceryKind } from "@/lib/shop/grocery";
-import { reopenFailedOrder } from "@/lib/shop/payment-failed";
 
 export const metadata: Metadata = { title: "Pay", robots: { index: false, follow: false } };
 
@@ -34,14 +33,11 @@ export default async function PayPage({ params }: { params: Promise<{ store: str
   if (!store) notFound();
   // A store on hold shows the layout's break page instead.
   if (store.status !== "open") return null;
-  let order = await loadOrder(store.id, ref);
+  const order = await loadOrder(store.id, ref);
   if (!order) notFound();
   const grocery = isGroceryKind(store.kind) && orderProvider(order) === "payfast";
-  // GR-failed's "Try again on PayFast": a Grocery order whose payment failed
-  // waits for payment again (its payment-failed email is taken back).
-  if (grocery && order.status === "failed" && storeTakesOrders(store, store.subscription)) {
-    if (await reopenFailedOrder({ id: order.id, storeId: store.id })) order = (await loadOrder(store.id, ref)) ?? order;
-  }
+  // A failed order goes to GR-failed, whose "Try again on PayFast" button
+  // (a POST) reopens it; opening this page never changes an order.
   if (order.status !== "pending_payment") redirect(`/${store.slug}/order/${order.reference}`);
 
   const takesOrders = storeTakesOrders(store, store.subscription);

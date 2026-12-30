@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { clientIp, hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { parseLinesField, placeOrder } from "@/lib/shop/checkout";
+import { CHECKOUT_PER_IP } from "@/lib/shop/checkout-limit";
 import { checkCode } from "@/lib/shop/discount";
 import { CODE_ERROR } from "@/lib/shop/discount-words";
 import { isGroceryKind } from "@/lib/shop/grocery";
@@ -10,8 +11,6 @@ import { loadStore } from "@/lib/shop/store";
 import type { CheckoutState } from "@/components/storefront/CheckoutForm";
 import type { CodeAnswer } from "@/components/storefront/grocery-checkout/GroceryCheckoutForm";
 
-// Roomy for people (many shoppers can share one mobile address), tight for scripts.
-const CHECKOUT_PER_IP = { limit: 60, windowMs: 10 * 60_000 };
 const CHECKOUT_PER_STORE = { limit: 20, windowMs: 10 * 60_000 };
 
 const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v : "");

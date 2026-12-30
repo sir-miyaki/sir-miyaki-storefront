@@ -730,6 +730,11 @@ model StoreOrder {
   /// The discount code applied (GR-checkout-code), upper-cased, and what it took off.
   discountCode          String?
   discountCents         Int               @default(0)
+  /// Payment problems kept for the owner, comma-separated: "slot_full" (paid
+  /// into a full delivery time), "code_over_limit" (another order with the
+  /// same one-use code was paid first), "paid_after_cancel" (a verified
+  /// payment for an order that was cancelled). The money was taken each time.
+  paymentNote           String?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]

@@ -1,6 +1,7 @@
 // Grocery delivery times on the server: a store's times, how many orders each
 // already holds, and the check that a shopper's pick can still be booked
 // (at checkout, and again when PayFast's notice arrives).
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import {
   dayAllowed,
@@ -35,8 +36,14 @@ export async function storeSlots(store: { id: string; slotCutoffMinute: number |
 }
 
 /** Orders holding each "date|slotId": paid ones, and waiting ones still on hold. */
-export async function bookedCounts(storeId: string, dates: string[], now: Date, excludeOrderId?: string): Promise<Map<string, number>> {
-  const rows = await prisma.storeOrder.groupBy({
+export async function bookedCounts(
+  storeId: string,
+  dates: string[],
+  now: Date,
+  excludeOrderId?: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<Map<string, number>> {
+  const rows = await db.storeOrder.groupBy({
     by: ["slotDate", "slotId"],
     where: {
       storeId,
@@ -91,14 +98,22 @@ export async function checkSlot(
   slotId: unknown,
   now: Date,
   excludeOrderId?: string,
+  db: Prisma.TransactionClient = prisma,
 ): Promise<SlotCheck> {
   if (typeof date !== "string" || typeof slotId !== "string" || !DATE_RE.test(date) || !slotId) return { ok: false, error: SLOT_ERRORS.missing };
   const slot = s.slots.find((x) => x.id === slotId);
   if (!slot) return { ok: false, error: SLOT_ERRORS.missing };
   if (!dayAllowed(date, now, s.rules, s.slots)) return { ok: false, error: SLOT_ERRORS.gone };
-  const booked = (await bookedCounts(storeId, [date], now, excludeOrderId)).get(`${date}|${slot.id}`) ?? 0;
+  const booked = (await bookedCounts(storeId, [date], now, excludeOrderId, db)).get(`${date}|${slot.id}`) ?? 0;
   if (slotState(date, slot, booked, now, s.rules) === "full") return { ok: false, error: SLOT_ERRORS.gone };
   return { ok: true, slot };
+}
+
+/** Inside a transaction: locks the store's delivery time row until it ends,
+ *  so the count of its bookings and the new order's insert are one step and
+ *  two checkouts can't both take its last place. */
+export async function lockSlot(db: Prisma.TransactionClient, storeId: string, slotId: string): Promise<void> {
+  await db.$queryRaw`SELECT "id" FROM "DeliverySlot" WHERE "id" = ${slotId} AND "storeId" = ${storeId} FOR UPDATE`;
 }
 
 /** When PayFast's notice arrives: the order's time still fits among the

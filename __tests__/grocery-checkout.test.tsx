@@ -57,6 +57,7 @@ import { keepSlotAction } from "@/app/[store]/checkout/slot/actions";
 import { applyCodeAction, checkoutAction } from "@/app/[store]/checkout/actions";
 import OrderPage from "@/app/[store]/order/[ref]/page";
 import PayPage from "@/app/[store]/pay/[ref]/page";
+import { tryAgainAction } from "@/app/[store]/order/[ref]/actions";
 import CheckoutPage from "@/app/[store]/checkout/page";
 import SlotPage from "@/app/[store]/checkout/slot/page";
 import { SlotPicker, type PickerDay } from "@/components/storefront/grocery-checkout/SlotPicker";
@@ -354,8 +355,8 @@ describe("placing a Grocery order (GN-checkout)", () => {
   });
 });
 
-async function groceryOrder(code?: string) {
-  const r = await placeOrder(shop.slug, { ...baseInput, lines: lines(), slotDate: "2026-12-22", slotId: slot14, ...(code ? { code } : {}) }, { now: SAT_9 });
+async function groceryOrder(code?: string, email = baseInput.email) {
+  const r = await placeOrder(shop.slug, { ...baseInput, email, lines: lines(), slotDate: "2026-12-22", slotId: slot14, ...(code ? { code } : {}) }, { now: SAT_9 });
   if (!r.ok) throw new Error(r.error);
   refs.push(r.reference);
   return prisma.storeOrder.findUniqueOrThrow({ where: { reference: r.reference } });
@@ -378,7 +379,7 @@ describe("payment safety: only a verified PayFast notice confirms an order", () 
   });
 
   it("charges the discounted total: the notice must carry it", async () => {
-    const o = await groceryOrder("WELCOME10");
+    const o = await groceryOrder("WELCOME10", "discounted@example.com");
     expect(o.totalCents).toBe(30600);
     expect((await handleItn(signed(notice(o.reference, "329.00")), { fetcher: valid })).valid).toBe(false);
     expect(await handleItn(signed(notice(o.reference, "306.00")), { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid" });
@@ -489,7 +490,16 @@ describe("the payment pages (GR-pay, GR-pending, GR-cancelled, GR-failed, GN-ord
     expect(failed).toContain("Try again on PayFast");
     expect(failed).toContain("Back to your bag");
 
-    // GR-pay reopens it for another try.
+    // Opening GR-pay (a GET) changes nothing: it sends the shopper to GR-failed.
+    const outboxBefore = await failedRows(o.id);
+    await expect(page(PayPage({ params: Promise.resolve({ store: shop.slug, ref: o.reference }) }))).rejects.toThrow("NEXT_REDIRECT");
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("failed");
+    expect(await failedRows(o.id)).toEqual(outboxBefore);
+    expect(failed).toContain('type="submit"');
+
+    // GR-failed's "Try again on PayFast" (a POST) reopens it for another try.
+    await expect(tryAgainAction(shop.slug, o.reference)).rejects.toThrow("NEXT_REDIRECT");
+    expect((await failedRows(o.id))[0]).toMatchObject({ lastError: "tried_again" });
     const pay = await page(PayPage({ params: Promise.resolve({ store: shop.slug, ref: o.reference }) }));
     expect(pay).toContain("Pay on PayFast");
     expect(pay).toContain(`Order ${o.reference} · Secure payment`);
@@ -763,5 +773,112 @@ describe("the Grocery checkout and slot pages", () => {
       await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: false, collectionWhen: "" } });
     }
     await expect(SlotPage({ params: Promise.resolve({ store: other.slug }) })).rejects.toThrow();
+  });
+});
+
+describe("step 8 review: races and payment anomalies", () => {
+  // Room in the 14:00 time for this block's orders (earlier tests fill it).
+  beforeAll(async () => void (await prisma.deliverySlot.update({ where: { id: slot14 }, data: { capacity: 100 } })));
+  afterAll(async () => void (await prisma.deliverySlot.update({ where: { id: slot14 }, data: { capacity: 10 } })));
+  it("gives the last place in a delivery time to only one of two checkouts at once", async () => {
+    const last = await prisma.deliverySlot.create({ data: { storeId: shop.id, startMinute: 1080, endMinute: 1200, capacity: 1, sortOrder: 9 } });
+    try {
+      const at = { ...baseInput, lines: lines(), slotDate: "2026-12-21", slotId: last.id };
+      const results = await Promise.all([
+        placeOrder(shop.slug, { ...at, email: "first@example.com" }, { now: SAT_9 }),
+        placeOrder(shop.slug, { ...at, email: "second@example.com" }, { now: SAT_9 }),
+      ]);
+      for (const r of results) if (r.ok) refs.push(r.reference);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      expect(results.find((r) => !r.ok)).toEqual({ ok: false, error: SLOT_ERRORS.gone, fieldErrors: { slot: SLOT_ERRORS.gone } });
+      expect(await prisma.storeOrder.count({ where: { storeId: shop.id, slotId: last.id } })).toBe(1);
+    } finally {
+      await prisma.storeOrder.deleteMany({ where: { storeId: shop.id, slotId: last.id } });
+      await prisma.deliverySlot.delete({ where: { id: last.id } });
+    }
+  });
+
+  it("lets only one of two orders placed at once use a one-use WELCOME10", async () => {
+    const at = { ...baseInput, email: "twice@example.com", lines: lines(), slotDate: "2026-12-21", slotId: slot14, code: "WELCOME10" };
+    const results = await Promise.all([placeOrder(shop.slug, at, { now: SAT_9 }), placeOrder(shop.slug, at, { now: SAT_9 })]);
+    for (const r of results) if (r.ok) refs.push(r.reference);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.find((r) => !r.ok)).toMatchObject({ ok: false, fieldErrors: { code: "That code doesn’t work." } });
+    // A waiting order holds the code, as Apply now says too.
+    expect(await checkCode(shop.id, "WELCOME10", "twice@example.com", SAT_9)).toEqual({ ok: false, error: "That code doesn’t work." });
+  });
+
+  it("keeps a verified payment whose one-use code another paid order used first, and notes it", async () => {
+    const email = "overlimit@example.com";
+    const a = await groceryOrder("WELCOME10", email);
+    // A second order with the code, placed once the first one's hold had run out.
+    const reference = newReference();
+    refs.push(reference);
+    const b = await prisma.storeOrder.create({
+      data: { reference, storeId: shop.id, status: "pending_payment", email, name: "O", subtotalCents: a.subtotalCents, deliveryCents: a.deliveryCents, discountCode: "WELCOME10", discountCents: a.discountCents, totalCents: a.totalCents, slotDate: "2026-12-22", slotId: slot14 },
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await handleItn(signed(notice(a.reference, "306.00")), { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid" });
+    expect(await handleItn(signed(notice(b.reference, "306.00")), { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid_code_over_limit" });
+    warn.mockRestore();
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: b.id } })).toMatchObject({ status: "paid", paymentNote: "code_over_limit" });
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: a.id } })).paymentNote).toBeNull();
+    expect(await prisma.paymentEvent.findFirst({ where: { refId: b.reference } })).toMatchObject({ valid: true, reason: "ok:order_paid_code_over_limit" });
+  });
+
+  it("marks a failed order paid when PayFast then confirms the payment, and takes back its email", async () => {
+    const o = await groceryOrder();
+    await handleItn(signed(notice(o.reference, "329.00", "FAILED")), { fetcher: valid });
+    expect(await failedRows(o.id)).toHaveLength(1);
+    expect(await handleItn(signed(notice(o.reference, "329.00")), { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid" });
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ status: "paid", paymentNote: null });
+    expect((await failedRows(o.id))[0]).toMatchObject({ lastError: "tried_again", sentAt: null });
+  });
+
+  it("never reopens a cancelled order for a verified payment: it is noted instead", async () => {
+    const o = await groceryOrder();
+    await prisma.storeOrder.update({ where: { id: o.id }, data: { status: "cancelled" } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await handleItn(signed(notice(o.reference, "329.00")), { fetcher: valid })).toMatchObject({ valid: true, applied: "paid_after_cancel" });
+    expect(await handleItn(signed(notice(o.reference, "329.00")), { fetcher: valid })).toMatchObject({ applied: "paid_after_cancel" });
+    warn.mockRestore();
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: o.id } })).toMatchObject({ status: "cancelled", paymentNote: "paid_after_cancel", paidAt: null });
+    expect(await prisma.paymentEvent.findFirst({ where: { refId: o.reference } })).toMatchObject({ reason: "ok:paid_after_cancel" });
+    // A paid order's repeated notice still changes nothing.
+    const p = await groceryOrder();
+    await handleItn(signed(notice(p.reference, "329.00")), { fetcher: valid });
+    expect(await handleItn(signed(notice(p.reference, "329.00")), { fetcher: valid })).toMatchObject({ applied: "none" });
+  });
+
+  it("only reopens a failed Grocery order through the Try again button", async () => {
+    await expect(tryAgainAction("no-such-store", "KG-AAAAAA")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(tryAgainAction(shop.slug, "not a ref")).rejects.toThrow("NEXT_REDIRECT");
+    await expect(tryAgainAction(shop.slug, "KG-ZZZZZZ")).rejects.toThrow("NEXT_REDIRECT");
+    const o = await groceryOrder();
+    await expect(tryAgainAction(shop.slug, o.reference)).rejects.toThrow("NEXT_REDIRECT");
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: o.id } })).status).toBe("pending_payment");
+  });
+
+  it("limits delivery-time checks per visitor, like the checkout", async () => {
+    const { resetRateLimits } = await import("@/lib/rate-limit");
+    const { CHECKOUT_PER_IP } = await import("@/lib/shop/checkout-limit");
+    vi.stubEnv("RATE_LIMIT", "on");
+    resetRateLimits();
+    try {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(SAT_9);
+      const fd = new FormData();
+      fd.set("date", "2026-12-22");
+      fd.set("slotId", slot16);
+      for (let n = 0; n < CHECKOUT_PER_IP.limit; n++) expect(await keepSlotAction(shop.slug, {}, fd)).toEqual({ error: SLOT_ERRORS.gone });
+      expect(await keepSlotAction(shop.slug, {}, fd)).toEqual({ error: "Too many tries from here just now. Please wait a few minutes and try again." });
+      // Past the limit the checkout shows no kept time instead of counting bookings.
+      jar.set(slotCookieName(shop.slug), `2026-12-21|${slot14}`);
+      render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({}) })));
+      expect(screen.queryByText("Monday 21 Dec, 14:00 to 16:00")).toBeNull();
+    } finally {
+      vi.unstubAllEnvs();
+      resetRateLimits();
+    }
   });
 });

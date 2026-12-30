@@ -12,8 +12,8 @@ import { newReference } from "./reference";
 import { deliveryCharge } from "./delivery";
 import { loadStore, shownProductIds } from "./store";
 import { isGroceryKind } from "./grocery";
-import { checkSlot, storeSlots } from "./slots-data";
-import { checkCode } from "./discount";
+import { checkSlot, lockSlot, storeSlots } from "./slots-data";
+import { checkCode, lockCode } from "./discount";
 import { discountCents as codeDiscount } from "./discount-words";
 
 const lineSchema = z.object({
@@ -145,51 +145,58 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   const grocery = isGroceryKind(store.kind);
   // Collection only where the store offers it (Settings > Delivery).
   const collect = grocery && input.how === "collect" && store.collectionOn;
-  let deliveryCents = collect ? 0 : deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
-  let slot: { slotDate: string; slotId: string; slotStartMinute: number; slotEndMinute: number } | null = null;
-  let discount: { discountCode: string; discountCents: number } | null = null;
-  if (grocery) {
-    // A Grocery store with delivery times needs one for a delivery; it is
-    // checked here, on the server, against the bookings now.
-    const slots = collect ? null : await storeSlots(store);
-    if (slots) {
-      const check = await checkSlot(store.id, slots, input.slotDate, input.slotId, now);
-      if (!check.ok) return { ok: false, error: check.error, fieldErrors: { slot: check.error } };
-      slot = { slotDate: input.slotDate, slotId: check.slot.id, slotStartMinute: check.slot.startMinute, slotEndMinute: check.slot.endMinute };
-    }
-    if (input.code.trim()) {
-      const code = await checkCode(store.id, input.code, input.email, now);
-      if (!code.ok) return { ok: false, error: code.error, fieldErrors: { code: code.error } };
-      discount = { discountCode: code.code, discountCents: codeDiscount(subtotalCents, code.percentOff) };
-    }
-  }
+  const deliveryCents = collect ? 0 : deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
   if (!collect && !input.address) return { ok: false, error: "Please check the highlighted details.", fieldErrors: { address: "Please add a delivery address." } };
-  const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents;
-  if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
+  // A Grocery store with delivery times needs one for a delivery.
+  const slots = grocery && !collect ? await storeSlots(store) : null;
+  const codeWanted = grocery && input.code.trim() !== "";
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const reference = newReference();
     try {
-      await prisma.storeOrder.create({
-        data: {
-          reference,
-          storeId: store.id,
-          status: "pending_payment",
-          paymentProvider: storeProvider(store),
-          name: input.name,
-          email: input.email,
-          phone: input.phone,
-          address: input.address,
-          collect,
-          ...(slot ?? {}),
-          ...(discount ?? {}),
-          subtotalCents,
-          deliveryCents,
-          totalCents,
-          lines: { create: lines },
-        },
+      // The delivery time's bookings and the code's uses are counted and the
+      // order inserted in one transaction that holds a lock on the time's row
+      // and the code's row, so two checkouts at once can't both take the last
+      // place or both use a one-use code (lessons: check-then-insert).
+      const placed = await prisma.$transaction(async (tx): Promise<CheckoutResult> => {
+        let slot: { slotDate: string; slotId: string; slotStartMinute: number; slotEndMinute: number } | null = null;
+        let discount: { discountCode: string; discountCents: number } | null = null;
+        if (slots) {
+          if (input.slotId) await lockSlot(tx, store.id, input.slotId);
+          const check = await checkSlot(store.id, slots, input.slotDate, input.slotId, now, undefined, tx);
+          if (!check.ok) return { ok: false, error: check.error, fieldErrors: { slot: check.error } };
+          slot = { slotDate: input.slotDate, slotId: check.slot.id, slotStartMinute: check.slot.startMinute, slotEndMinute: check.slot.endMinute };
+        }
+        if (codeWanted) {
+          await lockCode(tx, store.id, input.code);
+          const code = await checkCode(store.id, input.code, input.email, now, tx);
+          if (!code.ok) return { ok: false, error: code.error, fieldErrors: { code: code.error } };
+          discount = { discountCode: code.code, discountCents: codeDiscount(subtotalCents, code.percentOff) };
+        }
+        const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents;
+        if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
+        await tx.storeOrder.create({
+          data: {
+            reference,
+            storeId: store.id,
+            status: "pending_payment",
+            paymentProvider: storeProvider(store),
+            name: input.name,
+            email: input.email,
+            phone: input.phone,
+            address: input.address,
+            collect,
+            ...(slot ?? {}),
+            ...(discount ?? {}),
+            subtotalCents,
+            deliveryCents,
+            totalCents,
+            lines: { create: lines },
+          },
+        });
+        return { ok: true, reference, totalCents };
       });
-      return { ok: true, reference, totalCents };
+      return placed;
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") continue;
       throw err;

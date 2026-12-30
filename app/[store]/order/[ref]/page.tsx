@@ -15,6 +15,8 @@ import { PanelLink, PayPanel, panelStyles } from "@/components/storefront/grocer
 import { PendingRefresh } from "@/components/storefront/grocery-checkout/PendingRefresh";
 import { isGroceryKind } from "@/lib/shop/grocery";
 import { arrivesLine } from "@/lib/shop/slots";
+import { SMIcon } from "@/components/ui/SMIcon";
+import { tryAgainAction } from "./actions";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -187,9 +189,12 @@ function groceryView(
         order={order}
         actions={
           <>
-            <PanelLink href={payHref} kind="solid" icon="lock">
-              Try again on PayFast
-            </PanelLink>
+            <form action={tryAgainAction.bind(null, store.slug, order.reference)} className={panelStyles.form}>
+              <button type="submit" className={`${panelStyles.b} ${panelStyles.lg} ${panelStyles.solid}`}>
+                <SMIcon name="lock" size={16} />
+                Try again on PayFast
+              </button>
+            </form>
             <PanelLink href={bagHref} kind="out">
               Back to your bag
             </PanelLink>

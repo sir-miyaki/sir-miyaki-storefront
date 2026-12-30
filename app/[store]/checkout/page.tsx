@@ -1,5 +1,6 @@
 // A store's checkout in the original shop's checkout design (components/storefront/CheckoutForm).
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { storeTakesOrders } from "@/lib/billing";
 import { storeCanTakePayments } from "@/lib/store-payments";
@@ -14,6 +15,7 @@ import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
 import { slotLine } from "@/lib/shop/slots";
 import { checkSlot, storeSlots } from "@/lib/shop/slots-data";
+import { checkoutIpAllowed } from "@/lib/shop/checkout-limit";
 import { applyCodeAction, checkoutAction } from "./actions";
 
 // Only Grocery draws GN-checkout, so its part loads on its own (lessons).
@@ -52,8 +54,9 @@ export default async function CheckoutPage({
     const now = new Date();
     const slots = await storeSlots(store);
     const [choice, prefill, shelf] = await Promise.all([readSlotChoice(store.slug), checkoutPrefill(store.slug), groceryShelf(store.id)]);
-    // The kept time shows only while it can still be booked.
-    const kept = slots && choice ? await checkSlot(store.id, slots, choice.date, choice.slotId, now) : null;
+    // The kept time shows only while it can still be booked (checked within
+    // the checkout's per-visitor limit; past it, no time shows as kept).
+    const kept = slots && choice && checkoutIpAllowed("store-slot", await headers()) ? await checkSlot(store.id, slots, choice.date, choice.slotId, now) : null;
     const slot =
       kept?.ok && choice ? { date: choice.date, slotId: choice.slotId, line: slotLine(choice.date, kept.slot.startMinute, kept.slot.endMinute, now) } : null;
     const query = (await searchParams) ?? {};

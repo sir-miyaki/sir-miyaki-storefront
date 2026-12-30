@@ -10,16 +10,18 @@ export interface PaidOrder {
   lines: Array<{ productId: string | null; size: string; qty: number }>;
 }
 
-/** Marks a waiting order paid and takes its stock, in one transaction.
- *  Returns false when the order was no longer waiting for payment: the status
- *  guard makes a repeated notice a no-op, even when two arrive at once. */
+/** Marks a waiting order paid and takes its stock, in one transaction. An
+ *  order marked failed is paid too: a verified payment means the money was
+ *  taken (PayFast can send COMPLETE after an earlier FAILED). Returns false
+ *  when the order was neither: the status guard makes a repeated notice a
+ *  no-op, even when two arrive at once, and never reopens a cancelled order. */
 export async function markOrderPaid(
   order: PaidOrder,
   payment: { payfastPaymentId?: string | null; paystackTransactionId?: string | null },
 ): Promise<boolean> {
   const paid = await prisma.$transaction(async (tx) => {
     const marked = await tx.storeOrder.updateMany({
-      where: { id: order.id, storeId: order.storeId, status: "pending_payment" },
+      where: { id: order.id, storeId: order.storeId, status: { in: ["pending_payment", "failed"] } },
       data: { status: "paid", paidAt: new Date(), ...payment },
     });
     if (marked.count !== 1) return false;
@@ -63,4 +65,13 @@ export async function markOrderFailed(order: { id: string; storeId: string }): P
     data: { status: "failed" },
   });
   return failed.count === 1;
+}
+
+/** Adds a payment problem to the order's note for the owner, once. */
+export async function notePayment(orderId: string, note: string): Promise<void> {
+  const row = await prisma.storeOrder.findUnique({ where: { id: orderId }, select: { paymentNote: true } });
+  if (!row) return;
+  const notes = (row.paymentNote ?? "").split(",").filter(Boolean);
+  if (notes.includes(note)) return;
+  await prisma.storeOrder.update({ where: { id: orderId }, data: { paymentNote: [...notes, note].join(",") } });
 }
