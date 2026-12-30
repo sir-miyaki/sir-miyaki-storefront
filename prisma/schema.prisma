@@ -740,6 +740,14 @@ model StoreOrder {
   /// paid orders make up GN-buyagain. Unlinked, not deleted, with the account.
   shopperId             String?
   shopper               Shopper?          @relation(fields: [shopperId], references: [id], onDelete: SetNull)
+  /// Tracking (step 10): when the owner marked it sent (FE-send), with which
+  /// courier ("The Courier Guy", or "Own delivery" for the store's own
+  /// driver) and its tracking number, and when they marked it delivered.
+  /// Owner only; the shopper's track page and EM-shipped/EM-delivered read them.
+  sentAt                DateTime?
+  courier               String?
+  trackingNumber        String?
+  deliveredAt           DateTime?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]

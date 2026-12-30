@@ -37,6 +37,9 @@ export type EmailBrand = { kind: "kgosi" } | { kind: "store"; name: string };
 /** One part of the email body, top to bottom. */
 export type EmailPart =
   | { type: "paragraph"; text: string; size?: 13 | 14 | 15 }
+  /** A 15px paragraph with one code in the mono type (EM-shipped's
+   *  "Your tracking number is TCG 4410 2287. Use it on ..."). */
+  | { type: "code-paragraph"; before: string; code: string; after: string }
   | { type: "button"; label: string; href: string }
   /** Label and amount rows with a line under each (EM-plan-changed). */
   | { type: "rows"; rows: { label: string; value: string }[]; total?: { label: string; value: string } }
@@ -108,6 +111,8 @@ function partHtml(part: EmailPart, base: string): string {
       const size = part.size ?? 15;
       return `<p style="margin:0;font-family:${SANS};font-size:${size}px;line-height:1.6;color:${EMAIL_COLOURS.body}">${escapeHtml(part.text)}</p>`;
     }
+    case "code-paragraph":
+      return `<p style="margin:0;font-family:${SANS};font-size:15px;line-height:1.6;color:${EMAIL_COLOURS.body}">${escapeHtml(part.before)}<span style="font-family:${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.code)}</span>${escapeHtml(part.after)}</p>`;
     case "button": {
       const href = safeHref(part.href);
       if (!href) throw new Error(`email button "${part.label}" needs an https link`);
@@ -138,6 +143,8 @@ function partText(part: EmailPart): string {
   switch (part.type) {
     case "paragraph":
       return part.text;
+    case "code-paragraph":
+      return `${part.before}${part.code}${part.after}`;
     case "button":
       return `${part.label}: ${safeHref(part.href)}`;
     case "rows":

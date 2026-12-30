@@ -329,15 +329,18 @@ describe("orders", () => {
     const base = { email: "shopper@example.test", name: "Shopper", subtotalCents: 1000, totalCents: 1000 };
     await prisma.storeOrder.createMany({
       data: [
-        { ...base, reference: ref("P"), storeId: mineId, status: "paid", payfastPaymentId: "123" },
+        { ...base, reference: ref("P"), storeId: mineId, status: "paid", payfastPaymentId: "123", collect: true },
+        // A delivery order is marked sent through FE-send (order-tracking), never in one step.
+        { ...base, reference: ref("D"), storeId: mineId, status: "paid" },
         { ...base, reference: ref("U"), storeId: mineId, status: "pending_payment" },
         { ...base, reference: ref("T"), storeId: theirsId, status: "paid" },
       ],
     });
   });
 
-  it("fulfils only paid orders of its own store", async () => {
+  it("fulfils only paid collect orders of its own store", async () => {
     expect(await fulfilOrder(mineId, ref("U"))).toBe(false);
+    expect(await fulfilOrder(mineId, ref("D"))).toBe(false);
     expect(await fulfilOrder(mineId, ref("T"))).toBe(false);
     expect((await prisma.storeOrder.findUnique({ where: { reference: ref("T") } }))?.status).toBe("paid");
     expect(await fulfilOrder(mineId, ref("P"))).toBe(true);
@@ -349,7 +352,7 @@ describe("orders", () => {
     expect(await getOrder(mineId, ref("T"))).toBeNull();
     expect(await getOrder(mineId, "bad ref'")).toBeNull();
     const counts = await storeCounts(mineId);
-    expect(counts.paidOrders).toBe(1);
+    expect(counts.paidOrders).toBe(2);
   });
 
   it("refuses the fulfil action from another store's owner", async () => {

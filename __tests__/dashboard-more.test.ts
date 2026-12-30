@@ -234,12 +234,12 @@ describe("product actions", () => {
 });
 
 describe("fulfilOrderAction", () => {
-  it("fulfils a paid order and refuses anything else", async () => {
+  it("fulfils a paid collect order and refuses anything else", async () => {
     const store = await makeStore("ful", owner);
     const base = { storeId: store.id, email: "a@example.test", name: "A", subtotalCents: 100, totalCents: 100 };
     const paid = `KG-FP${SUFFIX}`.toUpperCase();
     const wait = `KG-FW${SUFFIX}`.toUpperCase();
-    await prisma.storeOrder.createMany({ data: [{ ...base, reference: paid, status: "paid" }, { ...base, reference: wait }] });
+    await prisma.storeOrder.createMany({ data: [{ ...base, reference: paid, status: "paid", collect: true }, { ...base, reference: wait, collect: true }] });
     signIn(owner);
     expect(await nextError(fulfilOrderAction(store.slug, paid))).toMatch(new RegExp(`/orders/${paid}\\?fulfilled=1`));
     expect((await prisma.storeOrder.findUniqueOrThrow({ where: { reference: paid } })).status).toBe("fulfilled");

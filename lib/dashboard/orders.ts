@@ -19,12 +19,14 @@ export function getOrder(storeId: string, reference: string) {
   });
 }
 
-/** Marks a paid order of this store as sent to the customer. Only "paid"
- *  orders move; anything else (unpaid, already fulfilled, another store's)
- *  is refused. */
+/** Marks a paid collect-from-the-store order of this store as done. Only
+ *  "paid" collect orders move; anything else (unpaid, already fulfilled,
+ *  another store's) is refused. A delivery order is marked sent with its
+ *  courier through FE-send instead (lib/dashboard/order-tracking.ts); step 11
+ *  draws collection's own steps (OC-ready, OC-collected). */
 export async function fulfilOrder(storeId: string, reference: string): Promise<boolean> {
   const res = await prisma.storeOrder.updateMany({
-    where: { reference, storeId, status: "paid" },
+    where: { reference, storeId, status: "paid", collect: true },
     data: { status: "fulfilled" },
   });
   return res.count > 0;
