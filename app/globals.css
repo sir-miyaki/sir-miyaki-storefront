@@ -407,3 +407,6 @@ a:hover { text-decoration: underline; text-underline-offset: 2px; }
 /* The cookie banner stays hidden once a choice is stored: the root layout's
    check marks <html> before the first paint (lib/cookie-consent.ts). */
 html[data-cookie-choice] [data-cookie-banner] { display: none; }
+/* A Grocery store asks with its own box (GR-cookies, step 15), so the site's
+   banner stays out of its pages. */
+html:has([data-store-cookies]) [data-cookie-banner] { display: none; }

@@ -244,6 +244,7 @@ export function StoreShell(props: StoreShellProps) {
   return (
     <div
       className="sm-app"
+      {...(grocery ? { "data-store-cookies": "" } : {})}
       style={brand && "--bg-page" in brand ? { ...brand, background: "var(--bg-page)" } : brand}
     >
       <AnnouncementBar>{announcement}</AnnouncementBar>

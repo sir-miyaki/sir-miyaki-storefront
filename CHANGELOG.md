@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Store help, policies and store states (feature/store-help)
+
+- Step 15, Helper L, as drawn at both widths, for Grocery stores: GR-contact (/<store>/contact), GR-shipping (/<store>/shipping; other stores keep the older page), GR-faq, GR-privacy, GR-terms, GR-data (/<store>/data, a POPIA request), GR-data-sent (/<store>/data/sent/<id>), GR-404 (the store's own not-found page, also for any unknown address under the store), GR-onhold (only the store name, the break words and a slim footer) and GR-cookies (the store's cookie box). Policy words as drawn; the store's own delivery fee, free-delivery amount, same-day cut-off, days and area, returns window and payment company fill them.
+- Emails, words as drawn: EM-store-onhold (a failed plan charge went unpaid, once per charge), EM-store-ended (a cancelled plan's paid month ran out, once per cancel; the store goes on hold and is never deleted), EM-store-reopened (the unpaid charge was paid), EM-owner-data (the POPIA request to every owner, Reply-To the shopper's checked address) and EM-data-copy (the shopper's copy). A lost email never undoes a hold.
+- The cookie box does what it says: a Grocery store counts a visit only after Accept all ("Only what's needed" and no answer count nothing); the choice is kept for a year in one first-party cookie; GR-data's Cookie settings opens it again. The site's own banner stays off Grocery pages, so a shopper is asked once.
+- Turned on: the Grocery footer's Delivery & returns, Contact and FAQ, its legal row (POPIA, Terms, Privacy, Store runs on Kgosi), GN-order-detail's Get help (GR-contact) and GR-details' Your data (GR-data).
+- Safety: the store always comes from the address; every field is checked and capped; requests and messages are rate-limited per visitor, per visitor and store, and per store, with a honeypot; GR-data-sent opens only by the request's id, in its own store, for an hour; nothing logs a shopper's email.
+- Data: Store.contactPhone, contactHours, contactAddress, deliveryArea, returnsWindowHours and StorePopiaRequest (migration 20261231001000_store_help, which fills the Grocery demo's drawn contact details). New icon: pause_circle.
+- Undrawn, plain stand-ins: GR-contact's sent line and both forms' error lines; the contact message's email (plain text to the owners, Reply-To the shopper); the shopper's note in EM-owner-data (shown as a quote when given); no owner screen yet sets the new contact, area and returns fields; no ended email for a free-trial cancel (EM-plan-cancelled-trial already says when the store goes on hold).
+
 ### Product reviews (feature/reviews)
 
 - Step 13, Helper J, as drawn at both widths: RV-list, RV-none, RV-one and RV-approved at /dashboard/<store>/products/reviews (owner only, from the server session; staff get not found); GR-review-write and GR-review-sent at /<store>/account/orders/<ref>/review/<product>; GA-product's "What shoppers say" and GR-product-noreviews on the Grocery product page; EM-owner-review (design file 3) with the review quoted.

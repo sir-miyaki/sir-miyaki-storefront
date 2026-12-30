@@ -121,7 +121,8 @@ export function GroceryNotFound({ shopHref, homeHref }: { shopHref: string; home
  *  a slim footer (no menu, bag, search or links into the store). */
 export function GroceryOnHold({ name, style, year }: { name: string; style?: React.CSSProperties; year: number }) {
   return (
-    <div className="sm-app" style={style}>
+    // data-store-cookies keeps the site's own cookie banner off (as on every Grocery page).
+    <div className="sm-app" data-store-cookies="" style={style}>
       <header className={styles.holdHdr}>
         <div className={styles.holdHin}>
           <span className={styles.logo}>{name}</span>

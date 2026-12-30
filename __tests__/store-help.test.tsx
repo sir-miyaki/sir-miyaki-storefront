@@ -275,6 +275,8 @@ describe("GR-cookies: the choice", () => {
   it("the Grocery shell draws the box and the drawn legal row", async () => {
     await show(await StoreLayout({ children: <p>inside</p>, ...p(grocery.slug) }));
     expect(await screen.findByRole("dialog", { name: "Cookies" })).toBeInTheDocument();
+    // The site's own banner is hidden on a Grocery store's pages (app/globals.css).
+    expect(document.querySelector("[data-store-cookies]")).not.toBeNull();
     expect(groceryLegal("s").map((l) => [l.label, l.href])).toEqual([
       ["POPIA", "/s/data"],
       ["Terms", "/s/terms"],
@@ -375,6 +377,7 @@ describe("the pages", () => {
     expect(screen.getByRole("link", { name: "Store runs on Kgosi" })).toHaveAttribute("href", "/");
     expect(screen.queryByRole("link", { name: "Cart" })).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector("[data-store-cookies]")).not.toBeNull();
     // Never deleted: the store and its plan are still there.
     expect(await prisma.store.findUnique({ where: { id: held.id } })).not.toBeNull();
   });
