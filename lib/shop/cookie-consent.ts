@@ -24,3 +24,12 @@ export function consentCookie(choice: Consent, secure: boolean): string {
 
 /** The address fragment GR-data's "Cookie settings" opens the banner with. */
 export const COOKIE_SETTINGS_HASH = "#cookie-settings";
+
+/** The choice's value from a request's Cookie header. */
+export function consentFrom(cookieHeader: string | null | undefined): string | null {
+  for (const part of (cookieHeader ?? "").split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === CONSENT_COOKIE) return v.join("=");
+  }
+  return null;
+}

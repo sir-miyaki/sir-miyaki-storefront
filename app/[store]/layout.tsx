@@ -4,7 +4,7 @@
 // never need an account.
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { cookies, headers } from "next/headers";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { preload } from "react-dom";
 import { SHOP_HERO_IMAGE, heroPreload } from "@/lib/responsive-image";
@@ -17,7 +17,7 @@ import { StoreCartProvider } from "@/components/storefront/StoreCartProvider";
 import { OnHold } from "@/components/storefront/OnHold";
 import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib/billing";
 import { recordStoreView } from "@/lib/visits";
-import { CONSENT_COOKIE, mayCountVisits } from "@/lib/shop/cookie-consent";
+import { consentFrom, mayCountVisits } from "@/lib/shop/cookie-consent";
 import { GroceryOnHold } from "@/components/storefront/help/HelpPages";
 import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
 import { storeAisles } from "@/lib/shop/store";
@@ -54,7 +54,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // so repeat loads by the same person that day add nothing.
   // A Grocery store asks first (GR-cookies: "With your OK, we also count
   // visits"), so it counts only after Accept all.
-  if (!isGroceryKind(store.kind) || mayCountVisits((await cookies()).get(CONSENT_COOKIE)?.value)) await recordStoreView(store.id);
+  if (!isGroceryKind(store.kind) || mayCountVisits(consentFrom((await headers()).get("cookie")))) await recordStoreView(store.id);
   // A cancelled plan that has run out puts the store on hold (it is never
   // deleted); record that so the dashboard and the CRM show it too.
   const ended = store.status === "open" && planEnded(store.subscription);

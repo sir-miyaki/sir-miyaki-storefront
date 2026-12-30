@@ -94,6 +94,8 @@ let held: { id: string; slug: string };
 let realAisle: string;
 
 beforeAll(async () => {
+  // The shopper already answered the cookie box (GR-cookies), so it stays shut here.
+  document.cookie = "kgosi_cookies=essential; Path=/";
   const mk = async (tag: string, data: Record<string, unknown>) => {
     const s = await prisma.store.create({
       data: {
@@ -352,9 +354,14 @@ describe("GA-home", () => {
       "Frozen",
       "Household",
     ]);
-    // The footer as every GA drawing draws it, with the not-yet-built links hidden.
-    expect(screen.queryByRole("link", { name: "Delivery & returns" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "FAQ" })).toBeNull();
+    // The footer as every GA drawing draws it; step 15 built its help and legal pages.
+    expect(screen.getByRole("link", { name: "Delivery & returns" })).toHaveAttribute("href", "/kgosi-demo-grocery/shipping");
+    expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "/kgosi-demo-grocery/contact");
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute("href", "/kgosi-demo-grocery/faq");
+    expect(screen.getByRole("link", { name: "POPIA" })).toHaveAttribute("href", "/kgosi-demo-grocery/data");
+    expect(screen.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/kgosi-demo-grocery/terms");
+    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/kgosi-demo-grocery/privacy");
+    expect(screen.getByRole("link", { name: "Store runs on Kgosi" })).toHaveAttribute("href", "/");
     expect(screen.getAllByRole("link", { name: "Buy again" }).map((a) => a.getAttribute("href"))).toEqual(["/kgosi-demo-grocery/buy-again", "/kgosi-demo-grocery/buy-again"]);
     // Step 7: the header's person icon and the footer's Account both open the account page.
     expect(screen.getAllByRole("link", { name: "Account" }).map((a) => a.getAttribute("href"))).toEqual(["/kgosi-demo-grocery/account", "/kgosi-demo-grocery/account"]);
@@ -563,13 +570,13 @@ describe("other stores keep their look", () => {
     const all = { footerRecipes: true, footerBuyAgain: true, footerFaq: true, footerAccount: true, menuRecipes: true, menuBuyAgain: true, heroRecipes: true, nextDelivery: true };
     expect(storeFooterColumns("s", contact, { grocery: true, hasAbout: true, shown: all }).map((c) => [c.heading, c.items.map((i) => i.label)])).toEqual([
       ["Shop", ["All aisles", "Recipes", "Buy again", "Wishlist"]],
-      ["Help", ["Contact", "FAQ"]],
+      ["Help", ["Delivery & returns", "Contact", "FAQ"]],
       ["Brand", ["About", "Account"]],
     ]);
     expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
     expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
     expect(storeNav("s", [], true)[2].href).toBe("/s/buy-again");
-    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerBuyAgain", "footerRecipes", "heroRecipes", "menuBuyAgain", "menuRecipes", "nextDelivery"]);
+    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerBuyAgain", "footerFaq", "footerRecipes", "heroRecipes", "menuBuyAgain", "menuRecipes", "nextDelivery"]);
     expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
     expect(storeSearchHref("s")).toBe("/s/shop#search");
     expect(cardGroupLabel("Vegetables")).toBe("Veg");
