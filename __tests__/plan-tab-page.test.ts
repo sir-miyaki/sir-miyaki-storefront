@@ -122,7 +122,8 @@ describe("the page", () => {
     expect(html).toContain(`href="/dashboard/${s.slug}/settings/plan/change"`);
     // The payments come in after the page: their loading state shows first.
     expect(html).toContain("Loading your payments…");
-    expect(html).not.toContain("Customers");
+    // Customers is built (step 14) and shows in the owner's menu.
+    expect(html).toContain("Customers");
     // Share store (OS-share) is built; on a phone, Settings sits under More, as FP-billing-p shows.
     expect(html).toContain(`href="/dashboard/${s.slug}/share"`);
     expect(html).toMatch(new RegExp(`href="/dashboard/${s.slug}/more" class="[^"]*" aria-current="page"`));

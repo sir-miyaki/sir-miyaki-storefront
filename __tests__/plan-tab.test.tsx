@@ -152,6 +152,7 @@ describe("the store's frame until each section's screen is built", () => {
       ["Overview", "/dashboard/streetwear"],
       ["Products", "/dashboard/streetwear/products"],
       ["Orders", "/dashboard/streetwear/orders"],
+      ["Customers", "/dashboard/streetwear/customers"],
       ["Settings", "/dashboard/streetwear/settings"],
     ]);
     expect(f.shortcuts.map((l) => [l.label, l.href])).toEqual([
