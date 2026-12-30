@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Order cancel and the new order email (feature/order-cancel)
+
+- Step 9, helper E, as canvas 2 draws them at 1440 and 390: OR-cancel (/dashboard/<store>/orders/<ref>/cancel: what happens, why, "Cancel order and refund", "Keep the order") and OR-cancelled (the same address once cancelled; the success line straight after, ?done=1), EM-owner-new-order and EM-order-cancelled.
+- Cancelling: the store's owner only, and only a paid order not yet sent. The order row is locked (SELECT ... FOR UPDATE) and checked again inside one transaction, so two cancels (or a cancel and Mark as fulfilled) can't both run and stock goes back once (the size and the product). New StoreOrder fields cancelledAt, cancelReason, refundCents, refundState. Rate limited per owner (it emails the shopper).
+- No money moves. The refund owed is only recorded (refundState "owed"). The drawn words say the refund was sent, so the cancel steps stay shut (404, ORDER_CANCEL unset) until a real refund through PayFast or Paystack is built.
+- EM-owner-new-order: queued when an order turns paid (markOrderPaid), once per order and owner (dedupe key); a mail problem never undoes a payment. EM-order-cancelled: once per order, reply goes to the store's contact email.
+- The email frame's rows can end in a bold total row (Total paid, Refunded), as both drawings show. New icon: currency_exchange.
+- Undrawn, stand-ins: one item ("The item goes back in stock.", "The item is back in stock."), three or more ("All N items are back in stock."); delivery and discount lines on OR-cancelled and EM-order-cancelled; discount line and no "Deliver to" for a collected order on EM-owner-new-order. Drawn "to how he paid" is built as "to how they paid".
+- Review fixes: the cancel limit counts per store as well as per owner; EM-owner-new-order leaves out the Delivery row when delivery is R0 (free or collected; a zero row isn't drawn); ?done=1 shows the success line only for an order that really is cancelled, otherwise back to the order's page; a test checks the shut action leaves the order paid, stock unchanged and no email queued. Migration renamed 20261231000300_order_cancel, after develop's order_shopper.
+- After develop's owner orders (PR 144): the order page's "Cancel order" button (cancel icon, #8C2F23, after Mark as sent, as FI-order draws it at both widths) links to the cancel page; it shows to the owner only while the cancel steps are open and the order is paid, not sent, so nothing new shows while they're shut. EM-owner-new-order's "Deliver to" shows the shopper's name and town only, as drawn, never the street.
 ### Owner orders, invoices and receipts (feature/owner-orders)
 
 - Step 9, Helper D, as drawn at both widths: OwnerOrders (CRM canvas: orders-per-day bar chart, 7 days / 30 days / 12 months and Table as links, filters All / To send / Sent / Waiting for payment / Cancelled with counts, the table with Mark sent or View, Export CSV) and FE-none (no orders yet); the order page rebuilt to FI-order, FI-unpaid, FI-emailed and FI-email-failed in the owner frame.

@@ -81,6 +81,7 @@ export const ICON_NAMES = [
   "content_copy",
   "cookie",
   "credit_card",
+  "currency_exchange",
   "dashboard",
   "delete",
   "description",

@@ -35,6 +35,7 @@
 .form { display: contents; }
 /* On a phone the main buttons run the whole width (FI-order-p). */
 .wide { justify-content: center; width: 100%; }
+.row a.cancelBtn, .row a.cancelBtn:hover { color: #8C2F23; }
 
 .doc { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #DDD2BE; }
 .docName { display: flex; gap: 12px; align-items: center; }
