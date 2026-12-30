@@ -144,7 +144,7 @@ afterAll(async () => {
 
 describe("what shows, and for which stores", () => {
   it("shows Orders (step 10); hides Returns, Edit, Your data and Streetwear accounts until their pages exist", () => {
-    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: false, orderReturn: false, orderHelp: false, addressEdit: false, yourData: false, streetwear: false });
+    expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: false, addressEdit: false, yourData: false, streetwear: false });
     expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
     const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: true, addressEdit: true, yourData: true, streetwear: true };
     expect(accountMenu("g", all).map((i) => [i.label, i.href])).toEqual([
