@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db";
 import { recordAudit, type AuditActor } from "@/lib/crm/audit";
 import { staffRoleLabel } from "@/lib/crm/frame";
 import { firstName } from "@/lib/email/owner-emails";
-import { supportReplyEmail } from "@/lib/email/support-emails";
+import { supportAccessEmail, supportReplyEmail } from "@/lib/email/support-emails";
+import type { Prisma } from "@prisma/client";
 import { publicUrl } from "@/lib/secret";
 import {
   MAX_REPLY,
@@ -113,4 +114,22 @@ export async function replyToQuestion(actor: AuditActor, id: string, raw: unknow
     });
   });
   return { ok: true, askerName };
+}
+
+/** EM-support-access: queued with `tx`, the transaction that starts support
+ *  access (and writes its "support.access_opened" audit entry), one email
+ *  per owner of the store. */
+export async function queueSupportAccess(
+  tx: Prisma.TransactionClient,
+  p: { storeId: string; staffName: string; startedAt: Date; endsAt: Date },
+): Promise<number> {
+  const store = await tx.store.findUnique({
+    where: { id: p.storeId },
+    select: { name: true, members: { where: { role: "owner" }, select: { user: { select: { email: true } } } } },
+  });
+  if (!store) return 0;
+  const email = supportAccessEmail({ staffName: firstName(p.staffName, "Kgosi"), storeName: store.name, startedAt: p.startedAt, endsAt: p.endsAt }, publicUrl());
+  const data = store.members.map((m) => ({ to: m.user.email, storeId: p.storeId, kind: "support_access", subject: email.subject, body: email.text, html: email.html }));
+  if (data.length) await tx.emailOutbox.createMany({ data });
+  return data.length;
 }
