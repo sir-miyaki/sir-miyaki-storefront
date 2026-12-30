@@ -60,6 +60,8 @@ export interface AuditEntryInput {
   item: string;
   before?: string;
   after?: string;
+  /** The reason given, if any. */
+  note?: string;
   /** The request's headers, for the device and the masked address. */
   headers?: Headers | null;
 }
@@ -104,6 +106,7 @@ export function auditRow(entry: AuditEntryInput): Prisma.CrmAuditEntryCreateInpu
     item: clean(entry.item, AUDIT_CAPS.item),
     before: clean(entry.before, AUDIT_CAPS.value),
     after: clean(entry.after, AUDIT_CAPS.value),
+    note: clean(entry.note, AUDIT_CAPS.value),
     userAgent: clean(entry.headers?.get("user-agent"), AUDIT_CAPS.userAgent),
     ipMasked: entry.headers ? maskIp(clientIp(entry.headers)) : "",
   };

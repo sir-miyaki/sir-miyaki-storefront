@@ -1292,6 +1292,8 @@ model StorePopiaRequest {
 /// entry from the app. No foreign keys: an entry outlives its store and person.
 model CrmAuditEntry {
   id        String   @id @default(cuid())
+  /// A running number, shown as the entry's reference (AL-1712-0042).
+  number    Int      @unique @default(autoincrement())
   /// The Kgosi staff member who did it, and their name and role then.
   actorId   String
   actorName String
@@ -1305,6 +1307,8 @@ model CrmAuditEntry {
   item      String
   before    String   @default("")
   after     String   @default("")
+  /// The reason given, if any ("Reason given: card declined twice").
+  note      String   @default("")
   /// The browser's own description of itself, cut to 300 characters.
   userAgent String   @default("")
   /// The address with its last two parts hidden ("102.65.••.••").

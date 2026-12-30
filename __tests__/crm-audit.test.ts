@@ -27,11 +27,12 @@ describe("maskIp", () => {
 describe("auditRow", () => {
   it("takes the category from the action and caps every field", () => {
     const headers = new Headers({ "user-agent": `Mozilla/5.0 ${"x".repeat(600)}`, "x-real-ip": "102.65.1.2" });
-    const row = auditRow({ actor, action: "credit.given", storeId: "s1", item: `Bakery\n${"y".repeat(400)}`, before: "Credit R0", after: "z".repeat(900), headers });
+    const row = auditRow({ actor, action: "credit.given", storeId: "s1", item: `Bakery\n${"y".repeat(400)}`, before: "Credit R0", after: "z".repeat(900), note: "n".repeat(700), headers });
     expect(row.category).toBe("money");
     expect(row.item).not.toContain("\n");
     expect(row.item.length).toBe(AUDIT_CAPS.item);
     expect(row.after?.length).toBe(AUDIT_CAPS.value);
+    expect(row.note?.length).toBe(AUDIT_CAPS.value);
     expect(row.userAgent?.length).toBe(AUDIT_CAPS.userAgent);
     expect(row.ipMasked).toBe("102.65.••.••");
   });
