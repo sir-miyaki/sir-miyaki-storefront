@@ -7,6 +7,8 @@ import { StoreHome } from "@/components/storefront/StoreHome";
 import { GroceryHome } from "@/components/storefront/GroceryHome";
 import { isGroceryKind } from "@/lib/shop/grocery";
 import { groceryShelf } from "@/lib/shop/grocery-data";
+import { clock, slotLine } from "@/lib/shop/slots";
+import { nextSlot, storeSlots } from "@/lib/shop/slots-data";
 import { joinListAction } from "../list-actions";
 
 export default async function StoreHomePage({ params }: { params: Promise<{ store: string }> }) {
@@ -18,6 +20,18 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
   if (isGroceryKind(store.kind)) {
     // A Grocery store's home (design GA-home).
     const { aisles, items } = await groceryShelf(store.id);
+    // GA-home's Next delivery card: the first time that can still be booked.
+    const slots = await storeSlots(store);
+    const now = new Date();
+    const next = slots ? await nextSlot(store.id, slots, now) : null;
+    const nextDelivery =
+      slots && next
+        ? {
+            line: slotLine(next.date, next.slot.startMinute, next.slot.endMinute, now),
+            note: `Order by ${clock(slots.rules.cutoffMinute)} for same-day delivery${store.slotArea.trim() ? ` in ${store.slotArea.trim()}` : ""}.`,
+            href: `/${store.slug}/checkout/slot`,
+          }
+        : null;
     return (
       <GroceryHome
         slug={store.slug}
@@ -29,6 +43,7 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
         aisles={aisles}
         items={items}
         joinAction={joinListAction.bind(null, store.slug)}
+        nextDelivery={nextDelivery}
       />
     );
   }

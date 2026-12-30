@@ -275,6 +275,17 @@ const bag = (check: (s: string, l: unknown, v: unknown) => Promise<BagCheck | nu
 );
 
 describe("the bag page", () => {
+  it("GN-cart: the Delivery time row shows the given time with Change, and no row without one", async () => {
+    setBag(grocer.slug, [{ productId: berries, size: "", qty: 1 }]);
+    await show(<GroceryBag slug={grocer.slug} check={checkBagAction} startWith={[]} showRecipes deliveryTime={{ line: "Today, 14:00 to 16:00", href: `/${grocer.slug}/checkout/slot` }} />);
+    expect(screen.getByText("Delivery time")).toBeTruthy();
+    expect(screen.getByText("Today, 14:00 to 16:00")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Change" }).getAttribute("href")).toBe(`/${grocer.slug}/checkout/slot`);
+    cleanup();
+    await show(bag());
+    expect(screen.queryByText("Delivery time")).toBeNull();
+  });
+
   it("GN-cart: rows, save for later, summary with Deliver and Collect", async () => {
     setBag(grocer.slug, [{ productId: berries, size: "", qty: 1 }, { productId: box, size: "", qty: 1 }]);
     await show(bag());

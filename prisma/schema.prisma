@@ -395,6 +395,16 @@ model Store {
   collectionWhere       String                @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
   collectionWhen        String                @default("")
+  /// Delivery times (GN-slot): the same-day cut-off in minutes after midnight
+  /// in South Africa (660 = 11:00); null means the store offers no delivery
+  /// times. No owner screen sets these yet (undrawn); the demo is seeded.
+  slotCutoffMinute      Int?
+  /// Days with no delivery times, as weekday numbers (0 = Sunday), e.g. "0".
+  slotClosedDays        String                @default("")
+  /// Where same-day delivery goes, for GA-home's Next delivery card ("Johannesburg").
+  slotArea              String                @default("")
+  deliverySlots         DeliverySlot[]
+  discountCodes         DiscountCode[]
   payfastMerchantId     String?
   payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
@@ -709,12 +719,61 @@ model StoreOrder {
   /// this order; others wait for it instead of starting a second trip.
   paystackStartUntil    DateTime?
   paidAt                DateTime?
+  /// Grocery delivery time (GN-slot): the day ("2026-12-19", South African
+  /// date) and the slot's times, copied when the order is placed.
+  slotDate              String?
+  slotId                String?
+  slotStartMinute       Int?
+  slotEndMinute         Int?
+  /// The shopper chose to collect from the store (no delivery fee, no slot).
+  collect               Boolean           @default(false)
+  /// The discount code applied (GR-checkout-code), upper-cased, and what it took off.
+  discountCode          String?
+  discountCents         Int               @default(0)
+  /// Payment problems kept for the owner, comma-separated: "slot_full" (paid
+  /// into a full delivery time), "code_over_limit" (another order with the
+  /// same one-use code was paid first), "paid_after_cancel" (a verified
+  /// payment for an order that was cancelled). The money was taken each time.
+  paymentNote           String?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]
   paystackAttempts      PaystackAttempt[]
 
   @@index([storeId, createdAt])
+  @@index([storeId, slotDate])
+}
+
+/// One Grocery delivery time a store offers every delivery day (GN-slot), e.g.
+/// 14:00 to 16:00 for up to 10 orders.
+model DeliverySlot {
+  id          String @id @default(cuid())
+  storeId     String
+  store       Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  startMinute Int
+  endMinute   Int
+  capacity    Int
+  sortOrder   Int    @default(0)
+
+  @@index([storeId])
+}
+
+/// A store's discount code (GR-checkout-code). Owners can't make codes yet
+/// (Settings, Discounts is undrawn); the demo store's WELCOME10 is seeded.
+model DiscountCode {
+  id           String    @id @default(cuid())
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// Upper case, letters and digits.
+  code         String
+  percentOff   Int
+  active       Boolean   @default(true)
+  expiresAt    DateTime?
+  /// How many paid orders one email may use it on; null for no limit.
+  usesPerEmail Int?
+  createdAt    DateTime  @default(now())
+
+  @@unique([storeId, code])
 }
 
 /// One trip to Paystack's checkout for a store order. Paystack refuses a

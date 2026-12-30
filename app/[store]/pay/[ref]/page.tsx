@@ -14,11 +14,18 @@ import { startPaystackPayment } from "@/lib/shop/paystack";
 import { orderProvider } from "@/lib/store-payments";
 import { loadStore } from "@/lib/shop/store";
 import { SMButton } from "@/components/ui";
+import { SMIcon } from "@/components/ui/SMIcon";
 import { AutoSubmit } from "@/components/storefront/AutoSubmit";
 import { OrderPanel } from "@/components/storefront/OrderPanel";
 import { OrderSummary } from "@/components/storefront/OrderSummary";
+import { PayPanel, panelStyles } from "@/components/storefront/grocery-checkout/GroceryPayPanels";
+import { isGroceryKind } from "@/lib/shop/grocery";
 
 export const metadata: Metadata = { title: "Pay", robots: { index: false, follow: false } };
+
+function SMIconLock() {
+  return <SMIcon name="lock" size={16} />;
+}
 
 export default async function PayPage({ params }: { params: Promise<{ store: string; ref: string }> }) {
   const { store: slug, ref } = await params;
@@ -28,6 +35,9 @@ export default async function PayPage({ params }: { params: Promise<{ store: str
   if (store.status !== "open") return null;
   const order = await loadOrder(store.id, ref);
   if (!order) notFound();
+  const grocery = isGroceryKind(store.kind) && orderProvider(order) === "payfast";
+  // A failed order goes to GR-failed, whose "Try again on PayFast" button
+  // (a POST) reopens it; opening this page never changes an order.
   if (order.status !== "pending_payment") redirect(`/${store.slug}/order/${order.reference}`);
 
   const takesOrders = storeTakesOrders(store, store.subscription);
@@ -43,7 +53,38 @@ export default async function PayPage({ params }: { params: Promise<{ store: str
   }
 
   const creds = orderProvider(order) === "payfast" ? storeMerchant(store).creds : null;
-  const form = creds !== null && takesOrders ? orderPayForm(creds, store, order) : null;
+  const form = creds !== null && takesOrders ? orderPayForm(creds, store, order, { grocery }) : null;
+  if (grocery && form) {
+    // GR-pay (canvas 2, approved).
+    return (
+      <PayPanel
+        icon="lock"
+        kicker={`Order ${order.reference} · Secure payment`}
+        title="Pay on PayFast"
+        order={order}
+        actions={
+          <form id="payfast-form" action={form.action} method="post" className={panelStyles.form}>
+            {form.fields.map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            <button type="submit" className={`${panelStyles.b} ${panelStyles.lg} ${panelStyles.solid}`}>
+              <SMIconLock />
+              Pay with PayFast
+            </button>
+          </form>
+        }
+        after={
+          <a href={`/${store.slug}/order/${order.reference}?cancelled=1`} className={panelStyles.linkPlain}>
+            Changed your mind? Cancel payment and keep your bag
+          </a>
+        }
+      >
+        We&apos;re sending you to PayFast to pay securely. If nothing happens, press the button.
+        {store.isDemo ? " Demo store: PayFast's test mode, nothing is charged." : ""}
+        <AutoSubmit formId="payfast-form" onceKey={order.reference} />
+      </PayPanel>
+    );
+  }
   const summary = <OrderSummary order={order} />;
 
   if (!form) {
