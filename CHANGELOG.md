@@ -5,6 +5,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Product reviews (feature/reviews)
+
+- Step 13, Helper J, as drawn at both widths: RV-list, RV-none, RV-one and RV-approved at /dashboard/<store>/products/reviews (owner only, from the server session; staff get not found); GR-review-write and GR-review-sent at /<store>/account/orders/<ref>/review/<product>; GA-product's "What shoppers say" and GR-product-noreviews on the Grocery product page; EM-owner-review (design file 3) with the review quoted.
+- Rules: only the signed-in shopper whose paid order in that store holds the product can review it (order, product and shopper looked up again on every send; anything else is the same 404); one review per shopper and product (unique key); a review shows only once the owner approves it; Approve and Hide move a waiting review one step with a conditional update; EM-owner-review is queued once per owner in the same transaction; rate limits on sends and decisions; 1,000-character review and 300-character reply caps ("Make this shorter."). Review text and replies are kept as plain text and drawn as text only, never as HTML or links.
+- Data: StoreReview (migration 20261231000800_product_reviews, with rating and status checks). New icon: star. The reviews section is a server component passed into the product page, so no review code is in any product page's client script; the form is on its own page.
+- Undrawn, plain stand-ins or left out: the way in to GR-review-write (no link is drawn on the order page, so it opens by address and from no button yet) and to RV-list (opens by address and from EM-owner-review); "Choose a rating." and "You can’t review this right now."; RV-list with nothing waiting or nothing on the store leaves that panel out; RV-approved opened later has no note; a paid order not yet delivered reads "paid 18 Dec"; a review with no words has no quote; GR-review-sent after approval reads "It’s on the product page."
+
 ### Shopper receipts and orders (feature/shopper-receipts)
 
 - Step 11, Helper H, collecting from the store (feature/store-collect), as drawn at both widths: OC-settings and OC-settings-saved at /dashboard/<store>/settings/collection (owner only; the switch, Collection address, Times you’re open for collection and the new Usually ready in), OC-order, OC-ready and OC-collected on the owner's order page (Collect from your store, Ready to collect and Collected tags; Mark ready to collect, Mark collected; What happened), GR-checkout-collect (Collect from card, "Who’s collecting?", Collection Free) and GR-order-collect, and the emails EM-collect-ready and EM-collected. Checkout offers collection only while the owner has it on, and the server checks it again.
