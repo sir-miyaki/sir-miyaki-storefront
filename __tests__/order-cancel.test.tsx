@@ -1,0 +1,416 @@
+// Step 9, helper E: EM-owner-new-order (queued once when an order turns
+// paid), OR-cancel and OR-cancelled (the owner cancels a paid order, the row
+// locked so two cancels can't both run, stock back once, the refund only
+// recorded) and EM-order-cancelled, against the test database. Every row made
+// here carries a random suffix and is removed in afterAll.
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const session: { current: null | { user: { id: string; email: string; name: string; role: string } } } = { current: null };
+vi.mock("@/lib/kgosi-auth", () => ({ auth: { api: { getSession: vi.fn(async () => session.current) } } }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT ${url}`);
+  },
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+  useRouter: () => ({ push: vi.fn() }),
+}));
+
+import { prisma } from "@/lib/db";
+import { publicUrl } from "@/lib/secret";
+import { resetRateLimits, LIMITS } from "@/lib/rate-limit";
+import { markOrderPaid } from "@/lib/shop/paid";
+import {
+  lineRows,
+  NEW_ORDER_KIND,
+  ORDER_CANCELLED_KIND,
+  orderCancelledEmail,
+  ownerNewOrderEmail,
+  providerName,
+  queueOrderCancelled,
+  queueOwnerNewOrder,
+  shortName,
+} from "@/lib/shop/order-emails";
+import {
+  backInStockDone,
+  backInStockLine,
+  cancelOrder,
+  cleanOrderCancelReason,
+  itemCount,
+  orderCancelOpen,
+  orderKicker,
+  shopperFirst,
+} from "@/lib/shop/order-cancel";
+import CancelPage from "@/app/dashboard/[slug]/orders/[ref]/cancel/page";
+import { cancelOrderAction } from "@/app/dashboard/[slug]/orders/[ref]/cancel/actions";
+
+const SUFFIX = Math.random().toString(36).slice(2, 8);
+const storeIds: string[] = [];
+const userIds: string[] = [];
+let seq = 0;
+
+async function makeUser(tag: string, name = "Amahle Dube") {
+  const id = `oc-${tag}-${SUFFIX}`;
+  await prisma.user.create({ data: { id, email: `${id}@example.test`, name, role: "member" } });
+  userIds.push(id);
+  return { id, email: `${id}@example.test`, name, role: "member" };
+}
+const signIn = (u: { id: string; email: string; name: string; role: string } | null) => {
+  session.current = u ? { user: u } : null;
+};
+
+async function makeStore(tag: string, owner: string, staff?: string) {
+  const store = await prisma.store.create({
+    data: {
+      slug: `oc-${tag}-${SUFFIX}`,
+      name: `Oc ${tag}`,
+      status: "open",
+      contactEmail: "hello@example.test",
+      members: { create: [{ userId: owner, role: "owner" }, ...(staff ? [{ userId: staff, role: "staff" }] : [])] },
+      subscription: { create: { plan: "middle", status: "active", amountCents: 103500, trialEndsAt: null } },
+    },
+  });
+  storeIds.push(store.id);
+  const shirt = await prisma.storeProduct.create({
+    data: { storeId: store.id, slug: "linen-shirt", name: "Linen shirt", priceCents: 42000, stock: 5, sizes: { create: [{ label: "M", stock: 2 }] } },
+  });
+  const socks = await prisma.storeProduct.create({ data: { storeId: store.id, slug: "socks", name: "Socks, 3 pack", priceCents: 14000, stock: 4 } });
+  return { store, shirt, socks };
+}
+
+async function makeOrder(storeId: string, shirtId: string, socksId: string, extra: Record<string, unknown> = {}) {
+  return prisma.storeOrder.create({
+    data: {
+      reference: `KS-${SUFFIX}${++seq}`,
+      storeId,
+      email: "thabo@example.test",
+      name: "Thabo Pule",
+      address: "12 Main Rd\nJohannesburg",
+      subtotalCents: 56000,
+      totalCents: 56000,
+      createdAt: new Date("2026-12-19T06:20:00Z"),
+      lines: {
+        create: [
+          { productId: shirtId, name: "Linen shirt", size: "M", unitCents: 42000, qty: 1 },
+          { productId: socksId, name: "Socks, 3 pack", size: "", unitCents: 14000, qty: 1 },
+        ],
+      },
+      ...extra,
+    },
+    include: { lines: true },
+  });
+}
+
+async function outcome(fn: () => Promise<unknown>): Promise<string> {
+  try {
+    await fn();
+    return "ok";
+  } catch (err) {
+    return (err as Error).message;
+  }
+}
+const page = (slug: string, ref: string, done = false) =>
+  CancelPage({ params: Promise.resolve({ slug, ref }), searchParams: Promise.resolve(done ? { done: "1" } : {}) }) as Promise<ReactElement>;
+const formOf = (v: Record<string, string>) => {
+  const f = new FormData();
+  for (const [k, x] of Object.entries(v)) f.set(k, x);
+  return f;
+};
+
+let owner: Awaited<ReturnType<typeof makeUser>>;
+let staff: Awaited<ReturnType<typeof makeUser>>;
+
+beforeAll(async () => {
+  owner = await makeUser("owner");
+  staff = await makeUser("staff", "Sipho");
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  delete process.env.ORDER_CANCEL;
+  delete process.env.RATE_LIMIT;
+  resetRateLimits();
+  signIn(null);
+});
+afterAll(async () => {
+  await prisma.emailOutbox.deleteMany({ where: { storeId: { in: storeIds } } });
+  await prisma.store.deleteMany({ where: { id: { in: storeIds } } });
+  await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+});
+
+describe("words", () => {
+  it("names shoppers, items and dates as drawn", () => {
+    expect(shortName("Lerato Mokoena")).toBe("Lerato M.");
+    expect(shortName("  lerato  van der berg ")).toBe("lerato B.");
+    expect(shortName("Lerato")).toBe("Lerato");
+    expect(shortName("   ")).toBe("The shopper");
+    expect(shopperFirst("Thabo Pule")).toBe("Thabo");
+    expect(shopperFirst(" ")).toBe("The shopper");
+    expect(providerName("paystack")).toBe("Paystack");
+    expect(providerName("payfast")).toBe("PayFast");
+    expect(lineRows([{ name: "Bucket hat", size: "", qty: 2, unitCents: 12000 }])).toEqual([{ label: "Bucket hat × 2", value: "R240" }]);
+    expect(itemCount([{ qty: 1 }, { qty: 2 }, { qty: -1 }])).toBe(3);
+    expect(backInStockLine(2)).toBe("The 2 items go back in stock.");
+    expect(backInStockLine(1)).toBe("The item goes back in stock.");
+    expect(backInStockDone(2)).toBe("Both items are back in stock.");
+    expect(backInStockDone(1)).toBe("The item is back in stock.");
+    expect(backInStockDone(4)).toBe("All 4 items are back in stock.");
+    expect(orderKicker(new Date("2026-12-19T06:20:00Z"))).toBe("Order · 19 Dec, 08:20");
+    expect(cleanOrderCancelReason("asked")).toBe("asked");
+    expect(cleanOrderCancelReason("refund-everything")).toBeNull();
+    expect(orderCancelOpen({} as NodeJS.ProcessEnv)).toBe(false);
+    expect(orderCancelOpen({ ORDER_CANCEL: "on" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+  });
+
+  it("EM-owner-new-order reads as drawn", () => {
+    const facts = {
+      storeName: "Kgosi demo: Streetwear",
+      slug: "streetwear",
+      ownerName: "Amahle Dube",
+      reference: "KS-1052",
+      shopper: "Lerato Mokoena",
+      provider: "payfast",
+      paidAt: new Date("2026-12-17T08:00:00Z"),
+      lines: [
+        { name: "Heavyweight tee", size: "M", qty: 1, unitCents: 38000 },
+        { name: "Bucket hat", size: "", qty: 1, unitCents: 24000 },
+      ],
+      deliveryCents: 16000,
+      discountCode: null,
+      discountCents: 0,
+      totalCents: 78000,
+      collect: false,
+      address: "4 Long St\nJohannesburg",
+    };
+    const e = ownerNewOrderEmail(facts, "https://kgosi.example");
+    expect(e.subject).toBe("New order KS-1052, R780");
+    expect(e.text).toContain("Kgosi demo: Streetwear · New order");
+    expect(e.text).toContain("You have a new order, Amahle.");
+    expect(e.text).toContain("Lerato M. paid R780 through PayFast on 17 December. The money goes to your PayFast account.");
+    expect(e.text).toContain("Heavyweight tee, M × 1: R380\nBucket hat × 1: R240\nDelivery: R160\nTotal paid: R780");
+    expect(e.text).toContain("Deliver to\nLerato M., 4 Long St, Johannesburg");
+    expect(e.text).toContain("Open the order: https://kgosi.example/dashboard/streetwear/orders/KS-1052");
+    expect(e.text).toContain("You keep 100% of your sales. You get this email because you have a store on Kgosi.");
+    expect(e.html).toContain("font-weight:600");
+    expect(e.html).toContain("kgosi-seal.png");
+    const collected = ownerNewOrderEmail({ ...facts, collect: true, ownerName: "", provider: "paystack", discountCode: "SAVE", discountCents: 1000 }, "https://kgosi.example");
+    expect(collected.text).not.toContain("Deliver to");
+    expect(collected.text).toContain("You have a new order.");
+    expect(collected.text).toContain("through Paystack");
+    expect(collected.text).toContain("Discount · SAVE: −R10");
+    expect(ownerNewOrderEmail({ ...facts, address: " " }, "https://kgosi.example").text).toContain("Deliver to\nLerato M.\n");
+  });
+
+  it("EM-order-cancelled reads as drawn, with the refund words", () => {
+    const facts = {
+      storeName: "Kgosi demo: Streetwear",
+      reference: "KS-1055",
+      shopper: "Thabo Pule",
+      provider: "payfast",
+      cancelledAt: new Date("2026-12-19T10:00:00Z"),
+      lines: [
+        { name: "Linen shirt", size: "M", qty: 1, unitCents: 42000 },
+        { name: "Socks, 3 pack", size: "", qty: 1, unitCents: 14000 },
+      ],
+      deliveryCents: 0,
+      discountCode: null,
+      discountCents: 0,
+      refundCents: 56000,
+    };
+    const e = orderCancelledEmail(facts, "https://kgosi.example");
+    expect(e.subject).toBe("Your order KS-1055 was cancelled");
+    expect(e.text.startsWith("Kgosi demo: Streetwear\n\nOrder KS-1055 · Cancelled\n\nYour order was cancelled, Thabo.")).toBe(true);
+    expect(e.text).toContain(
+      "Kgosi demo: Streetwear cancelled your order on 19 December, so nothing will be sent. They refunded the full R560 through PayFast to the card or account you paid with. How long it takes depends on your bank.",
+    );
+    expect(e.text).toContain("Linen shirt, M × 1: R420\nSocks, 3 pack × 1: R140\nRefunded: R560");
+    expect(e.text).toContain("Questions about why? Reply to this email and it goes to the store.");
+    expect(e.text).toContain("Questions about your order? Reply to this email and it goes to Kgosi demo: Streetwear. You get this email because you bought from this store. Store runs on Kgosi.");
+    const more = orderCancelledEmail({ ...facts, shopper: "", deliveryCents: 9500, discountCode: "X", discountCents: 500 }, "https://kgosi.example");
+    expect(more.text).toContain("Your order was cancelled.");
+    expect(more.text).toContain("Discount · X: −R5\nDelivery: R95");
+  });
+});
+
+describe("EM-owner-new-order queueing", () => {
+  it("goes once per order and owner, only once the order is paid", async () => {
+    const { store, shirt, socks } = await makeStore("new", owner.id, staff.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id);
+    expect(await queueOwnerNewOrder(order.id)).toBe(0);
+    expect(await queueOwnerNewOrder("missing")).toBe(0);
+    const lines = order.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty }));
+    expect(await markOrderPaid({ id: order.id, storeId: store.id, lines }, { payfastPaymentId: "1" })).toBe(true);
+    // A repeated notice changes nothing and queues nothing more.
+    expect(await markOrderPaid({ id: order.id, storeId: store.id, lines }, { payfastPaymentId: "1" })).toBe(false);
+    expect(await queueOwnerNewOrder(order.id)).toBe(0);
+    const rows = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: NEW_ORDER_KIND } });
+    // Owners only: staff get none.
+    expect(rows.map((r) => r.to)).toEqual([owner.email]);
+    expect(rows[0].subject).toBe(`New order ${order.reference}, R560`);
+    expect(rows[0].body).not.toMatch(/card number|cvv/i);
+    expect(rows[0].body).toContain(`${publicUrl().replace(/\/+$/, "")}/dashboard/${store.slug}/orders/${order.reference}`);
+  });
+
+  it("never lets a mail problem undo a payment", async () => {
+    const { store, shirt, socks } = await makeStore("newerr", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id);
+    vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(await markOrderPaid({ id: order.id, storeId: store.id, lines: [] }, {})).toBe(true);
+    expect(err).toHaveBeenCalledWith("owner new order email not queued", "db down");
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
+  });
+
+  it("queues none for a store with no owner left", async () => {
+    const { store, shirt, socks } = await makeStore("noowner", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paidAt: new Date() });
+    await prisma.storeMember.deleteMany({ where: { storeId: store.id } });
+    expect(await queueOwnerNewOrder(order.id)).toBe(0);
+  });
+});
+
+describe("cancelOrder", () => {
+  it("cancels a paid order once: status, stock back, refund recorded, shopper emailed", async () => {
+    const { store, shirt, socks } = await makeStore("cancel", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paidAt: new Date() });
+    const now = new Date("2026-12-19T10:00:00Z");
+    expect(await cancelOrder(store.id, order.reference, "stock", now)).toEqual({ ok: true, orderId: order.id });
+    const after = await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } });
+    expect(after).toMatchObject({ status: "cancelled", cancelledAt: now, cancelReason: "stock", refundCents: 56000, refundState: "owed" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(6);
+    expect((await prisma.storeProductSize.findFirstOrThrow({ where: { productId: shirt.id, label: "M" } })).stock).toBe(3);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
+    // Again: refused, and stock stays where it is.
+    expect(await cancelOrder(store.id, order.reference, "stock")).toEqual({ ok: false, reason: "not_cancellable" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
+    expect(await queueOrderCancelled(order.id)).toBe(0);
+    const mail = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } });
+    expect(mail).toHaveLength(1);
+    expect(mail[0]).toMatchObject({ to: "thabo@example.test", replyTo: "hello@example.test", subject: `Your order ${order.reference} was cancelled` });
+  });
+
+  it("lets only one of two cancels at the same moment run", async () => {
+    const { store, shirt, socks } = await makeStore("race", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paidAt: new Date() });
+    const results = await Promise.all([cancelOrder(store.id, order.reference, "stock"), cancelOrder(store.id, order.reference, "asked")]);
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: "not_cancellable" }]);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(6);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(1);
+  });
+
+  it("refuses orders in any other state, of another store, or with a bad reference", async () => {
+    const { store, shirt, socks } = await makeStore("refuse", owner.id);
+    const other = await makeStore("refuse2", owner.id);
+    for (const status of ["pending_payment", "failed", "fulfilled", "cancelled"]) {
+      const o = await makeOrder(store.id, shirt.id, socks.id, { status });
+      expect(await cancelOrder(store.id, o.reference, "other")).toEqual({ ok: false, reason: "not_cancellable" });
+    }
+    const paid = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    expect(await cancelOrder(other.store.id, paid.reference, "other")).toEqual({ ok: false, reason: "not_found" });
+    expect(await cancelOrder(store.id, "bad ref'", "other")).toEqual({ ok: false, reason: "not_found" });
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: paid.id } })).status).toBe("paid");
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
+  });
+
+  it("skips lines with no product left, and a mail problem never undoes the cancel", async () => {
+    const { store, shirt, socks } = await makeStore("orphan", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", email: "not-an-email" });
+    await prisma.storeOrderLine.updateMany({ where: { orderId: order.id, productId: socks.id }, data: { productId: null } });
+    expect((await cancelOrder(store.id, order.reference, "asked")).ok).toBe(true);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
+    // A bad address queues nothing.
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(0);
+    const second = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect((await cancelOrder(store.id, second.reference, "asked")).ok).toBe(true);
+    expect(err).toHaveBeenCalledWith("order cancelled email not queued", "db down");
+    expect(await queueOrderCancelled("missing")).toBe(0);
+  });
+});
+
+describe("OR-cancel and OR-cancelled pages", () => {
+  it("opens for the store's owner only, and only while the steps are open", async () => {
+    const { store, shirt, socks } = await makeStore("page", owner.id, staff.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    expect(await outcome(() => page(store.slug, order.reference))).toMatch(/^REDIRECT \/signin/);
+    signIn(owner);
+    // Shut by default: the drawn refund words aren't true until refunds exist.
+    expect(await outcome(() => page(store.slug, order.reference))).toBe("NOT_FOUND");
+    process.env.ORDER_CANCEL = "on";
+    signIn(staff);
+    expect(await outcome(() => page(store.slug, order.reference))).toBe("NOT_FOUND");
+    signIn(owner);
+    expect(await outcome(() => page(store.slug, "KS-NONE"))).toBe("NOT_FOUND");
+    const html = renderToStaticMarkup(await page(store.slug, order.reference));
+    expect(html).toContain(`Cancel order ${order.reference}?`);
+    expect(html).toContain("Order · 19 Dec, 08:20");
+    expect(html).toContain("Paid, not sent yet");
+    expect(html).toContain("What happens");
+    expect(html).toContain("Thabo P. gets R560 back through PayFast, to how they paid.");
+    expect(html).toContain("The 2 items go back in stock.");
+    expect(html).toContain("We email Thabo that the order is cancelled.");
+    expect(html).toContain("You can’t undo this.");
+    expect(html).toContain("Why are you cancelling?");
+    expect(html.match(/type="radio"/g)).toHaveLength(3);
+    expect(html).toMatch(/checked="" value="stock"/);
+    expect(html).toContain("The shopper asked");
+    expect(html).toContain("Something else");
+    expect(html).toContain("Cancel order and refund R560");
+    expect(html).toContain(`href="/dashboard/${store.slug}/orders/${order.reference}"`);
+    expect(html).toContain("Keep the order");
+    // Another state goes back to the order's page.
+    const waiting = await makeOrder(store.id, shirt.id, socks.id);
+    expect(await outcome(() => page(store.slug, waiting.reference))).toBe(`REDIRECT /dashboard/${store.slug}/orders/${waiting.reference}`);
+  });
+
+  it("cancels through the action, then shows OR-cancelled", async () => {
+    const { store, shirt, socks } = await makeStore("act", owner.id, staff.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", deliveryCents: 9500, totalCents: 65500, discountCode: "TEN", discountCents: 0 });
+    const target = `/dashboard/${store.slug}/orders/${order.reference}`;
+    signIn(staff);
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe("NOT_FOUND");
+    signIn(owner);
+    // Shut: back to the order, nothing changes.
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe(`REDIRECT ${target}`);
+    process.env.ORDER_CANCEL = "on";
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "whatever" })))).toBe(`REDIRECT ${target}/cancel`);
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}/cancel?done=1`);
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).cancelReason).toBe("asked");
+    // A second press finds it cancelled.
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}/cancel`);
+    expect(await outcome(() => cancelOrderAction("BAD SLUG", "x y", formOf({ reason: "asked" })))).toBe("NOT_FOUND");
+
+    const done = renderToStaticMarkup(await page(store.slug, order.reference, true));
+    expect(done).toContain(`Order ${order.reference} cancelled. R655 sent back through PayFast and Thabo has been emailed.`);
+    expect(done).toContain('role="status"');
+    expect(done).toContain("Cancelled");
+    expect(done).toContain("Refunded R655");
+    expect(done).toContain("Linen shirt, M × 1");
+    expect(done).toContain("Delivery");
+    expect(done).toContain("Both items are back in stock.");
+    expect(done).toContain("Back to orders");
+    expect(done).toContain(`href="/dashboard/${store.slug}/orders"`);
+    const later = renderToStaticMarkup(await page(store.slug, order.reference));
+    expect(later).not.toContain('role="status"');
+  });
+
+  it("shows a discount line and rate-limits cancels per owner", async () => {
+    const { store, shirt, socks } = await makeStore("limit", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "cancelled", refundCents: 51000, cancelledAt: new Date(), discountCode: "SAVE", discountCents: 5000 });
+    signIn(owner);
+    process.env.ORDER_CANCEL = "on";
+    expect(renderToStaticMarkup(await page(store.slug, order.reference))).toContain("Discount · SAVE");
+    process.env.RATE_LIMIT = "on";
+    const target = `/dashboard/${store.slug}/orders/${order.reference}/cancel`;
+    for (let i = 0; i < LIMITS.orderCancel.limit; i++) await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })));
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "asked" })))).toBe(`REDIRECT ${target}`);
+  });
+});

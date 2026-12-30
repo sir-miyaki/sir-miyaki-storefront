@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Order cancel and the new order email (feature/order-cancel)
+
+- Step 9, helper E, as canvas 2 draws them at 1440 and 390: OR-cancel (/dashboard/<store>/orders/<ref>/cancel: what happens, why, "Cancel order and refund", "Keep the order") and OR-cancelled (the same address once cancelled; the success line straight after, ?done=1), EM-owner-new-order and EM-order-cancelled.
+- Cancelling: the store's owner only, and only a paid order not yet sent. The order row is locked (SELECT ... FOR UPDATE) and checked again inside one transaction, so two cancels (or a cancel and Mark as fulfilled) can't both run and stock goes back once (the size and the product). New StoreOrder fields cancelledAt, cancelReason, refundCents, refundState. Rate limited per owner (it emails the shopper).
+- No money moves. The refund owed is only recorded (refundState "owed"). The drawn words say the refund was sent, so the cancel steps stay shut (404, ORDER_CANCEL unset) until a real refund through PayFast or Paystack is built.
+- EM-owner-new-order: queued when an order turns paid (markOrderPaid), once per order and owner (dedupe key); a mail problem never undoes a payment. EM-order-cancelled: once per order, reply goes to the store's contact email.
+- The email frame's rows can end in a bold total row (Total paid, Refunded), as both drawings show. New icon: currency_exchange.
+- Undrawn, stand-ins: one item ("The item goes back in stock.", "The item is back in stock."), three or more ("All N items are back in stock."); delivery and discount lines on OR-cancelled and EM-order-cancelled; discount line and no "Deliver to" for a collected order on EM-owner-new-order. Drawn "to how he paid" is built as "to how they paid".
+
 ### Grocery checkout and payment (feature/grocery-checkout)
 
 - Step 8, Grocery stores, as canvas 2 draws them at 1440 and 390: GN-slot (choose a delivery time, /<store>/checkout/slot), GN-checkout, GR-checkout-code (discount applied), GR-pay (PayFast handover), GR-pending (waiting, updates by itself), GR-failed, GR-cancelled and GN-order. Other stores' checkout, pay and order pages are unchanged.

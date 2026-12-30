@@ -426,3 +426,5 @@ lesson changes how work is done, also update the matching playbook file.
   (a database read) needs a real wait (a short timer inside act), not a
   zero-delay tick; the first run of the GN-cart tests failed on that alone.
 - A "use server" file may export only async functions: a constant (like a cap) exported from one passes vitest and tsc but fails `next build`. Put shared constants in a lib module. (grocery-bag, 30 Dec)
+- 30 Dec (feature/order-cancel): icons were first built with the drawings' own `<span class="ms">` markup, a class the app doesn't style (the app's icons are SMIcon, class material-symbols-outlined), so they would have shown as plain words. Rule: build every drawn icon with SMIcon (size and colour from the drawing), and grep new markup for `className="ms"` before committing.
+- 30 Dec (feature/order-cancel): the first vitest run left DATABASE_URL to .env, which vitest doesn't read, so vitest.setup.ts fell back to the shared sir_miyaki_test database (the run failed on its first insert, nothing was written). Rule: export the helper's own DATABASE_URL in the same shell command as every vitest run.
