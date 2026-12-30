@@ -15,6 +15,7 @@
 // owner and the shopper that money went back when it didn't, the steps stay
 // shut (orderCancelOpen) until a real refund is built.
 import { prisma } from "@/lib/db";
+import { refundsOpen } from "./refunds-open";
 import { queueOrderCancelled } from "./order-emails";
 
 /** OR-cancel's three answers, in the drawn order; the first is picked. */
@@ -35,7 +36,7 @@ export const CANCELLABLE_STATUS = "paid";
 /** The cancel steps are shut until a refund that really sends money back
  *  exists: ORDER_CANCEL=on opens them (tests; never on a live store before then). */
 export function orderCancelOpen(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.ORDER_CANCEL === "on";
+  return refundsOpen(env);
 }
 
 export type CancelResult = { ok: true; orderId: string } | { ok: false; reason: "not_found" | "not_cancellable" };

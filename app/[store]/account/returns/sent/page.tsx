@@ -3,6 +3,7 @@
 // Anyone else's is a 404.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import { notFound } from "next/navigation";
 import { AccountShell } from "@/components/storefront/account/AccountShell";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -19,6 +20,8 @@ import { accountPage } from "../../account-page";
 export const metadata: Metadata = { title: "Request sent", robots: { index: false } };
 
 export default async function ReturnSentPage({ params, searchParams }: { params: Promise<{ store: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // Shut with refunds (refundsOpen()): an approved return promises a refund.
+  if (!refundsOpen()) notFound();
   const { store: slug } = await params;
   const raw = (await searchParams).order;
   const reference = typeof raw === "string" ? raw.slice(0, 40) : "";

@@ -145,7 +145,14 @@ afterAll(async () => {
 describe("what shows, and for which stores", () => {
   it("shows Orders (step 10); shows Returns (step 12); hides Edit, Your data and Streetwear accounts until their pages exist", () => {
     expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: false, addressEdit: false, yourData: false, streetwear: false });
-    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details"]);
+    // Returns waits for refunds too (refundsOpen()): shut, the menu leaves it out.
+    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
+    process.env.ORDER_CANCEL = "on";
+    try {
+      expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details"]);
+    } finally {
+      delete process.env.ORDER_CANCEL;
+    }
     const all = { menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: true, addressEdit: true, yourData: true, streetwear: true };
     expect(accountMenu("g", all).map((i) => [i.label, i.href])).toEqual([
       ["Orders", "/g/account"],
@@ -218,7 +225,13 @@ describe("GR-account", () => {
 describe("GR-details and GR-details-saved", () => {
   it("draws the words as drawn and the shopper's own values", async () => {
     await makeShopper(A, "dpage");
-    await show(await DetailsPage({ params: params(A.slug), searchParams: sp() }));
+    // The menu's Returns shows with refunds open (refundsOpen()).
+    process.env.ORDER_CANCEL = "on";
+    try {
+      await show(await DetailsPage({ params: params(A.slug), searchParams: sp() }));
+    } finally {
+      delete process.env.ORDER_CANCEL;
+    }
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Your details");
     expect(screen.queryByRole("status")).toBeNull();
     expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("Thandi");

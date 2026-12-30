@@ -3,6 +3,8 @@
 // shopper has asked. Second canvas, phone (cards) and computer (table).
 // Undrawn, plain stand-ins: an empty Waiting tab once something is done, and
 // the Done tab's rows (the same row, with the amount refunded).
+import { notFound } from "next/navigation";
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -23,6 +25,8 @@ export default async function ReturnsPage({
   params: Promise<{ slug: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Shut with refunds (refundsOpen()): an approved return promises a refund.
+  if (!refundsOpen()) notFound();
   const { slug } = await params;
   const tab = (await searchParams)?.tab === "done" ? "done" : "waiting";
   const { store, frame } = await ownerReturnFrame(slug, returnsPath(slug));

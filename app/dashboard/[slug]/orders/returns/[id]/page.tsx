@@ -33,6 +33,8 @@ export default async function ReturnPage({
   params: Promise<{ slug: string; id: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Shut with refunds (refundsOpen()): an approved return promises a refund.
+  if (!refundsOpen()) notFound();
   const { slug, id } = await params;
   const done = (await searchParams)?.done === "1";
   const { store, frame } = await ownerReturnFrame(slug, returnPath(slug, id));

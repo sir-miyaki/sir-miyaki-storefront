@@ -547,7 +547,13 @@ describe("GN-order-detail", () => {
       ],
     );
     await pay(grocery, order, new Date("2026-12-17T07:12:00Z"));
+    // Shut with refunds: no "Return or report a problem".
     await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
+    expect(screen.queryByText("Return or report a problem")).toBeNull();
+    cleanup();
+    process.env.ORDER_CANCEL = "on";
+    await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
+    delete process.env.ORDER_CANCEL;
     has(`Order ${order.reference}`);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`Order ${order.reference}`);
     has(`Placed 17 Dec 2026 · 3 items · R234`);

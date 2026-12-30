@@ -3,6 +3,7 @@
 // computer). Only a request still waiting; any other goes back to its page.
 // Undrawn stand-ins: the error lines under the message ("Write a message.",
 // and the approved "Make this shorter.").
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -25,6 +26,8 @@ export default async function DeclinePage({
   params: Promise<{ slug: string; id: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // Shut with refunds (refundsOpen()): an approved return promises a refund.
+  if (!refundsOpen()) notFound();
   const { slug, id } = await params;
   const e = (await searchParams)?.e;
   const { store, frame } = await ownerReturnFrame(slug, `${returnPath(slug, id)}/decline`);

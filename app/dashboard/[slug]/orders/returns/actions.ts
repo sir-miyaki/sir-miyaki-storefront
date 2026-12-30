@@ -16,7 +16,8 @@ async function owner(slugArg: string, idArg: string) {
   const slug = cleanSlug(slugArg);
   const id = cleanReturnId(idArg);
   const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
-  let allowed = true;
+  // Shut with refunds: every step does nothing (its pages answer 404).
+  let allowed = refundsOpen();
   if (rateLimitEnabled()) {
     const person = hit(`return-step:${viewer.id}`, LIMITS.returnStep).ok;
     const shop = hit(`return-step-store:${store.id}`, LIMITS.returnStep).ok;

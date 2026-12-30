@@ -9,14 +9,8 @@
 //
 // The refund steps, and the order cancel steps whose drawn words also say the
 // money went back, stay shut behind one switch: refundsOpen().
-import { orderCancelOpen } from "./order-cancel";
-
-/** The refund steps (Refund buttons, OR-refund, "Refund now") and the cancel
- *  steps are open only with ORDER_CANCEL=on (tests; never on a live store
- *  until a real refund exists). One switch for both. */
-export function refundsOpen(env: NodeJS.ProcessEnv = process.env): boolean {
-  return orderCancelOpen(env);
-}
+// The returns flow itself is shut by the same switch (lib/shop/refunds-open.ts).
+export { refundsOpen } from "./refunds-open";
 
 export type RefundAnswer = { ok: true } | { ok: false; reason: "not_available" | "refused"; code: string };
 

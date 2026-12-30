@@ -7,6 +7,7 @@
 import { goTo } from "@/lib/dashboard/go-to";
 import { hit, LIMITS, rateLimitEnabled } from "@/lib/rate-limit";
 import { createReturn } from "@/lib/shop/returns";
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import { requireShopper } from "@/lib/shop/shopper-auth";
 import { returnNewPath, returnSentPath, returnsPath } from "@/lib/shop/shopper-paths";
 
@@ -14,6 +15,8 @@ export async function sendReturnAction(slugArg: string, referenceArg: string, fo
   const slug = String(slugArg);
   const reference = String(referenceArg).slice(0, 40);
   const back = returnNewPath(slug, reference);
+  // Shut with refunds: does nothing (the page answers 404).
+  if (!refundsOpen()) return goTo(back);
   const shopper = await requireShopper(slug, back);
   if (rateLimitEnabled() && !hit(`return-ask:${shopper.id}`, LIMITS.returnAsk).ok) return goTo(`${back}&e=busy`);
   const res = await createReturn(shopper.storeId, shopper.id, reference, { lineIds: form.getAll("line"), reason: form.get("reason"), message: form.get("message") });

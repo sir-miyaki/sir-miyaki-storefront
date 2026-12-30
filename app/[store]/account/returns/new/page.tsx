@@ -6,6 +6,7 @@
 // yet, the error lines, and the reasons past the two drawn ones.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import { notFound, redirect } from "next/navigation";
 import { AccountShell } from "@/components/storefront/account/AccountShell";
 import { ActionForm } from "@/components/platform/serverForm";
@@ -27,6 +28,8 @@ export const metadata: Metadata = { title: "Return or report a problem", robots:
 const one = (v: string | string[] | undefined) => (typeof v === "string" ? v.slice(0, 40) : "");
 
 export default async function ReturnNewPage({ params, searchParams }: { params: Promise<{ store: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  // Shut with refunds (refundsOpen()): an approved return promises a refund.
+  if (!refundsOpen()) notFound();
   const { store: slug } = await params;
   const q = await searchParams;
   const reference = one(q.order);

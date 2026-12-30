@@ -8,8 +8,8 @@
 //
 // The owner (OR-return, OR-decline, OR-refund): every change is a
 // conditional update that moves one step only (waiting -> approved |
-// declined; approved -> refunding -> refunded, or back to approved when the
-// refund is refused), scoped to the store, and queues its email in the same
+// declined; approved -> refunding -> sent -> refunded, or back to approved
+// when the refund is refused; once sent it never goes back), scoped to the store, and queues its email in the same
 // transaction (a dedupeKey keeps each to once).
 //
 // Money: refundReturn asks lib/shop/refund.ts sendRefund, which today always
@@ -240,8 +240,8 @@ export async function shopperReturnFor(storeId: string, shopperId: string, refer
 
 // -------------------------------------------------------------- owner --
 
-/** OR-returns: the store's requests on one tab, oldest asked first while
- *  waiting (the owner's to answer), newest first when done; with both counts. */
+/** OR-returns: the store's requests on one tab, newest asked first while
+ *  waiting, newest changed first when done; with both counts. */
 export async function storeReturns(storeId: string, tab: "waiting" | "done") {
   const doneStatuses = ["refunded", "declined"];
   const [rows, waiting, done] = await Promise.all([
@@ -345,9 +345,20 @@ export function refundAmount(askedCents: number, deliveryCents: number, delivery
 
 /** Marks a request refunded (stock back when chosen, EM-refunded queued), in
  *  one transaction, only from the step given. */
-async function finishRefund(storeId: string, id: string, from: "refunding" | "approved", byOwner: boolean, now: Date): Promise<boolean> {
+async function finishRefund(storeId: string, id: string, from: "sent" | "owner", byOwner: boolean, now: Date): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
-    const where = from === "refunding" ? { id, storeId, status: "refunding" } : { id, storeId, status: "approved", refundFailedAt: { not: null }, refundCents: { not: null } };
+    // "owner": a failed try (approved with the failure noted), or one stuck
+    // in refunding or sent, which only the owner's word (or a later check)
+    // resolves.
+    const where =
+      from === "sent"
+        ? { id, storeId, status: "sent" }
+        : {
+            id,
+            storeId,
+            refundCents: { not: null },
+            OR: [{ status: "approved", refundFailedAt: { not: null } }, { status: { in: ["refunding", "sent"] } }],
+          };
     const row = await tx.storeReturn.findFirst({ where, select: { restock: true, lines: { select: { productId: true, size: true, qty: true } } } });
     if (!row) return false;
     const res = await tx.storeReturn.updateMany({
@@ -398,11 +409,20 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
   } catch {
     answer = { ok: false, reason: "refused", code: "error" };
   }
-  if (answer.ok && (await finishRefund(storeId, clean, "refunding", false, now))) return { ok: true };
+  if (answer.ok) {
+    // The money went: record that first (refunding -> sent). From here the
+    // request never goes back to approved and Try again never shows, so a
+    // refund can't be sent twice. If finishing fails (or the server stops),
+    // it stays sent (or refunding) until the owner's "I refunded in PayFast"
+    // or a later check finishes it.
+    await prisma.storeReturn.updateMany({ where: { id: clean, storeId, status: "refunding" }, data: { status: "sent" } });
+    await finishRefund(storeId, clean, "sent", false, now).catch(() => false);
+    return { ok: true };
+  }
   // Refused or not available: back to approved, the failure noted, nothing refunded.
   await prisma.storeReturn.updateMany({
     where: { id: clean, storeId, status: "refunding" },
-    data: { status: "approved", refundFailedAt: now, refundError: answer.ok ? "not_finished" : answer.code.slice(0, 40) },
+    data: { status: "approved", refundFailedAt: now, refundError: answer.code.slice(0, 40) },
   });
   return { ok: false, reason: "failed" };
 }
@@ -412,7 +432,7 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
 export async function markRefundedByOwner(storeId: string, id: string, now = new Date()): Promise<StepResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false };
-  return (await finishRefund(storeId, clean, "approved", true, now)) ? { ok: true } : { ok: false };
+  return (await finishRefund(storeId, clean, "owner", true, now)) ? { ok: true } : { ok: false };
 }
 
 export { isDone };

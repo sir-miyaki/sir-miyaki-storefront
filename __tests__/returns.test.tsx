@@ -6,7 +6,7 @@
 // available": that shows OR-refund-failed and nothing is marked refunded.
 // Runs against this branch's own test DB; every row made here carries a
 // random suffix and is removed in afterAll.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -82,7 +82,8 @@ import {
   thingTitle,
 } from "@/lib/shop/return-words";
 import { ownerReturnEmail, refundedEmail, RETURN_KINDS, returnApprovedEmail, returnCopyEmail, returnDeclinedEmail } from "@/lib/shop/return-emails";
-import { ACCOUNT_SHOWN } from "@/lib/shop/account-shown";
+import { ACCOUNT_SHOWN, accountShown } from "@/lib/shop/account-shown";
+import { accountMenu } from "@/components/storefront/account/AccountShell";
 import { deliveredEmail } from "@/lib/dashboard/order-tracking";
 import { collectedEmail } from "@/lib/dashboard/collection";
 import ReturnsPage from "@/app/dashboard/[slug]/orders/returns/page";
@@ -191,6 +192,10 @@ beforeAll(async () => {
   staff = await makeUser("staff", "Sipho");
   other = await makeUser("other", "Naledi");
 });
+// Returns open with refunds (refundsOpen()); the tests of the shut flow turn it off.
+beforeEach(() => {
+  process.env.ORDER_CANCEL = "on";
+});
 afterEach(() => {
   vi.restoreAllMocks();
   refundCall.fn = null;
@@ -260,6 +265,8 @@ describe("words", () => {
   it("opens Returns in the account and on the order", () => {
     expect(ACCOUNT_SHOWN.menuReturns).toBe(true);
     expect(ACCOUNT_SHOWN.orderReturn).toBe(true);
+    expect(accountShown({ ORDER_CANCEL: "on" } as unknown as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: true, orderReturn: true });
+    expect(accountShown({} as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: false, orderReturn: false, menuOrders: true });
   });
 
   it("keeps refunds shut, and the money call never moves money", async () => {
@@ -575,7 +582,8 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(one).toContain("Delivery (R160) isn’t part of the request.");
     expect(one).toContain("Refund when the bucket hat comes back");
     expect(one).toContain("Lerato gets your returns address by email. You refund once it arrives.");
-    expect(one).not.toContain("Refund now");
+    // Open with refunds, so Refund now shows too.
+    expect(one).toContain("Refund now");
     expect(one).toContain("Approve the return");
     expect(one).toContain("Decline");
 
@@ -584,8 +592,8 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(await storeReturn(store.id, "../x")).toBeNull();
     expect(await approveReturn(store.id, "BAD", "back")).toEqual({ ok: false });
 
-    // "now" is ignored while refunds are shut.
-    expect(await outcome(() => approveReturnAction(store.slug, id, formOf({ when: "now" })))).toBe(`REDIRECT /dashboard/${store.slug}/orders/returns/${id}`);
+    // Refund when it comes back (Refund now is tested below).
+    expect(await outcome(() => approveReturnAction(store.slug, id, formOf({ when: "back" })))).toBe(`REDIRECT /dashboard/${store.slug}/orders/returns/${id}`);
     const row = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
     expect(row).toMatchObject({ status: "approved", refundWhen: "back" });
     expect(await approveReturn(store.id, id, "back")).toEqual({ ok: false });
@@ -594,10 +602,10 @@ describe("the owner (OR-returns to OR-declined)", () => {
     const approvedMail = (await mails(store.id, RETURN_KINDS.approved))[0];
     expect(approvedMail.body).toContain("Send it to\nRt, Returns, 8 Example Road, Johannesburg, 2001");
 
-    // Approved, waiting for the item (stand-in): no Refund button while shut.
+    // Approved (stand-in); with refunds open the Refund button shows.
     const approved = await html(ReturnPage({ params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) }));
     expect(approved).toContain("Approved");
-    expect(approved).not.toContain("Refund R240");
+    expect(approved).toContain("Refund R240");
     expect(await outcome(() => DeclinePage({ params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) }))).toBe(`REDIRECT /dashboard/${store.slug}/orders/returns/${id}`);
   });
 
@@ -652,6 +660,7 @@ describe("the owner (OR-returns to OR-declined)", () => {
     const { store, id } = await asked("shut");
     signIn(owner);
     await approveReturn(store.id, id, "back");
+    delete process.env.ORDER_CANCEL;
     const p = { params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) };
     expect(await outcome(() => RefundPage(p))).toBe("NOT_FOUND");
     const spy = vi.mocked(sendRefund);
@@ -784,5 +793,121 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(lists.done).toBe(1);
     shopperNow.current = me;
     expect(await html(ShopperReturnsPage({ params: Promise.resolve({ store: store.slug }) }))).toContain("Refunded");
+  });
+  it("while refunds are shut the whole returns flow is shut: 404s, no links, the actions do nothing", async () => {
+    const { store, id, me, order, hat, tee } = await asked("allshut");
+    delete process.env.ORDER_CANCEL;
+    // The shopper: no Returns in the menu, every page a 404, Send does nothing.
+    expect(accountMenu(store.slug).map((i) => i.label)).not.toContain("Returns");
+    shopperNow.current = me;
+    const params = Promise.resolve({ store: store.slug });
+    const q = Promise.resolve({ order: order.reference });
+    expect(await outcome(() => ShopperReturnsPage({ params }))).toBe("NOT_FOUND");
+    expect(await outcome(() => ReturnNewPage({ params, searchParams: q }))).toBe("NOT_FOUND");
+    expect(await outcome(() => ReturnSentPage({ params, searchParams: q }))).toBe("NOT_FOUND");
+    const o2 = await makeOrder(store.id, hat.id, tee.id, me.id);
+    expect(await outcome(() => sendReturnAction(store.slug, o2.reference, formOf({ line: o2.lines[0].id, reason: "damaged" })))).toBe(
+      `REDIRECT /${store.slug}/account/returns/new?order=${o2.reference}`,
+    );
+    expect(await prisma.storeReturn.count({ where: { orderId: o2.id } })).toBe(0);
+    // The owner: every page a 404, approve and decline do nothing.
+    signIn(owner);
+    const p = { params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) };
+    expect(await outcome(() => ReturnsPage({ params: Promise.resolve({ slug: store.slug }), searchParams: Promise.resolve({}) }))).toBe("NOT_FOUND");
+    expect(await outcome(() => ReturnPage(p))).toBe("NOT_FOUND");
+    expect(await outcome(() => DeclinePage(p))).toBe("NOT_FOUND");
+    expect(await outcome(() => RefundPage(p))).toBe("NOT_FOUND");
+    await outcome(() => approveReturnAction(store.slug, id, formOf({})));
+    await outcome(() => declineReturnAction(store.slug, id, formOf({ reason: "used", message: "No." })));
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("waiting");
+    // EM-delivered's and EM-collected's Report a problem go back to the track page.
+    const mail = { id: "o1", reference: "KG-1", name: "T", email: "t@example.test", address: "", deliveryCents: 0, totalCents: 1, discountCode: null, discountCents: 0, sentAt: null, courier: null, trackingNumber: null, deliveredAt: new Date(), collectedAt: new Date(), lines: [], shopperId: "sh1" };
+    const shop = { id: "s", slug: "grocery", name: "G", deliveryTime: "", contactEmail: null, collectionWhere: "", collectionWhen: "", kind: "Grocery" };
+    expect(deliveredEmail(mail, shop, "https://kgosi.example").text).toContain("Report a problem: https://kgosi.example/grocery/track/KG-1");
+    expect(collectedEmail(mail, shop, "https://kgosi.example").text).toContain("Report a problem: https://kgosi.example/grocery/track/KG-1");
+    // With the switch on, the same steps work.
+    process.env.ORDER_CANCEL = "on";
+    expect(accountMenu(store.slug).map((i) => i.label)).toContain("Returns");
+    expect(await html(ReturnPage(p))).toContain("wants to return");
+  });
+
+  it("once the payment company says sent, it never rolls back or tries again; the owner's word finishes it", async () => {
+    const { store, id } = await asked("sent");
+    await approveReturn(store.id, id, "now");
+    refundCall.fn = async () => ({ ok: true });
+    const spy = vi.mocked(sendRefund);
+    spy.mockClear();
+    // Finishing fails after the money went.
+    vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("db down"));
+    expect(await refundReturn(store.id, id, { delivery: false, restock: false, note: "" })).toEqual({ ok: true });
+    let row = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
+    expect(row.status).toBe("sent");
+    expect(row.refundFailedAt).toBeNull();
+    // No Try again, no second refund.
+    expect(await refundReturn(store.id, id, "saved")).toEqual({ ok: false, reason: "not_found" });
+    signIn(owner);
+    await outcome(() => retryRefundAction(store.slug, id));
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("sent");
+    // "I refunded in PayFast" resolves it, once.
+    expect(await markRefundedByOwner(store.id, id)).toEqual({ ok: true });
+    expect(await markRefundedByOwner(store.id, id)).toEqual({ ok: false });
+    row = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
+    expect(row).toMatchObject({ status: "refunded", refundedByOwner: true });
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: RETURN_KINDS.refunded } })).toBe(1);
+
+    // A crash between claim and answer leaves refunding: only the owner's word resolves it.
+    const b = await asked("stuck");
+    await approveReturn(b.store.id, b.id, "now");
+    await prisma.storeReturn.update({ where: { id: b.id }, data: { status: "refunding", refundCents: 24000 } });
+    expect(await refundReturn(b.store.id, b.id, "saved")).toEqual({ ok: false, reason: "not_found" });
+    expect(await markRefundedByOwner(b.store.id, b.id)).toEqual({ ok: true });
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("refunded");
+  });
+
+  it("escapes the shopper's message on the pages and in the emails", async () => {
+    const made = await makeStore("esc", owner.id);
+    const me = await makeShopper(made.store.id, "esc-me");
+    const order = await makeOrder(made.store.id, made.hat.id, made.tee.id, me.id);
+    const evil = '<script>alert(1)</script><a href="https://x.example">x</a>';
+    const res = await createReturn(made.store.id, me.id, order.reference, { lineIds: [order.lines[0].id], reason: "wrong", message: evil });
+    if (!res.ok) throw new Error("no request");
+    shopperNow.current = me;
+    const params = Promise.resolve({ store: made.store.slug });
+    for (const page of [await html(ShopperReturnsPage({ params })), await html(ReturnSentPage({ params, searchParams: Promise.resolve({ order: order.reference }) }))]) {
+      expect(page).not.toContain("<script>alert");
+      expect(page).not.toContain('href="https://x.example"');
+    }
+    signIn(owner);
+    const owned = await html(ReturnPage({ params: Promise.resolve({ slug: made.store.slug, id: res.id }), searchParams: Promise.resolve({}) }));
+    expect(owned).not.toContain("<script>alert");
+    expect(owned).toContain("&lt;script&gt;");
+    const sent = await mails(made.store.id);
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    for (const m of sent) {
+      expect(m.html ?? "").not.toContain("<script>alert");
+      expect(m.html ?? "").not.toContain('href="https://x.example"');
+    }
+    expect(sent.some((m) => (m.html ?? "").includes("&lt;script&gt;"))).toBe(true);
+  });
+
+  it("one owner can't reach another store's request", async () => {
+    const a = await asked("mine");
+    const b = await asked("theirs");
+    // `other` owns only store b's twin: make a store for them.
+    const c = await makeStore("othr", other.id);
+    expect(await storeReturn(c.store.id, b.id)).toBeNull();
+    signIn(other);
+    const p = { params: Promise.resolve({ slug: c.store.slug, id: b.id }), searchParams: Promise.resolve({}) };
+    expect(await outcome(() => ReturnPage(p))).toBe("NOT_FOUND");
+    expect(await outcome(() => DeclinePage(p))).toBe("NOT_FOUND");
+    expect(await outcome(() => RefundPage(p))).toBe("NOT_FOUND");
+    await outcome(() => approveReturnAction(c.store.slug, b.id, formOf({})));
+    await outcome(() => declineReturnAction(c.store.slug, b.id, formOf({ reason: "used", message: "No." })));
+    expect(await approveReturn(c.store.id, a.id, "back")).toEqual({ ok: false });
+    // And their own slug can't name store b.
+    expect(await outcome(() => ReturnPage({ params: Promise.resolve({ slug: b.store.slug, id: b.id }), searchParams: Promise.resolve({}) }))).not.toBe("ok");
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("waiting");
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id: a.id } })).status).toBe("waiting");
   });
 });

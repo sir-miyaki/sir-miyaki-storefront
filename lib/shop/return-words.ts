@@ -140,7 +140,7 @@ export function longDay(d: Date): string {
 export function shopperTag(status: string): { word: string; tone: "soft" | "live" } {
   if (status === "refunded") return { word: "Refunded", tone: "live" };
   if (status === "declined") return { word: "Declined", tone: "soft" };
-  if (status === "approved" || status === "refunding") return { word: "Approved", tone: "live" };
+  if (status === "approved" || status === "refunding" || status === "sent") return { word: "Approved", tone: "live" };
   return { word: "Waiting for the store", tone: "soft" };
 }
 

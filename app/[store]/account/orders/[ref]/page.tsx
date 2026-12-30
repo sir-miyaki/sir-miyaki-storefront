@@ -14,7 +14,7 @@ import styles from "@/components/storefront/account/Orders.module.css";
 import { formatRand } from "@/lib/plans";
 import { docDate } from "@/lib/plan-documents";
 import { dayTime, orderDocFiles, providerName, shortDay } from "@/lib/dashboard/order-documents";
-import { ACCOUNT_SHOWN } from "@/lib/shop/account-shown";
+import { accountShown } from "@/lib/shop/account-shown";
 import { isGroceryKind } from "@/lib/shop/grocery";
 import { orderBagItems, shopperPaidOrder } from "@/lib/shop/order-history";
 import { deliveryWord, itemsWord, orderDetailPath, slotDay, slotWhen, trackPath } from "@/lib/shop/order-history-words";
@@ -149,13 +149,13 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ st
           Track this order
           <SMIcon name="local_shipping" size={16} />
         </Link>
-        {ACCOUNT_SHOWN.orderReturn ? (
+        {accountShown().orderReturn ? (
           <Link href={returnNewPath(store.slug, order.reference)} prefetch={false} className={`${accountStyles.b} ${accountStyles.out}`}>
             Return or report a problem
           </Link>
         ) : null}
         {bag.length > 0 ? <AddAllAgain slug={store.slug} items={bag} className={`${accountStyles.b} ${accountStyles.out}`} /> : null}
-        {ACCOUNT_SHOWN.orderHelp ? (
+        {accountShown().orderHelp ? (
           <Link href={`/${store.slug}/contact`} prefetch={false} className={`${accountStyles.b} ${accountStyles.ghost}`}>
             Get help
           </Link>

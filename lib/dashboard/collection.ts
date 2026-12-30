@@ -18,6 +18,7 @@ import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { formatRand } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { isGroceryKind } from "@/lib/shop/grocery";
+import { refundsOpen } from "@/lib/shop/refunds-open";
 import { returnNewPath } from "@/lib/shop/shopper-paths";
 import { safeEmail } from "@/lib/shop/theme";
 import { clockTime, longDate } from "@/lib/shop/track-view";
@@ -155,7 +156,7 @@ interface MailStore {
 }
 
 const problemUrl = (order: MailOrder, store: MailStore, site: string) =>
-  order.shopperId && store.kind && isGroceryKind(store.kind) ? `${site.replace(/\/+$/, "")}${returnNewPath(store.slug, order.reference)}` : trackUrl(store.slug, order.reference, site);
+  refundsOpen() && order.shopperId && store.kind && isGroceryKind(store.kind) ? `${site.replace(/\/+$/, "")}${returnNewPath(store.slug, order.reference)}` : trackUrl(store.slug, order.reference, site);
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 const footer = (store: MailStore) =>
