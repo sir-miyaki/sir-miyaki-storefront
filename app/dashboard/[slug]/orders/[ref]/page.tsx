@@ -12,8 +12,12 @@
 // courier, the tracking number and the box to email the shopper) and lands on
 // FE-sent (?sent=emailed, or ?sent=1 with the box unticked: not drawn, the note
 // without its line). Mark as delivered on a sent order is not drawn: a plain
-// button that emails EM-delivered. Both are the owner's only. A collect order
-// keeps the one-step mark until collection's own steps land (step 11).
+// button that emails EM-delivered. Both are the owner's only.
+//
+// Step 11: a paid collect order shows OC-order, Mark ready to collect lands on
+// OC-ready (?ready=emailed; ?ready=1 when no email could be queued, not drawn:
+// the note without its email line), and Mark collected on OC-collected
+// (?collected=1). The invoice and receipt panel stays under them (FI-order).
 //
 // Left out until their step lands: "Print packing slip" (no page is drawn)
 // and "Cancel order" (OR-cancel, built on its own branch and linked here once
@@ -48,8 +52,9 @@ import {
   shortDay,
 } from "@/lib/dashboard/order-documents";
 import { docDate, docDateTime } from "@/lib/plan-documents";
-import { fulfilOrderAction } from "../../../actions";
-import { emailOrderAgainAction, markDeliveredAction, markSentAction } from "../actions";
+import { emailOrderAgainAction, markCollectedAction, markDeliveredAction, markReadyAction, markSentAction } from "../actions";
+import { collectStage } from "@/lib/dashboard/collection";
+import { CollectDone, CollectOrder, CollectTags } from "./CollectOrder";
 import { COURIERS, TRACKING_ERRORS, MAX_TRACKING, type TrackingError } from "@/lib/dashboard/order-tracking";
 import send from "./Send.module.css";
 import { DocLink, PlanDrawer } from "../../settings/plan/PlanDrawer";
@@ -61,7 +66,8 @@ export const metadata: Metadata = { title: "Order · Kgosi", robots: { index: fa
 export const dynamic = "force-dynamic";
 
 type Search = {
-  fulfilled?: string;
+  ready?: string;
+  collected?: string;
   fulfil?: string;
   emailed?: string;
   email?: string;
@@ -111,7 +117,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const numbers = orderDocNumbers(order.reference);
   const files = orderDocFiles(order.reference);
   const emailAgain = emailOrderAgainAction.bind(null, store.slug, order.reference);
-  const fulfil = fulfilOrderAction.bind(null, store.slug, order.reference);
+  const stage = collectStage(order);
+  const markReady = markReadyAction.bind(null, store.slug, order.reference);
+  const markCollected = markCollectedAction.bind(null, store.slug, order.reference);
   const markSent = markSentAction.bind(null, store.slug, order.reference);
   const markDelivered = markDeliveredAction.bind(null, store.slug, order.reference);
   const canSend = owner && order.status === "paid" && !order.collect;
@@ -165,9 +173,13 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         kick={`Order · ${dayTime(order.createdAt)}`}
         title={order.reference}
         actions={
-          <div className={styles.tags}>
-            <TagChip tag={orderTag(order.status, order.createdAt)} />
-          </div>
+          stage ? (
+            <CollectTags stage={stage} />
+          ) : (
+            <div className={styles.tags}>
+              <TagChip tag={orderTag(order.status, order.createdAt)} />
+            </div>
+          )
         }
       />
       {failed ? (
@@ -181,6 +193,10 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ) : null}
       {sp.email === "limit" ? <Alert line="Too many tries. Wait a minute, then try again." /> : null}
       {sp.fulfil === "refused" ? <Alert line="Only a paid order can be marked fulfilled." /> : null}
+      {sp.ready && stage === "ready" ? (
+        <CollectDone>{sp.ready === "emailed" ? `Marked ready. We emailed ${first} to come and collect order ${order.reference}.` : "Marked ready."}</CollectDone>
+      ) : null}
+      {sp.collected && stage === "collected" ? <CollectDone>{`Order ${order.reference} collected. It’s done.`}</CollectDone> : null}
       {sp.sent && order.status === "fulfilled" ? (
         <div role="status" className={send.done}>
           <SMIcon name="check_circle" />
@@ -191,69 +207,73 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </div>
       ) : null}
 
-      <div className={styles.grid}>
-        <Panel title="Items" labelledBy="items-h">
-          <ul className={styles.items}>
-            {order.lines.map((l) => (
-              <li key={l.id} className={styles.item}>
-                <span className={styles.itemName}>{itemLabel(l)}</span>
-                <span className={styles.amount}>{formatRand(l.unitCents * l.qty)}</span>
-              </li>
-            ))}
-            {order.discountCode && order.discountCents > 0 ? (
+      {stage ? (
+        <CollectOrder
+          stage={stage}
+          order={order}
+          first={first}
+          short={short}
+          provider={provider}
+          where={store.collectionWhere}
+          ordersHref={`/dashboard/${store.slug}/orders`}
+          mark={owner && stage === "order" ? markReady : owner && stage === "ready" ? markCollected : null}
+        />
+      ) : (
+        <div className={styles.grid}>
+          <Panel title="Items" labelledBy="items-h">
+            <ul className={styles.items}>
+              {order.lines.map((l) => (
+                <li key={l.id} className={styles.item}>
+                  <span className={styles.itemName}>{itemLabel(l)}</span>
+                  <span className={styles.amount}>{formatRand(l.unitCents * l.qty)}</span>
+                </li>
+              ))}
+              {order.discountCode && order.discountCents > 0 ? (
+                <li className={styles.item}>
+                  <span className={styles.itemName}>Discount · {order.discountCode}</span>
+                  <span className={styles.amount}>−{formatRand(order.discountCents)}</span>
+                </li>
+              ) : null}
               <li className={styles.item}>
-                <span className={styles.itemName}>Discount · {order.discountCode}</span>
-                <span className={styles.amount}>−{formatRand(order.discountCents)}</span>
+                <span className={styles.itemName}>Delivery</span>
+                <span className={styles.amount}>{formatRand(order.deliveryCents)}</span>
               </li>
-            ) : null}
-            <li className={styles.item}>
-              <span className={styles.itemName}>Delivery</span>
-              <span className={styles.amount}>{formatRand(order.deliveryCents)}</span>
-            </li>
-            <li className={styles.total}>
-              <span>{order.paidAt ? `Total paid on ${provider}` : `Total to pay on ${provider}`}</span>
-              <span className={styles.amount}>{formatRand(order.totalCents)}</span>
-            </li>
-          </ul>
-        </Panel>
-        <Panel title="Send to" labelledBy="send-h">
-          <p className={styles.address}>
-            {[order.name, ...addressLines].map((l, i) => (
-              <span key={i}>
-                {i > 0 ? <br /> : null}
-                {l}
-              </span>
-            ))}
-          </p>
-          {canSend ? (
-            <div className={styles.row}>
-              <a href={`${page}?send=1`} className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
-                <SMIcon name="local_shipping" />
-                Mark as sent
-              </a>
-            </div>
-          ) : owner && order.status === "paid" ? (
-            <div className={styles.row}>
-              <ActionForm action={fulfil} className={styles.form}>
-                <button type="submit" className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
+              <li className={styles.total}>
+                <span>{order.paidAt ? `Total paid on ${provider}` : `Total to pay on ${provider}`}</span>
+                <span className={styles.amount}>{formatRand(order.totalCents)}</span>
+              </li>
+            </ul>
+          </Panel>
+          <Panel title="Send to" labelledBy="send-h">
+            <p className={styles.address}>
+              {[order.name, ...addressLines].map((l, i) => (
+                <span key={i}>
+                  {i > 0 ? <br /> : null}
+                  {l}
+                </span>
+              ))}
+            </p>
+            {canSend ? (
+              <div className={styles.row}>
+                <a href={`${page}?send=1`} className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
                   <SMIcon name="local_shipping" />
                   Mark as sent
-                </button>
-              </ActionForm>
-            </div>
-          ) : null}
-          {canDeliver ? (
-            <div className={styles.row}>
-              <ActionForm action={markDelivered} className={styles.form}>
-                <button type="submit" className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
-                  <SMIcon name="check_circle" />
-                  Mark as delivered
-                </button>
-              </ActionForm>
-            </div>
-          ) : null}
-        </Panel>
-      </div>
+                </a>
+              </div>
+            ) : null}
+            {canDeliver ? (
+              <div className={styles.row}>
+                <ActionForm action={markDelivered} className={styles.form}>
+                  <button type="submit" className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
+                    <SMIcon name="check_circle" />
+                    Mark as delivered
+                  </button>
+                </ActionForm>
+              </div>
+            ) : null}
+          </Panel>
+        </div>
+      )}
 
       {docs ? (
         <Panel title="Invoice and receipt" labelledBy="docs-h" lead={`Kgosi made these when ${provider} confirmed the payment. They’re from your store, in your store’s name.`}>
@@ -315,7 +335,6 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </>
         </Toast>
       ) : null}
-      {sp.fulfilled ? <Toast>Marked as fulfilled.</Toast> : null}
       {sp.sent && order.status === "fulfilled" ? <Toast>{order.reference} marked as sent</Toast> : null}
       {sp.delivered && order.deliveredAt ? <Toast>{order.reference} marked as delivered</Toast> : null}
 

@@ -395,6 +395,8 @@ model Store {
   collectionWhere       String                @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
   collectionWhen        String                @default("")
+  /// "About 2 hours": how soon an order is usually ready to collect (OC-settings).
+  collectionReadyIn     String                @default("")
   /// Delivery times (GN-slot): the same-day cut-off in minutes after midnight
   /// in South Africa (660 = 11:00); null means the store offers no delivery
   /// times. No owner screen sets these yet (undrawn); the demo is seeded.
@@ -748,6 +750,10 @@ model StoreOrder {
   courier               String?
   trackingNumber        String?
   deliveredAt           DateTime?
+  /// Collection (step 11, OC-ready and OC-collected): when the owner marked a
+  /// collect order ready, and when they marked it collected. Owner only.
+  readyAt               DateTime?
+  collectedAt           DateTime?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]

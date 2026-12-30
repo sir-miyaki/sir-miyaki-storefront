@@ -19,8 +19,12 @@ export type OrderTag = { word: string; tone: "soft" | "live" };
 export function orderTag(
   status: string,
   kind: string | null | undefined,
-  times: { sentAt?: Date | null; deliveredAt?: Date | null } = {},
+  times: { sentAt?: Date | null; deliveredAt?: Date | null; collect?: boolean; readyAt?: Date | null; collectedAt?: Date | null } = {},
 ): OrderTag {
+  // Not drawn, plain stand-ins (step 11): a collect order the owner marked
+  // ready, or collected, says so.
+  if (times.collect && times.collectedAt) return { word: "Collected", tone: "live" };
+  if (times.collect && times.readyAt && status === "paid") return { word: "Ready to collect", tone: "live" };
   if (status === "fulfilled" || times.sentAt) {
     if (times.deliveredAt) return { word: "Delivered", tone: "live" };
     return { word: isGroceryKind(kind) ? "Sent" : "Shipped", tone: "live" };

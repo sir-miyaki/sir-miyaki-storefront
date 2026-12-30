@@ -519,6 +519,30 @@ describe("the payment pages (GR-pay, GR-pending, GR-cancelled, GR-failed, GN-ord
     expect(done).toContain("R329");
   });
 
+  it("draws GR-order-collect for a paid order to collect", async () => {
+    await prisma.store.update({
+      where: { id: shop.id },
+      data: { collectionOn: true, collectionWhere: "4 Example Road, Melville, Johannesburg", collectionWhen: "Monday to Saturday, 8 AM to 5 PM", collectionReadyIn: "About 2 hours" },
+    });
+    try {
+      const r = await placeOrder(shop.slug, { ...baseInput, address: "", how: "collect", lines: lines() }, { now: SAT_9 });
+      if (!r.ok) throw new Error(r.error);
+      refs.push(r.reference);
+      await handleItn(signed(notice(r.reference, "234.00")), { fetcher: valid });
+      const done = await orderPage(r.reference);
+      expect(done).toContain("Thank you. Your order is in.");
+      expect(done).toContain("PayFast confirmed your payment. The store is packing it now. We’ll email you when it’s ready to collect, usually in about 2 hours.");
+      expect(done).toContain("Collect from");
+      expect(done).toContain(`${shop.name}, 4 Example Road, Melville, Johannesburg`);
+      expect(done).toContain(`Open for collection Monday to Saturday, 8 AM to 5 PM. Bring your order number, ${r.reference}.`);
+      expect(done).toContain("Collection");
+      expect(done).toContain(">Free<");
+      expect(done).not.toContain("If anything sells out");
+    } finally {
+      await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: false, collectionWhere: "", collectionWhen: "", collectionReadyIn: "" } });
+    }
+  });
+
   it("shows the demo store's failed preview and line", async () => {
     await prisma.store.update({ where: { id: shop.id }, data: { isDemo: true } });
     try {
@@ -677,6 +701,23 @@ describe("GN-checkout and GR-checkout-code", () => {
     expect(screen.getByText("R329")).toBeTruthy();
   });
 
+  it("draws GR-checkout-collect: the Collect from card, who's collecting and Collection, Free", () => {
+    const from = { place: "Kgosi demo: Grocery, 4 Example Road, Melville, Johannesburg", open: "Open for collection Monday to Saturday, 8 AM to 5 PM." };
+    render(withCart(<GroceryCheckoutForm {...props()} collect="Free. Ready in about 2 hours in Melville. We email you when it’s ready." collectFrom={from} initialHow="collect" />));
+    expect(screen.getByText("Collect from")).toBeTruthy();
+    expect(screen.getByText(from.place)).toBeTruthy();
+    expect(screen.getByText("Open for collection Monday to Saturday, 8 AM to 5 PM. Bring your order number. You can also show the email we send you.")).toBeTruthy();
+    expect(screen.getByLabelText("Who’s collecting?")).toBeTruthy();
+    expect(screen.getByText("Someone else collecting? Put their name here so the store knows who to give it to.")).toBeTruthy();
+    expect(screen.getByText("Collection")).toBeTruthy();
+    expect(screen.getByText("Free")).toBeTruthy();
+    expect(screen.queryByText(/If something sells out before we pack/)).toBeNull();
+    fireEvent.click(screen.getByText("Deliver to me"));
+    expect(screen.queryByText("Collect from")).toBeNull();
+    expect(screen.getByLabelText("Full name")).toBeTruthy();
+    expect(screen.getByText(/If something sells out before we pack/)).toBeTruthy();
+  });
+
   it("offers collection when the store collects, and sends what the server needs", () => {
     const v = cartValue();
     render(withCart(<GroceryCheckoutForm {...props()} collect="Free. Saturdays, 09:00 to 12:00. We email you when it’s ready." initialHow="collect" />, v));
@@ -766,17 +807,23 @@ describe("the Grocery checkout and slot pages", () => {
     render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({}) })));
     expect(await screen.findByText("Monday 21 Dec, 14:00 to 16:00")).toBeTruthy();
     cleanup();
-    await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: true, collectionWhen: "Saturdays, 09:00 to 12:00" } });
+    await prisma.store.update({
+      where: { id: shop.id },
+      data: { collectionOn: true, collectionWhere: "4 Example Road, Melville, Johannesburg", collectionWhen: "Monday to Saturday, 8 AM to 5 PM", collectionReadyIn: "About 2 hours" },
+    });
     try {
       render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({ how: "collect" }) })));
-      expect(await screen.findByText("Free. Saturdays, 09:00 to 12:00. We email you when it’s ready.")).toBeTruthy();
+      // GR-checkout-collect, word for word.
+      expect(await screen.findByText("Free. Ready in about 2 hours in Melville. We email you when it’s ready.")).toBeTruthy();
+      expect(screen.getByText(`${shop.name}, 4 Example Road, Melville, Johannesburg`)).toBeTruthy();
+      expect(screen.getByText("Open for collection Monday to Saturday, 8 AM to 5 PM. Bring your order number. You can also show the email we send you.")).toBeTruthy();
       cleanup();
       // The bag's "Collect, free" link: ?way=collect opens with collect picked.
       render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({ way: "collect" }) })));
       const radios = (await screen.findAllByRole("radio")) as HTMLInputElement[];
       expect(radios.map((r) => r.checked)).toEqual([false, true]);
     } finally {
-      await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: false, collectionWhen: "" } });
+      await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: false, collectionWhere: "", collectionWhen: "", collectionReadyIn: "" } });
     }
     // A store that doesn't collect ignores ?way=collect and opens on delivery.
     cleanup();

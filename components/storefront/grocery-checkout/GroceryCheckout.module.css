@@ -260,3 +260,11 @@
   .row2 { flex-direction: column; }
   .panel { grid-template-columns: 1fr; padding: 40px var(--gutter); }
 }
+
+/* GR-checkout-collect and GR-order-collect (step 11): the Collect from card,
+   and the line under Who’s collecting?. Values copied from those drawings. */
+.collectCard { border: 1px solid var(--border-default); border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
+.collectCardNarrow { max-width: 460px; }
+.collectPlace { composes: nm; display: flex; gap: 8px; align-items: flex-start; }
+.collectOpen { font-size: 13px; line-height: 1.5; color: var(--fg-muted); }
+.collectNote { margin: 0; font-size: 13px; color: var(--fg-muted); line-height: 1.5; }

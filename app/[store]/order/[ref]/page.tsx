@@ -11,12 +11,13 @@ import { SMButton } from "@/components/ui";
 import { ClearCart } from "@/components/storefront/ClearCart";
 import { OrderPanel } from "@/components/storefront/OrderPanel";
 import { OrderSummary } from "@/components/storefront/OrderSummary";
-import { PanelLink, PayPanel, panelStyles } from "@/components/storefront/grocery-checkout/GroceryPayPanels";
+import { CollectCard, PanelLink, PayPanel, panelStyles } from "@/components/storefront/grocery-checkout/GroceryPayPanels";
 import { PendingRefresh } from "@/components/storefront/grocery-checkout/PendingRefresh";
 import { isGroceryKind } from "@/lib/shop/grocery";
 import { arrivesLine } from "@/lib/shop/slots";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { tryAgainAction } from "./actions";
+import { collectFromLine, openLine, orderPlacedLine } from "@/lib/dashboard/collection";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 
@@ -136,12 +137,13 @@ export default async function OrderPage({
 
 type ShownOrder = NonNullable<Awaited<ReturnType<typeof loadOrder>>>;
 
-/** A Grocery store's order states (canvas 2, approved): GN-order only once
+/** A Grocery store's order states (canvas 2, approved): GN-order (or
+ *  GR-order-collect for an order to collect, step 11) only once
  *  PayFast's verified notice marked the order paid; GR-pending while it
  *  waits; GR-cancelled when the shopper came back from cancelling; GR-failed
  *  when PayFast said the payment failed. */
 function groceryView(
-  store: { slug: string; isDemo: boolean },
+  store: { slug: string; isDemo: boolean; name: string; collectionWhere: string; collectionWhen: string; collectionReadyIn: string },
   order: ShownOrder,
   paid: boolean,
   query: Record<string, string | string[] | undefined>,
@@ -154,6 +156,13 @@ function groceryView(
       order.slotDate && order.slotStartMinute !== null && order.slotEndMinute !== null
         ? ` Your order arrives ${arrivesLine(order.slotDate, order.slotStartMinute, order.slotEndMinute, new Date())}.`
         : "";
+    const open = openLine(store.collectionWhen);
+    const card = order.collect ? (
+      <CollectCard
+        place={collectFromLine(store.name, store.collectionWhere)}
+        open={`${open ? `${open} ` : ""}Bring your order number, ${order.reference}.`}
+      />
+    ) : null;
     return (
       <>
         <ClearCart slug={store.slug} />
@@ -162,6 +171,7 @@ function groceryView(
           kicker={kick("Paid")}
           title="Thank you. Your order is in."
           order={order}
+          card={card}
           actions={
             <>
               <PanelLink href={`/${store.slug}/aisles`} kind="solid" iconAfter="arrow_forward">
@@ -173,7 +183,9 @@ function groceryView(
             </>
           }
         >
-          {`PayFast confirmed your payment.${when} If anything sells out before we pack, we follow the choice you made for that item.`}
+          {order.collect
+            ? orderPlacedLine(store.collectionReadyIn)
+            : `PayFast confirmed your payment.${when} If anything sells out before we pack, we follow the choice you made for that item.`}
         </PayPanel>
       </>
     );

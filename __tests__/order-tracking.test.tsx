@@ -51,7 +51,6 @@ import { expectedBy, isBakeryKind, kickDate, longWeekday, shortWeekday, stepTime
 import { loadTrack } from "@/lib/shop/track";
 import { TrackOrderPage } from "@/components/storefront/TrackOrder";
 import { markDeliveredAction, markSentAction } from "@/app/dashboard/[slug]/orders/actions";
-import { fulfilOrderAction } from "@/app/dashboard/actions";
 import OrderPage from "@/app/dashboard/[slug]/orders/[ref]/page";
 import TrackPage from "@/app/[store]/track/[ref]/page";
 
@@ -470,7 +469,6 @@ describe("the owner's actions", () => {
     signIn(staff);
     expect(await err(markSentAction(store.slug, o.reference, form))).toBe("NOT_FOUND");
     expect(await err(markDeliveredAction(store.slug, o.reference))).toBe("NOT_FOUND");
-    expect(await err(fulfilOrderAction(store.slug, o.reference))).toBe("NOT_FOUND");
     signIn(other);
     expect(await err(markSentAction(store.slug, o.reference, form))).toBe("NOT_FOUND");
     signIn(null);
@@ -581,11 +579,12 @@ describe("the owner's order page", () => {
     expect(screen.queryByRole("button", { name: /Mark as delivered/ })).toBeNull();
   });
 
-  it("a collect order keeps the one-step mark", async () => {
+  it("a collect order gets collection's own steps, never Mark as sent (step 11)", async () => {
     const o = await makeOrder(store.id, { collect: true });
     signIn(owner);
     await show(open(store.slug, o.reference));
-    expect(screen.getByRole("button", { name: /Mark as sent/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Mark ready to collect/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Mark as sent/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Mark as sent/ })).toBeNull();
   });
 });
