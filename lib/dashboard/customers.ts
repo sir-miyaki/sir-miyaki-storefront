@@ -38,7 +38,7 @@ interface Acc {
   joined: Date;
 }
 
-export async function storeCustomers(store: { id: string; slug: string }): Promise<CustomerRow[]> {
+export async function storeCustomers(store: { id: string; slug: string }, limit = CUSTOMER_LIMIT): Promise<CustomerRow[]> {
   const [shoppers, orders] = await Promise.all([
     prisma.shopper.findMany({
       where: { storeId: store.id },
@@ -82,7 +82,7 @@ export async function storeCustomers(store: { id: string; slug: string }): Promi
       if (b.last) return 1;
       return b.joined.getTime() - a.joined.getTime();
     })
-    .slice(0, CUSTOMER_LIMIT)
+    .slice(0, limit)
     .map((a) => ({
       key: a.key,
       name: a.name || "Shopper",

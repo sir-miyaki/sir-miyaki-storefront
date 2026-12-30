@@ -9,10 +9,10 @@
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { BodyTooLargeError, readJson } from "@/lib/http";
-import { rateLimited } from "@/lib/rate-limit";
+import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { activeProduct, loadStore, storefrontShows } from "@/lib/shop/store";
 import { PING_LIMIT, storePath } from "@/lib/visit-path";
-import { handleProductView, handleStoreView } from "@/lib/visits";
+import { handleProductView, handleStoreView, ipLimitKey } from "@/lib/visits";
 
 const MAX_BODY = 4096;
 
@@ -36,7 +36,7 @@ function sameSite(req: NextRequest): boolean {
 const done = () => new Response(null, { status: 204 });
 
 export async function POST(req: NextRequest) {
-  const limited = rateLimited(req, "visit-ping", PING_LIMIT);
+  const limited = rateLimited(req, "visit-ping", PING_LIMIT, ipLimitKey(clientIp(req.headers)));
   if (limited) return limited;
   if (!sameSite(req)) return new Response(null, { status: 403 });
   let raw: unknown;

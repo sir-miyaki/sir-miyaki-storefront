@@ -26,7 +26,9 @@ import { prisma } from "@/lib/db";
 import { resetRateLimits } from "@/lib/rate-limit";
 import { VISIT_CONSENT_COOKIE, VISIT_PING_PATH, consentCookie, countingAllowed } from "@/lib/visit-consent";
 import { PING_LIMIT, storePath } from "@/lib/visit-path";
-import { PRODUCT_VIEW_LIMIT, TAG_CAP_PER_DAY, countProductView, countVisit, handleProductView, handleStoreView, recordProductView, visitDay, visitSource } from "@/lib/visits";
+import { PRODUCT_TAG_CAP_PER_DAY, PRODUCT_VIEW_LIMIT, TAG_CAP_PER_DAY, countProductView, countVisit, handleProductView, handleStoreView, recordProductView, visitDay, visitSource } from "@/lib/visits";
+import { loadFigures } from "@/lib/dashboard/figures-data";
+import { shortName } from "@/lib/dashboard/alerts";
 import { CUSTOMER_LIMIT, CUSTOMER_WORDS, customerCells, storeCustomers } from "@/lib/dashboard/customers";
 import { DESK_BOX, PHONE_BOX, changeTag, drawVisits, scaleTop, visitsKick, visitsPage, type DayCount } from "@/lib/dashboard/visits-page";
 import { storeFrame } from "@/lib/dashboard/frame";
@@ -263,8 +265,15 @@ describe("product views", () => {
     expect(counted).toBe(PRODUCT_VIEW_LIMIT.limit);
     delete process.env.RATE_LIMIT;
     const day = visitDay(at);
-    await prisma.storeVisitTag.createMany({ data: Array.from({ length: TAG_CAP_PER_DAY }, (_, i) => ({ tag: `pcap-${SUFFIX}-${i}`, storeId: s.id, day })) });
+    // Product views fill their own cap: product views stop, visits still count.
+    await prisma.storeVisitTag.createMany({ data: Array.from({ length: PRODUCT_TAG_CAP_PER_DAY }, (_, i) => ({ tag: `pcap-${SUFFIX}-${i}`, storeId: s.id, day, product: true })) });
     expect(await countProductView(s.id, ps[0].id, "198.51.100.10", CHROME, at)).toBe(false);
+    expect(await countVisit(s.id, "198.51.100.11", CHROME, at)).toBe(true);
+    await prisma.storeVisitTag.deleteMany({ where: { storeId: s.id } });
+    // Visits filling theirs never stop product views.
+    await prisma.storeVisitTag.createMany({ data: Array.from({ length: TAG_CAP_PER_DAY }, (_, i) => ({ tag: `vcap-${SUFFIX}-${i}`, storeId: s.id, day })) });
+    expect(await countVisit(s.id, "198.51.100.12", CHROME, at)).toBe(false);
+    expect(await countProductView(s.id, ps[1].id, "198.51.100.12", CHROME, at)).toBe(true);
     await prisma.storeVisitTag.deleteMany({ where: { storeId: s.id } });
   }, 60_000);
 
@@ -336,6 +345,13 @@ describe("POST /api/visits (the banner's count)", () => {
     expect((await ping(noFetchSite("https://evil.test"))).status).toBe(403);
     expect((await ping(noFetchSite("not a url"))).status).toBe(403);
     expect((await ping(noFetchSite("https://kgosi.shop"))).status).toBe(204);
+    // No Origin and no sec-fetch-site at all: refused, and nothing counted.
+    const bare = noFetchSite();
+    expect(bare.headers.get("origin")).toBeNull();
+    expect(bare.headers.get("sec-fetch-site")).toBeNull();
+    const before = await prisma.storeVisitDay.count({ where: { storeId: s.id } });
+    expect((await ping(bare)).status).toBe(403);
+    expect(await prisma.storeVisitDay.count({ where: { storeId: s.id } })).toBe(before);
     expect((await ping(req("{not json"))).status).toBe(400);
     expect((await ping(req({ path: 5 }))).status).toBe(400);
     expect((await ping(req({ path: "/x", referrer: "r".repeat(5000) }))).status).toBe(413);
@@ -428,8 +444,33 @@ describe("Customers (OS-customers)", () => {
     expect(container.querySelectorAll("li span")).toHaveLength(20);
   });
 
-  it("caps the list", () => {
+  it("caps the list", async () => {
     expect(CUSTOMER_LIMIT).toBe(500);
+    const s = await makeStore("cust-cap");
+    const LIMIT = 3;
+    for (let i = 0; i <= LIMIT; i++) await order(s.id, { email: `cap${i}@example.test`, name: `Cap ${i}`, total: 1000, paidAt: new Date(Date.UTC(2026, 11, 1 + i)) });
+    const rows = await storeCustomers(s, LIMIT);
+    expect(rows).toHaveLength(LIMIT);
+    // The newest orders are kept; the oldest falls off.
+    expect(rows.map((r) => r.name)).toEqual([shortName("Cap 3"), shortName("Cap 2"), shortName("Cap 1")]);
+    expect(await storeCustomers(s)).toHaveLength(LIMIT + 1);
+  });
+
+  it("adds up to the Overview's figures for the same orders", async () => {
+    const s = await makeStore("cust-overview");
+    const at = new Date("2026-12-17T10:00:00Z");
+    await order(s.id, { email: "a@example.test", name: "Ama Owusu", total: 120000, paidAt: new Date("2026-12-05T08:00:00Z") });
+    await order(s.id, { email: "a@example.test", name: "Ama Owusu", total: 30000, status: "fulfilled", paidAt: new Date("2026-12-12T08:00:00Z") });
+    await order(s.id, { email: "b@example.test", name: "Bongi Zulu", total: 45500, paidAt: new Date("2026-12-16T08:00:00Z") });
+    await order(s.id, { email: "c@example.test", name: "Cleo N", total: 99900, status: "pending_payment" });
+    await order(s.id, { email: "d@example.test", name: "Dee K", total: 77700, status: "cancelled" });
+    const rows = await storeCustomers(s);
+    const full = await prisma.store.findUniqueOrThrow({ where: { id: s.id }, include: { subscription: true } });
+    const { inputs } = await loadFigures(full, at);
+    const sales = [...inputs.sales.values()].reduce((t, d) => ({ cents: t.cents + d.cents, orders: t.orders + d.orders }), { cents: 0, orders: 0 });
+    expect(rows.reduce((t, r) => t + r.orders, 0)).toBe(sales.orders);
+    expect(rows.reduce((t, r) => t + r.spentCents, 0)).toBe(sales.cents);
+    expect(sales).toEqual({ cents: 195500, orders: 3 });
   });
 });
 
@@ -546,6 +587,9 @@ describe("Store visits (FO-visits)", () => {
       ["Google", "5%", 5, 5],
     ]);
     expect(v.shared).toBe(77);
+    // Shared links are WhatsApp + Instagram + Facebook.
+    const by = (l: string) => v.sources.find((b) => b.label === l)?.count ?? 0;
+    expect(v.shared).toBe(by("WhatsApp") + by("Instagram") + by("Facebook"));
     expect(v.products.map((b) => [b.label, b.detail, b.count, b.width])).toEqual([
       ["Shadow Hoodie", "R1,850", 486, 100],
       ["Meridian Tee", "R690", 402, 83],

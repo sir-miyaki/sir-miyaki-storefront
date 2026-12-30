@@ -1014,9 +1014,11 @@ model StoreVisitTag {
   storeId String
   store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   day     DateTime @db.Date
+  /// A product view's tag (true) or a visit's (false): each has its own daily cap.
+  product Boolean  @default(false)
 
   @@index([day])
-  @@index([storeId, day])
+  @@index([storeId, day, product])
 }
 
 /// A product photo an owner or staff member uploaded on Add product or Edit

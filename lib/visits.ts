@@ -18,9 +18,14 @@
 // Known and accepted: after a restart the process makes a new secret, so a
 // person who already visited that day gets a new tag and may count twice.
 //
-// Abuse limits: an IP address can add at most VISIT_LIMIT new visits an hour
-// (rotating fake browsers from one address), and a store takes at most
-// TAG_CAP_PER_DAY tags a day; past either, nothing more is counted.
+// Abuse limits: an address can add at most VISIT_LIMIT new visits an hour
+// (rotating fake browsers from one address). An IPv6 address is limited by
+// its /64 network (ipLimitKey), since one home or phone is given a whole /64
+// and can rotate through it; an IPv4 address by itself. A store takes at most
+// STORE_VISIT_LIMIT new visits an hour from everyone together, and at most
+// TAG_CAP_PER_DAY visit tags and PRODUCT_TAG_CAP_PER_DAY product-view tags a
+// day (separate caps, so product views never stop visits being counted);
+// past any of these, nothing more is counted.
 //
 // Step 14 (FO-visits): counting waits for the visitor's OK (GR-cookies; the
 // consent cookie in lib/visit-consent.ts). A counted visit also keeps where it
@@ -44,8 +49,29 @@ const SA_OFFSET_MS = 2 * 3_600_000; // South Africa is UTC+2 all year.
 export const VISIT_LIMIT: Limit = { limit: 30, windowMs: 60 * 60_000 };
 /** New product views one IP address may add in an hour. */
 export const PRODUCT_VIEW_LIMIT: Limit = { limit: 200, windowMs: 60 * 60_000 };
-/** Tags (visits and product views) one store may take in one day. */
+/** New visits one store may take in an hour, from all addresses together. */
+export const STORE_VISIT_LIMIT: Limit = { limit: 3_000, windowMs: 60 * 60_000 };
+/** Visit tags one store may take in one day. */
 export const TAG_CAP_PER_DAY = 50_000;
+/** Product-view tags one store may take in one day (a cap of its own). */
+export const PRODUCT_TAG_CAP_PER_DAY = 50_000;
+
+/** The key an address's limits are kept under: an IPv6 address's /64 network
+ *  ("2001:db8:1:2::/64"), or an IPv4 address (also one written as IPv6,
+ *  ::ffff:1.2.3.4) as it is. Anything unreadable is kept as given. */
+export function ipLimitKey(ip: string): string {
+  const raw = ip.trim().toLowerCase().replace(/^\[|\](:\d+)?$/g, "").replace(/%.*$/, "");
+  if (!raw.includes(":")) return raw;
+  const mapped = /^(?:0*:)*:?ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw) ?? /^::(\d{1,3}(?:\.\d{1,3}){3})$/.exec(raw);
+  if (mapped) return mapped[1];
+  if (!/^[0-9a-f:.]+$/.test(raw) || (raw.match(/::/g) ?? []).length > 1) return raw;
+  const [head, tail] = raw.includes("::") ? raw.split("::") : [raw, null];
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === null ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  if (groups.length < 4 || groups.slice(0, 4).some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return raw;
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
 
 /** Today's date in South Africa, as midnight UTC of that date (a DATE column). */
 export function visitDay(now = new Date()): Date {
@@ -139,13 +165,14 @@ export async function pruneVisitTagsDaily(now = new Date()): Promise<void> {
  *  store yet today. Returns whether it counted. */
 export async function countVisit(storeId: string, ip: string, userAgent: string, now = new Date(), source: VisitSource = "direct"): Promise<boolean> {
   await pruneVisitTagsDaily(now);
-  const limitKey = `visit:${ip}`;
+  const limitKey = `visit:${ipLimitKey(ip)}`;
+  const storeKey = `visit-store:${storeId}`;
   const limited = rateLimitEnabled();
-  if (limited && !isBlocked(limitKey, VISIT_LIMIT, now.getTime()).ok) return false;
+  if (limited && (!isBlocked(limitKey, VISIT_LIMIT, now.getTime()).ok || !isBlocked(storeKey, STORE_VISIT_LIMIT, now.getTime()).ok)) return false;
   const day = visitDay(now);
   const tag = visitTag(todaysSecret(now), storeId, ip, userAgent);
   const counted = await prisma.$transaction(async (tx) => {
-    if ((await tx.storeVisitTag.count({ where: { storeId, day } })) >= TAG_CAP_PER_DAY) return false;
+    if ((await tx.storeVisitTag.count({ where: { storeId, day, product: false } })) >= TAG_CAP_PER_DAY) return false;
     const made = await tx.storeVisitTag.createMany({ data: [{ tag, storeId, day }], skipDuplicates: true });
     if (made.count === 0) return false;
     await tx.storeVisitDay.upsert({
@@ -162,7 +189,10 @@ export async function countVisit(storeId: string, ip: string, userAgent: string,
   });
   // Only new visits use up the address's hour, so one person browsing many
   // pages never runs into it.
-  if (counted && limited) hit(limitKey, VISIT_LIMIT, now.getTime());
+  if (counted && limited) {
+    hit(limitKey, VISIT_LIMIT, now.getTime());
+    hit(storeKey, STORE_VISIT_LIMIT, now.getTime());
+  }
   return counted;
 }
 
@@ -170,7 +200,7 @@ export async function countVisit(storeId: string, ip: string, userAgent: string,
  *  Returns whether it counted. */
 export async function countProductView(storeId: string, productId: string, ip: string, userAgent: string, now = new Date()): Promise<boolean> {
   await pruneVisitTagsDaily(now);
-  const limitKey = `product-view:${ip}`;
+  const limitKey = `product-view:${ipLimitKey(ip)}`;
   const limited = rateLimitEnabled();
   if (limited && !isBlocked(limitKey, PRODUCT_VIEW_LIMIT, now.getTime()).ok) return false;
   const day = visitDay(now);
@@ -178,10 +208,10 @@ export async function countProductView(storeId: string, productId: string, ip: s
   // never matches a visit's tag.
   const tag = visitTag(todaysSecret(now), `${storeId}\nproduct:${productId}`, ip, userAgent);
   const counted = await prisma.$transaction(async (tx) => {
-    if ((await tx.storeVisitTag.count({ where: { storeId, day } })) >= TAG_CAP_PER_DAY) return false;
+    if ((await tx.storeVisitTag.count({ where: { storeId, day, product: true } })) >= PRODUCT_TAG_CAP_PER_DAY) return false;
     const product = await tx.storeProduct.findFirst({ where: { id: productId, storeId }, select: { id: true } });
     if (!product) return false;
-    const made = await tx.storeVisitTag.createMany({ data: [{ tag, storeId, day }], skipDuplicates: true });
+    const made = await tx.storeVisitTag.createMany({ data: [{ tag, storeId, day, product: true }], skipDuplicates: true });
     if (made.count === 0) return false;
     await tx.storeProductViewDay.upsert({
       where: { storeId_productId_day: { storeId, productId, day } },
