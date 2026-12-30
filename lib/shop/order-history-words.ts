@@ -21,12 +21,13 @@ export function orderTag(
   kind: string | null | undefined,
   times: { sentAt?: Date | null; deliveredAt?: Date | null } = {},
 ): OrderTag {
+  // A cancelled order (OR-cancel) reads Cancelled whatever else it holds.
+  if (status === "cancelled") return { word: "Cancelled", tone: "soft" };
   if (status === "fulfilled" || times.sentAt) {
     if (times.deliveredAt) return { word: "Delivered", tone: "live" };
     return { word: isGroceryKind(kind) ? "Sent" : "Shipped", tone: "live" };
   }
   if (status === "paid") return { word: "Paid", tone: "soft" };
-  if (status === "cancelled") return { word: "Cancelled", tone: "soft" };
   return { word: "Not paid", tone: "soft" };
 }
 

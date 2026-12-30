@@ -511,6 +511,17 @@ describe("the account's orders (GR-account, ST-account's body)", () => {
     expect(screen.getByRole("link", { name: `Order ${waiting.reference}` }).getAttribute("href")).toBe(`/${grocery.slug}/order/${waiting.reference}`);
     has("Not paid");
   });
+
+  it("a paid order the store cancelled: no documents, no detail page, tagged Cancelled", async () => {
+    const s = await makeShopper(grocery, "cancelled");
+    const order = await makeOrder(grocery, { shopperId: s.id });
+    await pay(grocery, order);
+    await prisma.storeOrder.update({ where: { id: order.id }, data: { status: "cancelled", cancelledAt: new Date(), refundCents: 100, refundState: "owed" } });
+    expect(await shopperOrderAccess(grocery, order.reference)).toEqual({ ok: false, reason: "not_found" });
+    expect(await nextError(OrderDetailPage({ params: params(grocery.slug, order.reference) }))).toBe("NEXT_HTTP_ERROR_FALLBACK;404");
+    expect(orderTag("cancelled", "Grocery", { sentAt: new Date() })).toEqual({ word: "Cancelled", tone: "soft" });
+    expect(orderHref(grocery.slug, { reference: order.reference, status: "cancelled" }, "Grocery")).toBe(`/${grocery.slug}/order/${order.reference}`);
+  });
 });
 
 describe("GN-order-detail", () => {

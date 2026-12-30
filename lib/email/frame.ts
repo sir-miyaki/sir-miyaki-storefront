@@ -41,7 +41,9 @@ export type EmailPart =
    *  "Your tracking number is TCG 4410 2287. Use it on ..."). */
   | { type: "code-paragraph"; before: string; code: string; after: string }
   | { type: "button"; label: string; href: string }
-  /** Label and amount rows with a line under each (EM-plan-changed). */
+  /** Label and amount rows with a line under each (EM-plan-changed), and an
+   *  optional bold last row with no line (EM-owner-new-order's "Total paid",
+   *  EM-order-cancelled's "Refunded", EM-order-receipt's last row). */
   | { type: "rows"; rows: { label: string; value: string }[]; total?: { label: string; value: string } }
   | { type: "attachments"; files: string[] }
   /** A bold label over one line of detail, 14px (EM-owner-password's
@@ -126,9 +128,8 @@ function partHtml(part: EmailPart, base: string): string {
             `<tr><td style="${cell};font-family:${SANS};font-size:14px">${escapeHtml(r.label)}</td><td align="right" style="${cell};text-align:right;font:500 13px ${MONO}">${escapeHtml(r.value)}</td></tr>`,
         )
         .join("");
-      // EM-order-receipt's last row: bold, no line under it.
       const total = part.total
-        ? `<tr><td style="padding:12px 0;font-family:${SANS};font-weight:600;color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.label)}</td><td align="right" style="padding:12px 0;text-align:right;font:500 15px ${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.value)}</td></tr>`
+        ? `<tr><td style="padding:12px 0;font-family:${SANS};font-size:14px;font-weight:600;color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.label)}</td><td align="right" style="padding:12px 0;text-align:right;font:500 15px ${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.value)}</td></tr>`
         : "";
       return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}${total}</table>`;
     }
