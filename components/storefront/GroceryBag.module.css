@@ -423,3 +423,50 @@
     font-size: 40px;
   }
 }
+/* GN-cart's Buy again row, as drawn at 1440 and 390. */
+.againBlock {
+  margin-top: 32px;
+}
+.againHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+.againAll {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+}
+.againGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.againItem {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.againImg {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bg-raised);
+  display: block;
+}
+.againIcon {
+  display: flex;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+}
+.againNm {
+  font-size: 13px;
+}
+.againLine {
+  font-size: 12px;
+  color: var(--fg-muted);
+}

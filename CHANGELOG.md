@@ -14,6 +14,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Shared parts: the Plan tab's drawer takes the order page's own buttons and an email preview; the email frame's rows take a bold total row (EM-order-receipt's "Total paid"). The PDF fonts ship with the new download route and the order page (next.config.ts).
 - Staff still see the orders and an order's items and address, but not its documents, email or CSV.
 - Undrawn, built plain or left out: Print packing slip and Cancel order are left out (no page drawn; Cancel order comes with OR-cancel); 7 days, 12 months, the table view and the list on a phone follow the 30-day drawing; "Payment failed" and "Not paid" tags take the search page's words; the email limit's line uses the site's "Too many tries" words; a discount line shows only when an order has one; Paystack orders say Paystack where the drawings say PayFast.
+- Review fixes: "Email them again" sends only the one email it just queued (sendDueEmails takes the row's id), never other stores' due emails; tests that staff and another store's owner get a 404 from the PDF and CSV routes, an unpaid order's PDF is a 404, and a second paid notice queues no second receipt.
+
+### Grocery buy again (feature/grocery-buyagain)
+- GN-buyagain at /<store>/buy-again (canvas 2, 1440 and 390): a signed-in shopper's products from this store's paid orders (status paid or fulfilled with a payment time, which only a verified PayFast ITN or Paystack check sets): "Your account" mast, account menu, search box, Most bought / Last order / group tabs, "Bought N times · last on <date>", today's price, was-price and unit line, Sold out, Add (one into the bag, never past stock) and "Add your last order again · R…" (last order's quantities, capped by stock, then the bag). Prices and stock come from the products now, never the old order.
+- Orders remember the shopper signed in to that store at checkout (StoreOrder.shopperId, migration 20261231000200_order_shopper). The server action reads it from the session (getShopper) and placeOrder checks the shopper belongs to the store; a form field can't set it, and older orders are not attached by email. Deleting an account unlinks its orders.
+- Buy again switched on in the account menu (ACCOUNT_SHOWN.menuBuyAgain) and in the Grocery menu and footer (GROCERY_SHOWN). Signed out opens GR-signin and comes back; other kinds 404; a store on hold draws nothing.
+- GN-cart's Buy again row is on (as drawn at 1440 and 390): the three most bought products still in stock, "R89 · R12.71/kg", Add (one into the bag, capped by stock) and See all to /<store>/buy-again. Only for a shopper signed in to this store with paid orders here; no row otherwise.
+- Review tests: a fulfilled order with no payment time never shows; a signed-out visit to /<store>/buy-again goes to sign-in.
+- Not drawn, plain stand-ins: no paid orders yet; a search with no match.
 
 ### Grocery checkout and payment (feature/grocery-checkout)
 

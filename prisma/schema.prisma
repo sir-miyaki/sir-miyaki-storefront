@@ -735,6 +735,11 @@ model StoreOrder {
   /// same one-use code was paid first), "paid_after_cancel" (a verified
   /// payment for an order that was cancelled). The money was taken each time.
   paymentNote           String?
+  /// The shopper who placed it, when they were signed in to this store at
+  /// checkout (set on the server from the session, never from the form). Their
+  /// paid orders make up GN-buyagain. Unlinked, not deleted, with the account.
+  shopperId             String?
+  shopper               Shopper?          @relation(fields: [shopperId], references: [id], onDelete: SetNull)
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]
@@ -742,6 +747,7 @@ model StoreOrder {
 
   @@index([storeId, createdAt])
   @@index([storeId, slotDate])
+  @@index([shopperId, createdAt])
 }
 
 /// One Grocery delivery time a store offers every delivery day (GN-slot), e.g.
@@ -998,6 +1004,7 @@ model Shopper {
   resetTokens  ShopperResetToken[]
   addresses    ShopperAddress[]
   confirmTokens ShopperConfirmToken[]
+  orders       StoreOrder[]
 
   @@unique([storeId, email])
   @@map("shopper")

@@ -4,6 +4,8 @@
  * approach as lib/shop/grocery-shown.ts).
  *  - menuOrders: the account menu's Orders, and GR-account's orders list
  *    (step 10). Until then /<store>/account opens Details.
+ *  - menuBuyAgain: the account menu's Buy again (GN-buyagain), on now that
+ *    the page exists (step 8, feature/grocery-buyagain).
  *  - menuReturns: the account menu's Returns (step 12).
  *  - addressEdit: a saved address's Edit link. No edit screen is drawn (only
  *    GR-address-new, headed "Add an address").
@@ -18,6 +20,7 @@
  */
 export const ACCOUNT_SHOWN = {
   menuOrders: false,
+  menuBuyAgain: true,
   menuReturns: false,
   addressEdit: false,
   yourData: false,
