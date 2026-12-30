@@ -276,6 +276,12 @@ describe("track-view (the page's words)", () => {
     expect(v.heading).toBe("Collected");
     expect(v.body).toBe("You collected this order on Saturday 5 December. Thank you.");
     expect(v.steps.map((s) => s.label)).toEqual(["Paid", "Being made", "Ready to collect", "Collected"]);
+    // BK-track draws the weekday on the two collect steps.
+    expect(v.steps[2].when).toBe("Sat 05 Dec, 08:00");
+    expect(v.steps[3].when).toBe("Sat 05 Dec, 09:20");
+    const ready = trackView({ ...base, collect: true, sentAt: new Date("2026-12-05T06:00:00Z") }, { ...shop, kind: "Food" });
+    expect(ready.heading).toBe("Ready to collect");
+    expect(ready.body).toBe("Your order is ready. Collect it from the store.");
     expect(v.where).toEqual({ label: "Collection", text: "Collect from the store · Saturdays 08:00 to 12:00" });
     expect(trackView({ ...base, collect: true }, shop).where.text).toBe("Collect from the store");
   });

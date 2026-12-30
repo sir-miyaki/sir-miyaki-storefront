@@ -30,6 +30,10 @@ const weekdayLong = fmt({ weekday: "long" });
 export function stepTime(d: Date): string {
   return `${dayMonth.format(d)}, ${time.format(d)}`;
 }
+/** "Sat 05 Dec, 08:00": BK-track draws the weekday on the two collect steps. */
+export function collectStepTime(d: Date): string {
+  return `${weekdayShort.format(d)} ${stepTime(d)}`;
+}
 /** "02 Dec 2026" (the kicker's date). */
 export function kickDate(d: Date): string {
   return dayMonthYear.format(d);
@@ -150,8 +154,8 @@ export function trackView(order: TrackOrder, store: TrackStore): TrackView {
     // Not drawn as its own owner step: an order counts as packed once it is
     // sent, and the time isn't known, so no time line (listed in the report).
     { label: second, done: Boolean(sent), when: "" },
-    { label: third, done: Boolean(sent), when: sent ? `${stepTime(sent)}${tracking ? " · Tracking number " : ""}` : "", tracking },
-    { label: fourth, done: Boolean(delivered), when: delivered ? stepTime(delivered) : expected ? `Expected by ${shortWeekday(expected)}` : "" },
+    { label: third, done: Boolean(sent), when: sent ? `${order.collect ? collectStepTime(sent) : stepTime(sent)}${tracking ? " · Tracking number " : ""}` : "", tracking },
+    { label: fourth, done: Boolean(delivered), when: delivered ? (order.collect ? collectStepTime(delivered) : stepTime(delivered)) : expected ? `Expected by ${shortWeekday(expected)}` : "" },
   ];
   let nextGiven = false;
   const steps: TrackStep[] = raw.map((s) => {
@@ -176,6 +180,10 @@ export function trackView(order: TrackOrder, store: TrackStore): TrackView {
       ? `The store sent your order on ${longDate(sent)}. Use the tracking number on ${courier}'s site to see where it is.`
       : // Not drawn: sent by the store's own driver, not yet delivered.
         `The store sent your order on ${longDate(sent)}.`;
+  } else if (sent && order.collect) {
+    // Not drawn: marked ready, not collected yet (plain stand-in, listed).
+    heading = "Ready to collect";
+    body = "Your order is ready. Collect it from the store.";
   } else {
     // Not drawn: paid, not sent yet (or a collect order before step 11).
     heading = "Paid";

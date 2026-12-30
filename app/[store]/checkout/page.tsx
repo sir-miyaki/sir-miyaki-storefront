@@ -13,7 +13,7 @@ import { isGroceryKind } from "@/lib/shop/grocery";
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
-import { slotLine } from "@/lib/shop/slots";
+import { clock, slotLine } from "@/lib/shop/slots";
 import { checkSlot, storeSlots } from "@/lib/shop/slots-data";
 import { checkoutIpAllowed } from "@/lib/shop/checkout-limit";
 import { wantsCollect } from "@/lib/shop/bag-delivery-time";
@@ -73,6 +73,7 @@ export default async function CheckoutPage({
         slotHref={slots ? `/${store.slug}/checkout/slot` : null}
         collect={collectLine}
         collectFrom={collectFrom}
+        sameDayBy={slots ? clock(slots.rules.cutoffMinute) : null}
         initialHow={wantsCollect(query) ? "collect" : "deliver"}
         groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
         action={checkoutAction.bind(null, store.slug)}

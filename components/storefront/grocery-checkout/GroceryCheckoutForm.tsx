@@ -95,6 +95,7 @@ export function GroceryCheckoutForm({
   collect,
   collectFrom = null,
   initialHow,
+  sameDayBy = null,
   groups,
   action,
   applyCode,
@@ -104,6 +105,9 @@ export function GroceryCheckoutForm({
   slot: { date: string; slotId: string; line: string } | null;
   /** GN-slot's address, or null when the store has no delivery times. */
   slotHref: string | null;
+  /** The store's same-day cut-off, as "11:00", for the unpicked Deliver
+   *  option on GR-checkout-collect; null when the store has no delivery times. */
+  sameDayBy?: string | null;
   /** The collection card's line, or null when the store doesn't collect. */
   collect: string | null;
   /** GR-checkout-collect's Collect from card: the store and its address, and
@@ -188,7 +192,11 @@ export function GroceryCheckoutForm({
                     <span className={how === w ? styles.dotOn : styles.dot}>{how === w ? <span className={styles.dotIn} /> : null}</span>
                     <span className={styles.wayText}>
                       <span className={styles.nm}>{w === "deliver" ? "Deliver to me" : "Collect from the store"}</span>
-                      <span className={styles.waySub}>{w === "deliver" ? `${slot ? `${slot.line}. ` : ""}${formatRand(cart.shipping)}` : collect}</span>
+                      <span className={styles.waySub}>{w === "deliver"
+                          ? how === "collect" && sameDayBy
+                            ? `Same day if you order by ${sameDayBy}, otherwise the next day. ${formatRand(cart.shipping)}`
+                            : `${slot ? `${slot.line}. ` : ""}${formatRand(cart.shipping)}`
+                          : collect}</span>
                     </span>
                   </label>
                 ))}

@@ -703,8 +703,9 @@ describe("GN-checkout and GR-checkout-code", () => {
 
   it("draws GR-checkout-collect: the Collect from card, who's collecting and Collection, Free", () => {
     const from = { place: "Kgosi demo: Grocery, 4 Example Road, Melville, Johannesburg", open: "Open for collection Monday to Saturday, 8 AM to 5 PM." };
-    render(withCart(<GroceryCheckoutForm {...props()} collect="Free. Ready in about 2 hours in Melville. We email you when it’s ready." collectFrom={from} initialHow="collect" />));
+    render(withCart(<GroceryCheckoutForm {...props()} sameDayBy="11:00" collect="Free. Ready in about 2 hours in Melville. We email you when it’s ready." collectFrom={from} initialHow="collect" />));
     expect(screen.getByText("Collect from")).toBeTruthy();
+    expect(screen.getByText("Same day if you order by 11:00, otherwise the next day. R95")).toBeTruthy();
     expect(screen.getByText(from.place)).toBeTruthy();
     expect(screen.getByText("Open for collection Monday to Saturday, 8 AM to 5 PM. Bring your order number. You can also show the email we send you.")).toBeTruthy();
     expect(screen.getByLabelText("Who’s collecting?")).toBeTruthy();
@@ -716,6 +717,8 @@ describe("GN-checkout and GR-checkout-code", () => {
     expect(screen.queryByText("Collect from")).toBeNull();
     expect(screen.getByLabelText("Full name")).toBeTruthy();
     expect(screen.getByText(/If something sells out before we pack/)).toBeTruthy();
+    // GN-checkout: with Deliver picked, the kept time stays as drawn.
+    expect(screen.getByText("Today, 14:00 to 16:00. R95")).toBeTruthy();
   });
 
   it("offers collection when the store collects, and sends what the server needs", () => {
