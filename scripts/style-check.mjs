@@ -120,6 +120,10 @@ export const ICON_EXPRESSION_FILES = new Set([
   "app/dashboard/[slug]/settings/security/ui.tsx",
   "app/dashboard/[slug]/settings/payments/page.tsx",
   "components/owner/ResultList.tsx",
+  // payments, local_shipping, schedule, block, error (orderTag in lib/dashboard/order-list.ts).
+  "app/dashboard/[slug]/orders/TagChip.tsx",
+  // description, receipt_long (the invoice and receipt rows).
+  "app/dashboard/[slug]/orders/[ref]/page.tsx",
   // check_box, block, check_box_outline_blank (ICONS in the file).
   "components/storefront/recipes/RecipeDetail.tsx",
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",

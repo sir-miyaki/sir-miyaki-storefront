@@ -12,7 +12,8 @@ import styles from "./PlanTab.module.css";
 import { docBtn, kick, quietBtn, type DocTarget } from "./ui";
 
 export interface DrawerProps {
-  kind: "invoice" | "receipt";
+  /** "email" is the order page's email preview (FI-emailed). */
+  kind: "invoice" | "receipt" | "email";
   /** "KGB-0042 · Middle plan, December". */
   title: string;
   /** "From Kgosi to Amahle · 01 Dec 2026". */
@@ -20,14 +21,17 @@ export interface DrawerProps {
   closeHref: string;
   pdfHref: string;
   /** The server action behind "Email it to me". */
-  email: () => Promise<void>;
+  email?: () => Promise<void>;
+  /** The drawer's own buttons in place of Download PDF and Email it to me
+   *  (the order page's, FI-order); null for none (the email preview). */
+  foot?: ReactNode;
   /** The document; none while it loads. */
   children?: ReactNode;
 }
 
-const kindLabel = (kind: "invoice" | "receipt") => (kind === "invoice" ? "Invoice" : "Receipt");
+const kindLabel = (kind: DrawerProps["kind"]) => (kind === "invoice" ? "Invoice" : kind === "receipt" ? "Receipt" : "Email preview");
 
-export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, children }: DrawerProps) {
+export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, foot, children }: DrawerProps) {
   const router = useRouter();
   const dialog = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLAnchorElement>(null);
@@ -105,18 +109,22 @@ export function PlanDrawer({ kind, title, subtitle, closeHref, pdfHref, email, c
             <div className={styles.drawerDoc}>{children}</div>
           )}
         </div>
-        <div className={styles.drawerFoot}>
-          <a style={quietBtn} href={pdfHref} download>
-            <SMIcon name="download" />
-            Download PDF
-          </a>
-          <form action={email} style={{ display: "contents" }}>
-            <button type="submit" style={quietBtn}>
-              <SMIcon name="forward_to_inbox" />
-              Email it to me
-            </button>
-          </form>
-        </div>
+        {foot === undefined ? (
+          <div className={styles.drawerFoot}>
+            <a style={quietBtn} href={pdfHref} download>
+              <SMIcon name="download" />
+              Download PDF
+            </a>
+            <form action={email} style={{ display: "contents" }}>
+              <button type="submit" style={quietBtn}>
+                <SMIcon name="forward_to_inbox" />
+                Email it to me
+              </button>
+            </form>
+          </div>
+        ) : foot === null ? null : (
+          <div className={styles.drawerFoot}>{foot}</div>
+        )}
       </div>
     </div>
   );

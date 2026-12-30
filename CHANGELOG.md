@@ -5,6 +5,16 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Owner orders, invoices and receipts (feature/owner-orders)
+
+- Step 9, Helper D, as drawn at both widths: OwnerOrders (CRM canvas: orders-per-day bar chart, 7 days / 30 days / 12 months and Table as links, filters All / To send / Sent / Waiting for payment / Cancelled with counts, the table with Mark sent or View, Export CSV) and FE-none (no orders yet); the order page rebuilt to FI-order, FI-unpaid, FI-emailed and FI-email-failed in the owner frame.
+- DOC-order-invoice and DOC-order-receipt: from the store to the shopper, on the shared document page and PDF (the store's name as the brand). They exist only for a paid order (paid or sent, with paidAt), so only a verified PayFast notice or Paystack check (lib/shop/paid.ts) can bring them about. View opens them in the drawer; Download PDF at /dashboard/<store>/orders/<ref>/INV-<code>.pdf and RCT-<code>.pdf, owner only, rate-limited, the same plain 404 for anyone else, an unpaid order or another store's order.
+- EM-order-receipt: queued through the outbox once when an order turns paid (dedupe key), and again on "Email them to <name> again" (owner only; 3 a minute per owner, 5 an hour per order). Both PDFs go as references, made fresh when sent; a cancelled order's waiting email can't carry them. Where the sender is on, the email is sent straight away so the page shows FI-emailed (with View email, the email in a sandboxed frame) or FI-email-failed (Try again).
+- Export CSV: every order of the store, owner only, rate-limited, formula cells defused as in the CRM download.
+- Shared parts: the Plan tab's drawer takes the order page's own buttons and an email preview; the email frame's rows take a bold total row (EM-order-receipt's "Total paid"). The PDF fonts ship with the new download route and the order page (next.config.ts).
+- Staff still see the orders and an order's items and address, but not its documents, email or CSV.
+- Undrawn, built plain or left out: Print packing slip and Cancel order are left out (no page drawn; Cancel order comes with OR-cancel); 7 days, 12 months, the table view and the list on a phone follow the 30-day drawing; "Payment failed" and "Not paid" tags take the search page's words; the email limit's line uses the site's "Too many tries" words; a discount line shows only when an order has one; Paystack orders say Paystack where the drawings say PayFast.
+
 ### Grocery checkout and payment (feature/grocery-checkout)
 
 - Step 8, Grocery stores, as canvas 2 draws them at 1440 and 390: GN-slot (choose a delivery time, /<store>/checkout/slot), GN-checkout, GR-checkout-code (discount applied), GR-pay (PayFast handover), GR-pending (waiting, updates by itself), GR-failed, GR-cancelled and GN-order. Other stores' checkout, pay and order pages are unchanged.
