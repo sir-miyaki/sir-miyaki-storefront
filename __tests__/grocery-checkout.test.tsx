@@ -53,6 +53,7 @@ import { parseSlotChoice, slotCookieName } from "@/lib/shop/slot-choice";
 import { checkoutPrefill, pickerDays } from "@/lib/shop/grocery-checkout-data";
 import { paymentFailedEmail } from "@/lib/email/shopper-emails";
 import { GROCERY_SHOWN } from "@/lib/shop/grocery-shown";
+import { bagDeliveryTime, wantsCollect } from "@/lib/shop/bag-delivery-time";
 import { keepSlotAction } from "@/app/[store]/checkout/slot/actions";
 import { applyCodeAction, checkoutAction } from "@/app/[store]/checkout/actions";
 import OrderPage from "@/app/[store]/order/[ref]/page";
@@ -769,10 +770,47 @@ describe("the Grocery checkout and slot pages", () => {
     try {
       render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({ how: "collect" }) })));
       expect(await screen.findByText("Free. Saturdays, 09:00 to 12:00. We email you when it’s ready.")).toBeTruthy();
+      cleanup();
+      // The bag's "Collect, free" link: ?way=collect opens with collect picked.
+      render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({ way: "collect" }) })));
+      const radios = (await screen.findAllByRole("radio")) as HTMLInputElement[];
+      expect(radios.map((r) => r.checked)).toEqual([false, true]);
     } finally {
       await prisma.store.update({ where: { id: shop.id }, data: { collectionOn: false, collectionWhen: "" } });
     }
+    // A store that doesn't collect ignores ?way=collect and opens on delivery.
+    cleanup();
+    render(withCart(await CheckoutPage({ params: Promise.resolve({ store: shop.slug }), searchParams: Promise.resolve({ way: "collect" }) })));
+    expect(await screen.findByText("Monday 21 Dec, 14:00 to 16:00")).toBeTruthy();
+    expect(screen.queryByText(/We email you when it’s ready/)).toBeNull();
     await expect(SlotPage({ params: Promise.resolve({ store: other.slug }) })).rejects.toThrow();
+  });
+
+  it("wantsCollect reads ?way=collect and ?how=collect only", () => {
+    expect(wantsCollect({ way: "collect" })).toBe(true);
+    expect(wantsCollect({ how: "collect" })).toBe(true);
+    expect(wantsCollect({ way: "deliver" })).toBe(false);
+    expect(wantsCollect({ way: ["collect"] })).toBe(false);
+    expect(wantsCollect({})).toBe(false);
+  });
+
+  it("the bag's Delivery time: the kept time, else the next open time, else none", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SAT_9);
+    const store = await prisma.store.findUniqueOrThrow({ where: { id: shop.id } });
+    jar.set(slotCookieName(shop.slug), `2026-12-21|${slot14}`);
+    expect(await bagDeliveryTime(store)).toEqual({ line: "Monday 21 Dec, 14:00 to 16:00", href: `/${shop.slug}/checkout/slot` });
+    jar.set(slotCookieName(shop.slug), `2026-12-20|${slot14}`);
+    const next = await bagDeliveryTime(store);
+    expect(next?.line.startsWith("Today, ")).toBe(true);
+    jar.delete(slotCookieName(shop.slug));
+    expect(await bagDeliveryTime(store)).toEqual(next);
+    expect(await bagDeliveryTime({ ...store, slotCutoffMinute: null })).toBeNull();
+    const closed = await prisma.store.create({ data: { slug: `gc-shut-${SUFFIX}`, name: "S", kind: "Grocery", slotCutoffMinute: 600, slotClosedDays: "0,1,2,3,4,5,6" } });
+    storeIds.push(closed.id);
+    await prisma.deliverySlot.create({ data: { storeId: closed.id, startMinute: 600, endMinute: 720, capacity: 5 } });
+    expect(await bagDeliveryTime(closed)).toBeNull();
+    vi.useRealTimers();
   });
 });
 

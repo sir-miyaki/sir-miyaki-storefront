@@ -20,8 +20,34 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Discount codes: the code base had none, so a small DiscountCode table (per store: code, percent off, active, expiry, uses per email). Checked on the server on Apply and again when the order is placed; one per order; whole rand off the items only, never the delivery fee; WELCOME10 once per email. Only the demo store's WELCOME10 is seeded.
 - EM-payment-failed: queued 30 minutes after PayFast's FAILED notice, once per order (dedupe key, as the plan-failed email); trying again or paying takes it back, a later failure puts the same row back.
 - Signed-in shoppers: GN-checkout's fields fill from their details and default saved address; GN-slot's card names the address.
+- After merging the Grocery bag: GN-cart's "Delivery time" row (as drawn at both widths) now shows on the bag, with the shopper's kept time while it can still be booked, otherwise the next open time, and Change to /<store>/checkout/slot; no row when the store has no open time. Read on the server within the checkout's per-visitor limit (lib/shop/bag-delivery-time.ts). Checkout opens with Collect picked from the bag's ?way=collect link when the store collects.
 - New icon: undo (GR-cancelled).
 - Undrawn, not built: the owner's delivery-time and discount-code screens; a wrong or used code's message (a plain line for now); no time chosen; a paid order whose time filled up; collect orders' pages and summary line; Paystack Grocery orders keep the shared pages.
+
+### Grocery bag (feature/grocery-bag)
+- Step 8, part one. A Grocery store's /<store>/cart is the new bag page, as
+  drawn on canvas 2 at both widths: GN-cart, GR-cart-empty, GR-cart-soldout,
+  GR-cart-fewer, and GR-cart-free (design file 3). Other stores keep the
+  original cart page unchanged.
+- The browser still keeps only product ids, sizes and quantities. Every name,
+  price, stock count and the delivery fee on the page come from a server check
+  (app/[store]/cart/bag-action.ts, rate limited) made again whenever the bag
+  changes. A line that sold out leaves the bag and the total, greyed with
+  "Email me when it’s back"; a line with fewer left drops to what's left. Each
+  shows its drawn notice.
+- Bag lines read "Fruit · 250 g · R180/kg" (bagKicker in lib/shop/unit-line.ts).
+  Save for later and Move to bag, kept in the browser like the bag. The
+  Deliver / "Collect, free" choice shows only when the store offers
+  collection; Collect opens /<store>/checkout?way=collect. Delivery reads
+  "Free" with "Free on orders of R1,500 or more" once the bag reaches the
+  store's amount. Checkout goes to /<store>/checkout as before.
+- The bag check refuses more than 200 bag or saved items before reading them,
+  and is limited per address per store (120 in 10 minutes) beside the
+  per-address limit (240 in 10 minutes). Tests now prove it drops inactive and
+  other stores' products, refuses on-hold and setup stores, cuts lines past 50
+  and caps a quantity at 20.
+- Not built yet (their data doesn't exist): the delivery time row, the "If
+  sold out: the store picks a close swap" line and the Buy again row.
 
 ### Shopper accounts: account pages and addresses (feature/shopper-account)
 - Step 7, part two, built on feature/shopper-auth. Screens as drawn on

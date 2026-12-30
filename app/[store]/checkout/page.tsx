@@ -16,6 +16,7 @@ import { readSlotChoice } from "@/lib/shop/slot-choice";
 import { slotLine } from "@/lib/shop/slots";
 import { checkSlot, storeSlots } from "@/lib/shop/slots-data";
 import { checkoutIpAllowed } from "@/lib/shop/checkout-limit";
+import { wantsCollect } from "@/lib/shop/bag-delivery-time";
 import { applyCodeAction, checkoutAction } from "./actions";
 
 // Only Grocery draws GN-checkout, so its part loads on its own (lessons).
@@ -24,6 +25,7 @@ const GroceryCheckoutForm = dynamic(() =>
 );
 
 export const metadata: Metadata = { title: "Checkout" };
+
 
 export default async function CheckoutPage({
   params,
@@ -69,7 +71,7 @@ export default async function CheckoutPage({
         slot={slot}
         slotHref={slots ? `/${store.slug}/checkout/slot` : null}
         collect={collectLine}
-        initialHow={query.how === "collect" ? "collect" : "deliver"}
+        initialHow={wantsCollect(query) ? "collect" : "deliver"}
         groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
         action={checkoutAction.bind(null, store.slug)}
         applyCode={applyCodeAction.bind(null, store.slug)}
