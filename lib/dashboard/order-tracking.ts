@@ -124,10 +124,22 @@ export function shippedEmail(order: MailOrder, store: MailStore, site: string): 
 }
 
 /** EM-delivered: to the shopper, with what was in the order. */
+/** EM-delivered's place: street and suburb only, as drawn ("12 Jacaranda
+ *  Street, Melville"). The order keeps the address as typed, so this takes the
+ *  first two parts that aren't a postal code. */
+export function streetAndSuburb(address: string): string {
+  return addressLine(address)
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d{4}$/.test(p))
+    .slice(0, 2)
+    .join(", ");
+}
+
 export function deliveredEmail(order: MailOrder, store: MailStore, site: string): RenderedEmail {
   const delivered = order.deliveredAt ?? new Date();
   const name = first(order.name);
-  const place = addressLine(order.address);
+  const place = streetAndSuburb(order.address);
   const rows = [
     ...order.lines.map((l) => ({ label: itemLabel(l), value: formatRand(l.unitCents * l.qty) })),
     ...(order.discountCode && order.discountCents > 0 ? [{ label: `Discount · ${order.discountCode}`, value: `−${formatRand(order.discountCents)}` }] : []),
@@ -169,15 +181,17 @@ const MAIL_SELECT = {
   store: { select: { id: true, slug: true, name: true, deliveryTime: true, contactEmail: true } },
 } as const;
 
-async function queueMail(orderId: string, storeId: string, kind: typeof SHIPPED_KIND | typeof DELIVERED_KIND): Promise<string | null> {
-  const row = await prisma.storeOrder.findFirst({ where: { id: orderId, storeId }, select: MAIL_SELECT });
+type Tx = Pick<typeof prisma, "storeOrder" | "emailOutbox">;
+
+async function queueMail(db: Tx, orderId: string, storeId: string, kind: typeof SHIPPED_KIND | typeof DELIVERED_KIND): Promise<string | null> {
+  const row = await db.storeOrder.findFirst({ where: { id: orderId, storeId }, select: MAIL_SELECT });
   if (!row) return null;
   const to = safeEmail(row.email);
   if (!to) return null;
   const { store, ...order } = row;
   const site = publicUrl();
   const mail = kind === SHIPPED_KIND ? shippedEmail(order, store, site) : deliveredEmail(order, store, site);
-  const res = await prisma.emailOutbox.createManyAndReturn({
+  const res = await db.emailOutbox.createManyAndReturn({
     data: [
       {
         to,
@@ -204,13 +218,16 @@ export type SendResult = { ok: true; mailId: string | null } | { ok: false };
 export async function markSent(storeId: string, reference: string, input: SendInput, now = new Date()): Promise<SendResult> {
   const order = await prisma.storeOrder.findFirst({ where: { storeId, reference, status: "paid", collect: false }, select: { id: true } });
   if (!order) return { ok: false };
-  const res = await prisma.storeOrder.updateMany({
-    where: { id: order.id, storeId, status: "paid", collect: false },
-    data: { status: "fulfilled", sentAt: now, courier: input.courier, trackingNumber: input.tracking || null },
+  // The update and its email go together: both happen or neither does.
+  return prisma.$transaction(async (tx): Promise<SendResult> => {
+    const res = await tx.storeOrder.updateMany({
+      where: { id: order.id, storeId, status: "paid", collect: false },
+      data: { status: "fulfilled", sentAt: now, courier: input.courier, trackingNumber: input.tracking || null },
+    });
+    if (res.count === 0) return { ok: false };
+    const mailId = input.email ? await queueMail(tx, order.id, storeId, SHIPPED_KIND) : null;
+    return { ok: true, mailId };
   });
-  if (res.count === 0) return { ok: false };
-  const mailId = input.email ? await queueMail(order.id, storeId, SHIPPED_KIND) : null;
-  return { ok: true, mailId };
 }
 
 /** Mark as delivered (not drawn): a sent order of this store, once. */
@@ -220,10 +237,12 @@ export async function markDelivered(storeId: string, reference: string, now = ne
     select: { id: true },
   });
   if (!order) return { ok: false };
-  const res = await prisma.storeOrder.updateMany({
-    where: { id: order.id, storeId, status: "fulfilled", deliveredAt: null },
-    data: { deliveredAt: now },
+  return prisma.$transaction(async (tx): Promise<SendResult> => {
+    const res = await tx.storeOrder.updateMany({
+      where: { id: order.id, storeId, status: "fulfilled", deliveredAt: null },
+      data: { deliveredAt: now },
+    });
+    if (res.count === 0) return { ok: false };
+    return { ok: true, mailId: await queueMail(tx, order.id, storeId, DELIVERED_KIND) };
   });
-  if (res.count === 0) return { ok: false };
-  return { ok: true, mailId: await queueMail(order.id, storeId, DELIVERED_KIND) };
 }

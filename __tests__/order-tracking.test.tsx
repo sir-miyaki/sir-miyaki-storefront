@@ -45,6 +45,7 @@ import {
   parseSend,
   shippedEmail,
   trackUrl,
+  streetAndSuburb,
 } from "@/lib/dashboard/order-tracking";
 import { expectedBy, isBakeryKind, kickDate, longWeekday, shortWeekday, stepTime, trackView, workingDays, type TrackOrder } from "@/lib/shop/track-view";
 import { loadTrack } from "@/lib/shop/track";
@@ -426,7 +427,7 @@ describe("EM-shipped and EM-delivered", () => {
     expect(m.subject).toBe("Your order KG-10311 was delivered");
     expect(m.text).toContain("Order KG-10311 · Delivered");
     expect(m.text).toContain("Your order was delivered, Thandi.");
-    expect(m.text).toContain("Your order reached 12 Example Street, Johannesburg, 2001, on 18 December.");
+    expect(m.text).toContain("Your order reached 12 Example Street, Johannesburg, on 18 December.");
     expect(m.text).toContain("Meridian Tee × 1: R234");
     expect(m.text).toContain("Delivery: Free");
     expect(m.text).toContain("Total paid: R234");
@@ -437,6 +438,13 @@ describe("EM-shipped and EM-delivered", () => {
     expect(paidDelivery.text).toContain("Discount · WELCOME10: −R10");
     expect(paidDelivery.text).toContain("Your order was delivered.");
     expect(paidDelivery.text).toMatch(/Your order reached you on \d+ \w+\./);
+  });
+
+  it("EM-delivered names the street and suburb only", () => {
+    expect(streetAndSuburb("12 Jacaranda Street, Melville\nJohannesburg, 2092")).toBe("12 Jacaranda Street, Melville");
+    expect(streetAndSuburb("12 Jacaranda Street, Melville, Johannesburg, 2092")).toBe("12 Jacaranda Street, Melville");
+    expect(streetAndSuburb("12 Jacaranda Street\n2092")).toBe("12 Jacaranda Street");
+    expect(streetAndSuburb("")).toBe("");
   });
 
   it("escapes the code paragraph", () => {
@@ -623,6 +631,12 @@ describe("who may open a track page", () => {
     expect(await err(open(store.slug, "KG-nope"))).toBe("NOT_FOUND");
     expect(await err(open(store.slug, "%E0%A4%A"))).toBe("NOT_FOUND");
     expect(await err(open("no-such-store-x", foreign.reference))).toBe("NOT_FOUND");
+  });
+
+  it("a fulfilled order with no paidAt gets no track page", async () => {
+    const odd = await makeOrder(store.id, { status: "fulfilled", paidAt: null, sentAt: PAID_AT, courier: "The Courier Guy" });
+    expect((await loadTrack(store.id, odd.reference, null)).kind).toBe("none");
+    expect(await err(open(store.slug, odd.reference))).toBe("NOT_FOUND");
   });
 
   it("shows nothing for a store on hold, and limits guessing", async () => {
