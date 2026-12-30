@@ -22,6 +22,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
   collection; Collect opens /<store>/checkout?way=collect. Delivery reads
   "Free" with "Free on orders of R1,500 or more" once the bag reaches the
   store's amount. Checkout goes to /<store>/checkout as before.
+- The bag check refuses more than 200 bag or saved items before reading them,
+  and is limited per address per store (120 in 10 minutes) beside the
+  per-address limit (240 in 10 minutes). Tests now prove it drops inactive and
+  other stores' products, refuses on-hold and setup stores, cuts lines past 50
+  and caps a quantity at 20.
 - Not built yet (their data doesn't exist): the delivery time row, the "If
   sold out: the store picks a close swap" line and the Buy again row.
 

@@ -5,6 +5,9 @@
 // keeps only product ids, sizes and quantities, never prices or stock.
 import { formatRand } from "@/lib/plans";
 import { MAX_QTY, lineKey, type CartLine } from "./cart";
+
+/** The most items the bag check takes in either list; a longer one is refused before it is read. */
+export const MAX_SENT = 200;
 import { deliveryCharge } from "./delivery";
 
 /** One bag line as the server priced it just now. */

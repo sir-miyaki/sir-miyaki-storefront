@@ -18,8 +18,9 @@ vi.mock("next/navigation", async (importOriginal) => ({
 
 import { prisma } from "@/lib/db";
 import { resetRateLimits } from "@/lib/rate-limit";
-import { cartKey, readCart } from "@/lib/shop/cart";
+import { MAX_LINES, MAX_QTY, cartKey, readCart } from "@/lib/shop/cart";
 import {
+  MAX_SENT,
   bagKickerLine,
   bagTotals,
   checkBag,
@@ -48,6 +49,10 @@ let berries: string;
 let box: string;
 let rice: string;
 let eggs: string;
+let hidden: string;
+let cap: string;
+let held: { id: string; slug: string };
+let setup: { id: string; slug: string };
 
 async function makeStore(tag: string, data: Record<string, unknown> = {}) {
   const s = await prisma.store.create({
@@ -69,7 +74,12 @@ beforeAll(async () => {
   box = await mk(grocer.id, { slug: "box", name: "Seasonal fruit box", priceCents: 18900, stock: 2, categoryId: fruit.id, subCategoryId: fruit.subs[0].id, soldBy: "kilo", unitAmount: 3000, unitApprox: true });
   rice = await mk(grocer.id, { slug: "rice", name: "Long-grain rice (2 kg)", priceCents: 5400, stock: 0, categoryId: pantry.id, soldBy: "kilo", unitAmount: 2000 });
   eggs = await mk(grocer.id, { slug: "eggs", name: "Eggs", stock: 3, categoryId: pantry.id, sizes: { create: [{ label: "6", stock: 3 }] } });
-  await mk(street.id, { slug: "cap", name: "Cap", stock: 4 });
+  cap = await mk(street.id, { slug: "cap", name: "Cap", stock: 4 });
+  hidden = await mk(grocer.id, { slug: "hidden", name: "Hidden jam", stock: 9, active: false, categoryId: pantry.id });
+  held = await makeStore("held", { kind: "Grocery", status: "on_hold" });
+  setup = await makeStore("setup", { kind: "Grocery", status: "setup" });
+  await mk(held.id, { slug: "milk", name: "Milk", stock: 5 });
+  await mk(setup.id, { slug: "milk", name: "Milk", stock: 5 });
 });
 
 beforeEach(() => {
@@ -174,6 +184,59 @@ describe("the server's check", () => {
     expect(r.rows[0].image).toBe("https://img.example.test/b.jpg");
     expect(r.saved.map((x) => x.name)).toEqual(["Long-grain rice (2 kg)"]);
     expect(r).toMatchObject({ deliveryCents: 9500, freeFromCents: 150000, collectionOn: true });
+  });
+
+  it("drops an inactive product", async () => {
+    const r = (await checkBagAction(grocer.slug, [{ productId: hidden, size: "", qty: 1 }, { productId: berries, size: "", qty: 1 }], [{ productId: hidden, size: "" }]))!;
+    expect(r.rows.map((x) => x.name)).toEqual(["Strawberries"]);
+    expect(r.saved).toEqual([]);
+  });
+
+  it("drops another store's product sent to this store", async () => {
+    const r = (await checkBagAction(grocer.slug, [{ productId: cap, size: "", qty: 1 }], [{ productId: cap, size: "" }]))!;
+    expect(r.rows).toEqual([]);
+    expect(r.saved).toEqual([]);
+  });
+
+  it("answers nothing for an on-hold store or one still in setup", async () => {
+    expect(await checkBagAction(held.slug, [], [])).toBeNull();
+    expect(await checkBagAction(setup.slug, [], [])).toBeNull();
+  });
+
+  it("cuts lines past MAX_LINES and caps a quantity at MAX_QTY", async () => {
+    await prisma.storeProduct.update({ where: { id: berries }, data: { stock: 99 } });
+    try {
+      const many = Array.from({ length: MAX_LINES + 5 }, (_, i) => ({ productId: `ghost${i}`, size: "", qty: 1 }));
+      const r = (await checkBagAction(grocer.slug, [...many, { productId: berries, size: "", qty: MAX_QTY + 30 }], []))!;
+      expect(r.rows).toEqual([]);
+      const r2 = (await checkBagAction(grocer.slug, [{ productId: berries, size: "", qty: MAX_QTY + 30 }], []))!;
+      expect(r2.rows[0].qty).toBe(MAX_QTY);
+    } finally {
+      await prisma.storeProduct.update({ where: { id: berries }, data: { stock: 6 } });
+    }
+  });
+
+  it("refuses more than MAX_SENT items before reading them", async () => {
+    const line = { productId: berries, size: "", qty: 1 };
+    expect(MAX_SENT).toBe(200);
+    expect(await checkBagAction(grocer.slug, Array(MAX_SENT + 1).fill(line), [])).toBeNull();
+    expect(await checkBagAction(grocer.slug, [], Array(MAX_SENT + 1).fill(line))).toBeNull();
+    expect(await checkBagAction(grocer.slug, Array(MAX_SENT).fill(line), Array(MAX_SENT).fill(line))).not.toBeNull();
+  });
+
+  it("limits one address on one store, apart from its other stores", async () => {
+    process.env.RATE_LIMIT = "on";
+    try {
+      for (let i = 0; i < 120; i++) expect(await checkBagAction(grocer.slug, [], [])).not.toBeNull();
+      expect(await checkBagAction(grocer.slug, [], [])).toBeNull();
+      resetRateLimits();
+      for (let i = 0; i < 239; i++) await checkBagAction(`gb-x${i % 3}-${SUFFIX}`, [], []);
+      expect(await checkBagAction(grocer.slug, [], [])).not.toBeNull();
+      expect(await checkBagAction(grocer.slug, [], [])).toBeNull();
+    } finally {
+      delete process.env.RATE_LIMIT;
+      resetRateLimits();
+    }
   });
 
   it("answers nothing for bad input, other kinds of store and too many checks", async () => {

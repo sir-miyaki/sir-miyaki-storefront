@@ -422,3 +422,4 @@ lesson changes how work is done, also update the matching playbook file.
 - 29 Dec (grocery bag): a component test that waits on a real server check
   (a database read) needs a real wait (a short timer inside act), not a
   zero-delay tick; the first run of the GN-cart tests failed on that alone.
+- A "use server" file may export only async functions: a constant (like a cap) exported from one passes vitest and tsc but fails `next build`. Put shared constants in a lib module. (grocery-bag, 30 Dec)
