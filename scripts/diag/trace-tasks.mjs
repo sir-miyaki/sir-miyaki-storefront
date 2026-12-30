@@ -2,11 +2,12 @@
 import { readFileSync } from "node:fs";
 const trace = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const ev = trace.traceEvents ?? trace;
-const main = ev.find((e) => e.name === "TracingStartedInBrowser")?.args?.data?.frames?.[0]?.processId;
-const pid = ev.find((e) => e.name === "thread_name" && e.args?.name === "CrRendererMain" && (!main || e.pid === main))?.pid
-  ?? ev.find((e) => e.name === "thread_name" && e.args?.name === "CrRendererMain")?.pid;
-const tid = ev.find((e) => e.name === "thread_name" && e.args?.name === "CrRendererMain" && e.pid === pid)?.tid;
-const nav = ev.find((e) => e.name === "navigationStart" && e.pid === pid)?.ts ?? 0;
+const sums = new Map();
+for (const e of ev) if (e.name === "RunTask" && e.dur) { const k = e.pid + ":" + e.tid; sums.set(k, (sums.get(k) ?? 0) + e.dur); }
+const best = [...sums].sort((a, b) => b[1] - a[1])[0][0].split(":").map(Number);
+const [pid, tid] = best;
+const nav = ev.find((e) => e.name === "navigationStart" && e.pid === pid)?.ts ?? ev.find((e) => e.name === "navigationStart")?.ts ?? 0;
+console.log("events", ev.length, "main", pid, tid, "threads", sums.size);
 const mainEv = ev.filter((e) => e.pid === pid && e.tid === tid);
 const tasks = mainEv.filter((e) => e.name === "RunTask" && e.dur > 50000).sort((a, b) => b.dur - a.dur).slice(0, 4);
 // CPU profile samples
