@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Order tracking (feature/order-tracking)
+
+- Step 10, Helper G, as drawn at both widths: the shopper's track page at /<store>/track/<ref> (GR-track, ST-track, BT-track, BK-track: one body in every store's own header, footer and colours): the heading, the four steps (Paid; Packed, or Being made in a bakery; Sent with <courier>, Out for delivery for the store's own driver, or Ready to collect; Delivered or Collected) with times, tracking number and "Expected by" from the store's delivery time, and the In this order card with Back to your orders and Something wrong? Contact the store.
+- Owner side: Mark as sent opens FE-send's dialog (Courier, Tracking number, "Email <name> the tracking number") and lands on FE-sent (Marked as sent note and toast). Mark as delivered on a sent order. Both owner only (staff lose the old one-step mark too); every update is scoped to the store and moves one step only, so a repeat does nothing. A collect order keeps the one-step mark until step 11.
+- Data: StoreOrder.sentAt, courier, trackingNumber and deliveredAt (migration 20261231000400_order_tracking). The tracking number is capped at 40 ("Make this shorter.") and limited to letters, digits, spaces and dashes; the courier comes from a fixed list.
+- Emails: EM-shipped (with the tracking number in the mono type, a new code-paragraph part in the email frame) and EM-delivered, each queued once per order and change (dedupe key) and sent straight away by its own row id where the sender is on. Owner tracking changes are rate-limited per person.
+- Who sees a track page: only a paid or sent order; an order placed while signed in shows only to that shopper (signed out goes to sign-in, another shopper gets a 404); a guest order keeps the order page's rule (its reference); other stores' orders and unpaid ones are 404s. Visits are rate-limited per IP.
+- Undrawn, built plain: the track page for a paid order not yet sent ("Paid"), and for the store's own driver on the way; no time under Packed (no packing time is kept); "Expected by" only when the store's delivery time names working days; the extra couriers (Pargo, Uber Direct, Own delivery); the empty, too-long and wrong-character tracking errors; FE-sent without its email line when the box was unticked; Mark as delivered and its toast; EM-delivered's Report a problem opens the track page until returns (step 12); Contact the store shows only when the store has a contact email.
+
 ### Owner orders, invoices and receipts (feature/owner-orders)
 
 - Step 9, Helper D, as drawn at both widths: OwnerOrders (CRM canvas: orders-per-day bar chart, 7 days / 30 days / 12 months and Table as links, filters All / To send / Sent / Waiting for payment / Cancelled with counts, the table with Mark sent or View, Export CSV) and FE-none (no orders yet); the order page rebuilt to FI-order, FI-unpaid, FI-emailed and FI-email-failed in the owner frame.
