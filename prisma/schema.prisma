@@ -398,6 +398,10 @@ model Store {
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
   deliveryTime          String                @default("")
+  /// The line under a Categories store's hero Delivery card (step 16,
+  /// HD-home: "Gauteng in 2 to 4 working days. ..."); empty leaves the card
+  /// out. No owner screen sets it yet (undrawn); the demos are seeded.
+  deliveryNote          String                @default("")
   /// Shoppers may collect for free (Settings > Delivery, Collection).
   collectionOn          Boolean               @default(false)
   /// Where shoppers collect; shown to them only after they pay.
@@ -420,6 +424,7 @@ model Store {
   /// Where same-day delivery goes, for GA-home's Next delivery card ("Johannesburg").
   slotArea              String                @default("")
   deliverySlots         DeliverySlot[]
+  sets                  StoreSet[]
   discountCodes         DiscountCode[]
   payfastMerchantId     String?
   payfastMerchantKey    String?
@@ -632,6 +637,13 @@ model StoreProduct {
   galleryUrls     String[]                @default([])
   /// Short label on the card and product page, like New or Limited.
   tag             String                  @default("")
+  /// The line under the name on a Categories store's card (step 16, HD-home:
+  /// "Living room · H 32 cm · Stoneware"); empty shows the group alone. No
+  /// owner screen sets it yet (undrawn); the demos are seeded.
+  cardLine        String                  @default("")
+  /// A second, light label on the card beside tag (HD-home's "Big item").
+  /// No owner screen sets it yet (undrawn); the demos are seeded.
+  badge           String                  @default("")
   /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
   stock           Int                     @default(0)
   active          Boolean                 @default(true)
@@ -642,6 +654,7 @@ model StoreProduct {
   restockRequests StoreRestockRequest[]
   viewDays        StoreProductViewDay[]
   recipeUses      StoreRecipeIngredient[]
+  setUses         StoreSetItem[]
   reviews         StoreReview[]
 
   @@unique([storeId, slug])
@@ -1282,4 +1295,44 @@ model StorePopiaRequest {
   createdAt DateTime @default(now())
 
   @@unique([storeId, number])
+}
+
+/// A set of products that go together (step 16, HD-home's "Goes together"
+/// band and HD-set). No owner screen makes sets yet (undrawn); the Home decor
+/// demo is seeded.
+model StoreSet {
+  id            String         @id @default(cuid())
+  storeId       String
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug          String
+  name          String
+  /// The home band's line ("Four pieces chosen to sit together: ...").
+  teaser        String         @default("")
+  /// The set page's line under its name.
+  description   String         @default("")
+  /// The set page's delivery box: its title and line; empty leaves it out.
+  deliveryTitle String         @default("")
+  deliveryText  String         @default("")
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         StoreSetItem[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, sortOrder])
+}
+
+/// One product in a set, in the set's order, with the line under its name
+/// on the set page ("H 150 × W 95 × D 70 cm · Big item, R350 delivery").
+model StoreSetItem {
+  id        String       @id @default(cuid())
+  setId     String
+  set       StoreSet     @relation(fields: [setId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  detail    String       @default("")
+  sortOrder Int          @default(0)
+
+  @@unique([setId, productId])
+  @@index([productId])
 }

@@ -131,6 +131,15 @@ export const GROUP_ICONS = [
   "checkroom",
   "face",
   "shopping_bag",
+  // The Home decor demo's categories (step 16, HD-home).
+  "chair",
+  "bed",
+  "restaurant",
+  "bathtub",
+  "lightbulb",
+  "potted_plant",
+  "texture",
+  "image",
 ] as const;
 
 /** CT-new's twelve icon choices, in the drawn order. */

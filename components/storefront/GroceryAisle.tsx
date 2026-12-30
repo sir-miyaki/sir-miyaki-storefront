@@ -3,10 +3,11 @@
 // sub-aisle chips with counts, Sort and Filter, and the small grid.
 import Link from "next/link";
 import { groupWords } from "@/lib/shop/wording";
-import { aislesHref, aisleTileCount, itemCount, subChips, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
+import { aislesHref, aisleTileCount, itemCount, shelfBase, subChips, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
 import { ChipLinks } from "./GroceryParts";
-import { AisleListing } from "./AisleListing";
+import { AisleListing, type ShelfToolbar } from "./AisleListing";
 import styles from "./Grocery.module.css";
+import shelf from "./Shelf.module.css";
 
 export interface GroceryAisleProps {
   slug: string;
@@ -16,28 +17,32 @@ export interface GroceryAisleProps {
   items: GroceryItem[];
   /** The chosen sub-aisle's id, or null for All. */
   sub: string | null;
+  /** A Categories store's kind and toolbar (step 16, HD-shop); Grocery's by default. */
+  kind?: string;
+  toolbar?: ShelfToolbar;
 }
 
-export function GroceryAisle({ slug, isDemo, aisle, items, sub }: GroceryAisleProps) {
-  const words = groupWords("Grocery");
+export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar }: GroceryAisleProps) {
+  const words = groupWords(kind);
+  const base = shelfBase(kind);
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
   const shown = sub ? inAisle.filter((i) => i.subId === sub) : inAisle;
   return (
     <main>
       <section className={styles.crumbs}>
         <span className={styles.kick10}>
-          <Link href={aislesHref(slug)} prefetch={false}>
+          <Link href={aislesHref(slug, base)} prefetch={false}>
             {words.plural}
           </Link>{" "}
           / {aisle.name}
         </span>
       </section>
-      <section className={styles.aisleHead}>
+      <section className={base === "aisles" ? styles.aisleHead : shelf.groupHead}>
         <span className={styles.mastKick}>
           {words.kicker} · {itemCount(inAisle.length)}
         </span>
         <h1 className={styles.h1}>{aisle.name}</h1>
-        {aisle.subs.length > 0 ? <ChipLinks chips={subChips(slug, aisle, items, sub)} className={styles.aisleChips} pages /> : null}
+        {aisle.subs.length > 0 ? <ChipLinks chips={subChips(slug, aisle, items, sub, base)} className={styles.aisleChips} pages /> : null}
       </section>
       <section className={styles.aisleBody}>
         {inAisle.length === 0 ? (
@@ -45,7 +50,7 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub }: GroceryAislePr
             <span className={styles.kick}>{aisleTileCount(0, isDemo)}</span>
           </div>
         ) : (
-          <AisleListing slug={slug} items={shown} />
+          <AisleListing slug={slug} items={shown} toolbar={toolbar} />
         )}
       </section>
     </main>

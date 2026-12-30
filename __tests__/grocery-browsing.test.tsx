@@ -281,7 +281,7 @@ describe("Kgosi demo: Grocery (migration)", () => {
 
 describe("the Kgosi home page's demo list", () => {
   it("leaves the Grocery demo off until the Kgosi site step lists it, and keeps the others", async () => {
-    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-grocery"]);
+    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-grocery", "kgosi-demo-home-decor"]);
     const slugs = (await loadDemos()).map((d) => d.slug);
     expect(slugs).not.toContain("kgosi-demo-grocery");
     expect(slugs).toEqual(expect.arrayContaining(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty"]));

@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { loadStore } from "@/lib/shop/store";
 import { safeEmail } from "@/lib/shop/theme";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 
 export default async function ShippingGuard({
   children,
@@ -20,6 +20,6 @@ export default async function ShippingGuard({
   if (!store) notFound();
   // A store on hold shows the store layout's break page instead.
   // A Grocery store's page (GR-shipping) needs no email.
-  if (store.status === "open" && !isGroceryKind(store.kind) && !safeEmail(store.contactEmail)) notFound();
+  if (store.status === "open" && !isShelfKind(store.kind) && !safeEmail(store.contactEmail)) notFound();
   return children;
 }

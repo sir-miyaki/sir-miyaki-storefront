@@ -1,0 +1,56 @@
+// One category of a Categories store (step 16, design HD-shop), with
+// ?sub=<id> for a sub-category chip. A category that isn't this store's is
+// not found.
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { decodeParam, loadStore, storeAisles } from "@/lib/shop/store";
+import { isCategoryShelfKind, shelfFilters, shelfSorts } from "@/lib/shop/grocery";
+import { groceryShelf } from "@/lib/shop/grocery-data";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { GroceryAisle } from "@/components/storefront/GroceryAisle";
+
+type Params = Promise<{ store: string; category: string }>;
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+async function find(params: Params) {
+  const { store: slug, category: raw } = await params;
+  const store = await loadStore(slug);
+  const id = decodeParam(raw);
+  const look = store ? shelfLook(store.kind) : null;
+  if (!store || !look || !isCategoryShelfKind(store.kind) || !id) return null;
+  const category = (await storeAisles(store.id)).find((a) => a.id === id);
+  return category ? { store, category, look } : null;
+}
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const found = await find(params);
+  return found ? { title: found.category.name } : {};
+}
+
+export default async function StoreCategoryPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+  const found = await find(params);
+  if (!found) notFound();
+  const { store, category, look } = found;
+  // A store on hold shows the layout's break page instead.
+  if (store.status !== "open") return null;
+  const raw = (await searchParams).sub;
+  const subParam = typeof raw === "string" ? raw : null;
+  const sub = category.subs.some((s) => s.id === subParam) ? subParam : null;
+  const { items } = await groceryShelf(store.id);
+  return (
+    <GroceryAisle
+      slug={store.slug}
+      isDemo={store.isDemo}
+      aisle={category}
+      items={items}
+      sub={sub}
+      kind={store.kind}
+      toolbar={{
+        sorts: shelfSorts({ value: look.sort, label: look.sortLabel }),
+        filters: shelfFilters(look.filterLabel),
+        sort: look.sort,
+        note: look.note,
+      }}
+    />
+  );
+}

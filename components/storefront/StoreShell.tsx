@@ -76,13 +76,32 @@ export interface StoreShellProps {
   /** Set on a Grocery store: "Aisles" in the menu, its footer links and the
    *  search panel (GA-home, GA-search). */
   grocery?: GroceryChrome;
+  /** Set on a Categories store on the Grocery template (step 16, HD-home):
+   *  its menu and footer, the Grocery legal row and cookie box, and the
+   *  account icon. */
+  shelf?: ShelfChrome;
   children: ReactNode;
+}
+
+/** A Categories store's menu and footer links (HD-home): Categories, its
+ *  first category, and its own page ("Sets"). */
+export interface ShelfChrome {
+  first: HeaderLink | null;
+  special: { menu: string; footer: string; href: string } | null;
 }
 
 /** At most this many category links sit beside Shop in the header. */
 const HEADER_CATEGORIES = 3;
 
-export function storeNav(slug: string, categories: string[], grocery = false, shown: GroceryShown = GROCERY_SHOWN): HeaderLink[] {
+export function storeNav(slug: string, categories: string[], grocery = false, shown: GroceryShown = GROCERY_SHOWN, shelf?: ShelfChrome): HeaderLink[] {
+  // A Categories store's menu as HD-home draws it: Categories, its first
+  // category, and its own page.
+  if (shelf) {
+    const nav: HeaderLink[] = [{ label: "Categories", href: `/${slug}/categories` }];
+    if (shelf.first) nav.push(shelf.first);
+    if (shelf.special) nav.push({ label: shelf.special.menu, href: shelf.special.href });
+    return nav;
+  }
   // A Grocery store's menu as GA-home draws it: Aisles, Recipes, Buy again.
   if (grocery) {
     const nav: HeaderLink[] = [{ label: "Aisles", href: `/${slug}/aisles` }];
@@ -109,6 +128,8 @@ export interface StoreFooterOptions {
   grocery?: boolean;
   /** Which not-yet-built Grocery links show (tests switch them on). */
   shown?: GroceryShown;
+  /** A Categories store (step 16). */
+  shelf?: ShelfChrome;
 }
 
 /**
@@ -142,7 +163,20 @@ export function groceryFooterColumns(slug: string, contact: StoreContact, open: 
   ].filter((c) => c.items.length > 0);
 }
 
-export function storeFooterColumns(slug: string, contact: StoreContact, { open = true, hasAbout = false, grocery = false, shown = GROCERY_SHOWN }: StoreFooterOptions = {}): FooterColumn[] {
+/** A Categories store's columns as HD-home draws them (Shop: All categories,
+ *  its own page, Your bag, Wishlist; Help: Delivery & returns, Contact, FAQ;
+ *  Brand: About, Account). */
+export function shelfFooterColumns(slug: string, contact: StoreContact, open: boolean, hasAbout: boolean, shelf: ShelfChrome): FooterColumn[] {
+  const columns = groceryFooterColumns(slug, contact, open, hasAbout, GROCERY_SHOWN);
+  if (!open) return columns;
+  const shop: FooterLink[] = [{ label: "All categories", href: `/${slug}/categories` }];
+  if (shelf.special) shop.push({ label: shelf.special.footer, href: shelf.special.href });
+  shop.push({ label: "Your bag", href: `/${slug}/cart` }, { label: "Wishlist", href: `/${slug}/wishlist` });
+  return columns.map((c) => (c.heading === "Shop" ? { ...c, items: shop } : c));
+}
+
+export function storeFooterColumns(slug: string, contact: StoreContact, { open = true, hasAbout = false, grocery = false, shown = GROCERY_SHOWN, shelf }: StoreFooterOptions = {}): FooterColumn[] {
+  if (shelf) return shelfFooterColumns(slug, contact, open, hasAbout, shelf);
   if (grocery) return groceryFooterColumns(slug, contact, open, hasAbout, shown);
   const shop: FooterLink[] = !open
     ? []
@@ -185,7 +219,7 @@ export function storeSearchHref(slug: string, grocery = false): string {
   return `/${slug}/${grocery ? "aisles" : "shop"}${SEARCH_HASH}`;
 }
 
-function StoreHeader({ slug, name, logo, categories, showCart, productIds, grocery, onOpenSearch }: Omit<StoreShellProps, "announcement" | "contact" | "children"> & { onOpenSearch?: () => void }) {
+function StoreHeader({ slug, name, logo, categories, showCart, productIds, grocery, shelf, onOpenSearch }: Omit<StoreShellProps, "announcement" | "contact" | "children"> & { onOpenSearch?: () => void }) {
   const { count, openDrawer } = useCart();
   const wishlist = useStoreWishlist(slug, showCart ? productIds : undefined);
   const pathname = usePathname();
@@ -213,14 +247,16 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
   );
   return (
     <Header
-      nav={showCart ? storeNav(slug, categories, !!grocery) : []}
+      nav={showCart ? storeNav(slug, categories, !!grocery, GROCERY_SHOWN, shelf) : []}
       homeHref={`/${slug}`}
       homeLabel={`${name} home`}
       mark={mark}
       icons={{
-        search: showCart ? storeSearchHref(slug, !!grocery) : null,
+        // HD-home's search icon leads to the first category's page; no
+        // Categories store draws a search screen yet.
+        search: showCart ? (shelf ? (shelf.first?.href ?? `/${slug}/categories`) : storeSearchHref(slug, !!grocery)) : null,
         wishlist: showCart ? `/${slug}/wishlist` : null,
-        account: showCart && grocery ? accountPath(slug) : null,
+        account: showCart && (grocery || shelf) ? accountPath(slug) : null,
         cart: showCart ? `/${slug}/cart` : null,
       }}
       cartCount={count}
@@ -232,7 +268,8 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
 }
 
 export function StoreShell(props: StoreShellProps) {
-  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, grocery, children } = props;
+  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, grocery, shelf, children } = props;
+  const template = !!grocery || !!shelf;
   const pathname = usePathname();
   const [searching, setSearching] = useState(false);
   const openSearch = useCallback(() => setSearching(true), []);
@@ -244,7 +281,7 @@ export function StoreShell(props: StoreShellProps) {
   return (
     <div
       className="sm-app"
-      {...(grocery ? { "data-store-cookies": "" } : {})}
+      {...(template ? { "data-store-cookies": "" } : {})}
       style={brand && "--bg-page" in brand ? { ...brand, background: "var(--bg-page)" } : brand}
     >
       <AnnouncementBar>{announcement}</AnnouncementBar>
@@ -254,11 +291,11 @@ export function StoreShell(props: StoreShellProps) {
       <div className="sm-app__main">{children}</div>
       <Footer
         name={name}
-        columns={storeFooterColumns(slug, contact, { open: showCart, hasAbout, grocery: !!grocery })}
+        columns={storeFooterColumns(slug, contact, { open: showCart, hasAbout, grocery: !!grocery, shelf })}
         copyright={`© ${new Date().getFullYear()} ${name}`}
-        legal={grocery ? groceryLegal(slug) : KGOSI_LEGAL}
+        legal={template ? groceryLegal(slug) : KGOSI_LEGAL}
       />
-      {grocery ? <CookieBanner privacyHref={helpPaths(slug).privacy} /> : null}
+      {template ? <CookieBanner privacyHref={helpPaths(slug).privacy} /> : null}
       {showCart ? groceryBag ? <GroceryDrawer {...groceryBag} /> : <CartDrawer /> : null}
       {grocery && showCart && searching ? (
         <GrocerySearch items={grocery.searchItems} popular={grocery.popularSearches} browseHref={`/${slug}/aisles`} onClose={closeSearch} />

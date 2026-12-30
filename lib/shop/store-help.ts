@@ -22,7 +22,7 @@ import { publicUrl } from "@/lib/secret";
 import { dataCopyEmail } from "@/lib/email/shopper-emails";
 import { queueOwnerData, storeOwners } from "@/lib/email/owner-emails";
 import { safeEmail } from "./theme";
-import { isGroceryKind } from "./grocery";
+import { isGroceryKind, isShelfKind } from "./grocery";
 import { loadStore, storefrontShows, type StorefrontStore } from "./store";
 import { HELP_LIMITS, HELP_WORDS as W, popiaKind, popiaRef, type HelpFacts } from "./store-help-words";
 
@@ -41,7 +41,7 @@ export const SENT_PAGE_MS = 60 * 60_000;
 /** The Grocery store whose help pages show, or null (a 404 for the page). */
 export async function helpStore(slug: string): Promise<StorefrontStore | null> {
   const store = await loadStore(slug);
-  if (!store || !isGroceryKind(store.kind)) return null;
+  if (!store || !isShelfKind(store.kind)) return null;
   return store;
 }
 
@@ -61,6 +61,7 @@ export function helpFacts(store: StorefrontStore): HelpFacts {
     deliveryArea: store.deliveryArea,
     returnsWindowHours: store.returnsWindowHours,
     paymentProvider: store.paymentProvider,
+    food: isGroceryKind(store.kind),
   };
 }
 

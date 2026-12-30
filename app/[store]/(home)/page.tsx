@@ -6,6 +6,9 @@ import { storeCategories, toSMProduct } from "@/lib/shop/view";
 import { StoreHome } from "@/components/storefront/StoreHome";
 import { GroceryHome } from "@/components/storefront/GroceryHome";
 import { isGroceryKind } from "@/lib/shop/grocery";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { storeSets } from "@/lib/shop/shelf-sets-data";
+import { ShelfHome } from "@/components/storefront/ShelfHome";
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { clock, slotLine } from "@/lib/shop/slots";
 import { nextSlot, storeSlots } from "@/lib/shop/slots-data";
@@ -44,6 +47,30 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
         items={items}
         joinAction={joinListAction.bind(null, store.slug)}
         nextDelivery={nextDelivery}
+      />
+    );
+  }
+  const look = shelfLook(store.kind);
+  if (look) {
+    // A Categories store on the Grocery template (step 16, HD-home).
+    const { aisles, items } = await groceryShelf(store.id);
+    const [set] = await storeSets(store.id, items);
+    return (
+      <ShelfHome
+        slug={store.slug}
+        kind={store.kind}
+        name={store.name}
+        tagline={store.tagline}
+        about={store.about}
+        heroImage={safeImageSrc(store.heroImageUrl)}
+        isDemo={store.isDemo}
+        look={look}
+        aisles={aisles}
+        items={items}
+        joinAction={joinListAction.bind(null, store.slug)}
+        freeFromCents={store.freeDeliveryFromCents}
+        deliveryNote={store.deliveryNote}
+        set={set ?? null}
       />
     );
   }

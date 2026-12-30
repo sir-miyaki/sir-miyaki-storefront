@@ -175,6 +175,8 @@
 /* The list band on a Grocery home page (GA-home). */
 .list { padding: 72px var(--gutter); border-top: 1px solid var(--border-default); text-align: center; }
 .listTitle { composes: disp; font-size: 48px; line-height: 1; }
+/* A Categories store's band title keeps 48px on a phone too (HD-home-p). */
+.listTitleShelf { composes: disp; font-size: 48px; line-height: 1; }
 .listText { composes: body15; margin: 16px auto 24px; max-width: 420px; }
 .listForm { display: flex; gap: 10px; max-width: 460px; margin: 0 auto; flex-wrap: nowrap; }
 .listInput {

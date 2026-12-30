@@ -104,6 +104,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
         {!list && (
           <div style={{ position: "absolute", top: 12, left: 12, display: "flex", gap: 6 }}>
             {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
+            {product.badge && <Tag tone="soft">{product.badge}</Tag>}
             {soldOut && <Tag tone="soft">Sold out</Tag>}
           </div>
         )}

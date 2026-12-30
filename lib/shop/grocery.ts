@@ -10,6 +10,35 @@ export function isGroceryKind(kind: string | null | undefined): boolean {
   return !!kind && AISLE_KINDS.includes(kind.trim());
 }
 
+/**
+ * The store kinds that run on the Grocery template but say Categories (step
+ * 16, the five new demo stores: HD-*, GF-*, PT-*, PH-*, TY-*). They share
+ * every page the Grocery store has (bag, checkout, accounts, help pages),
+ * with the words and the parts their own drawings draw. Food-only parts
+ * (price per kilo, recipes, delivery times, swaps) stay with Grocery.
+ */
+// A kind joins this list when its store is built (lib/shop/shelf-looks.ts
+// holds its words); until then it keeps the older store pages.
+export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor"];
+
+/** True when a store says Categories and runs on the Grocery template. */
+export function isCategoryShelfKind(kind: string | null | undefined): boolean {
+  return !!kind && CATEGORY_SHELF_KINDS.includes(kind.trim());
+}
+
+/** True when a store's pages run on the Grocery template: Grocery itself and
+ *  the Categories kinds above. */
+export function isShelfKind(kind: string | null | undefined): boolean {
+  return isGroceryKind(kind) || isCategoryShelfKind(kind);
+}
+
+/** Where a template store's group pages live: /aisles on Grocery, /categories
+ *  on every other kind. */
+export type ShelfBase = "aisles" | "categories";
+export function shelfBase(kind: string | null | undefined): ShelfBase {
+  return isGroceryKind(kind) ? "aisles" : "categories";
+}
+
 export interface GroceryAisle {
   id: string;
   name: string;
@@ -19,7 +48,7 @@ export interface GroceryAisle {
 }
 
 export type GroceryProduct = ViewProduct &
-  UnitFields & { categoryId: string | null; subCategoryId: string | null; featured: boolean };
+  UnitFields & { categoryId: string | null; subCategoryId: string | null; featured: boolean; cardLine?: string; badge?: string };
 
 /** A product on a Grocery card: its aisle and sub-aisle, and the line under its name. */
 export type GroceryItem = StoreItem & {
@@ -50,20 +79,26 @@ export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryI
   const sub = aisle?.subs.find((s) => s.id === p.subCategoryId) ?? null;
   const groupName = sub?.name ?? aisle?.name ?? (p.category.trim() || "Other");
   const group = cardGroupLabel(groupName);
+  const card = toSMProduct(p);
+  const badge = p.badge?.trim();
+  if (badge) card.badge = badge;
+  // A Categories store's own card line (HD-home); Grocery leaves it empty and
+  // keeps the price per kilo line.
+  const line = p.cardLine?.trim();
   return {
-    ...toSMProduct(p),
+    ...card,
     aisleId: aisle?.id ?? null,
     subId: sub?.id ?? null,
     group,
     groupName,
-    kicker: cardKicker(group, unitLine(p)),
+    kicker: line || cardKicker(group, unitLine(p)),
     featured: p.featured,
   };
 }
 
-export const aislesHref = (slug: string) => `/${slug}/aisles`;
-export const aisleHref = (slug: string, aisleId: string, subId?: string | null) =>
-  `/${slug}/aisles/${encodeURIComponent(aisleId)}${subId ? `?sub=${encodeURIComponent(subId)}` : ""}`;
+export const aislesHref = (slug: string, base: ShelfBase = "aisles") => `/${slug}/${base}`;
+export const aisleHref = (slug: string, aisleId: string, subId?: string | null, base: ShelfBase = "aisles") =>
+  `/${slug}/${base}/${encodeURIComponent(aisleId)}${subId ? `?sub=${encodeURIComponent(subId)}` : ""}`;
 
 /** "5 items", "1 item": the kickers "Aisle · 5 items" and "Index · 6 items". */
 export function itemCount(n: number): string {
@@ -92,13 +127,13 @@ export interface GroceryChip {
 
 /** Popular this week's chips: All, then each group in first-seen order, with
  *  counts ("Fruit (2)"), each leading to its aisle (and sub-aisle). */
-export function popularChips(slug: string, items: GroceryItem[]): GroceryChip[] {
-  const chips: GroceryChip[] = [{ label: `All (${items.length})`, href: aislesHref(slug), on: true }];
+export function popularChips(slug: string, items: GroceryItem[], base: ShelfBase = "aisles"): GroceryChip[] {
+  const chips: GroceryChip[] = [{ label: `All (${items.length})`, href: aislesHref(slug, base), on: true }];
   const seen = new Map<string, { n: number; href: string }>();
   for (const i of items) {
     const known = seen.get(i.group);
     if (known) known.n++;
-    else seen.set(i.group, { n: 1, href: i.aisleId ? aisleHref(slug, i.aisleId, i.subId) : aislesHref(slug) });
+    else seen.set(i.group, { n: 1, href: i.aisleId ? aisleHref(slug, i.aisleId, i.subId, base) : aislesHref(slug, base) });
   }
   for (const [group, { n, href }] of seen) chips.push({ label: `${group} (${n})`, href, on: false });
   return chips;
@@ -117,7 +152,7 @@ export const AISLE_SORTS = [
   { value: "low", label: "Price, low to high" },
   { value: "high", label: "Price, high to low" },
 ] as const;
-export type AisleSort = (typeof AISLE_SORTS)[number]["value"];
+export type AisleSort = (typeof AISLE_SORTS)[number]["value"] | "newest";
 
 /** The aisle page's Filter choices. */
 export const AISLE_FILTERS = [
@@ -128,23 +163,37 @@ export const AISLE_FILTERS = [
 ] as const;
 export type AisleFilter = (typeof AISLE_FILTERS)[number]["value"];
 
-export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut">>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
+export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut" | "createdAt">>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
   const sale = filter === "sale" || filter === "sale-stock";
   const stock = filter === "stock" || filter === "sale-stock";
   const out = items.filter((i) => (!sale || (i.compareAt ?? 0) > i.price) && (!stock || !i.soldOut));
   if (sort === "low") return [...out].sort((a, b) => a.price - b.price);
   if (sort === "high") return [...out].sort((a, b) => b.price - a.price);
+  // Newest first (HD-shop's "Newest"); ties keep the shelf order.
+  if (sort === "newest") return [...out].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
   return out;
 }
 
+/** A Categories store's Sort choices: its own first choice (HD-shop's
+ *  "Newest"), then the price orders. */
+export function shelfSorts(first: { value: "newest" | "popular"; label: string }): { value: AisleSort; label: string }[] {
+  return [first, ...AISLE_SORTS.filter((s) => s.value !== "popular")];
+}
+
+/** A Categories store's Filter choices: its own words for Everything
+ *  (HD-shop's "Colour, material, size"), then the rest. */
+export function shelfFilters(allLabel: string): { value: AisleFilter; label: string }[] {
+  return AISLE_FILTERS.map((f) => (f.value === "all" ? { value: f.value, label: allLabel } : f));
+}
+
 /** The sub-aisle chips: All and each sub-aisle, with counts ("Fruit (3)"). */
-export function subChips(slug: string, aisle: GroceryAisle, items: GroceryItem[], current: string | null): GroceryChip[] {
+export function subChips(slug: string, aisle: GroceryAisle, items: GroceryItem[], current: string | null, base: ShelfBase = "aisles"): GroceryChip[] {
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
   return [
-    { label: `All (${inAisle.length})`, href: aisleHref(slug, aisle.id), on: current === null },
+    { label: `All (${inAisle.length})`, href: aisleHref(slug, aisle.id, null, base), on: current === null },
     ...aisle.subs.map((s) => ({
       label: `${s.name} (${inAisle.filter((i) => i.subId === s.id).length})`,
-      href: aisleHref(slug, aisle.id, s.id),
+      href: aisleHref(slug, aisle.id, s.id, base),
       on: current === s.id,
     })),
   ];

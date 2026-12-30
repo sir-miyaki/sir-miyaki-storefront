@@ -10,7 +10,7 @@ import { PolicyColumn, PolicyRows, TEXT_LINK_STYLE } from "@/components/marketin
 import { loadStore } from "@/lib/shop/store";
 import { safeEmail } from "@/lib/shop/theme";
 import { storeAccordions } from "@/lib/shop/view";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 import { PolicyPage } from "@/components/storefront/help/HelpPages";
 import { helpFacts } from "@/lib/shop/store-help";
 import { shippingRows } from "@/lib/shop/store-help-words";
@@ -24,7 +24,7 @@ export default async function StoreShippingPage({ params }: { params: Promise<{ 
   // A store on hold shows the layout's break page instead.
   if (store.status !== "open") return null;
   // A Grocery store: GR-shipping (step 15), filled from its own settings.
-  if (isGroceryKind(store.kind)) return <PolicyPage kicker="Help" title="Shipping & returns" rows={shippingRows(helpFacts(store))} />;
+  if (isShelfKind(store.kind)) return <PolicyPage kicker="Help" title="Shipping & returns" rows={shippingRows(helpFacts(store))} />;
   const email = safeEmail(store.contactEmail);
   if (!email) notFound();
   const [delivery, payment] = storeAccordions(store);

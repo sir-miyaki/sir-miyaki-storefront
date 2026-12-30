@@ -44,6 +44,9 @@ export const PUBLIC_PRODUCT_SELECT = {
   unitAmount: true,
   unitApprox: true,
   featured: true,
+  // A Categories store's card line and light label (step 16).
+  cardLine: true,
+  badge: true,
   stock: true,
   createdAt: true,
   sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
@@ -75,6 +78,9 @@ export interface PublicProduct {
   unitApprox: boolean;
   /** Shown under Popular this week on a Grocery home page. */
   featured: boolean;
+  /** A Categories store's card line and light label (step 16, HD-home). */
+  cardLine: string;
+  badge: string;
   stock: number;
   createdAt: Date;
   /** Sizes in picker order; empty for a product sold without sizes. */

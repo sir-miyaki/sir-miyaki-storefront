@@ -13,6 +13,8 @@ export interface SMProduct {
   hoverImage?: string;
   tag?: string;
   tagTone?: TagTone;
+  /** A second, light label beside tag (HD-home's "Big item"). */
+  badge?: string;
   lowStock?: number;
   soldOut?: boolean;
   cat?: string;

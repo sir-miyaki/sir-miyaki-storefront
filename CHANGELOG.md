@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The new demo stores (feature/demo-stores)
+
+- Step 16, Helper M, first part. The Grocery template now serves Categories stores: a kind in CATEGORY_SHELF_KINDS (lib/shop/grocery.ts, words in lib/shop/shelf-looks.ts) gets the Grocery pages' parts and styles with its own words: the category bar, "Categories" in the menu, /<store>/categories and /<store>/categories/<id> (GroceryAisles and GroceryAisle with the kind's words and a /categories base), the account icon, the Grocery footer, legal row, cookie box, help pages, on-hold and 404 pages. Grocery keeps /aisles and every page as before; older store kinds keep their own pages.
+- Home decor (HD-*), as drawn at both widths: HD-home (hero with the Delivery card, about band, Shop by category, The collection, Goes together, the list band "New pieces first"), HD-categories, HD-shop (Sort "Newest", Filter "Colour, material, size", "Every card shows the size") and HD-set (/<store>/sets/<slug>; /<store>/sets leads to the first set): each piece's Add, "Add all 4 to bag", the set's delivery box and More pieces.
+- Data: StoreProduct.cardLine and badge (the card's own line and light label), Store.deliveryNote, StoreSet and StoreSetItem (migration 20261231001300_category_shelf); the "Kgosi demo: Home decor" store (migration 20261231001400_kgosi_demo_home_decor), off the Kgosi home until step 17. No photos copied from the drawings: every photo the drawings show uses the store's plain no-photo card.
+- Help pages on a Categories store leave out the fresh-food rows (GR-shipping's Returns, GR-faq's "What if something isn't fresh?"), since no drawing gives their words for it. New icons: chair, bed, restaurant, bathtub, lightbulb, potted_plant, texture (also owner icon choices).
+- Not built yet: HD-product and HD-bag (size prices, colours, the size drawing and the big-item delivery fee need data and checkout changes), and the GF-*, PT-*, PH-* and TY-* stores. Until then a Home decor product opens the older product page and the bag the older cart page.
+
 ### Store help, policies and store states (feature/store-help)
 
 - Step 15, Helper L, as drawn at both widths, for Grocery stores: GR-contact (/<store>/contact), GR-shipping (/<store>/shipping; other stores keep the older page), GR-faq, GR-privacy, GR-terms, GR-data (/<store>/data, a POPIA request), GR-data-sent (/<store>/data/sent/<id>), GR-404 (the store's own not-found page, also for any unknown address under the store), GR-onhold (only the store name, the break words and a slim footer) and GR-cookies (the store's cookie box). Policy words as drawn; the store's own delivery fee, free-delivery amount, same-day cut-off, days and area, returns window and payment company fill them.

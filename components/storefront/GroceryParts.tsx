@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { isGroupIcon } from "@/lib/dashboard/aisle-words";
-import { aisleHref, aisleTileCount, type GroceryAisle, type GroceryChip, type GroceryItem } from "@/lib/shop/grocery";
+import { aisleHref, aisleTileCount, type GroceryAisle, type GroceryChip, type GroceryItem, type ShelfBase } from "@/lib/shop/grocery";
 import { productHref } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
 import styles from "./Grocery.module.css";
@@ -15,14 +15,18 @@ export interface AisleTilesProps {
   aisles: GroceryAisle[];
   counts: Map<string, number>;
   isDemo: boolean;
+  /** Where the tiles lead: /aisles (Grocery) or /categories (step 16). */
+  base?: ShelfBase;
+  /** The grid's class; Grocery's own by default. */
+  className?: string;
 }
 
 /** A tile per aisle: the icon on the raised colour, the name and the count. */
-export function AisleTiles({ slug, aisles, counts, isDemo }: AisleTilesProps) {
+export function AisleTiles({ slug, aisles, counts, isDemo, base = "aisles", className }: AisleTilesProps) {
   return (
-    <div className={styles.tiles}>
+    <div className={className ?? styles.tiles}>
       {aisles.map((a) => (
-        <Link key={a.id} href={aisleHref(slug, a.id)} prefetch={false} className={styles.tile}>
+        <Link key={a.id} href={aisleHref(slug, a.id, null, base)} prefetch={false} className={styles.tile}>
           <span className={styles.tileArt}>
             <SMIcon name={isGroupIcon(a.icon) ? a.icon : "category"} size={40} />
           </span>
