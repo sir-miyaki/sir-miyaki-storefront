@@ -110,7 +110,7 @@ jobs:
         run: |
           for u in kgosi-demo-streetwear/p/meridian-tee kgosi-demo-streetwear; do
             for i in 1 2 3; do
-              npx --yes lighthouse@12.1.0 "$BASE_URL/$u" --quiet --only-categories=performance --form-factor=mobile --screenEmulation.mobile --screenEmulation.width=412 --screenEmulation.height=823 --screenEmulation.deviceScaleFactor=1.75 --throttling-method=devtools --chrome-flags="--no-sandbox" --additional-trace-categories=disabled-by-default-v8.cpu_profiler --save-assets --output=json --output-path=/tmp/diag-$i.json || true
+              npx --yes lighthouse@12.1.0 "$BASE_URL/$u" --quiet --only-categories=performance --form-factor=mobile --screenEmulation.mobile --screenEmulation.width=412 --screenEmulation.height=823 --screenEmulation.deviceScaleFactor=1.75 --throttling-method=devtools --chrome-flags="--no-sandbox --headless=new" --additional-trace-categories=disabled-by-default-v8.cpu_profiler --save-assets --output=json --output-path=/tmp/diag-$i.json || true
               echo "=== $u run $i TBT $(node -e 'console.log(Math.round(require("/tmp/diag-'$i'.json").audits["total-blocking-time"].numericValue))')"
               node scripts/diag/trace-tasks.mjs /tmp/diag-$i-0.trace.json || ls -la /tmp
             done
