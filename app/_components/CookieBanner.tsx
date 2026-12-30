@@ -18,6 +18,7 @@ import Link from "next/link";
 import { Kicker, SMButton } from "@/components/ui";
 import { PRIVACY_HREF } from "@/lib/legal";
 import { CONSENT_STORAGE_KEY as STORAGE_KEY } from "@/lib/cookie-consent";
+import { saveVisitConsent } from "@/lib/visit-consent";
 
 export interface CookieConsent {
   essential: true;
@@ -47,6 +48,9 @@ function persist(consent: CookieConsent) {
   } catch {
     /* storage unavailable — banner simply re-shows next visit. */
   }
+  // Store visits are counted only with the OK (Analytics), one consent for
+  // every page, Grocery's box included (lib/visit-consent.ts).
+  saveVisitConsent(consent.analytics);
 }
 
 export function CookieBanner() {

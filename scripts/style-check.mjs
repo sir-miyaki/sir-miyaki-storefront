@@ -118,6 +118,7 @@ export const ICON_EXPRESSION_FILES = new Set([
   "components/platform/AppFrame.tsx",
   "app/dashboard/[slug]/more/MoreList.tsx",
   "app/dashboard/[slug]/_overview/FirstVisit.tsx",
+  "app/dashboard/[slug]/customers/ui.tsx",
   // The device icons (smartphone, tablet, laptop) come from lib/dashboard/security-text.ts.
   "app/dashboard/[slug]/settings/security/ui.tsx",
   "app/dashboard/[slug]/settings/payments/page.tsx",

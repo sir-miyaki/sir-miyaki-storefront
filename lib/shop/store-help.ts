@@ -14,6 +14,7 @@
 //  - GR-data-sent shows the shopper's email, so its page opens only by the
 //    request's unguessable id, only in the same store and only for an hour.
 // Server only.
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
 import { hit, rateLimitEnabled, type Limit } from "@/lib/rate-limit";
 import { StoreSubscribeSchema } from "@/lib/schemas";
@@ -100,6 +101,8 @@ export type PopiaResult = { ok: true; id: string } | { ok: false; errors: PopiaE
 export async function sendPopiaRequest(slug: string, input: PopiaInput, ip: string, now = new Date()): Promise<PopiaResult> {
   const store = await helpStore(slug);
   if (!store || !helpOpen(store)) return { ok: false, errors: { form: W.errClosed } };
+  // Every try counts, refused ones too, so bad input can't probe past the limit.
+  if (!helpAllowed("popia", ip, store.id, now.getTime())) return { ok: false, errors: { form: W.errTooMany } };
   const errors: PopiaErrors = {};
   const email = checkedEmail(input.email);
   if (str(input.email).trim().length > HELP_LIMITS.email) errors.email = W.errLong;
@@ -109,7 +112,6 @@ export async function sendPopiaRequest(slug: string, input: PopiaInput, ip: stri
   const note = str(input.note).trim();
   if (note.length > HELP_LIMITS.note) errors.note = W.errLong;
   if (Object.keys(errors).length > 0 || !email || !kind) return { ok: false, errors };
-  if (!helpAllowed("popia", ip, store.id, now.getTime())) return { ok: false, errors: { form: W.errTooMany } };
   // A script filled the hidden field: answer as if sent, keep and send nothing.
   if (str(input.company) !== "") return { ok: true, id: "" };
   const request = await createNumbered(store.id, { email, kind: kind.value, note, createdAt: now });
@@ -148,6 +150,17 @@ export interface ContactInput {
   message: unknown;
   company?: unknown;
 }
+/** How long the same message counts as a repeat. */
+export const CONTACT_DEDUPE_MS = 10 * 60_000;
+
+/** One key per store, sender, message and ten-minute window (a hash, so the
+ *  message itself isn't kept in the key). */
+export function contactDedupeKey(storeId: string, email: string, message: string, now: Date): string {
+  const bucket = Math.floor(now.getTime() / CONTACT_DEDUPE_MS);
+  const h = createHash("sha256").update(JSON.stringify([storeId, email.toLowerCase(), message, bucket])).digest("hex");
+  return `store_contact:${h}`;
+}
+
 export type ContactErrors = Partial<Record<"name" | "email" | "message" | "form", string>>;
 export type ContactResult = { ok: true } | { ok: false; errors: ContactErrors };
 
@@ -156,6 +169,8 @@ export type ContactResult = { ok: true } | { ok: false; errors: ContactErrors };
 export async function sendContactMessage(slug: string, input: ContactInput, ip: string, now = new Date()): Promise<ContactResult> {
   const store = await helpStore(slug);
   if (!store || !helpOpen(store)) return { ok: false, errors: { form: W.errClosed } };
+  // Every try counts, refused ones too.
+  if (!helpAllowed("contact", ip, store.id, now.getTime())) return { ok: false, errors: { form: W.errTooMany } };
   const errors: ContactErrors = {};
   const name = str(input.name).trim();
   const message = str(input.message).trim();
@@ -167,14 +182,18 @@ export async function sendContactMessage(slug: string, input: ContactInput, ip: 
   if (!message) errors.message = W.errMessage;
   else if (message.length > HELP_LIMITS.message) errors.message = W.errLong;
   if (Object.keys(errors).length > 0 || !email) return { ok: false, errors };
-  if (!helpAllowed("contact", ip, store.id, now.getTime())) return { ok: false, errors: { form: W.errTooMany } };
   if (str(input.company) !== "") return { ok: true };
   const owners = await storeOwners(store.id);
   const subject = `Message from a shopper at ${store.name}`;
   // Plain text only: nothing the shopper typed becomes HTML.
   const body = `${name} (${email}) wrote to ${store.name}:\n\n${message}\n\nReply to this email and your answer goes to them.`;
   if (owners.length > 0) {
-    await prisma.emailOutbox.createMany({ data: owners.map((o) => ({ to: o.email, storeId: store.id, kind: "store_contact", subject, body, replyTo: email })) });
+    // A double submit (or a second tab) within the same ten minutes queues one email.
+    const key = contactDedupeKey(store.id, email, message, now);
+    await prisma.emailOutbox.createMany({
+      data: owners.map((o) => ({ to: o.email, storeId: store.id, kind: "store_contact", subject, body, replyTo: email, dedupeKey: `${key}:${o.email.toLowerCase()}` })),
+      skipDuplicates: true,
+    });
   }
   return { ok: true };
 }

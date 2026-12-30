@@ -53,11 +53,10 @@ export function FirstVisitOverview({
   const welcome = !stop && (Array.isArray(search.welcome) ? search.welcome[0] : search.welcome) === "1";
   const colours = frameColours(store);
   const steps = todoSteps(store, products);
-  // Until Customers and Store visits have their pages (step 14), their rows show without the link.
   const soFar: SoFarRow[] = [
     { label: "Orders", icon: "receipt_long", href: `${base}/orders` },
-    { label: "Customers", icon: "group", href: null },
-    { label: "Store visits", icon: "visibility", href: null },
+    { label: "Customers", icon: "group", href: `${base}/customers` },
+    { label: "Store visits", icon: "visibility", href: `${base}/visits` },
   ];
   return (
     <AppFrame {...storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, base, "Overview", { role: "owner", newAlerts })} ringNav={stop === 3}>

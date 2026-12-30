@@ -547,7 +547,13 @@ describe("GN-order-detail", () => {
       ],
     );
     await pay(grocery, order, new Date("2026-12-17T07:12:00Z"));
+    // Shut with refunds: no "Return or report a problem".
     await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
+    expect(screen.queryByText("Return or report a problem")).toBeNull();
+    cleanup();
+    process.env.ORDER_CANCEL = "on";
+    await show(await OrderDetailPage({ params: params(grocery.slug, order.reference) }));
+    delete process.env.ORDER_CANCEL;
     has(`Order ${order.reference}`);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`Order ${order.reference}`);
     has(`Placed 17 Dec 2026 · 3 items · R234`);
@@ -565,8 +571,8 @@ describe("GN-order-detail", () => {
     has("PaymentPaid with PayFast on 17 DecView receipt");
     expect(screen.getByRole("link", { name: "View receipt" }).getAttribute("href")).toBe(shopDocPath(grocery.slug, order.reference, orderDocFiles(order.reference).receipt));
     expect(screen.getByRole("link", { name: /Track this order/ }).getAttribute("href")).toBe(trackPath(grocery.slug, order.reference));
-    // Step 12 isn't built: hidden, as listed.
-    expect(screen.queryByText("Return or report a problem")).toBeNull();
+    // Step 12: Return or report a problem opens GR-return-new.
+    expect(screen.getByRole("link", { name: "Return or report a problem" }).getAttribute("href")).toBe(`/${grocery.slug}/account/returns/new?order=${order.reference}`);
     // Get help opens GR-contact (step 15).
     expect(screen.getByRole("link", { name: "Get help" }).getAttribute("href")).toBe(`/${grocery.slug}/contact`);
     // Add all to bag again: what can be added now goes into the bag.

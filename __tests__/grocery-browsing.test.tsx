@@ -95,7 +95,7 @@ let realAisle: string;
 
 beforeAll(async () => {
   // The shopper already answered the cookie box (GR-cookies), so it stays shut here.
-  document.cookie = "kgosi_cookies=essential; Path=/";
+  document.cookie = "kgosi-count-visits=0; Path=/";
   const mk = async (tag: string, data: Record<string, unknown>) => {
     const s = await prisma.store.create({
       data: {

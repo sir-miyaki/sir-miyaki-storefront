@@ -11,6 +11,7 @@ import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
+import { dayMonthSast } from "@/lib/email/shopper-emails";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SAST_MS = 2 * 3_600_000;
@@ -365,7 +366,7 @@ export function ownerDataEmail(p: { storeName: string; reference: string; email:
     kicker: `${p.storeName} · POPIA request`,
     heading: "A shopper asked about their data.",
     parts: [
-      { type: "paragraph", size: 15, text: `${p.email} asked ${p.storeName} ${p.asked} them, on ${dayMonth(p.at)}.` },
+      { type: "paragraph", size: 15, text: `${p.email} asked ${p.storeName} ${p.asked} them, on ${dayMonthSast(p.at)}.` },
       { type: "detail", label: "Request", value: `${p.reference}, ${p.line}` },
       ...(p.note ? [{ type: "quote" as const, text: p.note }] : []),
       { type: "paragraph", size: 15, text: "Check that the request is theirs before you share or delete anything. Reply to this email and your answer goes to the shopper." },

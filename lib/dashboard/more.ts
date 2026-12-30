@@ -21,6 +21,7 @@ export function moreSections(slug: string): MoreSection[] {
     {
       title: "Your store",
       rows: [
+        { label: "Customers", href: `${base}/customers`, icon: "group" },
         { label: "View store", href: `/${slug}`, icon: "open_in_new" },
         { label: "Share store", href: `${base}/share`, icon: "share" },
       ],

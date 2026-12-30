@@ -39,13 +39,12 @@ import { CookieBanner } from "@/components/storefront/help/CookieBanner";
 import { ContactForm } from "@/components/storefront/help/ContactForm";
 import { DataForm } from "@/components/storefront/help/DataForm";
 import { groceryLegal } from "@/components/storefront/StoreShell";
-import {
-  CONSENT_COOKIE,
-  consentCookie,
-  consentFrom,
-  mayCountVisits,
-  readConsent,
-} from "@/lib/shop/cookie-consent";
+import { readConsent } from "@/lib/shop/cookie-consent";
+import { CONSENT_STORAGE_KEY } from "@/lib/cookie-consent";
+import { VISIT_CONSENT_COOKIE, VISIT_PING_PATH } from "@/lib/visit-consent";
+import { CookieBanner as SiteCookieBanner } from "@/app/_components/CookieBanner";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   HELP_LIMITS,
   HELP_WORDS,
@@ -62,7 +61,7 @@ import {
   shippingRows,
   type HelpFacts,
 } from "@/lib/shop/store-help-words";
-import { SENT_PAGE_MS, checkedEmail, helpAllowed, HELP_RATE, sendContactMessage, sendPopiaRequest, sentRequest } from "@/lib/shop/store-help";
+import { CONTACT_DEDUPE_MS, SENT_PAGE_MS, checkedEmail, helpAllowed, HELP_RATE, sendContactMessage, sendPopiaRequest, sentRequest } from "@/lib/shop/store-help";
 import { chargeSucceeded, holdEndedPlans, holdUnpaidPlans, PLAN_FAIL_HOLD_DAYS } from "@/lib/billing";
 import { ownerDataEmail, storeEndedEmail, storeOnHoldEmail, storeReopenedEmail } from "@/lib/email/owner-emails";
 import { dataCopyEmail, dayMonthSast } from "@/lib/email/shopper-emails";
@@ -129,7 +128,8 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   req.headers = new Headers();
-  document.cookie = `${CONSENT_COOKIE}=; Path=/; Max-Age=0`;
+  document.cookie = `${VISIT_CONSENT_COOKIE}=; Path=/; Max-Age=0`;
+  window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   delete process.env.RATE_LIMIT;
   resetRateLimits();
@@ -224,51 +224,88 @@ describe("the policy words, as drawn", () => {
 });
 
 describe("GR-cookies: the choice", () => {
-  it("counts visits only after Accept all, and reads the Cookie header", () => {
-    expect(readConsent("all")).toBe("all");
-    expect(readConsent("essential")).toBe("essential");
-    expect(readConsent("yes")).toBeNull();
-    expect(mayCountVisits("all")).toBe(true);
-    expect(mayCountVisits("essential")).toBe(false);
-    expect(mayCountVisits(undefined)).toBe(false);
-    expect(consentFrom(`a=1; ${CONSENT_COOKIE}=all; b=2`)).toBe("all");
-    expect(consentFrom(null)).toBeNull();
-    expect(consentCookie("all", true)).toBe(`${CONSENT_COOKIE}=all; Path=/; Max-Age=31536000; SameSite=Lax; Secure`);
-    expect(consentCookie("essential", false)).not.toContain("Secure");
+  it("reads the one site-wide consent cookie", () => {
+    expect(readConsent(`a=1; ${VISIT_CONSENT_COOKIE}=1; b=2`)).toBe("all");
+    expect(readConsent(`${VISIT_CONSENT_COOKIE}=0`)).toBe("essential");
+    expect(readConsent(`${VISIT_CONSENT_COOKIE}=yes`)).toBeNull();
+    expect(readConsent(`x${VISIT_CONSENT_COOKIE}=1`)).toBeNull();
+    expect(readConsent(null)).toBeNull();
   });
 
   it("shows the box until answered, keeps the answer, and opens again from Cookie settings", async () => {
-    await show(<CookieBanner privacyHref="/s/privacy" />);
-    const box = screen.getByRole("dialog", { name: "Cookies" });
-    expect(box).toHaveTextContent(HELP_WORDS.cookiesBody);
-    expect(screen.getByRole("link", { name: "More about cookies" })).toHaveAttribute("href", "/s/privacy");
-    fireEvent.click(screen.getByRole("button", { name: "Only what's needed" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(document.cookie).toContain(`${CONSENT_COOKIE}=essential`);
-    cleanup();
-    await show(<CookieBanner privacyHref="/s/privacy" />);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    await act(async () => {
-      window.location.hash = "cookie-settings";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
-    expect(document.cookie).toContain(`${CONSENT_COOKIE}=all`);
-    expect(window.location.hash).toBe("");
+    const calls: string[] = [];
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+    try {
+      await show(<CookieBanner privacyHref="/s/privacy" />);
+      const box = screen.getByRole("dialog", { name: "Cookies" });
+      expect(box).toHaveTextContent(HELP_WORDS.cookiesBody);
+      expect(screen.getByRole("link", { name: "More about cookies" })).toHaveAttribute("href", "/s/privacy");
+      fireEvent.click(screen.getByRole("button", { name: "Only what's needed" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      // Decline: the same consent the site's banner writes, set to no; nothing is sent.
+      expect(document.cookie).toContain(`${VISIT_CONSENT_COOKIE}=0`);
+      expect(JSON.parse(window.localStorage.getItem(CONSENT_STORAGE_KEY)!)).toEqual({ essential: true, analytics: false, marketing: false });
+      expect(calls).toEqual([]);
+      cleanup();
+      await show(<CookieBanner privacyHref="/s/privacy" />);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await act(async () => {
+        window.location.hash = "cookie-settings";
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+      // Accept all: the same cookie and the same request as the site's banner.
+      expect(document.cookie).toContain(`${VISIT_CONSENT_COOKIE}=1`);
+      expect(JSON.parse(window.localStorage.getItem(CONSENT_STORAGE_KEY)!)).toMatchObject({ analytics: true });
+      expect(calls).toEqual([VISIT_PING_PATH]);
+      expect(window.location.hash).toBe("");
+    } finally {
+      globalThis.fetch = real;
+    }
   });
 
-  it("a Grocery store counts a visit only with consent; other stores as before", async () => {
+  it("one consent: an answer in either banner is the answer in the other", async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => new Response(null, { status: 204 })) as typeof fetch;
+    try {
+      // Answered in the site's banner (another store's page): Grocery's box doesn't ask again.
+      render(<SiteCookieBanner />);
+      fireEvent.click(screen.getByRole("button", { name: "Reject all" }));
+      cleanup();
+      await show(<CookieBanner privacyHref="/s/privacy" />);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      cleanup();
+      // Answered in Grocery's box: the site's banner doesn't ask again either.
+      document.cookie = `${VISIT_CONSENT_COOKIE}=; Path=/; Max-Age=0`;
+      window.localStorage.clear();
+      await show(<CookieBanner privacyHref="/s/privacy" />);
+      fireEvent.click(screen.getByRole("button", { name: "Accept all" }));
+      cleanup();
+      render(<SiteCookieBanner />);
+      await act(async () => {});
+      expect(screen.queryByRole("dialog", { name: "Cookie consent" })).toBeNull();
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  it("no store counts a visit before consent, from either banner", async () => {
     visits.recorded = [];
-    await StoreLayout({ children: null, ...p(grocery.slug) });
+    for (const s of [grocery, clothes]) {
+      req.headers = new Headers();
+      await StoreLayout({ children: null, ...p(s.slug) });
+      req.headers = new Headers({ cookie: `${VISIT_CONSENT_COOKIE}=0` });
+      await StoreLayout({ children: null, ...p(s.slug) });
+    }
     expect(visits.recorded).toEqual([]);
-    req.headers = new Headers({ cookie: `${CONSENT_COOKIE}=essential` });
-    await StoreLayout({ children: null, ...p(grocery.slug) });
-    expect(visits.recorded).toEqual([]);
-    req.headers = new Headers({ cookie: `${CONSENT_COOKIE}=all` });
-    await StoreLayout({ children: null, ...p(grocery.slug) });
-    expect(visits.recorded).toEqual([grocery.id]);
-    req.headers = new Headers();
-    await StoreLayout({ children: null, ...p(clothes.slug) });
+    for (const s of [grocery, clothes]) {
+      req.headers = new Headers({ cookie: `${VISIT_CONSENT_COOKIE}=1` });
+      await StoreLayout({ children: null, ...p(s.slug) });
+    }
     expect(visits.recorded).toEqual([grocery.id, clothes.id]);
   });
 
@@ -352,6 +389,23 @@ describe("the pages", () => {
     expect(await errOf(() => StoreUnknownPage())).toContain("404");
   });
 
+  it("the catch-all leaves real routes to their own pages", async () => {
+    // Next picks a named folder before [...rest], so each real page must exist as its own route.
+    for (const route of ["contact", "data", "shipping", "faq", "privacy", "terms"]) {
+      expect(existsSync(join(process.cwd(), "app/[store]", route, "page.tsx"))).toBe(true);
+    }
+    await show(await StoreContactPage(p(grocery.slug)));
+    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument();
+    cleanup();
+    await show(await StoreDataPage(p(grocery.slug)));
+    expect(screen.getByRole("button", { name: /Send request/ })).toBeInTheDocument();
+    cleanup();
+    await show(await StoreShippingPage(p(grocery.slug)));
+    expect(screen.getByRole("heading", { level: 1, name: "Shipping & returns" })).toBeInTheDocument();
+    cleanup();
+    expect(() => StoreUnknownPage()).toThrow();
+  });
+
   it("GR-404 inside a Grocery store; the older 404 elsewhere", async () => {
     req.headers = new Headers({ "x-kgosi-path": `/${grocery.slug}/nope` });
     await show(await StoreNotFound());
@@ -396,6 +450,13 @@ describe("GR-data: a POPIA request reaches the owner", () => {
     expect(checkedEmail("a@b.test, c@d.test")).toBeNull();
     expect(checkedEmail(42)).toBeNull();
     expect(checkedEmail(" Shopper@Example.TEST ")).toBe("shopper@example.test");
+    // Nothing that could add a header or a second address reaches Reply-To.
+    expect(checkedEmail("a@b.test\r\nBcc: x@y.test")).toBeNull();
+    expect(checkedEmail("Thandi Mokoena <t@x.test>")).toBeNull();
+    for (const email of ["a@b.test\r\nBcc: x@y.test", "Thandi Mokoena <t@x.test>"]) {
+      expect(await sendPopiaRequest(grocery.slug, { email, kind: "copy", note: "" }, "1.1.1.1")).toEqual({ ok: false, errors: { email: HELP_WORDS.errEmail } });
+      expect(await sendContactMessage(grocery.slug, { name: "A", email, message: "m" }, "1.1.1.1")).toEqual({ ok: false, errors: { email: HELP_WORDS.errEmail } });
+    }
   });
 
   it("saves it, emails the owner with Reply-To the shopper, and sends the shopper a copy", async () => {
@@ -497,6 +558,29 @@ describe("GR-contact: the message reaches the owner", () => {
     expect(await sendContactMessage(grocery.slug, { name: "a", email: "a@b.test", message: "m" }, "1.2.3.5")).toEqual({ ok: false, errors: { form: HELP_WORDS.errTooMany } });
   });
 
+  it("a double submit queues one email; the same words later queue another", async () => {
+    const store = await makeStore("dedupe");
+    const at = new Date("2026-12-18T09:00:00Z");
+    const msg = { name: "Sipho", email: "s@s.test", message: "Same words" };
+    expect(await sendContactMessage(store.slug, msg, "1.2.4.1", at)).toEqual({ ok: true });
+    expect(await sendContactMessage(store.slug, { ...msg, email: "S@S.test" }, "1.2.4.1", new Date(at.getTime() + 1000))).toEqual({ ok: true });
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "store_contact" } })).toBe(1);
+    await sendContactMessage(store.slug, { ...msg, message: "Other words" }, "1.2.4.1", at);
+    await sendContactMessage(store.slug, msg, "1.2.4.1", new Date(at.getTime() + CONTACT_DEDUPE_MS));
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "store_contact" } })).toBe(3);
+  });
+
+  it("every try counts toward the limit, refused ones too", async () => {
+    process.env.RATE_LIMIT = "on";
+    for (let i = 0; i < HELP_RATE.perIpStore.limit; i++) {
+      expect((await sendContactMessage(grocery.slug, { name: "", email: "x", message: "" }, "1.2.5.1")).ok).toBe(false);
+    }
+    expect(await sendContactMessage(grocery.slug, { name: "A", email: "a@b.test", message: "m" }, "1.2.5.1")).toEqual({ ok: false, errors: { form: HELP_WORDS.errTooMany } });
+    resetRateLimits();
+    for (let i = 0; i < HELP_RATE.perIpStore.limit; i++) await sendPopiaRequest(grocery.slug, { email: "x", kind: "copy", note: "" }, "1.2.5.2");
+    expect(await sendPopiaRequest(grocery.slug, { email: "a@b.test", kind: "copy", note: "" }, "1.2.5.2")).toEqual({ ok: false, errors: { form: HELP_WORDS.errTooMany } });
+  });
+
   it("the form and its action", async () => {
     expect(await contactAction("../bad", { errors: {} }, form({}))).toEqual({ errors: { form: HELP_WORDS.errClosed } });
     expect(await contactAction(grocery.slug, { errors: {} }, form({ name: "", email: "a@b.test", message: "m" }))).toEqual({ errors: { name: HELP_WORDS.errName } });
@@ -570,6 +654,24 @@ describe("the store's hold and reopening, with their emails", () => {
     const reopened = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: "store_reopened" } });
     expect(reopened).toHaveLength(1);
     expect(reopened[0].body).toContain("takes orders again");
+  });
+
+  it("holding an unpaid store twice sends EM-store-onhold once", async () => {
+    const store = await makeStore("twice", {}, { status: "active", complimentary: false, trialEndsAt: ago(60), paidUntil: ago(PLAN_FAIL_HOLD_DAYS + 2), chargeFailedAt: ago(PLAN_FAIL_HOLD_DAYS + 1) });
+    expect(await holdUnpaidPlans(store.id)).toBe(1);
+    expect(await holdUnpaidPlans(store.id)).toBe(0);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "store_onhold" } })).toBe(1);
+  });
+
+  it("a cancelled store whose paid month hasn't ended stays open", async () => {
+    const paidUntil = new Date(Date.now() + 5 * 86_400_000);
+    const store = await makeStore("still-paid", {}, { status: "cancelled", complimentary: false, cancelledAt: ago(3), trialEndsAt: ago(50), paidUntil });
+    expect(await holdEndedPlans(store.id)).toBe(0);
+    expect((await prisma.store.findUniqueOrThrow({ where: { id: store.id } })).status).toBe("open");
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: "store_ended" } })).toBe(0);
+    // Its own layout draws the store, not GR-onhold.
+    await show(await StoreLayout({ children: <p>store page</p>, ...p(store.slug) }));
+    expect(screen.getByText("store page")).toBeInTheDocument();
   });
 
   it("a lost email never undoes the hold", async () => {

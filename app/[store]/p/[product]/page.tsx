@@ -13,6 +13,7 @@ import { restockAction } from "./restock-action";
 import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
 import { productReviews } from "@/lib/shop/reviews";
 import { accountPath } from "@/lib/shop/shopper-paths";
+import { recordProductView } from "@/lib/visits";
 
 type Params = Promise<{ store: string; product: string }>;
 
@@ -42,6 +43,8 @@ export default async function ProductPage({ params }: { params: Params }) {
   const { store, product } = found;
   // A store on hold shows the layout's break page instead.
   if (!product) return null;
+  // One person's view of this product today counts once (FO-visits; lib/visits.ts).
+  await recordProductView(store.id, product.id);
   const all = await activeProducts(store.id);
   const others = all.filter((p) => p.id !== product.id);
   const related = [
