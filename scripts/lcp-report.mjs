@@ -33,7 +33,7 @@ for (const f of files.sort()) {
   for (const it of (a["bootup-time"]?.details?.items ?? []).slice(0, 5)) {
     console.log(`    script ${ms(it.total)} (run ${ms(it.scripting)}) ${String(it.url).replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
   }
-  for (const it of (a["long-tasks"]?.details?.items ?? []).slice(0, 5)) {
+  for (const it of (a["long-tasks"]?.details?.items ?? []).slice(0, 8)) {
     console.log(`    long task ${ms(it.duration)} at ${ms(it.startTime)} ${String(it.url ?? "").replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
   }
   // What the page fetched before it first drew anything, biggest first.
@@ -48,6 +48,21 @@ for (const f of files.sort()) {
     const end = (q.networkEndTime ?? q.endTime ?? 0) - t0;
     console.log(`    ${kb(q.transferSize)} ${q.resourceType ?? ""} ${Math.round(start)}-${Math.round(end)} ms ${q.priority ?? ""} ${String(q.url).replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
   }
+  // What arrived after the first paint, in order, so a late long task can be
+  // matched with the download that came just before it (a prefetch, a chunk,
+  // a picture).
+  const late = reqs
+    .filter((q) => (q.networkRequestTime ?? q.startTime ?? 0) - t0 >= fcp)
+    .sort((x, y) => (x.networkEndTime ?? x.endTime ?? 0) - (y.networkEndTime ?? y.endTime ?? 0));
+  if (late.length > 0) console.log(`  after first paint: ${late.length} requests, ${kb(late.reduce((n, q) => n + (q.transferSize ?? 0), 0))}`);
+  for (const q of late.slice(0, 14)) {
+    const start = (q.networkRequestTime ?? q.startTime ?? 0) - t0;
+    const end = (q.networkEndTime ?? q.endTime ?? 0) - t0;
+    console.log(`    ${kb(q.transferSize)} ${q.resourceType ?? ""} ${Math.round(start)}-${Math.round(end)} ms ${String(q.url).replace(/^https?:\/\/[^/]+/, "").slice(0, 90)}`);
+  }
+  // Where the main thread's time went by kind (script, style and layout, ...).
+  const groups = (a["mainthread-work-breakdown"]?.details?.items ?? []).slice(0, 5);
+  if (groups.length > 0) console.log(`  main thread by kind: ${groups.map((g) => `${g.groupLabel ?? g.group} ${ms(g.duration)}`).join(", ")}`);
   // Lighthouse 12 moved these into "insight" audits; print what they hold.
   for (const id of ["lcp-breakdown-insight", "lcp-phases-insight", "render-blocking-insight", "lcp-discovery-insight", "font-display-insight"]) {
     const d = a[id]?.details;

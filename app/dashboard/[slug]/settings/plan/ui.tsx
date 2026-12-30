@@ -195,11 +195,14 @@ export function PaymentsEmpty({ firstPayment, waiting = false }: { firstPayment:
  *  drawer's heading and its two buttons. */
 export interface DocTarget {
   href: string;
-  kind: "invoice" | "receipt";
+  /** "email" is the order page's email preview (FI-emailed). */
+  kind: "invoice" | "receipt" | "email";
   title: string;
   subtitle: string;
   pdfHref: string;
-  email: () => Promise<void>;
+  email?: () => Promise<void>;
+  /** The drawer's own buttons (the order page's); null for none. */
+  foot?: ReactNode;
 }
 
 /** The Invoice and Receipt buttons: links that open the drawer. */

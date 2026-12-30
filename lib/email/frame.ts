@@ -39,7 +39,7 @@ export type EmailPart =
   | { type: "paragraph"; text: string; size?: 13 | 14 | 15 }
   | { type: "button"; label: string; href: string }
   /** Label and amount rows with a line under each (EM-plan-changed). */
-  | { type: "rows"; rows: { label: string; value: string }[] }
+  | { type: "rows"; rows: { label: string; value: string }[]; total?: { label: string; value: string } }
   | { type: "attachments"; files: string[] }
   /** A bold label over one line of detail, 14px (EM-owner-password's
    *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
@@ -121,7 +121,11 @@ function partHtml(part: EmailPart, base: string): string {
             `<tr><td style="${cell};font-family:${SANS};font-size:14px">${escapeHtml(r.label)}</td><td align="right" style="${cell};text-align:right;font:500 13px ${MONO}">${escapeHtml(r.value)}</td></tr>`,
         )
         .join("");
-      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}</table>`;
+      // EM-order-receipt's last row: bold, no line under it.
+      const total = part.total
+        ? `<tr><td style="padding:12px 0;font-family:${SANS};font-weight:600;color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.label)}</td><td align="right" style="padding:12px 0;text-align:right;font:500 15px ${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.value)}</td></tr>`
+        : "";
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}${total}</table>`;
     }
     case "detail":
       return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b><br>${escapeHtml(part.value)}</p>`;
@@ -137,7 +141,7 @@ function partText(part: EmailPart): string {
     case "button":
       return `${part.label}: ${safeHref(part.href)}`;
     case "rows":
-      return part.rows.map((r) => `${r.label}: ${r.value}`).join("\n");
+      return [...part.rows, ...(part.total ? [part.total] : [])].map((r) => `${r.label}: ${r.value}`).join("\n");
     case "detail":
       return `${part.label}\n${part.value}`;
     case "attachments":
