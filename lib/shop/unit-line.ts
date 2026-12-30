@@ -43,3 +43,27 @@ export function unitLine(p: UnitFields): string | null {
 export function cardKicker(group: string, unit: string | null): string {
   return unit ? `${group} · ${unit}` : group;
 }
+
+/** How much one buys, as GN-cart's bag line shows it: "250 g", "1.5 kg",
+ *  "500 ml", "2 litres", or "about 3 kg". Null when sold each or not set. */
+export function amountLabel(p: Pick<UnitFields, "soldBy" | "unitAmount" | "unitApprox">): string | null {
+  if (p.soldBy !== "kilo" && p.soldBy !== "litre") return null;
+  if (!usable(p.unitAmount)) return null;
+  const kilo = p.soldBy === "kilo";
+  const n = thousandths(p.unitAmount);
+  if (p.unitApprox) return kilo ? `about ${n} kg` : `about ${n} ${n === "1" ? "litre" : "litres"}`;
+  if (p.unitAmount < 1000) return `${p.unitAmount} ${kilo ? "g" : "ml"}`;
+  return kilo ? `${n} kg` : `${n} ${n === "1" ? "litre" : "litres"}`;
+}
+
+/** The line under a bag row's name (GN-cart): "Fruit · 250 g · R180/kg",
+ *  "Fruit · about 3 kg" or "Pantry · R27/kg". */
+export function bagKicker(group: string, p: UnitFields): string {
+  const amount = amountLabel(p);
+  const unit = unitLine(p);
+  const parts = [group];
+  if (amount) parts.push(amount);
+  // "about 3 kg" is already the amount; a plain "each" says nothing more.
+  if (unit && unit !== amount && unit !== "each") parts.push(unit);
+  return parts.join(" · ");
+}
