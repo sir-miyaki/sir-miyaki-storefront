@@ -354,7 +354,8 @@ describe("GA-home", () => {
     ]);
     // The footer as every GA drawing draws it, with the not-yet-built links hidden.
     expect(screen.queryByRole("link", { name: "Delivery & returns" })).toBeNull();
-    for (const name of ["Buy again", "FAQ"]) expect(screen.queryByRole("link", { name })).toBeNull();
+    expect(screen.queryByRole("link", { name: "FAQ" })).toBeNull();
+    expect(screen.getAllByRole("link", { name: "Buy again" }).map((a) => a.getAttribute("href"))).toEqual(["/kgosi-demo-grocery/buy-again", "/kgosi-demo-grocery/buy-again"]);
     // Step 7: the header's person icon and the footer's Account both open the account page.
     expect(screen.getAllByRole("link", { name: "Account" }).map((a) => a.getAttribute("href"))).toEqual(["/kgosi-demo-grocery/account", "/kgosi-demo-grocery/account"]);
     // Recipes is on in the menu and the footer, pointing at the recipes page.
@@ -558,7 +559,7 @@ describe("other stores keep their look", () => {
     const contact = { email: "a@b.test", whatsapp: null, instagram: null, facebook: null };
     expect(storeFooterColumns("s", contact)[0].items.map((i) => i.label)).toEqual(["Shop all", "Wishlist", "Cart"]);
     expect(storeFooterColumns("s", contact)[1].items[0].label).toBe("Shipping & returns");
-    expect(storeFooterColumns("s", contact, { grocery: true })[0].items.map((i) => i.label)).toEqual(["All aisles", "Recipes", "Wishlist"]);
+    expect(storeFooterColumns("s", contact, { grocery: true })[0].items.map((i) => i.label)).toEqual(["All aisles", "Recipes", "Buy again", "Wishlist"]);
     const all = { footerRecipes: true, footerBuyAgain: true, footerFaq: true, footerAccount: true, menuRecipes: true, menuBuyAgain: true, heroRecipes: true, nextDelivery: true };
     expect(storeFooterColumns("s", contact, { grocery: true, hasAbout: true, shown: all }).map((c) => [c.heading, c.items.map((i) => i.label)])).toEqual([
       ["Shop", ["All aisles", "Recipes", "Buy again", "Wishlist"]],
@@ -566,8 +567,9 @@ describe("other stores keep their look", () => {
       ["Brand", ["About", "Account"]],
     ]);
     expect(storeNav("s", [], true, all).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
-    expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes"]);
-    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerRecipes", "heroRecipes", "menuRecipes", "nextDelivery"]);
+    expect(storeNav("s", [], true).map((l) => l.label)).toEqual(["Aisles", "Recipes", "Buy again"]);
+    expect(storeNav("s", [], true)[2].href).toBe("/s/buy-again");
+    expect(Object.entries(GROCERY_SHOWN).filter(([, v]) => v).map(([k]) => k).sort()).toEqual(["footerAccount", "footerBuyAgain", "footerRecipes", "heroRecipes", "menuBuyAgain", "menuRecipes", "nextDelivery"]);
     expect(storeSearchHref("s", true)).toBe("/s/aisles#search");
     expect(storeSearchHref("s")).toBe("/s/shop#search");
     expect(cardGroupLabel("Vegetables")).toBe("Veg");

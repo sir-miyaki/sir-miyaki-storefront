@@ -1,0 +1,126 @@
+/* GN-buyagain (canvas 2, 1440 and 390). Values copied from the drawing's own
+   CSS; "phone" is below the repo's 720px breakpoint, as the drawing's .ph. */
+
+.wrap { display: flex; flex-direction: column; gap: 16px; max-width: 760px; }
+
+.fld { display: flex; flex-direction: column; gap: 7px; }
+.label {
+  display: block;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.inp {
+  height: 46px;
+  padding: 0 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--fg-heading);
+  font: 14px var(--font-sans);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+}
+.inp:focus-within { outline: 2px solid var(--fg-heading); outline-offset: 2px; }
+.inpIcon { color: var(--fg-muted); display: inline-flex; }
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--fg-heading);
+  font: 14px var(--font-sans);
+  outline: none;
+  appearance: none;
+}
+.input::placeholder { color: var(--fg-muted); opacity: 1; }
+
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  font: 400 11px var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 8px 14px;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--fg-muted);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chipOn { composes: chip; background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-default);
+  flex-wrap: nowrap;
+}
+.thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: var(--bg-raised);
+  flex-shrink: 0;
+  display: block;
+}
+.img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.imgOut { composes: img; filter: grayscale(1) brightness(0.7); }
+.noPhoto { display: flex; height: 100%; align-items: center; justify-content: center; color: var(--fg-muted); }
+.text { flex: 1; min-width: 160px; display: flex; flex-direction: column; gap: 3px; }
+.nm { font-size: 14px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; text-decoration: none; }
+.nm:hover { text-decoration: none; }
+.sub { font-size: 12px; color: var(--fg-muted); }
+.price { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.pr { font: 500 13px var(--font-mono); color: var(--fg-heading); letter-spacing: -0.01em; }
+.was { font: 400 12px var(--font-mono); color: var(--fg-muted); text-decoration: line-through; margin-right: 6px; }
+.unit { font-size: 11px; color: var(--fg-muted); }
+
+.b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 12px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  box-sizing: border-box;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.add { composes: b; height: 36px; padding: 0 14px; font-size: 11px; background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.add:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+.again { composes: b; height: 52px; padding: 0 28px; font-size: 13px; align-self: flex-start; background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.again:hover { background: transparent; color: var(--fg-heading); }
+.b:disabled { cursor: default; }
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 500 10px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 1px solid transparent;
+  background: var(--bg-raised);
+  color: var(--fg-body);
+}
+
+/* Not drawn: the plain stand-in when nothing is listed. */
+.none { margin: 0; font-size: 15px; line-height: 1.6; color: var(--fg-body); }
+
+@media (max-width: 720px) {
+  .row { flex-wrap: wrap; }
+}
