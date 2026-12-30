@@ -31,7 +31,21 @@ import type { BagCheck } from "@/app/[store]/cart/bag-action";
 import { useCart } from "./useCart";
 import styles from "./GroceryBag.module.css";
 
+/** One product on GN-cart's Buy again row (from the shopper's paid orders here). */
+export interface BagBuyAgainItem {
+  productId: string;
+  size: string;
+  name: string;
+  /** "R89 · R12.71/kg", or the price alone. */
+  line: string;
+  image: string | null;
+  icon: string;
+  stock: number;
+}
+
 export interface GroceryBagProps {
+  /** GN-cart's "Buy again" row: only for a signed-in shopper with paid orders in this store. */
+  buyAgain?: { href: string; items: BagBuyAgainItem[] } | null;
   /** GN-cart's "Delivery time" row (kept or next open time), or null for no row. */
   deliveryTime?: { line: string; href: string } | null;
   slug: string;
@@ -65,7 +79,7 @@ function useSaved(slug: string): SavedLine[] {
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
-export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null }: GroceryBagProps) {
+export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
   const saved = useSaved(slug);
   const [result, setResult] = useState<BagCheck | null>(null);
@@ -265,6 +279,41 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
               </div>
             </div>
           ))}
+          {buyAgain && buyAgain.items.length > 0 ? (
+            <div className={styles.againBlock} data-testid="bag-buyagain">
+              <div className={styles.againHead}>
+                <span className={styles.k}>Buy again</span>
+                <Link className={styles.againAll} href={buyAgain.href} prefetch={false}>
+                  See all
+                </Link>
+              </div>
+              <div className={styles.againGrid}>
+                {buyAgain.items.map((b) => (
+                  <div key={lineKey(b.productId, b.size)} className={styles.againItem}>
+                    <span className={styles.againImg}>
+                      {b.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts
+                        <img src={b.image} alt="" loading="lazy" className={styles.cover} />
+                      ) : (
+                        <span className={styles.againIcon}>
+                          <SMIcon name={b.icon} size={28} />
+                        </span>
+                      )}
+                    </span>
+                    <span className={`${styles.nm} ${styles.againNm}`}>{b.name}</span>
+                    <span className={styles.againLine}>{b.line}</span>
+                    <button
+                      type="button" className={`${styles.b} ${styles.out} ${styles.sm}`} aria-label={`Add ${b.name}`}
+                      onClick={() => addToCart(slug, b.productId, b.size, 1, b.stock)}
+                    >
+                      <SMIcon name="add" size={16} />
+                      Add
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {savedRows.length > 0 ? (
             <div className={styles.savedBlock}>
               <span className={`${styles.k} ${styles.savedK}`}>Saved for later · {savedRows.length}</span>

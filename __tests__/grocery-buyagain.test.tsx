@@ -32,7 +32,8 @@ import { handleItn } from "@/lib/shop/itn";
 import { readCart, writeCart } from "@/lib/shop/cart";
 import { SHOPPER_COOKIE, startShopperSession } from "@/lib/shop/shopper-auth";
 import { addLastLabel, boughtLine, buyAgainPath, buyAgainView, shortDate, shownItems, type ShelfProduct } from "@/lib/shop/buy-again";
-import { buyAgainFor, paidOrders } from "@/lib/shop/buy-again-data";
+import { BAG_ROW_MAX, bagBuyAgain, buyAgainFor, paidOrders } from "@/lib/shop/buy-again-data";
+import CartPage from "@/app/[store]/cart/page";
 import { newReference } from "@/lib/shop/reference";
 import { checkoutAction } from "@/app/[store]/checkout/actions";
 import BuyAgainPage from "@/app/[store]/buy-again/page";
@@ -370,3 +371,76 @@ describe("GN-buyagain page", () => {
     expect(screen.queryByRole("button", { name: /Add your last order/ })).toBeNull();
   });
 });
+
+describe("review: paid only, signed in only", () => {
+  it("a fulfilled order with no payment time never shows", async () => {
+    const lone = await prisma.shopper.create({ data: { storeId: shop.id, email: `lone-${SUFFIX}@example.com`, firstName: "A", lastName: "B", passwordHash: "x", confirmedAt: new Date() } });
+    await order(shop.id, lone.id, "2026-12-23T08:00:00Z", [{ productId: eggs.id, qty: 1 }], "fulfilled", false);
+    expect(await paidOrders(shop.id, lone.id)).toEqual([]);
+    expect((await buyAgainFor(shop.id, lone.id)).items).toEqual([]);
+    expect(await bagBuyAgain(shop.id, shop.slug, lone.id)).toBeNull();
+    // The same order once a payment time is set does show, so only paidAt kept it out.
+    await order(shop.id, lone.id, "2026-12-24T08:00:00Z", [{ productId: eggs.id, qty: 1 }], "fulfilled", true);
+    expect((await buyAgainFor(shop.id, lone.id)).items.map((i) => i.name)).toEqual(["Eggs (18)"]);
+  });
+
+  it("a signed-out visit to /<store>/buy-again goes to sign-in", async () => {
+    const err = await nextError(BuyAgainPage({ params: params(shop.slug) }));
+    expect(err).toContain("NEXT_REDIRECT");
+    expect(err).toContain(`/${shop.slug}/account/signin?next=${encodeURIComponent(buyAgainPath(shop.slug))}`);
+  });
+});
+
+describe("GN-cart's Buy again row", () => {
+  async function bagPage() {
+    writeCart(shop.slug, [{ productId: straw.id, size: "", qty: 1 }]);
+    await show(await CartPage({ params: params(shop.slug) }));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 300));
+    });
+  }
+
+  it("shows the most bought products in stock, with See all and Add", async () => {
+    await prisma.storeOrder.deleteMany({ where: { shopperId: thandi.id } });
+    await order(shop.id, thandi.id, "2026-12-02T08:00:00Z", [{ productId: oil.id, qty: 1 }, { productId: potatoes.id, qty: 1 }]);
+    for (const day of ["03", "05"]) await order(shop.id, thandi.id, `2026-12-${day}T08:00:00Z`, [{ productId: eggs.id, qty: 1 }, { productId: straw.id, qty: 1 }]);
+    await order(shop.id, thandi.id, "2026-12-06T08:00:00Z", [{ productId: eggs.id, qty: 1 }, { productId: box.id, qty: 1 }]);
+    const row = await bagBuyAgain(shop.id, shop.slug, thandi.id);
+    expect(row!.href).toBe(`/${shop.slug}/buy-again`);
+    // Olive oil is sold out, so it stays off the row; three at most.
+    expect(row!.items.map((i) => [i.name, i.line, i.icon, i.image === null])).toEqual([
+      ["Eggs (18)", "R89 · R4.94 each", "egg", true],
+      ["Strawberries", "R45 · R180/kg", "nutrition", false],
+      ["Seasonal fruit box", "R189 · about 3 kg", "nutrition", false],
+    ]);
+    expect(row!.items.length).toBe(BAG_ROW_MAX);
+    jar.set(SHOPPER_COOKIE, await startShopperSession(thandi));
+    await bagPage();
+    const block = screen.getByTestId("bag-buyagain");
+    expect(block.textContent).toContain("Buy again");
+    expect(screen.getByRole("link", { name: "See all" }).getAttribute("href")).toBe(`/${shop.slug}/buy-again`);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Add Eggs (18)" }));
+    });
+    expect(readCart(shop.slug).find((l) => l.productId === eggs.id)?.qty).toBe(1);
+  });
+
+  it("no row signed out, or for a shopper with no paid orders here", async () => {
+    await bagPage();
+    expect(screen.queryByTestId("bag-buyagain")).toBeNull();
+    cleanup();
+    jar.set(SHOPPER_COOKIE, await startShopperSession(sipho));
+    await prisma.storeOrder.deleteMany({ where: { shopperId: sipho.id } });
+    await bagPage();
+    expect(screen.queryByTestId("bag-buyagain")).toBeNull();
+  });
+
+  it("a price with no unit line reads as the price alone", async () => {
+    const plain = await prisma.storeProduct.create({ data: { storeId: shop.id, slug: `plain-${SUFFIX}`, name: "Bread", priceCents: 2500, stock: 5 } });
+    const p = await prisma.shopper.create({ data: { storeId: shop.id, email: `plain-${SUFFIX}@example.com`, firstName: "A", lastName: "B", passwordHash: "x", confirmedAt: new Date() } });
+    await order(shop.id, p.id, "2026-12-24T08:00:00Z", [{ productId: plain.id, qty: 1 }]);
+    const row = await bagBuyAgain(shop.id, shop.slug, p.id);
+    expect(row!.items.map((i) => i.line)).toEqual([expect.stringMatching(/^R25/)]);
+  });
+});
+

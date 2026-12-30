@@ -8,7 +8,8 @@ import { activeProducts, storeAisles } from "./store";
 import { groceryItem } from "./grocery";
 import { availableFor } from "./view";
 import { safeImageSrc } from "./theme";
-import { buyAgainView, type BoughtOrder, type BuyAgainView, type ShelfProduct } from "./buy-again";
+import { formatRand } from "@/lib/plans";
+import { buyAgainPath, buyAgainView, type BoughtOrder, type BuyAgainView, type ShelfProduct } from "./buy-again";
 
 /** Order statuses a verified payment leads to. */
 export const PAID_STATUSES = ["paid", "fulfilled"] as const;
@@ -46,4 +47,27 @@ export async function buyAgainFor(storeId: string, shopperId: string): Promise<B
     };
   });
   return buyAgainView(orders, shelf);
+}
+
+/** How many products GN-cart's Buy again row draws. */
+export const BAG_ROW_MAX = 3;
+
+/** GN-cart's Buy again row: the most bought products that can be added now,
+ *  or null when the shopper has no paid orders here (no row). */
+export async function bagBuyAgain(storeId: string, storeSlug: string, shopperId: string) {
+  const view = await buyAgainFor(storeId, shopperId);
+  if (view.items.length === 0) return null;
+  const items = view.items
+    .filter((i) => !i.soldOut)
+    .slice(0, BAG_ROW_MAX)
+    .map((i) => ({
+      productId: i.productId,
+      size: i.size,
+      name: i.name,
+      line: i.unit ? `${formatRand(i.priceCents)} · ${i.unit}` : formatRand(i.priceCents),
+      image: i.image,
+      icon: i.icon,
+      stock: i.stock,
+    }));
+  return { href: buyAgainPath(storeSlug), items };
 }
