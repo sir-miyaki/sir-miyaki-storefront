@@ -7,7 +7,7 @@
 // (lib/shop/account-shown.ts).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ACCOUNT_SHOWN, type AccountShown } from "@/lib/shop/account-shown";
+import { accountShown, type AccountShown } from "@/lib/shop/account-shown";
 import { accountPath, addressesPath, detailsPath } from "@/lib/shop/shopper-paths";
 import { buyAgainPath } from "@/lib/shop/buy-again";
 import { SignOutButton } from "./AccountPages";
@@ -23,7 +23,7 @@ export interface AccountMenuItem {
 
 /** The drawn menu, in order, without the items still hidden. Returns has no
  *  page yet, so it has no address either. */
-export function accountMenu(slug: string, shown: AccountShown = ACCOUNT_SHOWN): AccountMenuItem[] {
+export function accountMenu(slug: string, shown: AccountShown = accountShown()): AccountMenuItem[] {
   const items: (AccountMenuItem & { show: boolean })[] = [
     { key: "orders", label: "Orders", href: accountPath(slug), show: shown.menuOrders },
     { key: "buyagain", label: "Buy again", href: buyAgainPath(slug), show: shown.menuBuyAgain },
@@ -40,7 +40,7 @@ export function AccountShell({
   email,
   since,
   current,
-  shown = ACCOUNT_SHOWN,
+  shown = accountShown(),
   mast,
   children,
 }: {
