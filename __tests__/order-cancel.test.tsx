@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { prisma } from "@/lib/db";
+import OrderPage from "@/app/dashboard/[slug]/orders/[ref]/page";
 import { publicUrl } from "@/lib/secret";
 import { hit, resetRateLimits, LIMITS } from "@/lib/rate-limit";
 import { markOrderPaid } from "@/lib/shop/paid";
@@ -35,6 +36,7 @@ import {
   queueOrderCancelled,
   queueOwnerNewOrder,
   shortName,
+  townOf,
 } from "@/lib/shop/order-emails";
 import {
   backInStockDone,
@@ -192,7 +194,8 @@ describe("words", () => {
     expect(e.text).toContain("You have a new order, Amahle.");
     expect(e.text).toContain("Lerato M. paid R780 through PayFast on 17 December. The money goes to your PayFast account.");
     expect(e.text).toContain("Heavyweight tee, M × 1: R380\nBucket hat × 1: R240\nDelivery: R160\nTotal paid: R780");
-    expect(e.text).toContain("Deliver to\nLerato M., 4 Long St, Johannesburg");
+    expect(e.text).toContain("Deliver to\nLerato M., Johannesburg\n");
+    expect(e.text).not.toContain("4 Long St");
     expect(e.text).toContain("Open the order: https://kgosi.example/dashboard/streetwear/orders/KS-1052");
     expect(e.text).toContain("You keep 100% of your sales. You get this email because you have a store on Kgosi.");
     expect(e.html).toContain("font-weight:600");
@@ -204,6 +207,9 @@ describe("words", () => {
     expect(collected.text).toContain("Discount · SAVE: −R10");
     const free = ownerNewOrderEmail({ ...facts, deliveryCents: 0, totalCents: 62000 }, "https://kgosi.example");
     expect(free.text).not.toContain("Delivery");
+    expect(townOf("12 Jacaranda Street\nPretoria, 0083")).toBe("Pretoria");
+    expect(townOf("4 Main Rd, Sandton, Johannesburg 2196")).toBe("Johannesburg");
+    expect(townOf("0083")).toBe("");
     expect(ownerNewOrderEmail({ ...facts, address: " " }, "https://kgosi.example").text).toContain("Deliver to\nLerato M.\n");
   });
 
@@ -334,6 +340,32 @@ describe("cancelOrder", () => {
     expect((await cancelOrder(store.id, second.reference, "asked")).ok).toBe(true);
     expect(err).toHaveBeenCalledWith("order cancelled email not queued", "db down");
     expect(await queueOrderCancelled("missing")).toBe(0);
+  });
+});
+
+describe("the order page's Cancel order button (FI-order)", () => {
+  const orderPage = async (slug: string, ref: string) =>
+    renderToStaticMarkup((await OrderPage({ params: Promise.resolve({ slug, ref }), searchParams: Promise.resolve({}) })) as ReactElement);
+  it("shows to the owner only while the steps are open, on a paid order only", async () => {
+    const { store, shirt, socks } = await makeStore("btn", owner.id, staff.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    const href = `href="/dashboard/${store.slug}/orders/${order.reference}/cancel"`;
+    signIn(owner);
+    // Shut: nothing new is visible.
+    let html = await orderPage(store.slug, order.reference);
+    expect(html).not.toContain("Cancel order");
+    expect(html).not.toContain(href);
+    process.env.ORDER_CANCEL = "on";
+    html = await orderPage(store.slug, order.reference);
+    expect(html).toContain(href);
+    expect(html).toMatch(/cancel<\/span>Cancel order<\/a>/);
+    expect(html.indexOf("Mark as sent")).toBeLessThan(html.indexOf("Cancel order"));
+    // An order the steps don't accept shows no button.
+    const waiting = await makeOrder(store.id, shirt.id, socks.id);
+    expect(await orderPage(store.slug, waiting.reference)).not.toContain("Cancel order");
+    // Staff never see it.
+    signIn(staff);
+    expect(await orderPage(store.slug, order.reference)).not.toContain("Cancel order");
   });
 });
 

@@ -64,16 +64,23 @@ export interface NewOrderFacts {
   address: string;
 }
 
+/** The town of a typed address: the last part that isn't only a postcode,
+ *  with a trailing postcode taken off ("Pretoria, 0083" gives "Pretoria"). */
+export function townOf(address: string): string {
+  const parts = address
+    .split(/[\r\n,]+/)
+    .map((p) => p.trim().replace(/\s+\d{4}$/, "").trim())
+    .filter((p) => p && !/^\d+$/.test(p));
+  return parts[parts.length - 1] ?? "";
+}
+
 /** EM-owner-new-order, from Kgosi to one owner. */
 export function ownerNewOrderEmail(o: NewOrderFacts, site: string): RenderedEmail {
   const total = formatRand(o.totalCents);
   const who = shortName(o.shopper);
   const provider = providerName(o.provider);
-  const address = o.address
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .join(", ");
+  // As drawn ("Lerato M., Johannesburg"): name and town only, never the street.
+  const town = townOf(o.address);
   const first = firstName(o.ownerName, "");
   return renderEmail({
     subject: `New order ${o.reference}, ${total}`,
@@ -89,7 +96,7 @@ export function ownerNewOrderEmail(o: NewOrderFacts, site: string): RenderedEmai
         total: { label: "Total paid", value: total },
       },
       // A collected order has no address to deliver to (undrawn): the line is left out.
-      ...(o.collect ? [] : [{ type: "detail" as const, label: "Deliver to", value: address ? `${who}, ${address}` : who }]),
+      ...(o.collect ? [] : [{ type: "detail" as const, label: "Deliver to", value: town ? `${who}, ${town}` : who }]),
       { type: "button", label: "Open the order", href: `${site.replace(/\/+$/, "")}/dashboard/${o.slug}/orders/${encodeURIComponent(o.reference)}` },
     ],
     footer: "You keep 100% of your sales. You get this email because you have a store on Kgosi.",
