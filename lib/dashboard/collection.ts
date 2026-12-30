@@ -17,6 +17,8 @@ import { prisma } from "@/lib/db";
 import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { formatRand } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
+import { isGroceryKind } from "@/lib/shop/grocery";
+import { returnNewPath } from "@/lib/shop/shopper-paths";
 import { safeEmail } from "@/lib/shop/theme";
 import { clockTime, longDate } from "@/lib/shop/track-view";
 import { checked, echo, str, type FormState, type Raw } from "./forms";
@@ -134,6 +136,8 @@ export function orderPlacedLine(readyIn: string): string {
 // ---------------------------------------------------------------- emails --
 
 interface MailOrder {
+  /** The signed-in shopper who placed it (GR-return-new needs their session). */
+  shopperId?: string | null;
   reference: string;
   name: string;
   totalCents: number;
@@ -143,11 +147,15 @@ interface MailOrder {
   lines: { name: string; size: string; qty: number; unitCents: number }[];
 }
 interface MailStore {
+  kind?: string;
   slug: string;
   name: string;
   collectionWhere: string;
   collectionWhen: string;
 }
+
+const problemUrl = (order: MailOrder, store: MailStore, site: string) =>
+  order.shopperId && store.kind && isGroceryKind(store.kind) ? `${site.replace(/\/+$/, "")}${returnNewPath(store.slug, order.reference)}` : trackUrl(store.slug, order.reference, site);
 
 const first = (name: string) => name.trim().split(/\s+/)[0] ?? "";
 const footer = (store: MailStore) =>
@@ -201,9 +209,9 @@ export function collectedEmail(order: MailOrder, store: MailStore, site: string)
       { type: "paragraph", text: `You collected your order from ${store.name} on ${longDate(at)} at ${clockTime(at)}.` },
       { type: "rows", rows: rows(order), total: { label: "Total paid", value: formatRand(order.totalCents) } },
       { type: "paragraph", text: "Something wrong with it? You can report a problem or ask for a return from your order." },
-      // GR-return-new comes with returns (step 12); until then the button
-      // opens the order's track page, as EM-delivered's does.
-      { type: "button", label: "Report a problem", href: trackUrl(store.slug, order.reference, site) },
+      // GR-return-new for a signed-in Grocery shopper's order; otherwise the
+      // order's track page, which links to the store's contact.
+      { type: "button", label: "Report a problem", href: problemUrl(order, store, site) },
     ],
     footer: footer(store),
     siteUrl: site,
@@ -219,8 +227,9 @@ const MAIL_SELECT = {
   discountCode: true,
   discountCents: true,
   collectedAt: true,
+  shopperId: true,
   lines: { select: { name: true, size: true, qty: true, unitCents: true }, orderBy: { id: "asc" as const } },
-  store: { select: { slug: true, name: true, collectionWhere: true, collectionWhen: true, contactEmail: true } },
+  store: { select: { slug: true, name: true, collectionWhere: true, collectionWhen: true, contactEmail: true, kind: true } },
 } as const;
 
 type Tx = Pick<typeof prisma, "storeOrder" | "emailOutbox">;

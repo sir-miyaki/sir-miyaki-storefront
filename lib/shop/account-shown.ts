@@ -24,8 +24,8 @@
 export const ACCOUNT_SHOWN = {
   menuOrders: true,
   menuBuyAgain: true,
-  menuReturns: false,
-  orderReturn: false,
+  menuReturns: true,
+  orderReturn: true,
   orderHelp: false,
   addressEdit: false,
   yourData: false,
