@@ -3,8 +3,8 @@
 // lib/shop/paystack.ts). Taking stock happens here, at the moment of payment.
 import { prisma } from "@/lib/db";
 import { queueStockEmail } from "@/lib/dashboard/stock-email";
+import { queueShopReceipt } from "@/lib/shop/receipts";
 import { queueOwnerNewOrder } from "./order-emails";
-import { queueOrderReceipt } from "@/lib/dashboard/order-documents";
 
 export interface PaidOrder {
   id: string;
@@ -62,9 +62,10 @@ export async function markOrderPaid(
     } catch (err) {
       console.error("owner new order email not queued", err instanceof Error ? err.message : "unknown");
     }
-    // EM-order-receipt: the shopper's invoice and receipt, once per order.
+    // EM-receipt: the shopper's own invoice and receipt, once per order
+    // (the owner's "Email again" keeps EM-order-receipt).
     try {
-      await queueOrderReceipt(order.storeId, order.id);
+      await queueShopReceipt(order.storeId, order.id);
     } catch (err) {
       console.error("order receipt email not queued", err instanceof Error ? err.message : "unknown");
     }

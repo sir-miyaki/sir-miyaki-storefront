@@ -8,9 +8,17 @@
 // the email just sent). They, the PDFs and the email are the owner's only;
 // staff still see the order, as before, without them.
 //
-// Left out until its step lands: "Print packing slip" (no page is drawn).
+// Step 10 adds tracking: Mark as sent opens FE-send's dialog (?send=1: the
+// courier, the tracking number and the box to email the shopper) and lands on
+// FE-sent (?sent=emailed, or ?sent=1 with the box unticked: not drawn, the note
+// without its line). Mark as delivered on a sent order is not drawn: a plain
+// button that emails EM-delivered. Both are the owner's only. A collect order
+// keeps the one-step mark until collection's own steps land (step 11).
+//
+// Left out until their step lands: "Print packing slip" (no page is drawn).
 // "Cancel order" (OR-cancel) shows to the owner only while the cancel steps
-// are open (orderCancelOpen) and the order is one they accept (paid, not sent). Not drawn, built plain: the "Too many tries" line after the
+// are open (orderCancelOpen) and the order is one they accept (paid, not sent).
+// Not drawn, built plain: the "Too many tries" line after the
 // email limit, and the "Payment failed" and "Not paid" tags.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -43,7 +51,9 @@ import {
 } from "@/lib/dashboard/order-documents";
 import { docDate, docDateTime } from "@/lib/plan-documents";
 import { fulfilOrderAction } from "../../../actions";
-import { emailOrderAgainAction } from "../actions";
+import { emailOrderAgainAction, markDeliveredAction, markSentAction } from "../actions";
+import { COURIERS, TRACKING_ERRORS, MAX_TRACKING, type TrackingError } from "@/lib/dashboard/order-tracking";
+import send from "./Send.module.css";
 import { DocLink, PlanDrawer } from "../../settings/plan/PlanDrawer";
 import { Toast } from "../../settings/plan/Toast";
 import { TagChip } from "../TagChip";
@@ -52,7 +62,20 @@ import styles from "../Orders.module.css";
 export const metadata: Metadata = { title: "Order · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
-type Search = { fulfilled?: string; fulfil?: string; emailed?: string; email?: string; doc?: string };
+type Search = {
+  fulfilled?: string;
+  fulfil?: string;
+  emailed?: string;
+  email?: string;
+  doc?: string;
+  send?: string;
+  err?: string;
+  courier?: string;
+  sent?: string;
+  delivered?: string;
+};
+
+const isTrackingError = (v: unknown): v is TrackingError => typeof v === "string" && Object.hasOwn(TRACKING_ERRORS, v);
 
 function Alert({ title, line, children }: { title?: string; line: string; children?: React.ReactNode }) {
   return (
@@ -91,6 +114,12 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const files = orderDocFiles(order.reference);
   const emailAgain = emailOrderAgainAction.bind(null, store.slug, order.reference);
   const fulfil = fulfilOrderAction.bind(null, store.slug, order.reference);
+  const markSent = markSentAction.bind(null, store.slug, order.reference);
+  const markDelivered = markDeliveredAction.bind(null, store.slug, order.reference);
+  const canSend = owner && order.status === "paid" && !order.collect;
+  const canDeliver = owner && order.status === "fulfilled" && !order.collect && order.sentAt !== null && order.deliveredAt === null;
+  const sendErr = isTrackingError(sp.err) ? sp.err : null;
+  const pickedCourier = (COURIERS as readonly string[]).includes(sp.courier ?? "") ? (sp.courier as string) : COURIERS[0];
   const canCancel = owner && orderCancelOpen() && order.status === CANCELLABLE_STATUS;
   const addressLines = order.address
     .split(/\r?\n/)
@@ -155,6 +184,15 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
       ) : null}
       {sp.email === "limit" ? <Alert line="Too many tries. Wait a minute, then try again." /> : null}
       {sp.fulfil === "refused" ? <Alert line="Only a paid order can be marked fulfilled." /> : null}
+      {sp.sent && order.status === "fulfilled" ? (
+        <div role="status" className={send.done}>
+          <SMIcon name="check_circle" />
+          <div className={send.doneText}>
+            <span className={send.doneTitle}>Marked as sent</span>
+            {sp.sent === "emailed" ? <span className={send.doneLine}>{short} was emailed with the tracking number.</span> : null}
+          </div>
+        </div>
+      ) : null}
 
       <div className={styles.grid}>
         <Panel title="Items" labelledBy="items-h">
@@ -190,7 +228,20 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
               </span>
             ))}
           </p>
-          {order.status === "paid" ? (
+          {canSend ? (
+            <div className={styles.row}>
+              <a href={`${page}?send=1`} className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
+                <SMIcon name="local_shipping" />
+                Mark as sent
+              </a>
+              {canCancel ? (
+                <a href={`${page}/cancel`} className={`${o.btn} ${o.btnQuiet} ${styles.cancelBtn}`}>
+                  <SMIcon name="cancel" />
+                  Cancel order
+                </a>
+              ) : null}
+            </div>
+          ) : owner && order.status === "paid" ? (
             <div className={styles.row}>
               <ActionForm action={fulfil} className={styles.form}>
                 <button type="submit" className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
@@ -204,6 +255,16 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                   Cancel order
                 </a>
               ) : null}
+            </div>
+          ) : null}
+          {canDeliver ? (
+            <div className={styles.row}>
+              <ActionForm action={markDelivered} className={styles.form}>
+                <button type="submit" className={`${o.btn} ${o.btnMain} ${styles.wide}`}>
+                  <SMIcon name="check_circle" />
+                  Mark as delivered
+                </button>
+              </ActionForm>
             </div>
           ) : null}
         </Panel>
@@ -270,6 +331,74 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
         </Toast>
       ) : null}
       {sp.fulfilled ? <Toast>Marked as fulfilled.</Toast> : null}
+      {sp.sent && order.status === "fulfilled" ? <Toast>{order.reference} marked as sent</Toast> : null}
+      {sp.delivered && order.deliveredAt ? <Toast>{order.reference} marked as delivered</Toast> : null}
+
+      {canSend && sp.send === "1" ? (
+        <div className={send.scrim}>
+          <form action={markSent} role="dialog" aria-modal="true" aria-labelledby="send-h" className={send.dialog}>
+            <div className={send.head}>
+              <h2 id="send-h" className={send.h2}>
+                Mark {order.reference} as sent?
+              </h2>
+              <a href={page} aria-label="Close" className={send.close}>
+                <SMIcon name="close" />
+              </a>
+            </div>
+            <label className={send.field}>
+              Courier
+              <span className={send.selectWrap}>
+                <select name="courier" defaultValue={pickedCourier} className={`${send.input} ${send.select}`}>
+                  {COURIERS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+                <span className={send.selectIcon}>
+                  <SMIcon name="expand_more" />
+                </span>
+              </span>
+            </label>
+            <label className={send.field}>
+              Tracking number
+              <input
+                type="text"
+                name="tracking"
+                maxLength={MAX_TRACKING * 2}
+                autoComplete="off"
+                aria-invalid={sendErr ? true : undefined}
+                aria-describedby={sendErr ? "tracking-err" : undefined}
+                className={`${send.input} ${send.mono}${sendErr ? ` ${send.bad}` : ""}`}
+              />
+              {sendErr ? (
+                <span id="tracking-err" className={send.error}>
+                  <SMIcon name="error" size={16} />
+                  {TRACKING_ERRORS[sendErr]}
+                </span>
+              ) : null}
+            </label>
+            <label className={send.check}>
+              <input type="checkbox" name="email" defaultChecked className={send.checkInput} />
+              <span className={send.checkOn}>
+                <SMIcon name="check_box" fill />
+              </span>
+              <span className={send.checkOff}>
+                <SMIcon name="check_box_outline_blank" />
+              </span>
+              <span>Email {short} the tracking number</span>
+            </label>
+            <div className={send.row}>
+              <button type="submit" className={`${o.btn} ${o.btnMain}`}>
+                Mark as sent
+              </button>
+              <a href={page} className={`${o.btn} ${o.btnQuiet}`}>
+                Cancel
+              </a>
+            </div>
+          </form>
+        </div>
+      ) : null}
 
       {docs && (sp.doc === numbers.invoice || sp.doc === numbers.receipt) ? (
         <PlanDrawer {...target(sp.doc === numbers.invoice ? "invoice" : "receipt")} closeHref={page}>

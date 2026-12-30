@@ -75,7 +75,8 @@ export async function deleteProductAction(slugArg: string, idArg: string, form: 
 export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<ActionTarget> {
   const slug = cleanSlug(slugArg);
   const ref = cleanId(refArg);
-  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
+  // Approved: only the owner marks an order sent or delivered.
+  const { store } = await requireStoreAccess(slug, ["owner"]);
   const ok = await fulfilOrder(store.id, ref);
   revalidatePath(`/dashboard/${slug}/orders`);
   return goTo(`/dashboard/${slug}/orders/${ref}?${ok ? "fulfilled=1" : "fulfil=refused"}`);

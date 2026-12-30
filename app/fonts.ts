@@ -130,6 +130,7 @@ export const ICON_NAMES = [
   "receipt_long",
   "refresh",
   "remove",
+  "replay",
   "schedule",
   "science",
   "search",

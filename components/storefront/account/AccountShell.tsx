@@ -52,8 +52,9 @@ export function AccountShell({
   current: AccountTab;
   shown?: AccountShown;
   /** GN-buyagain's own mast: "Your account" over the page's title, with no
-   *  email line. Every other page shows the shopper's name. */
-  mast?: { kick: string; title: string };
+   *  email line; GN-order-detail's: the order, with its "Placed …" line.
+   *  Every other page shows the shopper's name. */
+  mast?: { kick: string; title: string; line?: string };
   children: ReactNode;
 }) {
   return (
@@ -61,7 +62,9 @@ export function AccountShell({
       <section className={styles.mast}>
         <span className={styles.kick}>{mast ? mast.kick : "Account"}</span>
         <h1 className={`${styles.disp} ${styles.disp40}`}>{mast ? mast.title : name}</h1>
-        {mast ? null : (
+        {mast ? (
+          mast.line ? <p className={styles.signedAs}>{mast.line}</p> : null
+        ) : (
           <p className={styles.signedAs}>
             {email} · Member since {since}
           </p>

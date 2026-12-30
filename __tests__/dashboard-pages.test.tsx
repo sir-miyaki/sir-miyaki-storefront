@@ -694,7 +694,8 @@ describe("/dashboard/<slug>/orders", () => {
     expect(screen.getByText("Delivery").nextSibling).toHaveTextContent("R50");
     expect(screen.getByText("Total paid on PayFast").nextSibling).toHaveTextContent("R250");
     expect(screen.getByText(/1 Main Rd/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Mark as sent/ })).toBeInTheDocument();
+    // Step 10: Mark as sent opens FE-send's dialog.
+    expect(screen.getByRole("link", { name: /Mark as sent/ })).toHaveAttribute("href", `/dashboard/${storeSlug}/orders/${ref("PAID")}?send=1`);
     expect(screen.getByRole("heading", { name: "Invoice and receipt" })).toBeInTheDocument();
     const code = ref("PAID").slice(3);
     expect(screen.getByText(`Invoice INV-${code}`)).toBeInTheDocument();
@@ -719,6 +720,7 @@ describe("/dashboard/<slug>/orders", () => {
     expect(screen.getByText("Kgosi makes the invoice and receipt as soon as PayFast confirms Sipho’s payment. They’re emailed to Sipho then, and show here.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Download PDF/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Mark as sent/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Mark as sent/ })).toBeNull();
   });
 
   it("shows the fulfilled and refused notices", async () => {

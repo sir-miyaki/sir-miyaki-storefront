@@ -839,8 +839,8 @@ describe("the pages, words as drawn", () => {
     expect(screen.getByRole("link", { name: /Go to your account/ }).getAttribute("href")).toBe(`/${A.slug}/account`);
   });
 
-  it("the account page sends to sign-in for now; other kinds 404; a store on hold draws nothing", async () => {
-    expect(await nextError(AccountPage({ params: params(A.slug) }))).toContain(`;/${A.slug}/account/signin;`);
+  it("the account page sends a signed-out browser to sign-in; other kinds 404; a store on hold draws nothing", async () => {
+    expect(await nextError(AccountPage({ params: params(A.slug) }))).toContain(`;/${A.slug}/account/signin?next=`);
     expect(await nextError(SigninPage({ params: params(bakery.slug), searchParams: none() }))).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
     for (const page of [AccountPage, SignupPage, WelcomePage, SignedOutPage, ForgotPage, ResetDonePage]) {
       expect(await page({ params: params(held.slug) })).toBeNull();
