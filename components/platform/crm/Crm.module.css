@@ -192,7 +192,8 @@
 .dlRow dd { margin: 0; color: #1E2A24; overflow-wrap: anywhere; }
 .locked { margin: 16px 0 0; font-size: 13px; }
 
-.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; }
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; color: #1F4D3A; }
+.back:hover { color: #163A2B; }
 
 @media (min-width: 800px) {
   .head { gap: 8px; }

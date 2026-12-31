@@ -5,6 +5,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi CRM support, audit log and security (feature/crm-support)
+
+- Step 18, Helper N2. The audit log's data and lib come first: crm_audit_entry (migrations 20261231001200_crm_audit_log and 20261231001201_crm_audit_entry_number) and recordAudit(tx, entry) in lib/crm/audit.ts, which every CRM write calls with its own transaction client. Each entry keeps who (id, name and role then), the action from a fixed list and its category, the store and item, before and after, a note, the browser's description and the address with its last two parts hidden (never the full IP). A trigger refuses UPDATE, DELETE and TRUNCATE on the table, so nobody can change or remove an entry, from the app or straight in the database.
+- As drawn at both widths: CP-inbox, CP-inbox-loading, CP-inbox-empty, CP-inbox-sent and CP-inbox-error at /crm/support; CA-audit-full with its loading, opened, nothing-found and older-entries-didn't-load states at /crm/audit; CU-security-pw and CU-security-pwdone at /crm/security, in the CRM frame (lib/crm/frame.ts on the shared AppFrame). Emails EM-support-reply (to the owner who asked, only) and EM-support-access (lib/email/support-emails.ts; queueSupportAccess(tx, …) for the step that starts support access).
+- Safety: every page and action calls requireAdmin() (a 404 for anyone who isn't Kgosi staff); a reply, its email and its audit entry are written in one transaction; replies are capped at 4,000 characters, searches at 100, and replies are rate-limited per staff member (crmReply); password, backup-code and sign-out actions use the per-person security limit and write audit entries.
+- Data: SupportQuestion and SupportReply (migration 20261231001202_crm_support).
+- Undrawn, plain stand-ins: a Support search or chip that finds nothing ("No questions match"); the empty-reply line; the nothing-found heading for chips other than Plan prices; the Date choices past "Last 7 days"; a Show button for Person and Date only when scripts are off; a staff member without two-step sign-in ("Off."); "Address unknown" and "Unknown device"; the device's area (no address is looked up, so the area is left out).
+
 ### Store help, policies and store states (feature/store-help)
 
 - Step 15, Helper L, as drawn at both widths, for Grocery stores: GR-contact (/<store>/contact), GR-shipping (/<store>/shipping; other stores keep the older page), GR-faq, GR-privacy, GR-terms, GR-data (/<store>/data, a POPIA request), GR-data-sent (/<store>/data/sent/<id>), GR-404 (the store's own not-found page, also for any unknown address under the store), GR-onhold (only the store name, the break words and a slim footer) and GR-cookies (the store's cookie box). Policy words as drawn; the store's own delivery fee, free-delivery amount, same-day cut-off, days and area, returns window and payment company fill them.
