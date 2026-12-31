@@ -17,6 +17,8 @@ import { splitVariant, variantFacts } from "./variant";
 import { checkSlot, lockSlot, storeSlots } from "./slots-data";
 import { checkCode, lockCode } from "./discount";
 import { discountCents as codeDiscount } from "./discount-words";
+import { chargeGift, sanitizeGift } from "./gift";
+import { shelfLook } from "./shelf-looks";
 
 const lineSchema = z.object({
   productId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -51,6 +53,9 @@ export const checkoutSchema = z.object({
   slotDate: z.string().max(10).default(""),
   slotId: z.string().max(40).default(""),
   code: z.string().max(40).default(""),
+  // A gift store's gift choice (step 16, GF-gift, TY-gift): which of the
+  // store's wraps, the message and the ticks. Priced here, never by the browser.
+  gift: z.unknown().optional(),
 }).superRefine((v, ctx) => {
   // A collection needs no address; whether the store collects is checked later.
   if (!v.address && v.how !== "collect") ctx.addIssue({ code: "custom", path: ["address"], message: "Please add a delivery address." });
@@ -123,14 +128,15 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   }
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  const lines: Array<{ productId: string; name: string; size: string; colour: string; unitCents: number; qty: number }> = [];
+  const lines: Array<{ productId: string; name: string; size: string; colour: string; personal: string; unitCents: number; qty: number }> = [];
   for (const { productId, size: pick, qty } of wanted.values()) {
     const p = byId.get(productId)!;
     // The price and stock of the size (and colour) picked, from the store's
     // own products: a size can have its own price (step 16, HD-product).
     const facts = variantFacts(p, pick);
-    const { size, colour } = splitVariant(pick);
+    const { size, colour, name: personal } = splitVariant(pick);
     if (!facts) {
+      if (personal) return { ok: false, error: `Please check the name for ${p.name} in your cart.` };
       if (p.sizes.length > 0 && !p.sizes.some((z) => z.label === size)) return { ok: false, error: `Please pick a size for ${p.name} again in your cart.` };
       if (p.colours.length > 0) return { ok: false, error: `Please pick a colour for ${p.name} again in your cart.` };
       return { ok: false, error: `${p.name} doesn't come in sizes. Please check your cart.` };
@@ -143,7 +149,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
         error: left <= 0 ? `${label} is sold out.` : `Only ${left} of ${label} left. Please change the quantity.`,
       };
     }
-    lines.push({ productId, name: p.name, size, colour, unitCents: facts.priceCents, qty });
+    lines.push({ productId, name: p.name, size, colour, personal, unitCents: facts.priceCents, qty });
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
@@ -158,6 +164,20 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   // HD-bag's big-item fee (step 16): once per order holding a big item, on a
   // Categories store that sets one. Worked out here, never sent by the browser.
   const bigItemCents = isCategoryShelfKind(store.kind) ? bigItemCharge(products.some((p) => p.bigItem), store.bigItemFeeCents) : 0;
+  // A gift store's wrap, card and "Send it ahead" fee (step 16): the store's
+  // own wraps and fee, on a Categories store that offers them.
+  let gift = { wrapName: "", wrapCents: 0, message: "", hidePrices: false, otherAddress: false, forName: "", aheadCents: 0 };
+  if (shelfLook(store.kind)?.gift && input.gift !== undefined) {
+    const wraps = await prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" } });
+    const charged = chargeGift(
+      { wraps, messageMax: store.giftMessageMax, splitShipCents: store.splitShipCents ?? null },
+      sanitizeGift(input.gift),
+      products.map((p) => ({ productId: p.id, name: p.name, made: (p.makeDays ?? 0) > 0 })),
+    );
+    if (!charged.ok) return { ok: false, error: charged.error, fieldErrors: { gift: charged.error } };
+    const c = charged.charge;
+    gift = { wrapName: c.wrap?.name ?? "", wrapCents: c.wrap?.cents ?? 0, message: c.message, hidePrices: c.hidePrices, otherAddress: c.otherAddress, forName: c.forName, aheadCents: c.aheadCents };
+  }
   if (!collect && !input.address) return { ok: false, error: "Please check the highlighted details.", fieldErrors: { address: "Please add a delivery address." } };
   // A Grocery store with delivery times needs one for a delivery.
   const slots = grocery && !collect ? await storeSlots(store) : null;
@@ -185,7 +205,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
           if (!code.ok) return { ok: false, error: code.error, fieldErrors: { code: code.error } };
           discount = { discountCode: code.code, discountCents: codeDiscount(subtotalCents, code.percentOff) };
         }
-        const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents + bigItemCents;
+        const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents + bigItemCents + gift.wrapCents + gift.aheadCents;
         if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
         await tx.storeOrder.create({
           data: {
@@ -204,6 +224,13 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
             subtotalCents,
             deliveryCents,
             bigItemCents,
+            giftWrapName: gift.wrapName,
+            giftWrapCents: gift.wrapCents,
+            giftMessage: gift.message,
+            giftHidePrices: gift.hidePrices,
+            giftOtherAddress: gift.otherAddress,
+            giftFor: gift.forName,
+            splitShipCents: gift.aheadCents,
             totalCents,
             lines: { create: lines },
           },

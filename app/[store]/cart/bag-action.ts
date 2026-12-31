@@ -12,6 +12,9 @@ import { splitVariant, variantFacts, variantValues } from "@/lib/shop/variant";
 import { bagKicker } from "@/lib/shop/unit-line";
 import { PLACEHOLDER_IMAGE, productHref } from "@/lib/shop/view";
 import { safeImageSrc } from "@/lib/shop/theme";
+import { prisma } from "@/lib/db";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { arrivalDay, madeLine, type GiftWrap } from "@/lib/shop/gift";
 
 const BAG_PER_IP = { limit: 240, windowMs: 10 * 60_000 };
 // One address checking one store: a shopper's bag changes often, a script's more.
@@ -30,6 +33,17 @@ export interface BagCheck {
   bigItemFeeCents: number | null;
   smallItemDays: string;
   bigItemDays: string;
+  /** A gift store's gift parts (step 16, GF-bag, TY-bag): its wraps, the
+   *  wrap box's line, the "Send it ahead" fee, delivery's words and the day
+   *  a parcel sent today arrives. Null on every other store. */
+  gift?: {
+    wraps: GiftWrap[];
+    giftLine: string;
+    splitShipCents: number | null;
+    deliveryTime: string;
+    deliveryMaxDays: number;
+    arrival: string;
+  } | null;
 }
 
 /** Prices and checks the bag (and the saved-for-later list) for a Grocery store; null when it can't. */
@@ -44,7 +58,12 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
   const store = await loadStore(slug);
   if (!store || !isShelfKind(store.kind) || !storefrontShows(store)) return null;
   const shelf = isCategoryShelfKind(store.kind);
-  const [products, aisles] = await Promise.all([activeProducts(store.id), storeAisles(store.id)]);
+  const giftLook = shelf ? shelfLook(store.kind)?.gift : undefined;
+  const [products, aisles, wraps] = await Promise.all([
+    activeProducts(store.id),
+    storeAisles(store.id),
+    giftLook && store.giftMessageMax > 0 ? prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, line: true, priceCents: true } }) : Promise.resolve([]),
+  ]);
   const bagProducts: BagProduct[] = products.map((p) => {
     // Every pick the product offers (a size, a colour or both), each with its
     // own stock and price as the store has them now (lib/shop/variant.ts).
@@ -63,11 +82,20 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
       hasSizes: p.sizes.length > 0,
       stockBySize: Object.fromEntries(picks.map((k) => [k.v, k.stock])),
       priceBySize: Object.fromEntries(picks.map((k) => [k.v, k.priceCents])),
-      // HD-bag's line for a pick: "Large · Blush clay · H 32 cm".
+      // HD-bag's line for a pick: "Large · Blush clay · H 32 cm"; a gift
+      // store's bag line may name the pick ("Numbers {pick} · Age 3+", TY-bag).
       ...(shelf && picks.some((k) => k.v !== "")
-        ? { kickerBySize: Object.fromEntries(picks.map((k) => [k.v, [splitVariant(k.v).size, splitVariant(k.v).colour, sizeOf(k.v)?.detail ?? ""].filter(Boolean).join(" · ")])) }
+        ? {
+            kickerBySize: Object.fromEntries(
+              picks.map((k) => {
+                const words = [splitVariant(k.v).size, splitVariant(k.v).colour, sizeOf(k.v)?.detail ?? ""].filter(Boolean).join(" · ");
+                return [k.v, giftLook && p.bagLine.includes("{pick}") ? p.bagLine.replace("{pick}", words) : words];
+              }),
+            ),
+          }
         : {}),
       ...(shelf && p.bigItem ? { bigItem: true, shortName: p.shortName } : {}),
+      ...(giftLook ? giftFacts(p, products) : {}),
     };
   });
   const saved = sanitizeSaved(rawSaved).map((s) => ({ ...s, qty: 1 }));
@@ -81,5 +109,31 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
     bigItemFeeCents: shelf ? (store.bigItemFeeCents ?? null) : null,
     smallItemDays: shelf ? store.smallItemDays : "",
     bigItemDays: shelf ? store.bigItemDays : "",
+    ...(giftLook
+      ? {
+          gift: {
+          wraps,
+          giftLine: store.giftLine,
+          splitShipCents: store.splitShipCents ?? null,
+          deliveryTime: store.deliveryTime,
+          deliveryMaxDays: store.deliveryMaxDays ?? 0,
+          arrival: store.deliveryMaxDays ? arrivalDay(new Date(), store.deliveryMaxDays) : "",
+          },
+        }
+      : {}),
+  };
+}
+
+type Loaded = Awaited<ReturnType<typeof activeProducts>>[number];
+
+/** A gift store's extras for one product's bag lines (step 16, GF-bag, TY-bag). */
+function giftFacts(p: Loaded, all: Loaded[]): Partial<BagProduct> {
+  const made = p.makeDays ?? 0;
+  const similar = p.similarSlug ? all.find((o) => o.slug === p.similarSlug && o.id !== p.id && o.stock > 0) : undefined;
+  return {
+    ...(p.shortName ? { shortName: p.shortName } : {}),
+    ...(made > 0 ? { makeDays: made, note: madeLine(made) } : p.bagNote.trim() ? { note: p.bagNote.trim() } : {}),
+    ...(similar ? { similar: { productId: similar.id, name: similar.name, priceCents: similar.priceCents, shortName: similar.shortName || similar.name } } : {}),
+    ...(p.personaliseMax > 0 ? { nameMax: p.personaliseMax } : {}),
   };
 }

@@ -140,6 +140,21 @@ export const GROUP_ICONS = [
   "potted_plant",
   "texture",
   "image",
+  // The gift stores' categories (step 16, GF-home, TY-home).
+  "home",
+  "edit",
+  "coffee",
+  "brush",
+  "carpenter",
+  "redeem",
+  "mail",
+  "toys",
+  "pets",
+  "widgets",
+  "train",
+  "extension",
+  "theater_comedy",
+  "child_care",
 ] as const;
 
 /** CT-new's twelve icon choices, in the drawn order. */

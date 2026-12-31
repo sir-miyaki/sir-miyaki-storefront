@@ -561,3 +561,20 @@
   border-radius: 50%;
   border: 1px solid var(--border-default);
 }
+
+/* The gift stores' product page parts (step 16, GF-product, TY-product,
+   approved): the labels under the text, the warning box, the name field
+   with its preview, and the gift wrap tick. */
+.tagRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.tagVolt { composes: tag; background: var(--primary); color: var(--fg-on-primary); border-color: var(--primary); }
+.tagSoft { composes: tag; background: var(--bg-raised); color: var(--fg-body); border-color: transparent; }
+.warnBox { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 2px; background: var(--bg-surface); }
+.warnText { display: flex; flex-direction: column; gap: 4px; }
+.warnLine { font-size: 13px; color: var(--fg-muted); }
+.nameWrap { display: flex; flex-direction: column; gap: 10px; }
+.nameNote { font-size: 12px; color: var(--fg-muted); }
+.preview { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 2px; }
+.previewText { display: flex; flex-direction: column; gap: 2px; }
+.previewK { composes: k; font-size: 10px; }
+.previewName { font-family: var(--font-display); font-weight: 400; font-style: italic; font-size: 30px; line-height: 1; color: var(--fg-heading); margin: 0; overflow-wrap: anywhere; }
+.shipLink { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }

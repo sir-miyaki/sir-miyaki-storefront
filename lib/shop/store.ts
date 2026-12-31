@@ -62,6 +62,22 @@ export const PUBLIC_PRODUCT_SELECT = {
   bigItem: true,
   shortName: true,
   bagLine: true,
+  // The gift stores' products (step 16, GF-* and TY-*).
+  pdpKicker: true,
+  optionLabel: true,
+  personaliseLabel: true,
+  personaliseMax: true,
+  personaliseNote: true,
+  personaliseDrawing: true,
+  makeDays: true,
+  pdpTags: true,
+  warningTitle: true,
+  warningText: true,
+  smallParts: true,
+  bagNote: true,
+  similarSlug: true,
+  likes: true,
+  ageMin: true,
 } satisfies Prisma.StoreProductSelect;
 
 export interface PublicSize {
@@ -116,6 +132,26 @@ export interface PublicProduct {
   bigItem: boolean;
   shortName: string;
   bagLine: string;
+  /** The gift stores (step 16, GF-product, TY-product): the line over the
+   *  name, the picker's heading, the name a shopper adds (label, most
+   *  letters, note, drawing), the days to make it (null: ready to send), the
+   *  labels under the text, the warning box, small parts, the bag's line, the
+   *  product to swap for when sold out, the finder's likes and the youngest age. */
+  pdpKicker: string;
+  optionLabel: string;
+  personaliseLabel: string;
+  personaliseMax: number;
+  personaliseNote: string;
+  personaliseDrawing: string;
+  makeDays: number | null;
+  pdpTags: string[];
+  warningTitle: string;
+  warningText: string;
+  smallParts: boolean;
+  bagNote: string;
+  similarSlug: string;
+  likes: string[];
+  ageMin: number | null;
 }
 
 /**

@@ -121,3 +121,22 @@
   .setMain { grid-template-columns: 1fr; gap: 28px; }
   .setH1 { font-size: 36px; }
 }
+
+/* The gift stores' box under a category's chips (step 16, GF-shop, TY-shop),
+   with TY-shop's Age chips over it. */
+.noteSec { padding: 16px var(--gutter) 0; display: flex; flex-direction: column; gap: 12px; }
+.ageRow { composes: chips from "./Grocery.module.css"; align-items: center; }
+.ageK { composes: kick from "./Grocery.module.css"; }
+
+/* The gift stores' band of three tiles (step 16, GF-home's "Find the right
+   gift", TY-home's "How old are they?"): no photos are served for them yet,
+   so each shows the plain raised tile. */
+.bandGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.bandTile { display: flex; flex-direction: column; gap: 12px; text-decoration: none; color: inherit; }
+.bandArt { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+.bandFoot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bandTitle { composes: disp from "./Grocery.module.css"; font-size: 26px; }
+.bandNote { composes: kick10 from "./Grocery.module.css"; }
+@media (max-width: 719px) {
+  .bandGrid { grid-template-columns: 1fr; }
+}

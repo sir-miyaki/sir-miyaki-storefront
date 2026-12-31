@@ -12,6 +12,7 @@ import { bagDeliveryTime } from "@/lib/shop/bag-delivery-time";
 import { bagBuyAgain } from "@/lib/shop/buy-again-data";
 import { getShopper } from "@/lib/shop/shopper-auth";
 import { checkBagAction } from "./bag-action";
+import { shelfLook, shelfToHref } from "@/lib/shop/shelf-looks";
 
 /** A Categories store's empty bag line: no drawing gives one, so the Grocery
  *  line without its food words (an undrawn stand-in). */
@@ -41,9 +42,21 @@ export default async function CartPage({ params }: { params: Promise<{ store: st
         slug={store.slug} check={checkBagAction} startWith={startWith} showRecipes={!shelf && GROCERY_SHOWN.heroRecipes}
         shopHref={aislesHref(store.slug, base)} emptyBody={shelf ? SHELF_EMPTY_BODY : undefined}
         deliveryTime={deliveryTime} buyAgain={buyAgain}
+        giftLook={giftLookOf(store.slug, store.kind, aisles)}
       />
     );
   }
   return <CartPageView withDrawer={false} />;
 }
 
+
+/** A gift store's bag parts (step 16, GF-bag, TY-bag), or null. */
+function giftLookOf(slug: string, kind: string, aisles: { id: string; name: string }[]) {
+  const gift = shelfLook(kind)?.gift;
+  if (!gift) return null;
+  return {
+    bagTick: gift.bagTick,
+    arrivalLink: { label: gift.arrivalLink.label, href: shelfToHref(slug, gift.arrivalLink.to, aisles) },
+    giftHref: `/${slug}/gift`,
+  };
+}

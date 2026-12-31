@@ -16,6 +16,8 @@ export interface SMProduct {
   /** A second, light label beside tag (HD-home's "Big item"). */
   badge?: string;
   lowStock?: number;
+  /** The low-stock tag's own words ("Only 1"); missing says "Only N left". */
+  lowStockLabel?: string;
   soldOut?: boolean;
   cat?: string;
   /** Product type (tees, sneakers, bags…); see lib/catalog SM_PRODUCT_TYPES. */

@@ -8,6 +8,7 @@ import { isCategoryShelfKind, shelfFilters, shelfSorts } from "@/lib/shop/grocer
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { shelfLook } from "@/lib/shop/shelf-looks";
 import { GroceryAisle } from "@/components/storefront/GroceryAisle";
+import { ALL_AGES, SHOP_AGES, bandById, suitsAge } from "@/lib/shop/ages";
 
 type Params = Promise<{ store: string; category: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -37,17 +38,31 @@ export default async function StoreCategoryPage({ params, searchParams }: { para
   const subParam = typeof raw === "string" ? raw : null;
   const sub = category.subs.some((s) => s.id === subParam) ? subParam : null;
   const { items } = await groceryShelf(store.id);
+  // TY-shop's Age chips (step 16): ?age=3-5 shows the toys for that age.
+  const gift = look.gift;
+  const rawAge = (await searchParams).age;
+  const age = gift?.ageChips ? bandById(SHOP_AGES, typeof rawAge === "string" ? rawAge : null) : null;
+  const here = (extra: string) => `/${store.slug}/categories/${encodeURIComponent(category.id)}${extra}`;
+  const subPart = sub ? `sub=${encodeURIComponent(sub)}` : "";
+  const ages = gift?.ageChips
+    ? [
+        { label: ALL_AGES, href: here(subPart ? `?${subPart}` : ""), on: age === null },
+        ...SHOP_AGES.map((b) => ({ label: b.label, href: here(`?${subPart ? `${subPart}&` : ""}age=${b.id}`), on: age?.id === b.id })),
+      ]
+    : null;
   return (
     <GroceryAisle
       slug={store.slug}
       isDemo={store.isDemo}
       aisle={category}
-      items={items}
+      items={age ? items.filter((i) => i.aisleId !== category.id || suitsAge(i.ageMin, age)) : items}
       sub={sub}
+      note={gift?.shopNote ?? null}
+      ages={ages}
       kind={store.kind}
       toolbar={{
         sorts: shelfSorts({ value: look.sort, label: look.sortLabel }),
-        filters: shelfFilters(look.filterLabel),
+        filters: shelfFilters(look.filterLabel, gift?.filters),
         sort: look.sort,
         note: look.note,
       }}

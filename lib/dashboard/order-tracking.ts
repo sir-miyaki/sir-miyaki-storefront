@@ -13,6 +13,7 @@
 //   to letters, digits, spaces and dashes before it is stored or emailed.
 // - Each email has a dedupe key per order and change, so it can't be queued twice.
 import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { giftRows } from "@/lib/shop/gift";
 import { prisma } from "@/lib/db";
 import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { formatRand } from "@/lib/plans";
@@ -81,6 +82,9 @@ interface MailOrder {
   deliveryCents: number;
   /** The big-item fee (step 16); missing or 0 for none. */
   bigItemCents?: number;
+  /** A gift store's wrap and "Send it ahead" fee (step 16); missing or 0 for none. */
+  giftWrapCents?: number;
+  splitShipCents?: number;
   totalCents: number;
   discountCode: string | null;
   discountCents: number;
@@ -157,6 +161,7 @@ export function deliveredEmail(order: MailOrder, store: MailStore, site: string)
     ...(order.discountCode && order.discountCents > 0 ? [{ label: `Discount · ${order.discountCode}`, value: `−${formatRand(order.discountCents)}` }] : []),
     { label: "Delivery", value: order.deliveryCents > 0 ? formatRand(order.deliveryCents) : "Free" },
     ...((order.bigItemCents ?? 0) > 0 ? [{ label: BIG_ITEM_ROW, value: formatRand(order.bigItemCents!) }] : []),
+    ...giftRows(order).map((r) => ({ label: r.label, value: formatRand(r.cents) })),
   ];
   return renderEmail({
     subject: `Your order ${order.reference} was delivered`,
@@ -184,6 +189,8 @@ const MAIL_SELECT = {
   address: true,
   deliveryCents: true,
   bigItemCents: true,
+  giftWrapCents: true,
+  splitShipCents: true,
   totalCents: true,
   discountCode: true,
   discountCents: true,
@@ -192,7 +199,7 @@ const MAIL_SELECT = {
   trackingNumber: true,
   deliveredAt: true,
   shopperId: true,
-  lines: { select: { name: true, size: true, colour: true, qty: true, unitCents: true }, orderBy: { id: "asc" as const } },
+  lines: { select: { name: true, size: true, colour: true, personal: true, qty: true, unitCents: true }, orderBy: { id: "asc" as const } },
   store: { select: { id: true, slug: true, name: true, deliveryTime: true, contactEmail: true, kind: true } },
 } as const;
 

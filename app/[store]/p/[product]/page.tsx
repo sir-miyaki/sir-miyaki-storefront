@@ -22,6 +22,9 @@ import { productReviews } from "@/lib/shop/reviews";
 import { average } from "@/lib/shop/review-words";
 import { accountPath } from "@/lib/shop/shopper-paths";
 import { recordProductView } from "@/lib/visits";
+import { prisma } from "@/lib/db";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { defaultWrap, giftBoxText, giftTick, madeText, madeTitle } from "@/lib/shop/gift";
 
 type Params = Promise<{ store: string; product: string }>;
 
@@ -86,7 +89,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         priceCents={product.priceCents}
         compareAtCents={product.compareAtCents}
         unitLine={unitLine(product)}
-        kicker={item.groupName}
+        kicker={product.pdpKicker.trim() || item.groupName}
         aislesHref={aislesHref(store.slug, base)}
         aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id, null, base) } : null}
         images={galleryOf(product)}
@@ -96,6 +99,12 @@ export default async function ProductPage({ params }: { params: Params }) {
         colours={shelf ? product.colours : undefined}
         accordions={shelfParts?.accordions ?? storeAccordions(store)}
         openRows={shelfParts?.openRows}
+        optionLabel={shelf ? product.optionLabel : undefined}
+        personalise={shelf && product.personaliseMax > 0 ? { label: product.personaliseLabel, max: product.personaliseMax, note: product.personaliseNote, drawing: product.personaliseDrawing } : null}
+        tags={shelf ? product.pdpTags : undefined}
+        warning={shelf && product.warningTitle.trim() ? { title: product.warningTitle.trim(), text: product.warningText.trim() } : null}
+        giftBox={shelfParts?.giftBox ?? null}
+        wrapTick={shelfParts?.wrapTick ?? null}
         crumbRoot={shelf ? "Categories" : undefined}
         deliveryBox={shelfParts?.deliveryBox ?? null}
         relatedHead={shelfParts?.relatedHead}
@@ -134,10 +143,15 @@ type LoadedProduct = NonNullable<Awaited<ReturnType<typeof activeProduct>>>;
 
 /** HD-product's parts on a Categories store: Size and weight, Made of, Care
  *  and Returns (the first two open, as drawn), the delivery box and the
- *  "Goes with" heading with its set link. A part with no words is left out. */
+ *  "Goes with" heading with its set link. A part with no words is left out.
+ *  A gift store's product (step 16, GF-product, TY-product) draws its own
+ *  rows, open or closed as drawn, the made-to-order box, the gift box or
+ *  tick, and its own heading over the pieces under it. */
 async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles: Awaited<ReturnType<typeof storeAisles>>) {
+  const gift = shelfLook(store.kind)?.gift;
+  if (gift) return giftParts(store, product, gift);
   const rows = specRows(product.specs);
-  const accordions: { h: string; b: React.ReactNode }[] = [];
+  const accordions: { h: string; b: React.ReactNode; open?: boolean }[] = [];
   if (rows.length > 0) accordions.push({ h: "Size and weight", b: <ShelfSize rows={rows} drawing={product.sizeDrawing} /> });
   if (product.madeOf.trim()) accordions.push({ h: "Made of", b: product.madeOf.trim() });
   const openRows = accordions.length;
@@ -158,5 +172,41 @@ async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles:
       title: "Pieces that sit well with it",
       link: set ? { label: seeSetLabel(set.name), href: setHref(store.slug, set.slug) } : null,
     },
+    giftBox: null,
+    wrapTick: null,
+  };
+}
+
+type GiftLookOf = NonNullable<NonNullable<ReturnType<typeof shelfLook>>["gift"]>;
+
+async function giftParts(store: LoadedStore, product: LoadedProduct, gift: GiftLookOf) {
+  const [sections, wraps] = await Promise.all([
+    prisma.storeProductSection.findMany({ where: { productId: product.id }, orderBy: { sortOrder: "asc" } }),
+    prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" } }),
+  ]);
+  const help = <Link href={helpPaths(store.slug).shipping} prefetch={false}>See Delivery &amp; returns.</Link>;
+  const accordions = sections.map((sec) => {
+    const rows = specRows(sec.rows);
+    // A row with no words of its own (GF-product's closed Delivery row) points to Delivery & returns.
+    const b: React.ReactNode = rows.length > 0 ? <ShelfSize rows={rows} drawing="" /> : sec.body.trim() || help;
+    return { h: sec.title, b, open: sec.open };
+  });
+  const made = product.makeDays ?? 0;
+  const line = product.deliveryLine.trim();
+  const deliveryBox =
+    made > 0 && store.deliveryTime.trim()
+      ? { icon: "schedule", title: madeTitle(made), text: madeText(store.deliveryTime.trim(), made + (store.deliveryMaxDays ?? 0)) }
+      : line
+        ? { title: deliveryBoxTitle(store.deliveryCents, store.freeDeliveryFromCents ?? null), text: line }
+        : null;
+  const wrap = store.giftMessageMax > 0 ? defaultWrap(wraps) : null;
+  const tag = product.tag.trim();
+  return {
+    accordions,
+    openRows: 0,
+    deliveryBox,
+    relatedHead: { kicker: gift.related.kicker.replace("{tag}", tag.toLowerCase()), title: gift.related.title, link: null },
+    giftBox: wrap && gift.pdpGift === "box" ? { text: giftBoxText(wrap.priceCents), href: `/${store.slug}/gift` } : null,
+    wrapTick: wrap && gift.pdpGift === "tick" ? { label: giftTick(wrap.priceCents), line: store.giftLine, wrapId: wrap.id } : null,
   };
 }

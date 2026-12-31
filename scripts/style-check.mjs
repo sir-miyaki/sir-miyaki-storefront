@@ -107,6 +107,9 @@ export function fileProblems(file, text) {
 
 /** Files allowed to pick an icon with an expression; their names must still be listed. */
 export const ICON_EXPRESSION_FILES = new Set([
+  "components/storefront/GroceryAisle.tsx",
+  "components/storefront/ShelfHome.tsx",
+  "components/storefront/gift/GiftTick.tsx",
   "components/ui/SMButton.tsx",
   "components/storefront/help/HelpPages.tsx",
   "app/dashboard/[slug]/orders/[ref]/CollectOrder.tsx",

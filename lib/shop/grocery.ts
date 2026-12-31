@@ -19,7 +19,7 @@ export function isGroceryKind(kind: string | null | undefined): boolean {
  */
 // A kind joins this list when its store is built (lib/shop/shelf-looks.ts
 // holds its words); until then it keeps the older store pages.
-export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor"];
+export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Handmade gifts"];
 
 /** True when a store says Categories and runs on the Grocery template. */
 export function isCategoryShelfKind(kind: string | null | undefined): boolean {
@@ -48,7 +48,17 @@ export interface GroceryAisle {
 }
 
 export type GroceryProduct = ViewProduct &
-  UnitFields & { categoryId: string | null; subCategoryId: string | null; featured: boolean; cardLine?: string; badge?: string };
+  UnitFields & {
+    categoryId: string | null;
+    subCategoryId: string | null;
+    featured: boolean;
+    cardLine?: string;
+    badge?: string;
+    /** The toy store's youngest age, likes and small parts (step 16, TY-*). */
+    ageMin?: number | null;
+    likes?: string[];
+    smallParts?: boolean;
+  };
 
 /** A product on a Grocery card: its aisle and sub-aisle, and the line under its name. */
 export type GroceryItem = StoreItem & {
@@ -63,6 +73,10 @@ export type GroceryItem = StoreItem & {
   /** "Fruit · R180/kg". */
   kicker: string;
   featured: boolean;
+  /** The toy store's filters and finder (step 16, TY-shop, TY-gift). */
+  ageMin?: number | null;
+  likes?: string[];
+  smallParts?: boolean;
 };
 
 /**
@@ -85,8 +99,13 @@ export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryI
   // A Categories store's own card line (HD-home); Grocery leaves it empty and
   // keeps the price per kilo line.
   const line = p.cardLine?.trim();
+  // GF-home's last piece of its kind: "Only 1" (the other stores' cards say "Only 3 left").
+  if (line && card.lowStock === 1) card.lowStockLabel = "Only 1";
   return {
     ...card,
+    ...(p.ageMin !== undefined && p.ageMin !== null ? { ageMin: p.ageMin } : {}),
+    ...(p.likes && p.likes.length > 0 ? { likes: p.likes } : {}),
+    ...(p.smallParts ? { smallParts: true } : {}),
     aisleId: aisle?.id ?? null,
     subId: sub?.id ?? null,
     group,
@@ -161,12 +180,23 @@ export const AISLE_FILTERS = [
   { value: "stock", label: "In stock" },
   { value: "sale-stock", label: "On sale, in stock" },
 ] as const;
-export type AisleFilter = (typeof AISLE_FILTERS)[number]["value"];
+/** The gift stores' extra choices (step 16, GF-shop's "under R300", TY-shop's "No small parts"). */
+export const EXTRA_FILTERS = [
+  { value: "under300", label: "Under R300" },
+  { value: "nosmall", label: "No small parts" },
+] as const;
+export type AisleFilter = (typeof AISLE_FILTERS)[number]["value"] | (typeof EXTRA_FILTERS)[number]["value"];
 
-export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut" | "createdAt">>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
+export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut" | "createdAt"> & { smallParts?: boolean }>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
   const sale = filter === "sale" || filter === "sale-stock";
   const stock = filter === "stock" || filter === "sale-stock";
-  const out = items.filter((i) => (!sale || (i.compareAt ?? 0) > i.price) && (!stock || !i.soldOut));
+  const out = items.filter(
+    (i) =>
+      (!sale || (i.compareAt ?? 0) > i.price) &&
+      (!stock || !i.soldOut) &&
+      (filter !== "under300" || i.price < 30_000) &&
+      (filter !== "nosmall" || !i.smallParts),
+  );
   if (sort === "low") return [...out].sort((a, b) => a.price - b.price);
   if (sort === "high") return [...out].sort((a, b) => b.price - a.price);
   // Newest first (HD-shop's "Newest"); ties keep the shelf order.
@@ -182,8 +212,9 @@ export function shelfSorts(first: { value: "newest" | "popular"; label: string }
 
 /** A Categories store's Filter choices: its own words for Everything
  *  (HD-shop's "Colour, material, size"), then the rest. */
-export function shelfFilters(allLabel: string): { value: AisleFilter; label: string }[] {
-  return AISLE_FILTERS.map((f) => (f.value === "all" ? { value: f.value, label: allLabel } : f));
+export function shelfFilters(allLabel: string, extra: readonly (typeof EXTRA_FILTERS)[number]["value"][] = []): { value: AisleFilter; label: string }[] {
+  const [all, ...rest] = AISLE_FILTERS;
+  return [{ value: all.value, label: allLabel }, ...EXTRA_FILTERS.filter((f) => extra.includes(f.value)), ...rest];
 }
 
 /** The sub-aisle chips: All and each sub-aisle, with counts ("Fruit (3)"). */

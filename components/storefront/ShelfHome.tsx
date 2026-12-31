@@ -9,8 +9,9 @@ import { Hero } from "@/app/(home)/Hero";
 import { Manifesto } from "@/app/(home)/Manifesto";
 import { formatRand } from "@/lib/plans";
 import { groupWords } from "@/lib/shop/wording";
-import { aisleCounts, aisleHref, aislesHref, itemCount, popularChips, popularItems, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
-import type { ShelfLook } from "@/lib/shop/shelf-looks";
+import { aisleCounts, aisleHref, aislesHref, itemCount, popularChips, popularItems, type GroceryAisle, type GroceryChip, type GroceryItem } from "@/lib/shop/grocery";
+import { shelfToHref, type ShelfLook } from "@/lib/shop/shelf-looks";
+import { ALL_AGES, SHOP_AGES } from "@/lib/shop/ages";
 import { seeSetLabel, setHref, setPieces, type ShelfSet } from "@/lib/shop/shelf-sets";
 import { splitAbout } from "@/lib/shop/view";
 import { SMIcon } from "@/components/ui/SMIcon";
@@ -39,6 +40,28 @@ export interface ShelfHomeProps {
   set: ShelfSet | null;
 }
 
+/** GF-home's chips: All, then the first part of each card's line ("Ready to
+ *  send (3)"), each to the category of that name, else to All categories. */
+export function cardLineChips(slug: string, items: GroceryItem[], aisles: GroceryAisle[]): GroceryChip[] {
+  const seen = new Map<string, number>();
+  for (const i of items) {
+    const head = i.kicker.split(" · ")[0]?.trim();
+    if (head) seen.set(head, (seen.get(head) ?? 0) + 1);
+  }
+  return [
+    { label: `All (${items.length})`, href: aislesHref(slug, "categories"), on: true },
+    ...[...seen].map(([label, n]) => ({ label: `${label} (${n})`, href: shelfToHref(slug, { category: label }, aisles), on: false })),
+  ];
+}
+
+/** TY-home's chips: All ages, then each age, to the first category. */
+export function ageChips(slug: string, aisles: GroceryAisle[]): GroceryChip[] {
+  return [
+    { label: ALL_AGES, href: shelfToHref(slug, { first: true }, aisles), on: true },
+    ...SHOP_AGES.map((a) => ({ label: a.label, href: shelfToHref(slug, { first: true, age: a.id }, aisles), on: false })),
+  ];
+}
+
 /** HD-home's Delivery card figure: "Free over R1,500". */
 export function freeOverLine(cents: number): string {
   return `Free over ${formatRand(cents)}`;
@@ -51,8 +74,47 @@ export function ShelfHome(props: ShelfHomeProps) {
   const popular = popularItems(items);
   const first = aisles[0];
   const note = deliveryNote.trim();
-  const card =
-    freeFromCents !== null && freeFromCents > 0 && note ? (
+  const gift = look.gift;
+  const giftCard = gift ? (
+    <div className={styles.nextCard}>
+      <div className={styles.nextHead}>
+        <SMIcon name={gift.heroCard.icon} size={16} />
+        <span className={styles.nextKick}>{gift.heroCard.kicker}</span>
+      </div>
+      <span className={styles.nextLine}>{gift.heroCard.title}</span>
+      <span className={shelf.cardNote}>{gift.heroCard.text}</span>
+      <a href={shelfToHref(slug, gift.heroCard.link.to, aisles)} className={styles.nextLink}>
+        {gift.heroCard.link.label}
+      </a>
+    </div>
+  ) : null;
+  const band = gift ? (
+    <section className={shelf.setBand} aria-labelledby="shop-by-need">
+      <div className={styles.secHead}>
+        <div>
+          <span className={styles.secKick}>{gift.band.kicker}</span>
+          <h2 id="shop-by-need" className={styles.h2}>
+            {gift.band.title}
+          </h2>
+        </div>
+      </div>
+      <div className={shelf.bandGrid}>
+        {gift.band.tiles.map((t) => (
+          <Link key={t.title} href={shelfToHref(slug, t.to, aisles)} prefetch={false} className={shelf.bandTile}>
+            {/* No photo is served for these tiles yet: the plain raised tile. */}
+            <span className={shelf.bandArt} aria-hidden="true" />
+            <span className={shelf.bandFoot}>
+              <span className={shelf.bandTitle}>{t.title}</span>
+              <span className={shelf.bandNote}>{t.note}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  ) : null;
+  const chips = gift?.chips === "age" ? ageChips(slug, aisles) : gift?.chips === "cardLine" ? cardLineChips(slug, popular, aisles) : popularChips(slug, popular, "categories");
+  const card = giftCard ??
+    (freeFromCents !== null && freeFromCents > 0 && note ? (
       <div className={styles.nextCard}>
         <div className={styles.nextHead}>
           <SMIcon name="local_shipping" size={16} />
@@ -66,7 +128,7 @@ export function ShelfHome(props: ShelfHomeProps) {
           </a>
         ) : null}
       </div>
-    ) : null;
+    ) : null);
   return (
     <main>
       <div className={styles.heroWrap}>
@@ -79,7 +141,7 @@ export function ShelfHome(props: ShelfHomeProps) {
           title={tagline || "The collection"}
           text={lead}
           primary={{ label: look.heroPrimary, href: first ? aisleHref(slug, first.id, null, "categories") : aislesHref(slug, "categories") }}
-          secondary={{ label: words.all, href: aislesHref(slug, "categories") }}
+          secondary={gift ? { label: gift.heroSecondary, href: `/${slug}/gift` } : { label: words.all, href: aislesHref(slug, "categories") }}
           aside={card}
         />
       </div>
@@ -106,6 +168,7 @@ export function ShelfHome(props: ShelfHomeProps) {
           <AisleTiles slug={slug} aisles={aisles} counts={aisleCounts(items)} isDemo={isDemo} base="categories" className={shelf.tiles} />
         </section>
       ) : null}
+      {gift?.band.place === "before" ? band : null}
       {popular.length > 0 ? (
         <section className={shelf.setBand} aria-labelledby="the-collection">
           <div className={styles.secHead}>
@@ -115,11 +178,12 @@ export function ShelfHome(props: ShelfHomeProps) {
                 {look.collectionTitle}
               </h2>
             </div>
-            <ChipLinks chips={popularChips(slug, popular, "categories")} />
+            <ChipLinks chips={chips} />
           </div>
           <GroceryCards slug={slug} items={popular} />
         </section>
       ) : null}
+      {gift?.band.place === "after" ? band : null}
       {set && set.items.length > 0 ? (
         <section className={shelf.setBand} aria-labelledby="goes-together">
           <div className={shelf.setGrid}>

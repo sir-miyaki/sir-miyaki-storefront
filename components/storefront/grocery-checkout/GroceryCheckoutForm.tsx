@@ -11,6 +11,8 @@ import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { useCart } from "@/app/cart/CartProvider";
 import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { GIFT_ROW, aheadRow } from "@/lib/shop/gift";
+import { useGift } from "../gift/useGift";
 import { variantWords } from "@/lib/shop/variant";
 import { formatRand } from "@/lib/plans";
 import { appliedLine, discountCents } from "@/lib/shop/discount-words";
@@ -101,7 +103,12 @@ export function GroceryCheckoutForm({
   groups,
   action,
   applyCode,
+  gift = null,
 }: {
+  /** A gift store's gift parts (step 16): its slug, wraps, the "Send it ahead"
+   *  fee and which products are made first, so the summary shows what the
+   *  server will charge. The server prices it again from the store's own. */
+  gift?: { slug: string; wraps: { id: string; priceCents: number }[]; splitShipCents: number | null; made: Record<string, boolean>; shortNames: Record<string, string> } | null;
   prefill: GroceryPrefill | null;
   /** The time kept on GN-slot, as "Today, 14:00 to 16:00", or null. */
   slot: { date: string; slotId: string; line: string } | null;
@@ -138,7 +145,13 @@ export function GroceryCheckoutForm({
   const off = code ? discountCents(cart.subtotal, code.percentOff) : 0;
   // A Categories store's big-item fee (step 16), as the server charges it.
   const bigItem = cart.bigItem ?? 0;
-  const total = cart.subtotal - off + deliveryFee + bigItem;
+  // A gift store's wrap and "Send it ahead" fee (step 16), as placeOrder works them out.
+  const [choice] = useGift(gift?.slug ?? "");
+  const wrapCents = gift ? (gift.wraps.find((w) => w.id === choice.wrapId)?.priceCents ?? 0) : 0;
+  const readyLine = gift ? cart.lines.find((l) => !gift.made[l.productId]) : undefined;
+  const madeLine = gift ? cart.lines.find((l) => gift.made[l.productId]) : undefined;
+  const aheadCents = gift && choice.ahead && readyLine && madeLine ? (gift.splitShipCents ?? 0) : 0;
+  const total = cart.subtotal - off + deliveryFee + bigItem + wrapCents + aheadCents;
   const lines = cart.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty }));
 
   const apply = async () => {
@@ -167,6 +180,7 @@ export function GroceryCheckoutForm({
           <input type="hidden" name="slotDate" value={how === "deliver" && slot ? slot.date : ""} />
           <input type="hidden" name="slotId" value={how === "deliver" && slot ? slot.slotId : ""} />
           <input type="hidden" name="code" value={code?.code ?? ""} />
+          {gift ? <input type="hidden" name="gift" value={JSON.stringify(choice)} /> : null}
           <input type="hidden" name="name" value={f.name} />
           <input type="hidden" name="email" value={f.email} />
           <input type="hidden" name="phone" value={f.phone} />
@@ -325,6 +339,18 @@ export function GroceryCheckoutForm({
               <span className={styles.sumLabel}>Subtotal</span>
               <span className={styles.pr}>{formatRand(cart.subtotal)}</span>
             </div>
+            {wrapCents > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{GIFT_ROW}</span>
+                <span className={styles.pr}>{formatRand(wrapCents)}</span>
+              </div>
+            ) : null}
+            {aheadCents > 0 && readyLine ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{aheadRow(gift!.shortNames[readyLine.productId] || readyLine.name)}</span>
+                <span className={styles.pr}>{formatRand(aheadCents)}</span>
+              </div>
+            ) : null}
             <div className={styles.sumRow}>
               <span className={styles.sumLabel}>{how === "collect" ? "Collection" : "Delivery"}</span>
               <span className={styles.pr}>{how === "collect" ? "Free" : formatRand(deliveryFee)}</span>

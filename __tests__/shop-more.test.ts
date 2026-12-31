@@ -145,10 +145,13 @@ describe("lib/shop/store", () => {
     expect(list.map((p) => p.name)).toEqual(["First", "Second"]);
     // Only the fields a shopper may see (step 6 adds the aisle, sub-aisle,
     // Popular tick and the price per kilo fields a Grocery card shows; step 16
-    // adds a Categories store's card line, label and product page parts).
+    // adds a Categories store's card line, label and product page parts, and
+    // the gift stores' product parts).
     expect(Object.keys(list[0]).sort()).toEqual([
+      "ageMin",
       "badge",
       "bagLine",
+      "bagNote",
       "bigItem",
       "cardLine",
       "care",
@@ -165,13 +168,24 @@ describe("lib/shop/store", () => {
       "hoverImageUrl",
       "id",
       "imageUrl",
+      "likes",
       "madeOf",
+      "makeDays",
       "name",
+      "optionLabel",
+      "pdpKicker",
+      "pdpTags",
+      "personaliseDrawing",
+      "personaliseLabel",
+      "personaliseMax",
+      "personaliseNote",
       "priceCents",
       "shortName",
+      "similarSlug",
       "sizeDrawing",
       "sizes",
       "slug",
+      "smallParts",
       "soldBy",
       "specs",
       "stock",
@@ -179,6 +193,8 @@ describe("lib/shop/store", () => {
       "tag",
       "unitAmount",
       "unitApprox",
+      "warningText",
+      "warningTitle",
     ]);
     expect(list[0].sizes).toEqual([]);
   });
