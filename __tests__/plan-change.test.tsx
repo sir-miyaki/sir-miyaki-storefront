@@ -4,7 +4,7 @@
 // email after FG-confirm, the rate limit, that nothing is called paid until
 // PayFast's verified notice, and that the product limit follows the new plan.
 // Every row made here carries a random suffix and is removed in afterAll.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createHash } from "node:crypto";
@@ -173,6 +173,12 @@ describe("who may open the screens", () => {
 
 describe("the screens", () => {
   it("the Plan tab's Change plan goes to FG-plan", async () => {
+    // The trial made by makeStore ends on 30 December 2026, so the tab is read
+    // on a day inside it; without this the test breaks once that date passes.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T08:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const owner = await makeUser("tab");
     const s = await makeStore("tab", owner.id);
     as(owner);
