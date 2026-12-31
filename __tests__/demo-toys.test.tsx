@@ -222,7 +222,7 @@ describe("TY-home", () => {
       "Age 1+Soft colour blocks, 24 piecesR350Age 1+ · Large pieces",
       "Age 3+Only 2 leftWooden forest and animalsR560Age 3+ · 12 pieces",
       "Age 2+Safari animals and blocksR690Age 2+ · 30 pieces",
-      "Gift boxGift box: blocks and dinosaursR595R635Age 3+ · Gift wrapped",
+      "Gift boxGift box: blocks and dinosaursR635R595Age 3+ · Gift wrapped",
     ]);
     expect(screen.getByText("Hear about new toys first")).toBeInTheDocument();
     expect(screen.getByText("One email when new toys arrive, and nothing else.")).toBeInTheDocument();
