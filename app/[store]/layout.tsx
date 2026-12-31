@@ -19,7 +19,8 @@ import { chargeOverdue, holdEndedPlans, holdUnpaidPlans, planEnded } from "@/lib
 import { recordStoreView } from "@/lib/visits";
 import { countingAllowed } from "@/lib/visit-consent";
 import { GroceryOnHold } from "@/components/storefront/help/HelpPages";
-import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { DEMO_POPULAR_SEARCHES, aisleHref, aislesHref, groceryItem, isCategoryShelfKind, isGroceryKind, isShelfKind } from "@/lib/shop/grocery";
+import { shelfLook } from "@/lib/shop/shelf-looks";
 import { storeAisles } from "@/lib/shop/store";
 import { productHref } from "@/lib/shop/view";
 
@@ -71,7 +72,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // skeleton, so without this the browser only finds the photo late; the
   // preload puts it in the first <head> with the same srcset the hero uses.
   // A Grocery store without its own photo draws none (GA-home), so nothing to preload.
-  const heroPhoto = !isGroceryKind(store.kind) || !!safeImageSrc(store.heroImageUrl);
+  const heroPhoto = !isShelfKind(store.kind) || !!safeImageSrc(store.heroImageUrl);
   if (open && heroPhoto && isStoreHome(slug, (await headers()).get("x-kgosi-path"))) {
     const hero = heroPreload(safeImageSrc(store.heroImageUrl) ?? SHOP_HERO_IMAGE);
     preload(hero.href, hero.options);
@@ -79,7 +80,12 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // A Grocery store (step 6): the aisle bar under the header and the search
   // panel's products (GA-home, GA-search).
   const grocery = open && isGroceryKind(store.kind);
-  const aisles = grocery ? await storeAisles(store.id) : [];
+  // A Categories store on the Grocery template (step 16, HD-home): the
+  // category bar, its menu and footer.
+  const look = open ? shelfLook(store.kind) : null;
+  const aisles = grocery || look ? await storeAisles(store.id) : [];
+  // PH-home's menu leads to its own category ("Charging"), the others' to the first.
+  const firstCategory = (look?.firstCategory ? aisles.find((a) => a.name === look.firstCategory) : null) ?? aisles[0] ?? null;
   const shell = {
     slug: store.slug,
     name: store.name,
@@ -90,6 +96,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
     brand: brandStyle(store),
     hasAbout: hasAboutBand(store.about),
     productIds: products.map((p) => p.id),
+    town: store.town,
     ...(grocery
       ? {
           // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
@@ -111,12 +118,26 @@ export default async function StoreLayout({ children, params }: { children: Reac
           },
         }
       : {}),
+    ...(look
+      ? {
+          categoryBar: {
+            kind: store.kind,
+            allHref: aislesHref(store.slug, "categories"),
+            items: aisles.filter((a) => a.showInBar).map((a) => ({ label: a.name, href: aisleHref(store.slug, a.id, null, "categories") })),
+          },
+          shelf: {
+            first: firstCategory ? { label: firstCategory.name, href: aisleHref(store.slug, firstCategory.id, null, "categories") } : null,
+            special: look.special ? { menu: look.special.menu, footer: look.special.footer, href: `/${store.slug}/${look.special.path}` } : null,
+          },
+        }
+      : {}),
   };
   // GR-onhold: a Grocery store on hold shows only its name and the break
   // page; it is never deleted, and opens again as drawn when it pays.
-  if (!open && isGroceryKind(store.kind)) return <GroceryOnHold name={store.name} style={shell.brand && "--bg-page" in shell.brand ? { ...shell.brand, background: "var(--bg-page)" } : shell.brand} year={new Date().getFullYear()} />;
+  if (!open && (isGroceryKind(store.kind) || isCategoryShelfKind(store.kind))) return <GroceryOnHold name={store.name} style={shell.brand && "--bg-page" in shell.brand ? { ...shell.brand, background: "var(--bg-page)" } : shell.brand} year={new Date().getFullYear()} />;
   return (
-    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>
+    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}
+      bigItemFeeCents={isCategoryShelfKind(store.kind) ? (store.bigItemFeeCents ?? null) : null}>
       {open ? (
         <StoreShell {...shell}>{children}</StoreShell>
       ) : (

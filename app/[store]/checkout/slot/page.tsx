@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import dynamic from "next/dynamic";
 import { notFound } from "next/navigation";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { usesSlots } from "@/lib/shop/grocery";
 import { checkoutPrefill, pickerDays } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
 import { storeSlots } from "@/lib/shop/slots-data";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Choose a delivery time", robots: { i
 export default async function SlotPage({ params }: { params: Promise<{ store: string }> }) {
   const { store: slug } = await params;
   const store = await loadStore(slug);
-  if (!store || !isGroceryKind(store.kind)) notFound();
+  if (!store || !usesSlots(store.kind)) notFound();
   if (store.status !== "open") return null;
   const slots = await storeSlots(store);
   if (!slots) notFound();

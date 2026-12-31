@@ -9,7 +9,7 @@ import { PageHead } from "@/app/cart/CartPageView";
 import { SMButton } from "@/components/ui";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
 import dynamic from "next/dynamic";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
@@ -19,6 +19,9 @@ import { checkoutIpAllowed } from "@/lib/shop/checkout-limit";
 import { wantsCollect } from "@/lib/shop/bag-delivery-time";
 import { checkoutCollectLine, collectFromLine, openLine } from "@/lib/dashboard/collection";
 import { applyCodeAction, checkoutAction } from "./actions";
+import { prisma } from "@/lib/db";
+import { activeProducts } from "@/lib/shop/store";
+import { shelfLook } from "@/lib/shop/shelf-looks";
 
 // Only Grocery draws GN-checkout, so its part loads on its own (lessons).
 const GroceryCheckoutForm = dynamic(() =>
@@ -53,7 +56,8 @@ export default async function CheckoutPage({
       </main>
     );
   }
-  if (isGroceryKind(store.kind)) {
+  // A Categories store (step 16) checks out on the same page: HD-bag leads to it.
+  if (isShelfKind(store.kind)) {
     const now = new Date();
     const slots = await storeSlots(store);
     const [choice, prefill, shelf] = await Promise.all([readSlotChoice(store.slug), checkoutPrefill(store.slug), groceryShelf(store.id)]);
@@ -66,6 +70,20 @@ export default async function CheckoutPage({
     // Collection only while the owner has it on (OC-settings); the server checks it again.
     const collectLine = store.collectionOn ? checkoutCollectLine(store) : null;
     const collectFrom = store.collectionOn ? { place: collectFromLine(store.name, store.collectionWhere), open: openLine(store.collectionWhen) } : null;
+    // A gift store's wrap and "Send it ahead" fee (step 16, GF-gift, GF-bag, TY-gift).
+    const giftOn = !!shelfLook(store.kind)?.gift && store.giftMessageMax > 0;
+    const [wraps, products] = giftOn
+      ? await Promise.all([prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" }, select: { id: true, priceCents: true } }), activeProducts(store.id)])
+      : [[], []];
+    const gift = giftOn
+      ? {
+          slug: store.slug,
+          wraps,
+          splitShipCents: store.splitShipCents ?? null,
+          made: Object.fromEntries(products.map((p) => [p.id, (p.makeDays ?? 0) > 0])),
+          shortNames: Object.fromEntries(products.map((p) => [p.id, p.shortName])),
+        }
+      : null;
     return (
       <GroceryCheckoutForm
         prefill={prefill ? { ...prefill, province: prefill.province || "Gauteng" } : null}
@@ -76,8 +94,10 @@ export default async function CheckoutPage({
         sameDayBy={slots ? clock(slots.rules.cutoffMinute) : null}
         initialHow={wantsCollect(query) ? "collect" : "deliver"}
         groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
+        slug={store.slug}
         action={checkoutAction.bind(null, store.slug)}
         applyCode={applyCodeAction.bind(null, store.slug)}
+        gift={gift}
       />
     );
   }

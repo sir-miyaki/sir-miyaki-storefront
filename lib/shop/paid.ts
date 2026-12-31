@@ -9,7 +9,7 @@ import { queueOwnerNewOrder } from "./order-emails";
 export interface PaidOrder {
   id: string;
   storeId: string;
-  lines: Array<{ productId: string | null; size: string; qty: number }>;
+  lines: Array<{ productId: string | null; size: string; colour?: string; qty: number }>;
 }
 
 /** Marks a waiting order paid and takes its stock, in one transaction. An
@@ -37,6 +37,16 @@ export async function markOrderPaid(
           data: { stock: { decrement: line.qty } },
         });
         if (takenSize.count === 0) await tx.storeProductSize.updateMany({ where: sized, data: { stock: 0 } });
+      }
+      if (line.colour) {
+        // A colour with its own stock (PH-bag): take it too, never below 0.
+        // A colour with no stock of its own (null) has no limit to take from.
+        const coloured = { productId: line.productId, name: line.colour, stock: { not: null }, product: { storeId: order.storeId } };
+        const takenColour = await tx.storeProductColour.updateMany({
+          where: { ...coloured, stock: { gte: line.qty } },
+          data: { stock: { decrement: line.qty } },
+        });
+        if (takenColour.count === 0) await tx.storeProductColour.updateMany({ where: coloured, data: { stock: 0 } });
       }
       // The product's own stock is the total across its sizes, so it goes down too.
       const taken = await tx.storeProduct.updateMany({

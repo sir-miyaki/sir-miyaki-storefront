@@ -6,14 +6,19 @@
 // GR-checkout-collect (step 11): with Collect picked, the Collect from card,
 // "Who’s collecting?" in place of the address, and Collection, Free in the summary.
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { useCart } from "@/app/cart/CartProvider";
+import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { GIFT_ROW, aheadRow } from "@/lib/shop/gift";
+import { useGift } from "../gift/useGift";
+import { variantWords } from "@/lib/shop/variant";
 import { formatRand } from "@/lib/plans";
 import { appliedLine, discountCents } from "@/lib/shop/discount-words";
 import { PROVINCES } from "@/lib/shop/shopper-words";
 import styles from "./GroceryCheckout.module.css";
+import { readPrefs, type LinePrefs } from "@/lib/shop/line-prefs";
 
 export interface GroceryCheckoutState {
   error?: string;
@@ -99,7 +104,13 @@ export function GroceryCheckoutForm({
   groups,
   action,
   applyCode,
+  gift = null,
+  slug = null,
 }: {
+  /** A gift store's gift parts (step 16): its slug, wraps, the "Send it ahead"
+   *  fee and which products are made first, so the summary shows what the
+   *  server will charge. The server prices it again from the store's own. */
+  gift?: { slug: string; wraps: { id: string; priceCents: number }[]; splitShipCents: number | null; made: Record<string, boolean>; shortNames: Record<string, string> } | null;
   prefill: GroceryPrefill | null;
   /** The time kept on GN-slot, as "Today, 14:00 to 16:00", or null. */
   slot: { date: string; slotId: string; line: string } | null;
@@ -116,6 +127,8 @@ export function GroceryCheckoutForm({
   initialHow: "deliver" | "collect";
   /** Each product's aisle name, for the line under its name. */
   groups: Record<string, string>;
+  /** The store, for PT-product's picks kept beside the bag (step 16). */
+  slug?: string | null;
   action: (state: GroceryCheckoutState, formData: FormData) => Promise<GroceryCheckoutState>;
   applyCode: (code: string, email: string) => Promise<CodeAnswer>;
 }) {
@@ -134,8 +147,21 @@ export function GroceryCheckoutForm({
 
   const deliveryFee = how === "collect" ? 0 : cart.shipping;
   const off = code ? discountCents(cart.subtotal, code.percentOff) : 0;
-  const total = cart.subtotal - off + deliveryFee;
+  // A Categories store's big-item fee (step 16), as the server charges it.
+  const bigItem = cart.bigItem ?? 0;
+  // A gift store's wrap and "Send it ahead" fee (step 16), as placeOrder works them out.
+  const [choice] = useGift(gift?.slug ?? "");
+  const wrapCents = gift ? (gift.wraps.find((w) => w.id === choice.wrapId)?.priceCents ?? 0) : 0;
+  const readyLine = gift ? cart.lines.find((l) => !gift.made[l.productId]) : undefined;
+  const madeLine = gift ? cart.lines.find((l) => gift.made[l.productId]) : undefined;
+  const aheadCents = gift && choice.ahead && readyLine && madeLine ? (gift.splitShipCents ?? 0) : 0;
+  const total = cart.subtotal - off + deliveryFee + bigItem + wrapCents + aheadCents;
   const lines = cart.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty }));
+  // PT-product's picks for these lines; the server reads them again.
+  const [prefs, setPrefs] = useState<LinePrefs>({});
+  useEffect(() => {
+    if (slug) setPrefs(readPrefs(slug));
+  }, [slug]);
 
   const apply = async () => {
     setApplying(true);
@@ -159,10 +185,12 @@ export function GroceryCheckoutForm({
       <section className={styles.gridCheckout}>
         <form {...formProps}>
           <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+          {slug ? <input type="hidden" name="prefs" value={JSON.stringify(prefs)} /> : null}
           <input type="hidden" name="how" value={how} />
           <input type="hidden" name="slotDate" value={how === "deliver" && slot ? slot.date : ""} />
           <input type="hidden" name="slotId" value={how === "deliver" && slot ? slot.slotId : ""} />
           <input type="hidden" name="code" value={code?.code ?? ""} />
+          {gift ? <input type="hidden" name="gift" value={JSON.stringify(choice)} /> : null}
           <input type="hidden" name="name" value={f.name} />
           <input type="hidden" name="email" value={f.email} />
           <input type="hidden" name="phone" value={f.phone} />
@@ -292,7 +320,7 @@ export function GroceryCheckoutForm({
                     <span className={styles.nm}>{l.name}</span>
                     <span className={styles.pr}>{formatRand(l.price * l.qty)}</span>
                   </div>
-                  <span className={styles.k10}>{groups[l.productId] ?? ""}</span>
+                  <span className={styles.k10}>{[groups[l.productId] ?? "", variantWords(l.size)].filter(Boolean).join(" · ")}</span>
                   <div className={styles.lineFoot}>
                     <span className={styles.stepper}>
                       <button type="button" className={styles.stepBtn} aria-label={`One less ${l.name}`} disabled={busy || l.qty <= 1} onClick={() => void setQty(l.id, l.qty - 1)}>
@@ -321,10 +349,28 @@ export function GroceryCheckoutForm({
               <span className={styles.sumLabel}>Subtotal</span>
               <span className={styles.pr}>{formatRand(cart.subtotal)}</span>
             </div>
+            {wrapCents > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{GIFT_ROW}</span>
+                <span className={styles.pr}>{formatRand(wrapCents)}</span>
+              </div>
+            ) : null}
+            {aheadCents > 0 && readyLine ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{aheadRow(gift!.shortNames[readyLine.productId] || readyLine.name)}</span>
+                <span className={styles.pr}>{formatRand(aheadCents)}</span>
+              </div>
+            ) : null}
             <div className={styles.sumRow}>
               <span className={styles.sumLabel}>{how === "collect" ? "Collection" : "Delivery"}</span>
               <span className={styles.pr}>{how === "collect" ? "Free" : formatRand(deliveryFee)}</span>
             </div>
+            {bigItem > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{BIG_ITEM_ROW}</span>
+                <span className={styles.pr}>{formatRand(bigItem)}</span>
+              </div>
+            ) : null}
             {code ? (
               <>
                 <div className={styles.sumRow}>

@@ -44,14 +44,61 @@ export const PUBLIC_PRODUCT_SELECT = {
   unitAmount: true,
   unitApprox: true,
   featured: true,
+  // A Categories store's card line and light label (step 16).
+  cardLine: true,
+  badge: true,
+  // A Categories store's product page (step 16, HD-product).
+  specs: true,
+  madeOf: true,
+  care: true,
+  deliveryLine: true,
+  sizeDrawing: true,
+  goesWith: true,
   stock: true,
   createdAt: true,
-  sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+  sizes: { select: { label: true, stock: true, priceCents: true, detail: true, grams: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+  // HD-product's swatches and HD-bag's big items and lines (step 16).
+  colours: { select: { name: true, hex: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+  bigItem: true,
+  shortName: true,
+  bagLine: true,
+  // The gift stores' products (step 16, GF-* and TY-*).
+  pdpKicker: true,
+  optionLabel: true,
+  personaliseLabel: true,
+  personaliseMax: true,
+  personaliseNote: true,
+  personaliseDrawing: true,
+  makeDays: true,
+  pdpTags: true,
+  warningTitle: true,
+  warningText: true,
+  smallParts: true,
+  bagNote: true,
+  similarSlug: true,
+  likes: true,
+  ageMin: true,
+  // PT-product's pack weight, words and reorder reminder (step 16).
+  packGrams: true,
+  pageKicker: true,
+  crumbName: true,
+  suits: true,
+  remindWeeks: true,
+  // PH-product's phones (step 16).
+  fits: true,
+  fitNote: true,
+  fitRows: true,
 } satisfies Prisma.StoreProductSelect;
 
 export interface PublicSize {
   label: string;
   stock: number;
+  /** This size's own price; null uses the product's (step 16). */
+  priceCents: number | null;
+  /** "H 22 cm" after the label on the size button; "" for none. */
+  detail: string;
+  /** The bag size's weight in grams (PT-bag), or null. */
+  grams: number | null;
 }
 
 export interface PublicProduct {
@@ -75,10 +122,60 @@ export interface PublicProduct {
   unitApprox: boolean;
   /** Shown under Popular this week on a Grocery home page. */
   featured: boolean;
+  /** A Categories store's card line and light label (step 16, HD-home). */
+  cardLine: string;
+  badge: string;
+  /** HD-product's Size and weight rows ("Height|32 cm"), Made of, Care, the
+   *  delivery box's line and its size drawing ("vase" or ""). */
+  specs: string[];
+  madeOf: string;
+  care: string;
+  deliveryLine: string;
+  sizeDrawing: string;
+  /** "Goes with" by slug, in order (HD-product). */
+  goesWith: string[];
   stock: number;
   createdAt: Date;
   /** Sizes in picker order; empty for a product sold without sizes. */
   sizes: PublicSize[];
+  /** Colours in picker order (step 16, HD-product); empty for none. */
+  colours: { name: string; hex: string; stock: number | null }[];
+  /** HD-bag: a big item, the summary's short name and the bag line. */
+  bigItem: boolean;
+  shortName: string;
+  bagLine: string;
+  /** The gift stores (step 16, GF-product, TY-product): the line over the
+   *  name, the picker's heading, the name a shopper adds (label, most
+   *  letters, note, drawing), the days to make it (null: ready to send), the
+   *  labels under the text, the warning box, small parts, the bag's line, the
+   *  product to swap for when sold out, the finder's likes and the youngest age. */
+  pdpKicker: string;
+  optionLabel: string;
+  personaliseLabel: string;
+  personaliseMax: number;
+  personaliseNote: string;
+  personaliseDrawing: string;
+  makeDays: number | null;
+  pdpTags: string[];
+  warningTitle: string;
+  warningText: string;
+  smallParts: boolean;
+  bagNote: string;
+  similarSlug: string;
+  likes: string[];
+  ageMin: number | null;
+  /** PT-product: one pack's grams (price per kg), the page's kicker and crumb
+   *  words, the paw line and a reorder reminder's weeks. */
+  packGrams: number | null;
+  pageKicker: string;
+  crumbName: string;
+  suits: string;
+  remindWeeks: number | null;
+  /** PH-product: the phones it is made for, its line for any phone and the
+   *  "Phones it fits" rows. */
+  fits: string[];
+  fitNote: string;
+  fitRows: string[];
 }
 
 /**

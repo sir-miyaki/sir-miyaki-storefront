@@ -3,13 +3,19 @@
 // the reference can open these pages.
 import { Kicker } from "@/components/ui";
 import { OrderLines } from "./OrderLines";
+import { giftRows } from "@/lib/shop/gift";
 
 export interface SummaryOrder {
   reference: string;
   subtotalCents: number;
   deliveryCents: number;
   totalCents: number;
-  lines: Array<{ id: string; name: string; size: string; unitCents: number; qty: number }>;
+  /** The big-item fee (step 16); missing or 0 for none. */
+  bigItemCents?: number;
+  /** A gift store's wrap and "Send it ahead" fee (step 16); missing or 0 for none. */
+  giftWrapCents?: number;
+  splitShipCents?: number;
+  lines: Array<{ id: string; name: string; size: string; colour?: string; personal?: string; unitCents: number; qty: number }>;
 }
 
 export function OrderSummary({ order }: { order: SummaryOrder }) {
@@ -20,10 +26,12 @@ export function OrderSummary({ order }: { order: SummaryOrder }) {
     >
       <Kicker style={{ display: "block", marginBottom: 10 }}>Order {order.reference}</Kicker>
       <OrderLines
-        items={order.lines.map((l) => ({ key: l.id, name: l.name, size: l.size, qty: l.qty, unitCents: l.unitCents }))}
+        items={order.lines.map((l) => ({ key: l.id, name: l.name, size: l.size, colour: l.colour, personal: l.personal, qty: l.qty, unitCents: l.unitCents }))}
         subtotalCents={order.subtotalCents}
         deliveryCents={order.deliveryCents}
         totalCents={order.totalCents}
+        bigItemCents={order.bigItemCents ?? 0}
+        extras={giftRows(order)}
       />
     </aside>
   );

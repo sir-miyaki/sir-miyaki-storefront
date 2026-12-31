@@ -5,11 +5,17 @@ import { Kicker, Price } from "@/components/ui";
 import { formatRand } from "@/lib/plans";
 import { DeliveryLabel } from "./DeliveryLabel";
 
+import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+
 export interface OrderLineItem {
   key: string;
   name: string;
   /** "" for a product sold without sizes. */
   size: string;
+  /** The colour picked (step 16); "" or missing for none. */
+  colour?: string;
+  /** The name the shopper added (step 16, GF-product); "" or missing for none. */
+  personal?: string;
   qty: number;
   unitCents: number;
   image?: string | null;
@@ -22,14 +28,20 @@ export interface OrderLinesProps {
   totalCents: number;
   /** "On orders of R1,500 or more" when the store gives free delivery from an amount. */
   freeDeliveryLine?: string;
+  /** The big-item fee (step 16, HD-bag's "Big item delivery, two people"); 0 leaves the row out. */
+  bigItemCents?: number;
+  /** A gift store's rows after them (step 16): the wrap and "Send it ahead". */
+  extras?: { label: string; cents: number }[];
 }
 
-export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, freeDeliveryLine }: OrderLinesProps) {
+export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, freeDeliveryLine, bigItemCents = 0, extras = [] }: OrderLinesProps) {
   const count = items.reduce((n, i) => n + i.qty, 0);
   const rows: [string, number][] = [
     ["Subtotal", subtotalCents],
     ["Delivery", deliveryCents],
   ];
+  if (bigItemCents > 0) rows.push([BIG_ITEM_ROW, bigItemCents]);
+  for (const x of extras) rows.push([x.label, x.cents]);
   return (
     <>
       <Kicker style={{ display: "block", marginBottom: 16 }}>
@@ -72,7 +84,9 @@ export function OrderLines({ items, subtotalCents, deliveryCents, totalCents, fr
                 {it.name}
                 {it.image === undefined ? ` × ${it.qty}` : ""}
               </div>
-              {it.size ? <Kicker style={{ fontSize: 9 }}>Size {it.size}</Kicker> : null}
+              {it.size || it.colour || it.personal ? (
+                <Kicker style={{ fontSize: 9 }}>{[it.size ? `Size ${it.size}` : "", it.colour ?? "", it.personal ? `Name: ${it.personal}` : ""].filter(Boolean).join(" · ")}</Kicker>
+              ) : null}
             </div>
             <Price amount={it.unitCents * it.qty} size={12} cents />
           </div>

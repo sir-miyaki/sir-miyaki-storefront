@@ -145,7 +145,7 @@ interface MailOrder {
   discountCode: string | null;
   discountCents: number;
   collectedAt: Date | null;
-  lines: { name: string; size: string; qty: number; unitCents: number }[];
+  lines: { name: string; size: string; colour?: string; qty: number; unitCents: number }[];
 }
 interface MailStore {
   kind?: string;
@@ -229,7 +229,7 @@ const MAIL_SELECT = {
   discountCents: true,
   collectedAt: true,
   shopperId: true,
-  lines: { select: { name: true, size: true, qty: true, unitCents: true }, orderBy: { id: "asc" as const } },
+  lines: { select: { name: true, size: true, colour: true, qty: true, unitCents: true }, orderBy: { id: "asc" as const } },
   store: { select: { slug: true, name: true, collectionWhere: true, collectionWhen: true, contactEmail: true, kind: true } },
 } as const;
 

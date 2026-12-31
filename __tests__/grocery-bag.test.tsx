@@ -155,9 +155,9 @@ describe("bag words and sums", () => {
       { productId: "a", size: "", qty: 2 },
       { productId: "c", size: "M", qty: 1 },
     ]);
-    expect(bagTotals(rows, 9500, null)).toEqual({ subtotal: 2300, delivery: 9500, total: 11800, free: false });
-    expect(bagTotals(rows, 9500, 2000)).toEqual({ subtotal: 2300, delivery: 0, total: 2300, free: true });
-    expect(bagTotals([], 9500, null)).toEqual({ subtotal: 0, delivery: 0, total: 0, free: false });
+    expect(bagTotals(rows, 9500, null)).toEqual({ subtotal: 2300, delivery: 9500, bigItem: 0, gift: 0, ahead: 0, total: 11800, free: false });
+    expect(bagTotals(rows, 9500, 2000)).toEqual({ subtotal: 2300, delivery: 0, bigItem: 0, gift: 0, ahead: 0, total: 2300, free: true });
+    expect(bagTotals([], 9500, null)).toEqual({ subtotal: 0, delivery: 0, bigItem: 0, gift: 0, ahead: 0, total: 0, free: false });
   });
 
   it("keeps saved-for-later in the browser, cleaned", () => {

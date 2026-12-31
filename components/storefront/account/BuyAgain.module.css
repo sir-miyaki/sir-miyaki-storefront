@@ -124,3 +124,6 @@
 @media (max-width: 720px) {
   .row { flex-wrap: wrap; }
 }
+
+/* PT-buyagain's "due about now" (step 16): the heading colour, 600. */
+.due { color: var(--fg-heading); font-weight: 600; }

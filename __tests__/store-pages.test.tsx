@@ -229,7 +229,7 @@ describe("store layout", () => {
     expect(screen.getByText("inside")).toBeInTheDocument();
     // One announcement line: delivery, no demo note for a real store.
     expect(screen.getByText("Delivery R40")).toBeInTheDocument();
-    expect(screen.queryByText(/Kgosi demo store/)).toBeNull();
+    expect(screen.queryByText(/Demo store · PayFast test mode|Kgosi demo store/)).toBeNull();
     // The store's name sits in the mark's slot, linking home.
     expect(screen.getByRole("link", { name: `${shop.name} home` })).toHaveAttribute("href", `/${shop.slug}`);
     expect(screen.getByRole("link", { name: "Shop" })).toHaveAttribute("href", `/${shop.slug}/shop`);
@@ -255,6 +255,7 @@ describe("store layout", () => {
 
   it("merges the demo note into the announcement for a demo store", async () => {
     await show(await StoreLayout({ children: <p>inside</p>, ...p(demo.slug) }));
+    // An older demo store keeps the bar its approved pictures show.
     expect(screen.getByText(/Kgosi demo store · Orders use PayFast's test mode and nothing is charged/)).toBeInTheDocument();
     expect(screen.queryByRole("note")).toBeNull();
   });

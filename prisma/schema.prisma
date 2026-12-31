@@ -398,6 +398,31 @@ model Store {
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
   deliveryTime          String                @default("")
+  /// The line under a Categories store's hero Delivery card (step 16,
+  /// HD-home: "Gauteng in 2 to 4 working days. ..."); empty leaves the card
+  /// out. No owner screen sets it yet (undrawn); the demos are seeded.
+  deliveryNote          String                @default("")
+  /// Big items (step 16, HD-bag): what two people bringing one inside costs,
+  /// added once to an order that holds any big item (null: no such fee); and
+  /// the delivery times the bag gives small and big items ("2 to 4 working
+  /// days"). No owner screen sets them yet (undrawn); the demo is seeded.
+  bigItemFeeCents       Int?
+  smallItemDays         String                @default("")
+  bigItemDays           String                @default("")
+  /// Steps 16, GF-* and TY-* (gift stores): the town in the footer's
+  /// copyright line ("Pretoria"; "" says Johannesburg); the gift message's
+  /// most letters (0: the store takes no gift message), the line under the
+  /// bag's gift wrap box and the counter's note; the "Send it ahead" fee for
+  /// a bag holding ready and made-to-order pieces (null: not offered); and
+  /// the most working days delivery takes, for the bag's arrival line. No
+  /// owner screen sets these yet (undrawn); the demos are seeded.
+  town                  String                @default("")
+  giftMessageMax        Int                   @default(0)
+  giftLine              String                @default("")
+  giftNote              String                @default("")
+  splitShipCents        Int?
+  deliveryMaxDays       Int?
+  giftWraps             StoreGiftWrap[]
   /// Shoppers may collect for free (Settings > Delivery, Collection).
   collectionOn          Boolean               @default(false)
   /// Where shoppers collect; shown to them only after they pay.
@@ -419,7 +444,11 @@ model Store {
   slotClosedDays        String                @default("")
   /// Where same-day delivery goes, for GA-home's Next delivery card ("Johannesburg").
   slotArea              String                @default("")
+  /// The phones the store sells for, by name (step 16, PH-phones' list). No
+  /// owner screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  phoneModels           String[]              @default([])
   deliverySlots         DeliverySlot[]
+  sets                  StoreSet[]
   discountCodes         DiscountCode[]
   payfastMerchantId     String?
   payfastMerchantKey    String?
@@ -600,49 +629,119 @@ model PlanRefundRequest {
 }
 
 model StoreProduct {
-  id              String                  @id @default(cuid())
-  storeId         String
-  store           Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  slug            String
-  name            String
-  description     String                  @default("")
-  category        String                  @default("")
+  id                 String                  @id @default(cuid())
+  storeId            String
+  store              Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug               String
+  name               String
+  description        String                  @default("")
+  category           String                  @default("")
   /// The aisle (Grocery) or category (every other store) it sits in; category
   /// above keeps that group's name so the storefront reads it as before.
-  categoryId      String?
-  categoryRef     StoreCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  subCategoryId   String?
-  subCategory     StoreSubCategory?       @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  categoryRef        StoreCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subCategoryId      String?
+  subCategory        StoreSubCategory?       @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
   /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
-  soldBy          String                  @default("each")
+  soldBy             String                  @default("each")
   /// How much one buys (step 6, the price per kilo line on Grocery cards):
   /// grams when sold by the kilo, millilitres by the litre, how many in the
   /// pack when sold each. Null when not set; no owner screen draws it yet.
-  unitAmount      Int?
+  unitAmount         Int?
   /// True when unitAmount is a rough weight ("about 3 kg").
-  unitApprox      Boolean                 @default(false)
+  unitApprox         Boolean                 @default(false)
   /// "Show it on the home page under Popular this week" (CT-product).
-  featured        Boolean                 @default(false)
-  priceCents      Int
-  compareAtCents  Int?
-  imageUrl        String?
+  featured           Boolean                 @default(false)
+  priceCents         Int
+  compareAtCents     Int?
+  imageUrl           String?
   /// Second photo shown when a shopper points at the product card.
-  hoverImageUrl   String?
+  hoverImageUrl      String?
   /// More photos for the product page gallery, after imageUrl.
-  galleryUrls     String[]                @default([])
+  galleryUrls        String[]                @default([])
   /// Short label on the card and product page, like New or Limited.
-  tag             String                  @default("")
+  tag                String                  @default("")
+  /// The line under the name on a Categories store's card (step 16, HD-home:
+  /// "Living room · H 32 cm · Stoneware"); empty shows the group alone. No
+  /// owner screen sets it yet (undrawn); the demos are seeded.
+  cardLine           String                  @default("")
+  /// A second, light label on the card beside tag (HD-home's "Big item").
+  /// No owner screen sets it yet (undrawn); the demos are seeded.
+  badge              String                  @default("")
+  /// A Categories store's product page (step 16, HD-product): the Size and
+  /// weight rows ("Height|32 cm"), the Made of and Care lines, the delivery
+  /// box's second line and the drawing beside the rows ("vase", or "" for
+  /// none). No owner screen sets them yet (undrawn); the demos are seeded.
+  specs              String[]                @default([])
+  madeOf             String                  @default("")
+  care               String                  @default("")
+  deliveryLine       String                  @default("")
+  sizeDrawing        String                  @default("")
+  /// The products under "Goes with", by slug, in order; empty shows the
+  /// store's other products, same category first.
+  goesWith           String[]                @default([])
   /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
-  stock           Int                     @default(0)
-  active          Boolean                 @default(true)
-  sortOrder       Int                     @default(0)
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
-  sizes           StoreProductSize[]
-  restockRequests StoreRestockRequest[]
-  viewDays        StoreProductViewDay[]
-  recipeUses      StoreRecipeIngredient[]
-  reviews         StoreReview[]
+  stock              Int                     @default(0)
+  active             Boolean                 @default(true)
+  sortOrder          Int                     @default(0)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  sizes              StoreProductSize[]
+  colours            StoreProductColour[]
+  /// A big item (step 16, HD-bag): two people bring it inside, for the
+  /// store's bigItemFeeCents, and it arrives in the store's bigItemDays.
+  bigItem            Boolean                 @default(false)
+  /// The short name HD-bag's summary uses ("Rattan chair arrives"); "" uses the name.
+  shortName          String                  @default("")
+  /// The line under the name in the bag (HD-bag: "Bone, oat and sage · 50 ×
+  /// 50 cm"); "" uses cardLine. A product with sizes or colours shows those.
+  bagLine            String                  @default("")
+  /// Steps 16, GF-product and TY-product: the line over the name ("" uses
+  /// the category), the picker's heading ("Animal"; "" says Size), a name
+  /// the shopper adds (its field's label, most letters, note and the drawing
+  /// beside the preview; 0 letters: no name), the days it takes to make (null:
+  /// ready to send), the labels under the text ("Age 3+", "6 pieces"), a
+  /// warning box, small parts (the No small parts filter), the bag's line
+  /// under the name, a similar product to swap for when it sells out, what
+  /// it suits in the gift finder, and the youngest age it is for. No owner
+  /// screen sets these yet (undrawn); the demos are seeded.
+  pdpKicker          String                  @default("")
+  optionLabel        String                  @default("")
+  personaliseLabel   String                  @default("")
+  personaliseMax     Int                     @default(0)
+  personaliseNote    String                  @default("")
+  personaliseDrawing String                  @default("")
+  makeDays           Int?
+  pdpTags            String[]                @default([])
+  warningTitle       String                  @default("")
+  warningText        String                  @default("")
+  smallParts         Boolean                 @default(false)
+  bagNote            String                  @default("")
+  similarSlug        String                  @default("")
+  likes              String[]                @default([])
+  ageMin             Int?
+  /// PT-product (step 16): one pack's weight in grams (the price per kg is
+  /// worked out from it on the server), the page's own kicker and crumb
+  /// words, the paw line, and a reorder reminder's weeks (null: none). No
+  /// owner screen sets them yet (undrawn); the Pet supplies demo is seeded.
+  packGrams       Int?
+  pageKicker      String                  @default("")
+  crumbName       String                  @default("")
+  suits           String                  @default("")
+  remindWeeks     Int?
+  /// PH-product (step 16): the phones it is made for (none: it fits any
+  /// phone, as fitNote says, "Fits all USB-C phones") and the "Phones it
+  /// fits" rows ("Demo phone A2 Plus|No, see the Plus case"). No owner
+  /// screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  fits            String[]                @default([])
+  fitNote         String                  @default("")
+  fitRows         String[]                @default([])
+  sections           StoreProductSection[]
+  restockRequests    StoreRestockRequest[]
+  viewDays           StoreProductViewDay[]
+  recipeUses         StoreRecipeIngredient[]
+  setUses            StoreSetItem[]
+  reviews            StoreReview[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
@@ -687,14 +786,41 @@ model StoreSubCategory {
 
 /// One size of a store product (S, M, 42, 500 ml…) with its own stock.
 model StoreProductSize {
+  id         String       @id @default(cuid())
+  productId  String
+  product    StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label      String
+  stock      Int          @default(0)
+  /// This size's own price (step 16, HD-product's "Small · H 22 cm, R320");
+  /// null uses the product's price. The bag, its server check, checkout and
+  /// the PayFast amount all read it on the server.
+  priceCents Int?
+  /// The line after the label on the size button ("H 22 cm"); "" for none.
+  detail     String       @default("")
+  /// This bag size's weight in grams (step 16, PT-bag's price per kg).
+  grams      Int?
+  sortOrder  Int          @default(0)
+
+  @@unique([productId, label])
+  @@index([productId])
+}
+
+/// One colour a store product comes in (step 16, HD-product's swatches:
+/// "Colour: Blush clay"). Stock is per size, not per colour. No owner screen
+/// sets colours yet (undrawn); the Home decor demo is seeded.
+model StoreProductColour {
   id        String       @id @default(cuid())
   productId String
   product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  label     String
-  stock     Int          @default(0)
+  name      String
+  /// The swatch's fill, "#D9B8A6".
+  hex       String
+  /// PH-bag (step 16): this colour's own stock, under the size's or the
+  /// product's; null: no limit of its own. No owner screen sets it yet.
+  stock     Int?
   sortOrder Int          @default(0)
 
-  @@unique([productId, label])
+  @@unique([productId, name])
   @@index([productId])
 }
 
@@ -730,6 +856,21 @@ model StoreOrder {
   address               String            @default("")
   subtotalCents         Int
   deliveryCents         Int               @default(0)
+  /// The big-item fee (step 16, HD-bag's "Big item delivery, two people"),
+  /// worked out on the server; part of totalCents.
+  bigItemCents          Int               @default(0)
+  /// Gift stores (step 16, GF-gift, GF-bag, TY-gift): the wrap picked and
+  /// its price, the card's message (plain text, capped by the store), hide
+  /// prices on the packing slip, send to another address, the product the
+  /// gift is for ("" for the whole order) and the "Send it ahead" fee. All
+  /// worked out on the server; the prices are part of totalCents.
+  giftWrapName          String            @default("")
+  giftWrapCents         Int               @default(0)
+  giftMessage           String            @default("")
+  giftHidePrices        Boolean           @default(false)
+  giftOtherAddress      Boolean           @default(false)
+  giftFor               String            @default("")
+  splitShipCents        Int               @default(0)
   totalCents            Int
   /// The payment company the order is paid through, fixed when it is placed:
   /// "payfast" | "paystack".
@@ -917,8 +1058,18 @@ model StoreOrderLine {
   name      String
   /// The size the shopper picked, or "" for a product without sizes.
   size      String     @default("")
+  /// The colour the shopper picked (step 16), or "" for a product without colours.
+  colour    String     @default("")
+  /// The name the shopper had added (step 16, GF-product), or "".
+  personal  String     @default("")
   unitCents Int
   qty       Int
+  /// PT-product's "If this size sells out": "swap", "leave", or "" (asked
+  /// nothing), and "Remind me to reorder" (step 16).
+  ifSoldOut String     @default("")
+  remind    Boolean    @default(false)
+  /// The phone the shopper picked for the line (step 16, PH-bag), or "".
+  phone     String     @default("")
 
   @@index([orderId])
 }
@@ -1282,4 +1433,76 @@ model StorePopiaRequest {
   createdAt DateTime @default(now())
 
   @@unique([storeId, number])
+}
+
+/// A set of products that go together (step 16, HD-home's "Goes together"
+/// band and HD-set). No owner screen makes sets yet (undrawn); the Home decor
+/// demo is seeded.
+model StoreSet {
+  id            String         @id @default(cuid())
+  storeId       String
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug          String
+  name          String
+  /// The home band's line ("Four pieces chosen to sit together: ...").
+  teaser        String         @default("")
+  /// The set page's line under its name.
+  description   String         @default("")
+  /// The set page's delivery box: its title and line; empty leaves it out.
+  deliveryTitle String         @default("")
+  deliveryText  String         @default("")
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         StoreSetItem[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, sortOrder])
+}
+
+/// One product in a set, in the set's order, with the line under its name
+/// on the set page ("H 150 × W 95 × D 70 cm · Big item, R350 delivery").
+model StoreSetItem {
+  id        String       @id @default(cuid())
+  setId     String
+  set       StoreSet     @relation(fields: [setId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  detail    String       @default("")
+  sortOrder Int          @default(0)
+
+  @@unique([setId, productId])
+  @@index([productId])
+}
+
+/// One gift wrap a store offers (step 16, GF-gift's Wrapping choices; TY's
+/// one "Gift wrap and a card"). A price of 0 is "No wrapping". No owner
+/// screen sets them yet (undrawn); the demos are seeded.
+model StoreGiftWrap {
+  id         String @id @default(cuid())
+  storeId    String
+  store      Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name       String
+  line       String @default("")
+  priceCents Int    @default(0)
+  sortOrder  Int    @default(0)
+
+  @@index([storeId, sortOrder])
+}
+
+/// One open-and-close row on a product page (step 16, GF-product's "Made by
+/// hand", TY-product's "Safety and age"): plain words, or label and value
+/// rows ("Age|3 years and up"). A product with rows here shows them in place
+/// of the Size and weight rows. No owner screen sets them yet (undrawn).
+model StoreProductSection {
+  id        String       @id @default(cuid())
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title     String
+  body      String       @default("")
+  rows      String[]     @default([])
+  open      Boolean      @default(false)
+  sortOrder Int          @default(0)
+
+  @@index([productId, sortOrder])
 }

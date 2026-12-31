@@ -9,6 +9,9 @@ import { groceryItem } from "./grocery";
 import { availableFor } from "./view";
 import { safeImageSrc } from "./theme";
 import { formatRand } from "@/lib/plans";
+import { perKgLine } from "./pack";
+import { joinVariant, splitVariant, variantFacts } from "./variant";
+import { unitLine } from "./unit-line";
 import { buyAgainPath, buyAgainView, type BoughtOrder, type BuyAgainView, type ShelfProduct } from "./buy-again";
 
 /** Order statuses a verified payment leads to. */
@@ -22,13 +25,15 @@ export async function paidOrders(storeId: string, shopperId: string): Promise<Bo
     where: { storeId, shopperId, status: { in: [...PAID_STATUSES] }, paidAt: { not: null } },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: MAX_ORDERS,
-    select: { createdAt: true, lines: { select: { productId: true, size: true, qty: true } } },
+    select: { createdAt: true, lines: { select: { productId: true, size: true, qty: true, remind: true } } },
   });
   return rows.map((r) => ({ placedAt: r.createdAt, lines: r.lines }));
 }
 
-/** Every product on sale in the store now, as GN-buyagain reads it. */
-export async function groceryShelf(storeId: string): Promise<ShelfProduct[]> {
+/** Every product on sale in the store now, as GN-buyagain reads it. With
+ *  `byCategory` (PT-buyagain) the tabs group by category, a size's own price
+ *  and price per kg show, and a reorder reminder's weeks come along. */
+export async function groceryShelf(storeId: string, byCategory = false): Promise<ShelfProduct[]> {
   const [products, aisles] = await Promise.all([activeProducts(storeId), storeAisles(storeId)]);
   return products.map((p) => {
     const item = groceryItem(p, aisles);
@@ -43,14 +48,30 @@ export async function groceryShelf(storeId: string): Promise<ShelfProduct[]> {
       unitApprox: p.unitApprox,
       image: safeImageSrc(p.imageUrl),
       stockOf: (size: string) => availableFor(p, size),
-      group: item.group,
+      group: byCategory ? (aisles.find((a) => a.id === item.aisleId)?.name ?? item.group) : item.group,
       icon: aisles.find((a) => a.id === item.aisleId)?.icon ?? "grocery",
+      ...(byCategory
+        ? {
+            priceOf: (size: string) => variantFacts(p, size)?.priceCents ?? p.priceCents,
+            unitOf: (size: string) => {
+              const z = p.sizes.find((x) => x.label === splitVariant(size).size);
+              return perKgLine(variantFacts(p, size)?.priceCents ?? p.priceCents, z ? z.grams : p.packGrams) ?? unitLine(p);
+            },
+            remindWeeks: p.remindWeeks,
+            remindName: p.crumbName || p.shortName || p.name,
+            inStockSize: (size: string) => {
+              const bought = p.sizes.find((x) => x.label === splitVariant(size).size);
+              if (!bought?.grams) return null;
+              return p.sizes.find((x) => x.label !== bought.label && x.grams && availableFor(p, joinVariant(x.label, splitVariant(size).colour)) > 0)?.label ?? null;
+            },
+          }
+        : {}),
     };
   });
 }
 
-export async function buyAgainFor(storeId: string, shopperId: string): Promise<BuyAgainView> {
-  const [orders, shelf] = await Promise.all([paidOrders(storeId, shopperId), groceryShelf(storeId)]);
+export async function buyAgainFor(storeId: string, shopperId: string, byCategory = false): Promise<BuyAgainView> {
+  const [orders, shelf] = await Promise.all([paidOrders(storeId, shopperId), groceryShelf(storeId, byCategory)]);
   return buyAgainView(orders, shelf);
 }
 

@@ -107,6 +107,9 @@ export function fileProblems(file, text) {
 
 /** Files allowed to pick an icon with an expression; their names must still be listed. */
 export const ICON_EXPRESSION_FILES = new Set([
+  "components/storefront/GroceryAisle.tsx",
+  "components/storefront/ShelfHome.tsx",
+  "components/storefront/gift/GiftTick.tsx",
   "components/ui/SMButton.tsx",
   "components/storefront/help/HelpPages.tsx",
   "app/dashboard/[slug]/orders/[ref]/CollectOrder.tsx",
@@ -136,6 +139,8 @@ export const ICON_EXPRESSION_FILES = new Set([
   // Aisle and category icons come from lib/dashboard/aisle-words.ts (GROUP_ICONS).
   "app/dashboard/[slug]/products/aisles/AisleList.tsx",
   "app/dashboard/[slug]/products/aisles/AisleForm.tsx",
+  // The note box's icon (pets, autorenew, filter_alt), from lib/shop/shelf-looks.ts and its callers.
+  "components/storefront/ShelfBox.tsx",
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */
