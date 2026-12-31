@@ -19,6 +19,7 @@ import { unitLine } from "@/lib/shop/unit-line";
 import { restockAction } from "./restock-action";
 import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
 import { productReviews } from "@/lib/shop/reviews";
+import { average } from "@/lib/shop/review-words";
 import { accountPath } from "@/lib/shop/shopper-paths";
 import { recordProductView } from "@/lib/visits";
 
@@ -62,7 +63,8 @@ export default async function ProductPage({ params }: { params: Params }) {
   // A Grocery product sold without sizes gets the Grocery page (GA-product);
   // the drawings have no sizes on it. The Categories kinds (step 16) share it,
   // with HD-product's parts.
-  if (isShelfKind(store.kind) && product.sizes.length === 0) {
+  // A Categories product may come in priced sizes and colours (HD-product).
+  if (isShelfKind(store.kind) && (product.sizes.length === 0 || isCategoryShelfKind(store.kind))) {
     const aisles = await storeAisles(store.id);
     const shelf = isCategoryShelfKind(store.kind);
     // HD-product's "Goes with" names its pieces; without them, the others.
@@ -73,6 +75,8 @@ export default async function ProductPage({ params }: { params: Params }) {
     const item = groceryItem(product, aisles);
     const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
     const reviews = await productReviews(store.id, product.id);
+    // HD-product's stars line: the approved reviews' average and count.
+    const rating = shelf && reviews.ratings.length > 0 ? { avg: average(reviews.ratings), count: reviews.ratings.length } : null;
     return (
       <GroceryPdp
         slug={store.slug}
@@ -87,6 +91,9 @@ export default async function ProductPage({ params }: { params: Params }) {
         aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id, null, base) } : null}
         images={galleryOf(product)}
         stock={product.stock}
+        rating={rating}
+        sizes={shelf ? product.sizes.map((z) => ({ label: z.label, detail: z.detail, priceCents: z.priceCents ?? product.priceCents, stock: z.stock })) : undefined}
+        colours={shelf ? product.colours : undefined}
         accordions={shelfParts?.accordions ?? storeAccordions(store)}
         openRows={shelfParts?.openRows}
         crumbRoot={shelf ? "Categories" : undefined}

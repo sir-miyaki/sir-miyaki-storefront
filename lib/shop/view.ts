@@ -7,6 +7,8 @@ import type { SMProduct, SMSize } from "@/components/ui/types";
 import type { CartLine as ShopCartLine, CartState } from "@/lib/cart-client";
 import type { CartLine } from "./cart";
 import { lineKey } from "./cart";
+import { variantFacts } from "./variant";
+import { bigItemCharge } from "./big-item";
 import { formatRand } from "@/lib/plans";
 import { safeEmail, safeImageSrc, whatsappDigits } from "./theme";
 
@@ -24,7 +26,11 @@ export interface ViewProduct {
   category: string;
   stock: number;
   createdAt: Date | string;
-  sizes: SMSize[];
+  sizes: Array<SMSize & { priceCents?: number | null }>;
+  /** A big item (step 16, HD-bag); missing for most products. */
+  bigItem?: boolean;
+  /** Colours a pick needs (step 16); none for most products. */
+  colours?: Array<{ name: string }>;
 }
 
 /** A store product as the original components see it, plus its slug for links. */
@@ -120,11 +126,9 @@ export function galleryOf(p: Pick<ViewProduct, "imageUrl" | "hoverImageUrl" | "g
   return out.length > 0 ? out : [PLACEHOLDER_IMAGE];
 }
 
-/** How many of a product (in a size, for a product sold in sizes) can be bought. */
-export function availableFor(p: Pick<ViewProduct, "stock" | "sizes">, size: string): number {
-  if (p.sizes.length === 0) return size === "" ? Math.max(0, p.stock) : 0;
-  const s = p.sizes.find((z) => z.label === size);
-  return s ? Math.max(0, s.stock) : 0;
+/** How many of a product (in a size, and a colour, for a product sold in them) can be bought. */
+export function availableFor(p: Pick<ViewProduct, "stock" | "sizes" | "colours">, size: string): number {
+  return variantFacts({ priceCents: 0, ...p }, size)?.stock ?? 0;
 }
 
 /** A cart line resolved against the store's current products. */
@@ -146,27 +150,28 @@ export function resolveLines(lines: CartLine[], products: ViewProduct[]): Resolv
   for (const line of lines) {
     const product = byId.get(line.productId);
     if (!product) continue;
-    const hasSizes = product.sizes.length > 0;
-    if (hasSizes ? !product.sizes.some((s) => s.label === line.size) : line.size !== "") continue;
+    if (!variantFacts(product, line.size)) continue;
     out.push({ line, product, available: availableFor(product, line.size) });
   }
   return out;
 }
 
 /** The cart in the original cart components' shape, with amounts in cents. */
-export function cartState(resolved: ResolvedLine[], deliveryCents: number, freeFromCents: number | null = null): CartState {
+export function cartState(resolved: ResolvedLine[], deliveryCents: number, freeFromCents: number | null = null, bigItemFeeCents: number | null = null): CartState {
   const lines: ShopCartLine[] = resolved.map(({ line, product }) => ({
     id: lineKey(line.productId, line.size),
     productId: product.id,
     name: product.name,
     size: line.size,
     qty: line.qty,
-    price: product.priceCents,
+    price: variantFacts(product, line.size)?.priceCents ?? product.priceCents,
     image: safeImageSrc(product.imageUrl) ?? PLACEHOLDER_IMAGE,
   }));
   const subtotal = lines.reduce((sum, l) => sum + l.price * l.qty, 0);
   const shipping = lines.length > 0 ? deliveryCharge(subtotal, deliveryCents, freeFromCents) : 0;
-  return { lines, subtotal, shipping, total: subtotal + shipping };
+  // HD-bag's big-item fee (step 16), shown at checkout as the server will charge it.
+  const bigItem = bigItemCharge(resolved.some((r) => r.product.bigItem), bigItemFeeCents);
+  return bigItem > 0 ? { lines, subtotal, shipping, bigItem, total: subtotal + shipping + bigItem } : { lines, subtotal, shipping, total: subtotal + shipping };
 }
 
 /** The store's announcement line: the demo notice (demo stores) and delivery.

@@ -6,7 +6,7 @@ import { parseLinesField, placeOrder } from "@/lib/shop/checkout";
 import { CHECKOUT_PER_IP } from "@/lib/shop/checkout-limit";
 import { checkCode } from "@/lib/shop/discount";
 import { CODE_ERROR } from "@/lib/shop/discount-words";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 import { loadStore } from "@/lib/shop/store";
 import { getShopper } from "@/lib/shop/shopper-auth";
 import type { CheckoutState } from "@/components/storefront/CheckoutForm";
@@ -51,7 +51,7 @@ export async function applyCodeAction(slug: string, code: string, email: string)
     if (!hit(`store-code:${ip}`, CODE_PER_IP).ok) return { ok: false, error: CODE_ERROR };
   }
   const store = await loadStore(String(slug));
-  if (!store || store.status !== "open" || !isGroceryKind(store.kind)) return { ok: false, error: CODE_ERROR };
+  if (!store || store.status !== "open" || !isShelfKind(store.kind)) return { ok: false, error: CODE_ERROR };
   const mail = typeof email === "string" && email.length <= 254 ? email.trim().toLowerCase() : "";
   return checkCode(store.id, typeof code === "string" ? code : "", mail || null, new Date());
 }

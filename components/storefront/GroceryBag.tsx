@@ -11,6 +11,7 @@ import Link from "next/link";
 import { SMIcon } from "@/components/ui";
 import { formatRand } from "@/lib/plans";
 import { MAX_QTY, addToCart, lineKey, setCartQty, writeCart } from "@/lib/shop/cart";
+import { BIG_ITEM_ROW, arrivalRows, bigItemLine, bigItemNote, smallItemLine } from "@/lib/shop/big-item";
 import {
   EMPTY_BAG,
   SAVED_EVENT,
@@ -53,6 +54,10 @@ export interface GroceryBagProps {
   /** GR-cart-empty's "Start with" chips: the store's first groups. */
   startWith: { label: string; href: string }[];
   showRecipes: boolean;
+  /** Where the empty bag's Shop all goes (/aisles on Grocery, /categories on a Categories store). */
+  shopHref?: string;
+  /** The empty bag's line; a Categories store's leaves out the food words (undrawn stand-in). */
+  emptyBody?: string;
 }
 
 function useSaved(slug: string): SavedLine[] {
@@ -79,7 +84,7 @@ function useSaved(slug: string): SavedLine[] {
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
-export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null }: GroceryBagProps) {
+export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
   const saved = useSaved(slug);
   const [result, setResult] = useState<BagCheck | null>(null);
@@ -167,9 +172,9 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
             <SMIcon name="shopping_bag" size={24} />
           </span>
           <h2 className={styles.h2}>{EMPTY_BAG.title}</h2>
-          <p className={styles.body}>{EMPTY_BAG.body}</p>
+          <p className={styles.body}>{emptyBody ?? EMPTY_BAG.body}</p>
           <div className={styles.buttons}>
-            <Link className={`${styles.b} ${styles.solid} ${styles.lg}`} href={`/${slug}/aisles`}>
+            <Link className={`${styles.b} ${styles.solid} ${styles.lg}`} href={shopHref ?? `/${slug}/aisles`}>
               {EMPTY_BAG.shop}
               <SMIcon name="arrow_forward" size={16} />
             </Link>
@@ -202,7 +207,20 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
     );
   }
 
-  const totals = bagTotals(rows, result.deliveryCents, result.freeFromCents);
+  const totals = bagTotals(rows, result.deliveryCents, result.freeFromCents, result.bigItemFeeCents);
+  // HD-bag (step 16): each line's delivery words, and the summary's arrival rows.
+  const lineNotes = (r: BagRow): string[] =>
+    r.bigItem
+      ? [result.bigItemFeeCents ? bigItemNote(result.bigItemFeeCents) : "", result.bigItemDays ? bigItemLine(result.bigItemDays) : ""].filter(Boolean)
+      : result.smallItemDays
+        ? [smallItemLine(result.smallItemDays)]
+        : [];
+  const arrivals = arrivalRows(
+    result.smallItemDays,
+    result.bigItemDays,
+    rows.some((r) => !r.bigItem),
+    rows.filter((r) => r.bigItem).map((r) => r.shortName ?? r.name),
+  );
   const notes = [
     ...shownSoldOut.map((s) => ({ id: `gone-${s.id}`, text: soldOutNotice(s.name) })),
     ...rows.filter((r) => fewer[r.id]).map((r) => ({ id: `short-${r.id}`, text: fewerNotice(r.name, fewer[r.id].left, fewer[r.id].had) })),
@@ -256,6 +274,11 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                   <span className={styles.pr}>{formatRand(r.unitCents * r.qty)}</span>
                 </div>
                 <span className={`${styles.k} ${styles.small}`}>{r.kicker}</span>
+                {lineNotes(r).map((n) => (
+                  <span key={n} className={styles.muted}>
+                    {n}
+                  </span>
+                ))}
                 {fewer[r.id] ? <span className={styles.short}>{fewerRowNote(fewer[r.id].left, fewer[r.id].had)}</span> : null}
                 <div className={styles.ctrl}>
                   <span className={styles.stepper}>
@@ -358,6 +381,14 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                 </Link>
               </div>
             ) : null}
+            {arrivals.map((a) => (
+              <div key={a.k} className={styles.timeRow}>
+                <span className={styles.sumStack}>
+                  <span className={`${styles.k} ${styles.timeK}`}>{a.k}</span>
+                  <span className={`${styles.nm} ${styles.timeNm}`}>{a.v}</span>
+                </span>
+              </div>
+            ))}
             {deliveryTime ? (
               <div className={styles.timeRow}>
                 <span className={styles.sumStack}>
@@ -374,7 +405,9 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
               <span className={styles.pr}>{formatRand(totals.subtotal)}</span>
             </div>
             <div className={styles.sumRow}>
-              {totals.free && result.freeFromCents ? (
+              {result.shelf ? (
+                <span className={styles.sumLabel}>{result.freeFromCents ? `Delivery, free over ${formatRand(result.freeFromCents)}` : "Delivery"}</span>
+              ) : totals.free && result.freeFromCents ? (
                 <span className={styles.sumStack}>
                   <span className={styles.sumLabel}>Delivery</span>
                   <span className={styles.muted}>{freeDeliveryNote(result.freeFromCents)}</span>
@@ -384,6 +417,12 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
               )}
               <span className={styles.pr}>{totals.free ? "Free" : formatRand(totals.delivery)}</span>
             </div>
+            {totals.bigItem > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{BIG_ITEM_ROW}</span>
+                <span className={styles.pr}>{formatRand(totals.bigItem)}</span>
+              </div>
+            ) : null}
             <div className={styles.totalRow}>
               <span className={`${styles.nm} ${styles.totalNm}`}>Total</span>
               <span className={`${styles.pr} ${styles.totalPr}`}>{formatRand(totals.total)}</span>

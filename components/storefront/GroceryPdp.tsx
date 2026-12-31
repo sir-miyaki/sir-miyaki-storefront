@@ -10,6 +10,7 @@ import { ProductCard, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
 import { formatRand } from "@/lib/plans";
 import { MAX_QTY } from "@/lib/shop/cart";
+import { joinVariant } from "@/lib/shop/variant";
 import { inSentenceName } from "@/lib/email/words";
 import type { StoreItem } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
@@ -55,6 +56,12 @@ export interface GroceryPdpProps {
   wishlistHref: string;
   shareUrl: string;
   restock: RestockAction;
+  /** HD-product's stars line ("4.8 · 9 reviews"); left out when null. */
+  rating?: { avg: string; count: number } | null;
+  /** HD-product's priced sizes ("Small · H 22 cm", R320), each with its stock. */
+  sizes?: { label: string; detail: string; priceCents: number; stock: number }[];
+  /** HD-product's colour swatches. */
+  colours?: { name: string; hex: string }[];
   /** "What shoppers say" (step 13), drawn on the server and passed in, so
    *  this page's script doesn't grow. */
   reviews?: ReactNode;
@@ -157,13 +164,47 @@ function Share({ url, title }: { url: string; title: string }) {
   );
 }
 
+/** The size a page opens on: the one at the product's own price that can be
+ *  bought, else the first that can, else the first. */
+export function firstSize(sizes: { priceCents: number; stock: number }[], priceCents: number): number {
+  const at = sizes.findIndex((s) => s.priceCents === priceCents && s.stock > 0);
+  if (at >= 0) return at;
+  return Math.max(0, sizes.findIndex((s) => s.stock > 0));
+}
+
+function Stars({ avg, count }: { avg: string; count: number }) {
+  const full = Math.round(Number(avg));
+  return (
+    <a href="#reviews" className={styles.stars}>
+      <span className={styles.starRow}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <SMIcon key={n} name="star" size={14} fill={n <= full} />
+        ))}
+      </span>
+      <span className={styles.starText}>
+        {avg} · {count} {count === 1 ? "review" : "reviews"}
+      </span>
+    </a>
+  );
+}
+
 export function GroceryPdp(p: GroceryPdpProps) {
   const { add, openDrawer } = useCart();
   const [qty, setQty] = useState(1);
   const [state, formAction, pending] = useActionState(p.restock, { done: false, error: null });
-  const soldOut = p.stock <= 0;
-  const max = Math.max(1, Math.min(MAX_QTY, p.stock));
-  const onSale = p.compareAtCents !== null && p.compareAtCents > p.priceCents;
+  const sizes = p.sizes ?? [];
+  const colours = p.colours ?? [];
+  const [sizeAt, setSizeAt] = useState(() => firstSize(sizes, p.priceCents));
+  const [colourAt, setColourAt] = useState(0);
+  const size = sizes[sizeAt] ?? null;
+  const colour = colours[colourAt] ?? null;
+  const stock = size ? size.stock : p.stock;
+  const priceCents = size ? size.priceCents : p.priceCents;
+  // A sized product's sold-out size has no drawn notify form: Add is just off.
+  const soldOut = stock <= 0 && !size;
+  const sizeGone = !!size && size.stock <= 0;
+  const max = Math.max(1, Math.min(MAX_QTY, stock));
+  const onSale = p.compareAtCents !== null && p.compareAtCents > priceCents;
   const thing = inSentenceName(p.name);
 
   return (
@@ -194,12 +235,57 @@ export function GroceryPdp(p: GroceryPdpProps) {
             <div className={`${styles.priceRow} ${soldOut ? "" : styles.priceWrap}`}>
               <span className={styles.price}>
                 {onSale ? <span className={styles.was}>{formatRand(p.compareAtCents!)}</span> : null}
-                {formatRand(p.priceCents)}
+                {formatRand(priceCents)}
               </span>
+              {p.rating ? <Stars avg={p.rating.avg} count={p.rating.count} /> : null}
               {soldOut ? <span className={styles.tag}>Sold out</span> : p.unitLine ? <span className={styles.unit}>{p.unitLine}</span> : null}
             </div>
           </div>
           {p.description ? <p className={styles.body15}>{p.description}</p> : null}
+          {sizes.length > 0 ? (
+            <div className={styles.pick}>
+              <span className={styles.k}>Size</span>
+              <div role="radiogroup" aria-label="Size" className={styles.opts}>
+                {sizes.map((s, i) => (
+                  <button
+                    key={s.label}
+                    type="button"
+                    role="radio"
+                    aria-checked={i === sizeAt}
+                    className={`${styles.sizeOpt} ${i === sizeAt ? styles.sizeOn : ""}`}
+                    onClick={() => {
+                      setSizeAt(i);
+                      setQty(1);
+                    }}
+                  >
+                    {s.detail ? `${s.label} · ${s.detail}` : s.label}
+                    <br />
+                    <span className={styles.sizePrice}>{s.stock > 0 ? formatRand(s.priceCents) : `${formatRand(s.priceCents)} · Sold out`}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+          {colours.length > 0 ? (
+            <div className={styles.pick}>
+              <span className={styles.k}>Colour: {colour?.name}</span>
+              <div role="radiogroup" aria-label="Colour" className={styles.opts}>
+                {colours.map((c, i) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    role="radio"
+                    aria-checked={i === colourAt}
+                    className={`${styles.swatchOpt} ${i === colourAt ? styles.swatchOn : ""}`}
+                    onClick={() => setColourAt(i)}
+                  >
+                    <span aria-hidden="true" className={styles.dot} style={{ background: safeHex(c.hex) }} />
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {soldOut && state.done ? (
             <div role="status" className={styles.done}>
               <SMIcon name="check_circle" size={18} style={{ flex: "none" }} />
@@ -248,15 +334,16 @@ export function GroceryPdp(p: GroceryPdpProps) {
                   <span className={styles.qty} aria-live="polite">
                     {qty}
                   </span>
-                  <button type="button" className={styles.step} aria-label="Increase quantity" disabled={qty >= max} onClick={() => setQty((q) => Math.min(max, q + 1))}>
+                  <button type="button" className={styles.step} aria-label="Increase quantity" disabled={qty >= max || sizeGone} onClick={() => setQty((q) => Math.min(max, q + 1))}>
                     <SMIcon name="add" size={16} />
                   </button>
                 </span>
                 <button
                   type="button"
                   className={`${styles.b} ${styles.solid} ${styles.lg} ${styles.grow}`}
+                  disabled={sizeGone}
                   onClick={async () => {
-                    await add({ productId: p.id, size: "", qty });
+                    await add({ productId: p.id, size: joinVariant(size?.label ?? "", colour?.name ?? ""), qty });
                     openDrawer();
                   }}
                 >
@@ -314,3 +401,8 @@ export function GroceryPdp(p: GroceryPdpProps) {
 }
 
 export default GroceryPdp;
+
+/** A swatch's fill, only as a plain #RGB or #RRGGBB colour. */
+export function safeHex(hex: string): string {
+  return /^#(?:[0-9a-fA-F]{3}){1,2}$/.test(hex) ? hex : "transparent";
+}

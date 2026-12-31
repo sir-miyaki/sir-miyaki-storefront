@@ -56,12 +56,21 @@ export const PUBLIC_PRODUCT_SELECT = {
   goesWith: true,
   stock: true,
   createdAt: true,
-  sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+  sizes: { select: { label: true, stock: true, priceCents: true, detail: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+  // HD-product's swatches and HD-bag's big items and lines (step 16).
+  colours: { select: { name: true, hex: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+  bigItem: true,
+  shortName: true,
+  bagLine: true,
 } satisfies Prisma.StoreProductSelect;
 
 export interface PublicSize {
   label: string;
   stock: number;
+  /** This size's own price; null uses the product's (step 16). */
+  priceCents: number | null;
+  /** "H 22 cm" after the label on the size button; "" for none. */
+  detail: string;
 }
 
 export interface PublicProduct {
@@ -101,6 +110,12 @@ export interface PublicProduct {
   createdAt: Date;
   /** Sizes in picker order; empty for a product sold without sizes. */
   sizes: PublicSize[];
+  /** Colours in picker order (step 16, HD-product); empty for none. */
+  colours: { name: string; hex: string }[];
+  /** HD-bag: a big item, the summary's short name and the bag line. */
+  bigItem: boolean;
+  shortName: string;
+  bagLine: string;
 }
 
 /**

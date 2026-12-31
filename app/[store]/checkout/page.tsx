@@ -9,7 +9,7 @@ import { PageHead } from "@/app/cart/CartPageView";
 import { SMButton } from "@/components/ui";
 import { CheckoutForm } from "@/components/storefront/CheckoutForm";
 import dynamic from "next/dynamic";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { checkoutPrefill } from "@/lib/shop/grocery-checkout-data";
 import { readSlotChoice } from "@/lib/shop/slot-choice";
@@ -53,7 +53,8 @@ export default async function CheckoutPage({
       </main>
     );
   }
-  if (isGroceryKind(store.kind)) {
+  // A Categories store (step 16) checks out on the same page: HD-bag leads to it.
+  if (isShelfKind(store.kind)) {
     const now = new Date();
     const slots = await storeSlots(store);
     const [choice, prefill, shelf] = await Promise.all([readSlotChoice(store.slug), checkoutPrefill(store.slug), groceryShelf(store.id)]);

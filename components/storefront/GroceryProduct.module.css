@@ -480,3 +480,84 @@
     font-size: 64px;
   }
 }
+
+/* HD-product (step 16): the stars line, priced sizes and colour swatches,
+   as drawn at both widths. */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--fg-heading);
+}
+.starRow {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  position: relative;
+  color: var(--fg-heading);
+}
+.starText {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sizeOpt {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--fg-heading);
+  background: transparent;
+  cursor: pointer;
+}
+.sizeOn {
+  background: var(--fg-heading);
+  color: var(--bg-page);
+  border-color: var(--fg-heading);
+}
+.sizePrice {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.swatchOpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-heading);
+  background: transparent;
+  cursor: pointer;
+}
+.swatchOn {
+  border-color: var(--fg-heading);
+}
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border-default);
+}

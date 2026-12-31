@@ -1,5 +1,5 @@
 "use server";
-// The Grocery bag's check (GN-cart, GR-cart-soldout, GR-cart-fewer): the
+// The Grocery bag's check (and HD-bag's on a Categories store, step 16) (GN-cart, GR-cart-soldout, GR-cart-fewer): the
 // browser sends only the product ids, sizes and quantities it keeps; prices,
 // stock, names and delivery come from the database, as they are now.
 import { headers } from "next/headers";
@@ -7,7 +7,8 @@ import { clientIp, hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { sanitizeCart } from "@/lib/shop/cart";
 import { MAX_SENT, checkBag, sanitizeSaved, type BagProduct, type BagRow } from "@/lib/shop/bag";
 import { activeProducts, loadStore, storeAisles, storefrontShows } from "@/lib/shop/store";
-import { groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { groceryItem, isCategoryShelfKind, isShelfKind } from "@/lib/shop/grocery";
+import { splitVariant, variantFacts, variantValues } from "@/lib/shop/variant";
 import { bagKicker } from "@/lib/shop/unit-line";
 import { PLACEHOLDER_IMAGE, productHref } from "@/lib/shop/view";
 import { safeImageSrc } from "@/lib/shop/theme";
@@ -22,6 +23,13 @@ export interface BagCheck {
   deliveryCents: number;
   freeFromCents: number | null;
   collectionOn: boolean;
+  /** HD-bag (step 16): the big-item fee and the delivery times for small and
+   *  big items; null and "" on a store that sets none (Grocery). */
+  /** True on a Categories store (HD-bag's delivery row words). */
+  shelf: boolean;
+  bigItemFeeCents: number | null;
+  smallItemDays: string;
+  bigItemDays: string;
 }
 
 /** Prices and checks the bag (and the saved-for-later list) for a Grocery store; null when it can't. */
@@ -34,18 +42,34 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
     if (!hit(`store-bag:${ip}`, BAG_PER_IP).ok || !hit(`store-bag:${ip}:${slug}`, BAG_PER_STORE).ok) return null;
   }
   const store = await loadStore(slug);
-  if (!store || !isGroceryKind(store.kind) || !storefrontShows(store)) return null;
+  if (!store || !isShelfKind(store.kind) || !storefrontShows(store)) return null;
+  const shelf = isCategoryShelfKind(store.kind);
   const [products, aisles] = await Promise.all([activeProducts(store.id), storeAisles(store.id)]);
-  const bagProducts: BagProduct[] = products.map((p) => ({
-    id: p.id,
-    name: p.name,
-    href: productHref(store.slug, p.slug),
-    image: safeImageSrc(p.imageUrl) ?? PLACEHOLDER_IMAGE,
-    kicker: bagKicker(groceryItem(p, aisles).group, p),
-    priceCents: p.priceCents,
-    hasSizes: p.sizes.length > 0,
-    stockBySize: p.sizes.length > 0 ? Object.fromEntries(p.sizes.map((s) => [s.label, s.stock])) : { "": p.stock },
-  }));
+  const bagProducts: BagProduct[] = products.map((p) => {
+    // Every pick the product offers (a size, a colour or both), each with its
+    // own stock and price as the store has them now (lib/shop/variant.ts).
+    const picks = variantValues(p).flatMap((v) => {
+      const facts = variantFacts(p, v);
+      return facts ? [{ v, ...facts }] : [];
+    });
+    const sizeOf = (v: string) => p.sizes.find((z) => z.label === splitVariant(v).size);
+    return {
+      id: p.id,
+      name: p.name,
+      href: productHref(store.slug, p.slug),
+      image: safeImageSrc(p.imageUrl) ?? PLACEHOLDER_IMAGE,
+      kicker: shelf ? p.bagLine || p.cardLine || groceryItem(p, aisles).group : bagKicker(groceryItem(p, aisles).group, p),
+      priceCents: p.priceCents,
+      hasSizes: p.sizes.length > 0,
+      stockBySize: Object.fromEntries(picks.map((k) => [k.v, k.stock])),
+      priceBySize: Object.fromEntries(picks.map((k) => [k.v, k.priceCents])),
+      // HD-bag's line for a pick: "Large · Blush clay · H 32 cm".
+      ...(shelf && picks.some((k) => k.v !== "")
+        ? { kickerBySize: Object.fromEntries(picks.map((k) => [k.v, [splitVariant(k.v).size, splitVariant(k.v).colour, sizeOf(k.v)?.detail ?? ""].filter(Boolean).join(" · ")])) }
+        : {}),
+      ...(shelf && p.bigItem ? { bigItem: true, shortName: p.shortName } : {}),
+    };
+  });
   const saved = sanitizeSaved(rawSaved).map((s) => ({ ...s, qty: 1 }));
   return {
     rows: checkBag(sanitizeCart(rawLines), bagProducts),
@@ -53,5 +77,9 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
     deliveryCents: store.deliveryCents,
     freeFromCents: store.freeDeliveryFromCents,
     collectionOn: store.collectionOn,
+    shelf,
+    bigItemFeeCents: shelf ? (store.bigItemFeeCents ?? null) : null,
+    smallItemDays: shelf ? store.smallItemDays : "",
+    bigItemDays: shelf ? store.bigItemDays : "",
   };
 }

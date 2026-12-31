@@ -134,7 +134,8 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // page; it is never deleted, and opens again as drawn when it pays.
   if (!open && (isGroceryKind(store.kind) || isCategoryShelfKind(store.kind))) return <GroceryOnHold name={store.name} style={shell.brand && "--bg-page" in shell.brand ? { ...shell.brand, background: "var(--bg-page)" } : shell.brand} year={new Date().getFullYear()} />;
   return (
-    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}>
+    <StoreCartProvider slug={store.slug} products={products} deliveryCents={store.deliveryCents} freeDeliveryFromCents={store.freeDeliveryFromCents}
+      bigItemFeeCents={isCategoryShelfKind(store.kind) ? (store.bigItemFeeCents ?? null) : null}>
       {open ? (
         <StoreShell {...shell}>{children}</StoreShell>
       ) : (

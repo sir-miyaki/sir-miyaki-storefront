@@ -4,11 +4,13 @@
 // as they are now, and the words for it. Pure and client-safe: the browser
 // keeps only product ids, sizes and quantities, never prices or stock.
 import { formatRand } from "@/lib/plans";
-import { MAX_QTY, lineKey, type CartLine } from "./cart";
+import { MAX_QTY, SIZE_RE, lineKey, type CartLine } from "./cart";
 
 /** The most items the bag check takes in either list; a longer one is refused before it is read. */
 export const MAX_SENT = 200;
 import { deliveryCharge } from "./delivery";
+import { bigItemCharge } from "./big-item";
+export { bigItemCharge };
 
 /** One bag line as the server priced it just now. */
 export interface BagRow {
@@ -27,6 +29,10 @@ export interface BagRow {
   status: "ok" | "soldout" | "fewer";
   /** For "fewer": how many the shopper had. */
   had: number;
+  /** A big item (step 16, HD-bag): two people bring it inside. */
+  bigItem?: boolean;
+  /** HD-bag summary's name for it ("Rattan chair"). */
+  shortName?: string;
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -40,6 +46,12 @@ export interface BagProduct {
   /** How many can be bought, by size ("" for a product without sizes). */
   stockBySize: Record<string, number>;
   hasSizes: boolean;
+  /** A pick's own price (step 16, a price per size); missing uses priceCents. */
+  priceBySize?: Record<string, number>;
+  /** A pick's own line under the name ("Large · Blush clay · H 32 cm"); missing uses kicker. */
+  kickerBySize?: Record<string, string>;
+  bigItem?: boolean;
+  shortName?: string;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -50,7 +62,7 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
   for (const line of lines) {
     const p = byId.get(line.productId);
     if (!p) continue;
-    if (p.hasSizes ? !(line.size in p.stockBySize) : line.size !== "") continue;
+    if (!Object.hasOwn(p.stockBySize, line.size)) continue;
     const available = Math.max(0, Math.min(MAX_QTY, p.stockBySize[line.size] ?? 0));
     const status: BagRow["status"] = available <= 0 ? "soldout" : line.qty > available ? "fewer" : "ok";
     rows.push({
@@ -60,12 +72,13 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       name: p.name,
       href: p.href,
       image: p.image,
-      kicker: p.kicker,
-      unitCents: p.priceCents,
+      kicker: p.kickerBySize?.[line.size] ?? p.kicker,
+      unitCents: p.priceBySize?.[line.size] ?? p.priceCents,
       qty: status === "fewer" ? available : status === "soldout" ? 0 : line.qty,
       available,
       status,
       had: line.qty,
+      ...(p.bigItem ? { bigItem: true, shortName: p.shortName || p.name } : {}),
     });
   }
   return rows;
@@ -77,12 +90,17 @@ export function fixedLines(rows: BagRow[]): CartLine[] {
   return rows.filter((r) => r.status !== "soldout").map((r) => ({ productId: r.productId, size: r.size, qty: r.qty }));
 }
 
-/** Subtotal, delivery and total of the lines that can be bought. */
-export function bagTotals(rows: BagRow[], deliveryCents: number, freeFromCents: number | null) {
-  const subtotal = rows.filter((r) => r.status !== "soldout").reduce((n, r) => n + r.unitCents * r.qty, 0);
+/** Subtotal, delivery, the big-item fee and total of the lines that can be
+ *  bought. The fee (step 16, HD-bag) is added once when any big item is in
+ *  the bag and the store sets one; checkout works it out the same way. */
+export function bagTotals(rows: BagRow[], deliveryCents: number, freeFromCents: number | null, bigItemFeeCents: number | null = null) {
+  const buying = rows.filter((r) => r.status !== "soldout");
+  const subtotal = buying.reduce((n, r) => n + r.unitCents * r.qty, 0);
   const delivery = subtotal > 0 ? deliveryCharge(subtotal, deliveryCents, freeFromCents) : 0;
-  return { subtotal, delivery, total: subtotal + delivery, free: subtotal > 0 && delivery === 0 };
+  const bigItem = bigItemCharge(buying.some((r) => r.bigItem && r.qty > 0), bigItemFeeCents);
+  return { subtotal, delivery, bigItem, total: subtotal + delivery + bigItem, free: subtotal > 0 && delivery === 0 };
 }
+
 
 /** "Bag · 2 items", "Bag · 0 items", or with a sold-out line "Bag · 1 item to buy". */
 export function bagKickerLine(count: number, anySoldOut: boolean): string {
@@ -145,7 +163,6 @@ export const MAX_SAVED = 50;
 export const SAVED_EVENT = "kgosi-saved-change";
 export const savedKey = (slug: string) => `kgosi-saved:${slug}`;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
-const SIZE_RE = /^[A-Za-z0-9 ./+-]{0,12}$/;
 
 export function sanitizeSaved(raw: unknown): SavedLine[] {
   if (!Array.isArray(raw)) return [];

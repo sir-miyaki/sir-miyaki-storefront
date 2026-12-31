@@ -10,6 +10,8 @@ import { useState } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { useCart } from "@/app/cart/CartProvider";
+import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { variantWords } from "@/lib/shop/variant";
 import { formatRand } from "@/lib/plans";
 import { appliedLine, discountCents } from "@/lib/shop/discount-words";
 import { PROVINCES } from "@/lib/shop/shopper-words";
@@ -134,7 +136,9 @@ export function GroceryCheckoutForm({
 
   const deliveryFee = how === "collect" ? 0 : cart.shipping;
   const off = code ? discountCents(cart.subtotal, code.percentOff) : 0;
-  const total = cart.subtotal - off + deliveryFee;
+  // A Categories store's big-item fee (step 16), as the server charges it.
+  const bigItem = cart.bigItem ?? 0;
+  const total = cart.subtotal - off + deliveryFee + bigItem;
   const lines = cart.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty }));
 
   const apply = async () => {
@@ -292,7 +296,7 @@ export function GroceryCheckoutForm({
                     <span className={styles.nm}>{l.name}</span>
                     <span className={styles.pr}>{formatRand(l.price * l.qty)}</span>
                   </div>
-                  <span className={styles.k10}>{groups[l.productId] ?? ""}</span>
+                  <span className={styles.k10}>{[groups[l.productId] ?? "", variantWords(l.size)].filter(Boolean).join(" · ")}</span>
                   <div className={styles.lineFoot}>
                     <span className={styles.stepper}>
                       <button type="button" className={styles.stepBtn} aria-label={`One less ${l.name}`} disabled={busy || l.qty <= 1} onClick={() => void setQty(l.id, l.qty - 1)}>
@@ -325,6 +329,12 @@ export function GroceryCheckoutForm({
               <span className={styles.sumLabel}>{how === "collect" ? "Collection" : "Delivery"}</span>
               <span className={styles.pr}>{how === "collect" ? "Free" : formatRand(deliveryFee)}</span>
             </div>
+            {bigItem > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{BIG_ITEM_ROW}</span>
+                <span className={styles.pr}>{formatRand(bigItem)}</span>
+              </div>
+            ) : null}
             {code ? (
               <>
                 <div className={styles.sumRow}>

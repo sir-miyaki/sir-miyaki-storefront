@@ -402,6 +402,13 @@ model Store {
   /// HD-home: "Gauteng in 2 to 4 working days. ..."); empty leaves the card
   /// out. No owner screen sets it yet (undrawn); the demos are seeded.
   deliveryNote          String                @default("")
+  /// Big items (step 16, HD-bag): what two people bringing one inside costs,
+  /// added once to an order that holds any big item (null: no such fee); and
+  /// the delivery times the bag gives small and big items ("2 to 4 working
+  /// days"). No owner screen sets them yet (undrawn); the demo is seeded.
+  bigItemFeeCents       Int?
+  smallItemDays         String                @default("")
+  bigItemDays           String                @default("")
   /// Shoppers may collect for free (Settings > Delivery, Collection).
   collectionOn          Boolean               @default(false)
   /// Where shoppers collect; shown to them only after they pay.
@@ -663,6 +670,15 @@ model StoreProduct {
   createdAt       DateTime                @default(now())
   updatedAt       DateTime                @updatedAt
   sizes           StoreProductSize[]
+  colours         StoreProductColour[]
+  /// A big item (step 16, HD-bag): two people bring it inside, for the
+  /// store's bigItemFeeCents, and it arrives in the store's bigItemDays.
+  bigItem         Boolean                 @default(false)
+  /// The short name HD-bag's summary uses ("Rattan chair arrives"); "" uses the name.
+  shortName       String                  @default("")
+  /// The line under the name in the bag (HD-bag: "Bone, oat and sage · 50 ×
+  /// 50 cm"); "" uses cardLine. A product with sizes or colours shows those.
+  bagLine         String                  @default("")
   restockRequests StoreRestockRequest[]
   viewDays        StoreProductViewDay[]
   recipeUses      StoreRecipeIngredient[]
@@ -712,14 +728,36 @@ model StoreSubCategory {
 
 /// One size of a store product (S, M, 42, 500 ml…) with its own stock.
 model StoreProductSize {
+  id         String       @id @default(cuid())
+  productId  String
+  product    StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label      String
+  stock      Int          @default(0)
+  /// This size's own price (step 16, HD-product's "Small · H 22 cm, R320");
+  /// null uses the product's price. The bag, its server check, checkout and
+  /// the PayFast amount all read it on the server.
+  priceCents Int?
+  /// The line after the label on the size button ("H 22 cm"); "" for none.
+  detail     String       @default("")
+  sortOrder  Int          @default(0)
+
+  @@unique([productId, label])
+  @@index([productId])
+}
+
+/// One colour a store product comes in (step 16, HD-product's swatches:
+/// "Colour: Blush clay"). Stock is per size, not per colour. No owner screen
+/// sets colours yet (undrawn); the Home decor demo is seeded.
+model StoreProductColour {
   id        String       @id @default(cuid())
   productId String
   product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  label     String
-  stock     Int          @default(0)
+  name      String
+  /// The swatch's fill, "#D9B8A6".
+  hex       String
   sortOrder Int          @default(0)
 
-  @@unique([productId, label])
+  @@unique([productId, name])
   @@index([productId])
 }
 
@@ -755,6 +793,9 @@ model StoreOrder {
   address               String            @default("")
   subtotalCents         Int
   deliveryCents         Int               @default(0)
+  /// The big-item fee (step 16, HD-bag's "Big item delivery, two people"),
+  /// worked out on the server; part of totalCents.
+  bigItemCents          Int               @default(0)
   totalCents            Int
   /// The payment company the order is paid through, fixed when it is placed:
   /// "payfast" | "paystack".
@@ -942,6 +983,8 @@ model StoreOrderLine {
   name      String
   /// The size the shopper picked, or "" for a product without sizes.
   size      String     @default("")
+  /// The colour the shopper picked (step 16), or "" for a product without colours.
+  colour    String     @default("")
   unitCents Int
   qty       Int
 

@@ -148,10 +148,13 @@ describe("lib/shop/store", () => {
     // adds a Categories store's card line, label and product page parts).
     expect(Object.keys(list[0]).sort()).toEqual([
       "badge",
+      "bagLine",
+      "bigItem",
       "cardLine",
       "care",
       "category",
       "categoryId",
+      "colours",
       "compareAtCents",
       "createdAt",
       "deliveryLine",
@@ -165,6 +168,7 @@ describe("lib/shop/store", () => {
       "madeOf",
       "name",
       "priceCents",
+      "shortName",
       "sizeDrawing",
       "sizes",
       "slug",

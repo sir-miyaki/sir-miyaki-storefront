@@ -293,6 +293,10 @@ describe("the Home decor demo", () => {
       ["Ceramic shapes, set of 5", 65000, null, "", ""],
       ["Carved wooden elephant", 29500, null, "", ""],
       ["Linen cushion covers, set of 3", 69000, null, "", ""],
+      // HD-categories' "Plants & vases: 3 items" (step 16, part 3).
+      ["Potted olive tree", 45000, null, "", ""],
+      ["Snake plant in clay pot", 38000, null, "", ""],
+      ["Tall glass vase", 26000, null, "", ""],
     ]);
     // No photos: the drawings only embed theirs, so none are copied.
     expect(products.every((x) => x.imageUrl === null && x.hoverImageUrl === null && x.galleryUrls.length === 0)).toBe(true);
@@ -326,8 +330,8 @@ describe("HD-home", () => {
       "restaurantKitchen & diningEmpty in the demo",
       "bathtubBathroomEmpty in the demo",
       "lightbulbLightingEmpty in the demo",
-      "potted_plantPlants & vasesEmpty in the demo",
-      "textureTextiles1 item in the demo",
+      "potted_plantPlants & vases3 items in the demo",
+      "textureTextilesEmpty in the demo",
       "imageWall artEmpty in the demo",
     ]);
     const collection = within(main).getByRole("heading", { level: 2, name: "The collection" }).closest("section")!;
