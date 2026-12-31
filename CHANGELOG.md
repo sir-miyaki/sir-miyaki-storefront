@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Kgosi CRM, core half (feature/crm-core)
+
+- Step 18, Helper N1: every CRM write and sensitive read writes one audit entry with recordAudit (lib/crm/audit.ts, from feature/crm-support) in the same transaction: store created, plan changed, trial extended, comp, hold and reopen, cancel by the team, claim link, the staging admin claim, notes, credits and refunds (recorded only), refund declined, owner emailed, receipt sent again; exports, PDFs and opened profiles are logged before anything is sent. A refused change writes none, and an entry that can't be written rolls the change back.
+- Staff only: every new page, action and route checks the Kgosi admin role on the server from the session (requireAdmin / requireStaff) and answers a plain 404 to anyone else.
+- Screens, as drawn at both widths on the shared frame (lib/crm/frame.ts): CO-overview at /crm, CO-search at /crm/search, CO-alerts at /crm/alerts ("Mark all as read" keeps its time in a cookie, so nothing in the database changes), Stores at /crm/stores, Profile and PhoneProfile at /crm/stores/<id>, CI-billing and CI-billing-resent at /crm/stores/<id>/billing (the invoice in place, its PDF at /crm/stores/<id>/plan/KGB-0042.pdf), CI-email, CI-emailed and CI-email-failed, CF-credit and CF-done.
+- Emails, through the outbox to the store's own owners only: EM-store-claim (with every new store and claim link), EM-plan-refunded, EM-refund-declined, and the CI-email message. Nothing moves money: a credit or refund is a record (CrmCredit), and the money goes back on PayFast's own site.
+- Data: CrmNote, CrmCredit and the refund request's decision (migration 20261231001100_crm_core). The older store page moved to /crm/stores/<id>/manage (Change plan opens it).
+- Not built yet: Billing (/crm/payments) and CE-emails (/crm/emails) keep today's older pages; Import, tags, row checkboxes and bulk steps, Tasks' Add and ticks, Stage's Change and Support access (no step-18 screen draws them); the sample-data tag (CRM data is real).
+
 ### Store help, policies and store states (feature/store-help)
 
 - Step 15, Helper L, as drawn at both widths, for Grocery stores: GR-contact (/<store>/contact), GR-shipping (/<store>/shipping; other stores keep the older page), GR-faq, GR-privacy, GR-terms, GR-data (/<store>/data, a POPIA request), GR-data-sent (/<store>/data/sent/<id>), GR-404 (the store's own not-found page, also for any unknown address under the store), GR-onhold (only the store name, the break words and a slim footer) and GR-cookies (the store's cookie box). Policy words as drawn; the store's own delivery fee, free-delivery amount, same-day cut-off, days and area, returns window and payment company fill them.
