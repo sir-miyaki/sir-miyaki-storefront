@@ -28,6 +28,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - CF-credit: the credit choice and the email box are drawn icons over real radio and checkbox inputs, so keyboards and screen readers still use them.
 - "Next try" counts PAYFAST_RETRY_DAYS (3) from the last failed try: Kgosi keeps no retry date of its own.
 - Not built yet: Import, Tasks' Add and ticks, Stage's Change and Support access (no step-18 screen draws them); the sample-data tag (CRM data is real); the Need-attention sparkline (no history of the count is kept, and canvas 2 removed it from the desktop Overview).
+- Review fixes: a refund now locks its plan charge's row (SELECT ... FOR UPDATE) before re-reading the refunds already recorded, so two refunds sent at once can't together go over the charge (tested with two at once; the test fails without the lock). Add tag and the Stores CSV export are rate limited per staff member, like Email owners (Export answers 429).
 
 ### Kgosi CRM support, audit log and security (feature/crm-support)
 
