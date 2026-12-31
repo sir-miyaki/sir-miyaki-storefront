@@ -14,6 +14,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The Kgosi site (feature/kgosi-site)
+
+- Step 17, Helper P. The home page's How it works is now KW-home-grid: a centred heading, the 3D setup board (the store's name, a shelf of three demos, PayFast linked, the share buttons, layer by layer), the four steps as a grid (two up on phones, four up on computers) and a "See how it works" button. The steps use the drawing's words (Claim your name, Fill your shelves, Connect PayFast, Open your doors).
+- New page /how-it-works (KW-how-grid): centred heading and line, the board in its own space, the four steps, then "Try it free for 14 days" with Start free trial and See pricing. The header and footer How it works links go there; "how-it-works" can't be a store address. The page is on the speed budget's list.
+- The board is CSS only and moves only transform and opacity; it stands still for visitors who ask for less motion.
+- The home demo list shows Streetwear, Bakery, Beauty and Grocery, in that order, as the home drawing lists them. The five step 16 stores stay off: no approved drawing of the list shows them.
+- The store set-up film (StoreSetupFilm) is no longer on the home, since neither drawing shows it; the component and its tests are kept.
+
 ### The new demo stores (feature/demo-stores)
 
 - Step 16, Helper M, review fixes. A colour's own stock is taken when an order is paid (guarded, never below 0) and given back on a cancel; checkout adds one colour's quantities across sizes before checking its stock. Every demo store's bar now reads "Demo store · PayFast test mode, nothing is charged", as all demo drawings draw it (real stores keep the delivery line). Migration 20261231002800_demo_store_towns sets the Home decor (Johannesburg), Pet supplies (Midrand) and Phone accessories (Sandton) footer towns where unset. PT-home's chips count by category with a Food chip for what is sold by weight: All (6) | Dog (5) | Cat (1) | Food (3). Tests for tampered gift wraps, Send it ahead, phones and names.

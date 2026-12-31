@@ -15,7 +15,7 @@ export const CONTACT_EMAIL = "hello@kgosi.shop";
 export const ANNOUNCEMENT = `Free ${TRIAL_DAYS}-day trial · ${formatRand(PLANS[0].priceCents)} a month · No cut of your sales`;
 
 export const NAV_LINKS: HeaderLink[] = [
-  { label: "How it works", href: "/#how-it-works" },
+  { label: "How it works", href: "/how-it-works" },
   { label: "Demo stores", href: "/#demo-stores" },
   { label: "Pricing", href: "/pricing" },
   { label: "About", href: "/about" },
@@ -33,7 +33,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   {
     heading: "Kgosi",
     items: [
-      { label: "How it works", href: "/#how-it-works" },
+      { label: "How it works", href: "/how-it-works" },
       { label: "Demo stores", href: "/#demo-stores" },
       { label: "Pricing", href: "/pricing" },
       { label: "About", href: "/about" },

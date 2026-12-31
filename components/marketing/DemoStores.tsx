@@ -5,17 +5,22 @@ import { prisma } from "@/lib/db";
 import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
 
 /**
- * Demo stores the Kgosi home page doesn't list yet. The Grocery demo (step 6)
- * isn't on the approved Kgosi home drawing; it joins the list when the Kgosi
- * site's step puts it there (build list, Temporary links). The new demo
- * stores (step 16) stay off it too until step 17.
+ * The demo stores on the Kgosi home page, in the order the approved home
+ * drawing (second canvas KW-home-grid) lists them. Grocery joins the three
+ * older demos there (step 17).
  */
-export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] as const;
+export const HOME_DEMO_ORDER = ["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty", "kgosi-demo-grocery"] as const;
+
+/**
+ * Demo stores the Kgosi home page doesn't list: the five step 16 stores are on
+ * no approved drawing of the home's demo list yet.
+ */
+export const DEMOS_NOT_ON_HOME = ["kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] as const;
 
 export async function loadDemos(): Promise<MarketingDemo[]> {
   try {
     const stores = await prisma.store.findMany({
-      where: { isDemo: true, status: "open", slug: { notIn: [...DEMOS_NOT_ON_HOME] } },
+      where: { isDemo: true, status: "open", slug: { in: [...HOME_DEMO_ORDER] } },
       orderBy: { name: "asc" },
       select: {
         slug: true,
@@ -32,7 +37,9 @@ export async function loadDemos(): Promise<MarketingDemo[]> {
         },
       },
     });
-    return stores.map((s) => {
+    const rank = (slug: string) => (HOME_DEMO_ORDER as readonly string[]).indexOf(slug);
+    const ordered = [...stores].sort((a, b) => rank(a.slug) - rank(b.slug));
+    return ordered.map((s) => {
       const photos = s.products.map((p) => p.imageUrl).filter((u): u is string => !!u);
       return {
         slug: s.slug,

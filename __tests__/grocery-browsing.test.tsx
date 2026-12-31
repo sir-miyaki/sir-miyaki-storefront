@@ -17,7 +17,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { DEMOS_NOT_ON_HOME, loadDemos } from "@/components/marketing/DemoStores";
+import { DEMOS_NOT_ON_HOME, HOME_DEMO_ORDER, loadDemos } from "@/components/marketing/DemoStores";
 import StoreLayout from "@/app/[store]/layout";
 import StoreHomePage from "@/app/[store]/(home)/page";
 import StoreAislesPage, { metadata as aislesMetadata } from "@/app/[store]/aisles/page";
@@ -280,11 +280,12 @@ describe("Kgosi demo: Grocery (migration)", () => {
 });
 
 describe("the Kgosi home page's demo list", () => {
-  it("leaves the Grocery demo off until the Kgosi site step lists it, and keeps the others", async () => {
-    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"]);
+  it("lists Streetwear, Bakery, Beauty and Grocery in the drawn order, and none of the step 16 stores", async () => {
+    expect(HOME_DEMO_ORDER).toEqual(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty", "kgosi-demo-grocery"]);
+    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"]);
     const slugs = (await loadDemos()).map((d) => d.slug);
-    expect(slugs).not.toContain("kgosi-demo-grocery");
-    expect(slugs).toEqual(expect.arrayContaining(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty"]));
+    expect(slugs).toEqual([...HOME_DEMO_ORDER]);
+    for (const off of DEMOS_NOT_ON_HOME) expect(slugs).not.toContain(off);
   });
 });
 

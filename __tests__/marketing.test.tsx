@@ -116,16 +116,21 @@ describe("MarketingHome", () => {
     expect(demosLink[0]).toHaveAttribute("href", "/#demo-stores");
   });
 
-  it("lists the four steps under how it works", () => {
+  it("draws How it works as KW-home-grid: centred heading, the setup board, the four steps as a grid and the page link", () => {
     render(<MarketingHome demos={DEMOS} />);
     const how = document.getElementById("how-it-works") as HTMLElement;
-    for (const step of ["Pick a name.", "Add your products.", "Link your PayFast account.", "Share it."]) {
-      expect(within(how).getByRole("heading", { name: step })).toBeInTheDocument();
+    expect(within(how).getByRole("heading", { level: 2, name: "From your phone to a proper store." })).toBeInTheDocument();
+    const steps = within(how).getByRole("list", { name: "The four steps" });
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(4);
+    for (const step of ["Claim your name.", "Fill your shelves.", "Connect PayFast.", "Open your doors."]) {
+      expect(within(steps).getByRole("heading", { level: 3, name: step })).toBeInTheDocument();
     }
-    // Step 04 is both a row here and a step in the store set-up film beside it.
-    expect(within(how).getAllByText("Step 04")).toHaveLength(2);
-    expect(within(how).getByRole("figure", { name: "A store being set up on Kgosi" })).toBeInTheDocument();
-    expect(within(how).getByText(/Up to 150 on Starter/)).toBeInTheDocument();
+    expect(within(how).getByText("Step 04")).toBeInTheDocument();
+    // The board is decoration only: hidden from screen readers, no script.
+    expect(within(how).getByTestId("setup-board")).toHaveAttribute("aria-hidden", "true");
+    expect(within(how).getByRole("link", { name: /See how it works/ })).toHaveAttribute("href", "/how-it-works");
+    // The old film band is gone from the home.
+    expect(within(how).queryByRole("figure")).toBeNull();
   });
 
   it("swaps a demo card to its second photo on hover, but not after a tap", () => {
@@ -195,7 +200,7 @@ describe("Kgosi site chrome", () => {
     const nav = screen.getByRole("navigation", { name: "Primary" });
     const links = within(nav).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")]);
     expect(links).toEqual([
-      ["How it works", "/#how-it-works"],
+      ["How it works", "/how-it-works"],
       ["Demo stores", "/#demo-stores"],
       ["Pricing", "/pricing"],
       ["About", "/about"],
