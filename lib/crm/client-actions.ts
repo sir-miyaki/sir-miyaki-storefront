@@ -103,7 +103,9 @@ export async function giveCredit(storeId: string, input: unknown, who: CrmWho, n
   const site = publicUrl();
   const over = await prisma.$transaction(async (tx) => {
     // Checked again inside the transaction, so two refunds sent at once can't
-    // together go over the charge.
+    // together go over the charge. The charge's row is locked first: under
+    // READ COMMITTED a plain re-read would not wait for the other refund.
+    if (payment) await tx.$queryRaw`SELECT "id" FROM "PlanPayment" WHERE "storeId" = ${storeId} AND "number" = ${payment.number} FOR UPDATE`;
     if (payment && cents + (await refundedCents(tx, storeId, payment.number)) > payment.amountCents) return true;
     await tx.crmCredit.create({
       data: { storeId, kind: d.kind, amountCents: cents, paymentNumber: payment?.number ?? null, reason, emailed: owners.length > 0, byId: who.actor.id, byName: who.actor.name },

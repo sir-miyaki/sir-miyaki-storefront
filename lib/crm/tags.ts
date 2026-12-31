@@ -61,6 +61,7 @@ export async function addTag(rawIds: unknown[], tag: unknown, who: CrmWho): Prom
   const ids = parseStoreIds(rawIds);
   if (!ids) return { ok: false, error: "Pick the stores again." };
   if (!isStoreTag(tag)) return { ok: false, error: "Pick a tag." };
+  if (rateLimitEnabled() && !hit(`crm-tag:${who.actor.id}`, SEND_LIMIT).ok) return { ok: false, error: "Too many tries. Wait a minute, then try again." };
   const stores = await knownStores(ids);
   if (!stores) return { ok: false, error: "Pick the stores again." };
   const added = await prisma.$transaction(async (tx) => {

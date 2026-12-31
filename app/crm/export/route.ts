@@ -8,6 +8,8 @@ import { prisma } from "@/lib/db";
 import { recordAudit } from "@/lib/crm/audit";
 import { staffActor } from "@/lib/crm/staff";
 import { parseStoreIds } from "@/lib/crm/tags";
+import { SEND_LIMIT } from "@/lib/crm/client-actions";
+import { hit, rateLimitEnabled } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +17,9 @@ export async function GET(req: NextRequest): Promise<Response> {
   const viewer = await getViewer();
   if (!viewer || viewer.role !== "kgosi_admin") {
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
+  if (rateLimitEnabled() && !hit(`crm-export:${viewer.id}`, SEND_LIMIT).ok) {
+    return new Response("Too many tries. Wait a minute, then try again.", { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": "60" } });
   }
   // The first value of a repeated parameter wins, as on the page.
   const raw: Record<string, string> = Object.create(null);

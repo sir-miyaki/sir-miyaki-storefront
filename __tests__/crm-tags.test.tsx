@@ -220,6 +220,21 @@ describe("store tags and the bulk steps", () => {
     expect((await exportCsv(new NextRequest("http://localhost/crm/export?id=bad%20id!"))).status).toBe(404);
   });
 
+  it("Add tag and Export are rate limited per staff member", async () => {
+    process.env.RATE_LIMIT = "on";
+    try {
+      for (let i = 0; i < SEND_LIMIT.limit; i++) expect((await addTag([a], "vip", who)).ok).toBe(true);
+      expect(await addTag([a], "vip", who)).toEqual({ ok: false, error: "Too many tries. Wait a minute, then try again." });
+      for (let i = 0; i < SEND_LIMIT.limit; i++) expect((await exportCsv(new NextRequest(`http://localhost/crm/export?id=${a}`))).status).toBe(200);
+      const res = await exportCsv(new NextRequest(`http://localhost/crm/export?id=${a}`));
+      expect(res.status).toBe(429);
+      expect(res.headers.get("Cache-Control")).toBe("no-store");
+    } finally {
+      delete process.env.RATE_LIMIT;
+      resetRateLimits();
+    }
+  });
+
   it("the bar shows once a row is ticked, counts the ticked rows, and Clear empties it", async () => {
     render(
       <form id="f1">

@@ -290,6 +290,21 @@ describe("profile actions", () => {
     expect(await prisma.crmCredit.count({ where: { storeId: bakery, kind: "refund", paymentNumber: paidNumber } })).toBe(1);
   });
 
+  it("two refunds sent at once that together go over the charge: only one is recorded", async () => {
+    const pay = await prisma.planPayment.create({ data: { storeId: bakery, plan: "starter", amountCents: 57500, periodStart: new Date(NOW.getTime() - 1 * DAY), periodEnd: new Date(NOW.getTime() + 29 * DAY), paidAt: new Date(NOW.getTime() - 1 * DAY), pfPaymentId: tag("pfrace") } });
+    try {
+      const send = () => giveCredit(bakery, { kind: "refund", amount: "R300", reason: "Race", email: false, payment: String(pay.number) }, who);
+      const results = await Promise.all([send(), send()]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      // The loser passed the first check and was stopped by the in-transaction recheck.
+      expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, error: "No more than the charge itself." }]);
+      expect(await prisma.crmCredit.count({ where: { storeId: bakery, kind: "refund", paymentNumber: pay.number } })).toBe(1);
+    } finally {
+      await prisma.crmCredit.deleteMany({ where: { storeId: bakery, paymentNumber: pay.number } });
+      await prisma.planPayment.delete({ where: { id: pay.id } });
+    }
+  });
+
   it("credits and refunds are rate limited per staff member", async () => {
     process.env.RATE_LIMIT = "on";
     try {
