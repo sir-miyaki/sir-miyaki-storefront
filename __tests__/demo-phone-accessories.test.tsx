@@ -148,6 +148,11 @@ describe("the phones on this device (lib/shop/phones)", () => {
 });
 
 describe("the demo store's rows", () => {
+  it("sets the footer towns HD, PT and PH draw", async () => {
+    const rows = await prisma.store.findMany({ where: { slug: { in: ["kgosi-demo-home-decor", "kgosi-demo-pet-supplies", DEMO] } }, select: { slug: true, town: true } });
+    expect(Object.fromEntries(rows.map((r) => [r.slug, r.town]))).toEqual({ "kgosi-demo-home-decor": "Johannesburg", "kgosi-demo-pet-supplies": "Midrand", [DEMO]: "Sandton" });
+  });
+
   it("seeds the drawn categories, counts, icons, phones and products, with no other brand", async () => {
     const store = await prisma.store.findUniqueOrThrow({ where: { slug: DEMO }, include: { categories: { orderBy: { sortOrder: "asc" }, include: { products: true, subs: { orderBy: { sortOrder: "asc" } } } }, deliverySlots: true } });
     expect(store).toMatchObject({ name: "Kgosi demo: Phone accessories", kind: "Phone accessories", isDemo: true, colorPrimary: "#2C3E66", deliveryCents: 6500, freeDeliveryFromCents: 50000, slotCutoffMinute: 840, slotClosedDays: "0,6", phoneModels: MODELS });
