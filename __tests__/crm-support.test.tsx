@@ -472,6 +472,9 @@ describe("Your security", () => {
     expect(await thrown(CrmSecurityPage({ searchParams: Promise.resolve({}) }))).toBe("NOT_FOUND");
     expect(await thrown(crmChangePasswordAction({ errors: {} }, fd({})))).toBe("NOT_FOUND");
     expect(await thrown(crmSignOutOthersAction())).toBe("NOT_FOUND");
+    expect(await thrown(crmNewBackupCodesAction({} as never))).toBe("NOT_FOUND");
+    expect(await thrown(crmSignOutSessionAction("x"))).toBe("NOT_FOUND");
+    expect(await prisma.crmAuditEntry.count({ where: { actorId: member.id } })).toBe(0);
   });
 
   it("CU-security-pw: the cards, the dialog, and the two-step card when it is on", async () => {

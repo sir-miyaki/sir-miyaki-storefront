@@ -274,7 +274,8 @@ describe("server actions", () => {
       }
     };
     walk(root);
-    expect(files.sort()).toEqual(["actions.ts", "claim-action.ts"]);
+    // security/ and support/ actions are covered in __tests__/crm-support.test.tsx.
+    expect(files.sort()).toEqual(["actions.ts", "claim-action.ts", "security/actions.ts", "support/actions.ts"]);
   });
 
   it("every exported action refuses a non-admin before touching the database", async () => {
