@@ -136,6 +136,12 @@ export const ICON_EXPRESSION_FILES = new Set([
   // Aisle and category icons come from lib/dashboard/aisle-words.ts (GROUP_ICONS).
   "app/dashboard/[slug]/products/aisles/AisleList.tsx",
   "app/dashboard/[slug]/products/aisles/AisleForm.tsx",
+  // Step 18, the Kgosi CRM: icons from typed props and from lib/crm (REASON_ICON, key figures, alerts, search).
+  "app/crm/_overview/CrmOverview.tsx",
+  "components/platform/crm/CrmPage.tsx",
+  "components/platform/crm/CrmTag.tsx",
+  "app/crm/search/page.tsx",
+  "app/crm/alerts/page.tsx",
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */

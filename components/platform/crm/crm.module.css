@@ -1,0 +1,220 @@
+/* The Kgosi CRM's own parts, beside the owner dashboard's shared ones
+   (app/dashboard/[slug]/_overview/Figures.module.css and
+   components/owner/OwnerPage.module.css), which draw the same page head,
+   tiles, chart and lists. Every value is copied from the CRM designs
+   (CO-overview, CO-search, CO-alerts, Stores, Billing, Profile, PhoneProfile,
+   CI-*, CF-done, CE-emails). Phone first; from 800px the computer design. */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font: 500 12px var(--font-sans);
+  white-space: nowrap;
+}
+.tagIcon { font-size: 14px; }
+.tagHealthy { background: #1F4D3A; color: #F3EEE4; }
+.tagRisk { background: #8C2F23; color: #F3EEE4; }
+.tagAttention { background: #D4B97A; color: #1E2A24; }
+.tagTrial { background: transparent; color: #1F4D3A; border: 1px solid #1F4D3A; }
+.tagHold { background: #CBBC9E; color: #1E2A24; }
+.tagQuiet { background: #E5DCCB; color: #1E2A24; }
+
+.deskOnly { display: none; }
+.phoneOnly { display: contents; }
+
+/* The page head (every CRM page). */
+.head { display: flex; flex-direction: column; gap: 6px; }
+.headText { display: contents; }
+.kick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #1F4D3A;
+}
+.title { margin: 0; font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Buttons. */
+.btn, a.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  background: transparent;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+}
+.btn:hover { color: #1E2A24; text-decoration: none; }
+.btnMain, a.btnMain { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; }
+.btnMain:hover { color: #F3EEE4; }
+.btnSelf { align-self: flex-start; }
+.btn form { margin: 0; }
+.inline { margin: 0; display: contents; }
+
+/* The Show chips (CO-search, CO-alerts). */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip, a.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 2px;
+  box-sizing: border-box;
+  background: transparent;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+  font: 500 13px var(--font-sans);
+  text-decoration: none;
+}
+.chip:hover { color: #1E2A24; text-decoration: none; }
+.chipOn, a.chipOn, a.chipOn:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+
+/* A panel of result rows (CO-search, CO-alerts). */
+.panel { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; }
+.panelHead { display: flex; align-items: center; justify-content: space-between; padding: 16px; }
+.h2 { margin: 0; font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.count { font: 500 13px var(--font-sans); color: #3A4740; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid #DDD2BE; }
+.rowNew { background: #ECE5D8; }
+.newDot { width: 8px; height: 8px; border-radius: 50%; background: #1F4D3A; flex: none; }
+.rowIcon { color: #1F4D3A; font-size: 24px; display: inline-flex; }
+.rowText { flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; }
+.rowTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
+.rowBody { font-size: 13px; color: #3A4740; }
+
+/* The phone's own search box above the results (CO-search-p). */
+.pageSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  margin: 0;
+  background: #ECE5D8;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  color: #3A4740;
+}
+.pageSearch input { flex: 1; min-width: 0; border: none; background: transparent; font: 14px var(--font-sans); color: #1E2A24; outline: none; }
+.pageSearch:focus-within { outline: 2px solid #1F4D3A; outline-offset: 2px; }
+.clear, a.clear { display: flex; color: #3A4740; }
+
+/* The note at the bottom of the page after an action (CI-billing-resent,
+   CI-emailed, CF-done). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  background: #1E2A24;
+  color: #F3EEE4;
+  border-radius: 2px;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(30,42,36,.25);
+}
+.toastIcon { color: #D4B97A; display: inline-flex; }
+
+@media (min-width: 800px) {
+  .deskOnly { display: contents; }
+  .phoneOnly { display: none; }
+  .head { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .headText { display: flex; flex-direction: column; gap: 8px; flex: 1 1 360px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .lead { font-size: 15px; }
+  .panelHead { padding: 20px; }
+  .h2 { font-size: 26px; }
+  .row { gap: 16px; padding: 16px 20px; }
+  .rowText { flex: 1 1 240px; }
+}
+
+/* Stores: the health chips with counts, the Plan picker and the table. */
+.filterBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hchip, a.hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 2px;
+  box-sizing: border-box;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  background: #F3EEE4;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+}
+.hchip:hover { color: #1E2A24; text-decoration: none; }
+.hchipOn, a.hchipOn, a.hchipOn:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+.hcount { font: 12px var(--font-mono); opacity: .85; }
+.pickForm { margin: 0 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.pick { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1E2A24; }
+.select { min-height: 40px; padding: 0 10px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; font: 14px var(--font-sans); color: #1E2A24; }
+
+.tableCard { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; overflow-x: auto; }
+.t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th {
+  font: 500 11px var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #3A4740;
+  background: #E5DCCB;
+  padding: 12px 16px;
+  border-bottom: 1px solid #CBBC9E;
+}
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td, .t tbody tr:last-child th { border-bottom: none; }
+.storesTable { min-width: 1000px; }
+.rowHead { text-align: left; font-weight: 400; padding: 14px 16px; border-bottom: 1px solid #DDD2BE; }
+.storeCell { display: flex; align-items: center; gap: 12px; }
+.initial {
+  width: 36px;
+  height: 36px;
+  border-radius: 2px;
+  background: #E5DCCB;
+  color: #1F4D3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 20px var(--font-display);
+  flex-shrink: 0;
+}
+.storeText { display: flex; flex-direction: column; gap: 2px; }
+.storeLink, a.storeLink { color: #1E2A24; font-weight: 500; text-decoration: none; }
+.storeLink:hover { color: #1E2A24; text-decoration: none; }
+.address { font: 12px var(--font-mono); color: #3A4740; }
+.money { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+.right { text-align: right; }
+.rowSpark { display: block; overflow: visible; }
+.sparkLineOk { fill: none; stroke: #1F4D3A; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sparkLineRisk { fill: none; stroke: #8C2F23; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sparkTopOk { stop-color: #1F4D3A; stop-opacity: .2; }
+.sparkTopRisk { stop-color: #8C2F23; stop-opacity: .2; }
+.sparkEndOk { stop-color: #1F4D3A; stop-opacity: 0; }
+.sparkEndRisk { stop-color: #8C2F23; stop-opacity: 0; }
+.dotOk { fill: #1F4D3A; }
+.dotRisk { fill: #8C2F23; }
+.emptyCell { padding: 20px 16px; font-size: 14px; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
+.pagerLinks { margin-left: auto; display: flex; gap: 8px; }
+.pageOn, a.pageOn, a.pageOn:hover { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; padding: 0 16px; }

@@ -1,5 +1,5 @@
 {
-  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=ac_unit,add,add_business,add_photo_alternate,apparel,arrow_back,arrow_downward,arrow_forward,arrow_upward,auto_awesome,bakery_dining,block,bolt,call,cancel,category,chat,check,check_box,check_box_outline_blank,check_circle,checkroom,chevron_right,cleaning_services,close,content_copy,cookie,credit_card,currency_exchange,dashboard,delete,description,done_all,download,drag_indicator,eco,egg,error,event,expand_less,expand_more,face,favorite,forum,forward_to_inbox,grid_view,grocery,group,history,hourglass_top,image,info,inventory,inventory_2,laptop,link,local_drink,local_florist,local_shipping,location_on,lock,mail,mark_email_read,menu,notifications,nutrition,open_in_new,palette,pause_circle,payments,person,photo_camera,progress_activity,radio_button_checked,radio_button_unchecked,receipt_long,refresh,remove,replay,schedule,science,search,sell,set_meal,settings,share,shopping_bag,show_chart,smartphone,spa,star,storefront,straighten,support_agent,table_rows,tablet,thumb_up,tour,undo,verified,view_list,visibility,visibility_off,warning,workspace_premium&display=block",
+  "source": "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=ac_unit,add,add_business,add_photo_alternate,apparel,arrow_back,arrow_downward,arrow_forward,arrow_upward,auto_awesome,bakery_dining,block,bolt,call,cancel,category,chat,check,check_box,check_box_outline_blank,check_circle,checkroom,chevron_left,chevron_right,cleaning_services,close,content_copy,conversion_path,cookie,credit_card,credit_card_off,currency_exchange,dashboard,delete,description,done_all,download,drag_indicator,eco,egg,error,event,expand_less,expand_more,face,favorite,forum,forward_to_inbox,grid_view,grocery,group,history,hourglass_bottom,hourglass_top,image,info,inventory,inventory_2,laptop,link,local_drink,local_florist,local_shipping,location_on,lock,login,mail,mark_email_read,menu,notifications,nutrition,open_in_new,palette,pause_circle,payments,person,photo_camera,progress_activity,radio_button_checked,radio_button_unchecked,receipt_long,redeem,refresh,remove,replay,schedule,science,search,sell,set_meal,settings,share,shopping_bag,show_chart,smartphone,spa,star,storefront,straighten,support_agent,swap_horiz,table_rows,tablet,thumb_up,tour,undo,upload,verified,view_list,visibility,visibility_off,warning,workspace_premium&display=block",
   "iconNames": [
     "ac_unit",
     "add",
@@ -23,12 +23,15 @@
     "check_box_outline_blank",
     "check_circle",
     "checkroom",
+    "chevron_left",
     "chevron_right",
     "cleaning_services",
     "close",
     "content_copy",
+    "conversion_path",
     "cookie",
     "credit_card",
+    "credit_card_off",
     "currency_exchange",
     "dashboard",
     "delete",
@@ -50,6 +53,7 @@
     "grocery",
     "group",
     "history",
+    "hourglass_bottom",
     "hourglass_top",
     "image",
     "info",
@@ -62,6 +66,7 @@
     "local_shipping",
     "location_on",
     "lock",
+    "login",
     "mail",
     "mark_email_read",
     "menu",
@@ -77,6 +82,7 @@
     "radio_button_checked",
     "radio_button_unchecked",
     "receipt_long",
+    "redeem",
     "refresh",
     "remove",
     "replay",
@@ -95,11 +101,13 @@
     "storefront",
     "straighten",
     "support_agent",
+    "swap_horiz",
     "table_rows",
     "tablet",
     "thumb_up",
     "tour",
     "undo",
+    "upload",
     "verified",
     "view_list",
     "visibility",
@@ -107,5 +115,5 @@
     "warning",
     "workspace_premium"
   ],
-  "sha256": "88d33b08f40abf62e0ea158479dbcace518edd7f03c8cdb6b369f34cd9bacf62"
+  "sha256": "c57d4584e96339933bd75ef7e8eadbd9725a5b4c7b2f51714a186c19e4fd2ba3"
 }

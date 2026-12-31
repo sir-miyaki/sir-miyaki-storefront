@@ -13,9 +13,6 @@ export interface CrmWho {
   headers?: Headers | null;
 }
 
-/** The words the audit log shows for a role. */
-export const STAFF_ROLE_LABEL: Record<string, string> = { kgosi_admin: "Kgosi admin" };
-
 export function staffActor(viewer: Pick<Viewer, "id" | "name" | "email" | "role">): AuditActor {
   return { id: viewer.id, name: viewer.name?.trim() || viewer.email, role: viewer.role };
 }
