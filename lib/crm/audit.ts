@@ -18,6 +18,7 @@ export const AUDIT_ACTIONS = {
   "credit.given": { label: "Gave credit", category: "money" },
   "plan.refunded": { label: "Refunded a plan charge", category: "money" },
   "plan.refund_declined": { label: "Declined a plan refund", category: "money" },
+  "payment.reminder_sent": { label: "Sent a payment reminder", category: "money" },
   "receipt.resent": { label: "Sent a receipt again", category: "money" },
   "invoice.resent": { label: "Sent an invoice again", category: "money" },
   "support.access_opened": { label: "Opened support access", category: "access" },

@@ -13,7 +13,7 @@ import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { hit, rateLimitEnabled, type Limit } from "@/lib/rate-limit";
 import { loadPlanDocument, planDocNumbers, planReceiptRows } from "@/lib/plan-documents";
-import { storeOwners } from "@/lib/email/owner-emails";
+import { planFailedEmail, storeOwners } from "@/lib/email/owner-emails";
 import { ownerMessageEmail, planRefundedEmail, refundDeclinedEmail } from "@/lib/email/crm-emails";
 import { NOTE_MAX } from "@/lib/crm/client";
 
@@ -210,4 +210,31 @@ export async function resendReceipt(storeId: string, number: unknown, who: CrmWh
     await recordAudit(tx, { ...who, action: "receipt.resent", storeId, item: ctx.store.name || `kgosi.shop/${ctx.store.slug}`, after: receipt });
   });
   return { ok: true, receipt, to: owners[0].name.trim().split(/\s+/)[0] || owners[0].email };
+}
+
+export type ReminderResult = { ok: true } | Fail;
+
+/** The plan-failed email again for a store whose plan charge failed (CF-remind,
+ *  "Send payment reminder"): the same words as EM-plan-failed, to the store's
+ *  own owners, through the outbox. */
+export function reminderEmail(sub: { plan: string; amountCents: number; chargeFailedAt: Date }, store: { name: string | null; slug: string }, ownerName: string, site = publicUrl()) {
+  return planFailedEmail({ name: ownerName, storeName: store.name?.trim() || "your store", slug: store.slug, plan: sub.plan, amountCents: sub.amountCents, failedAt: sub.chargeFailedAt }, site);
+}
+
+export async function sendPaymentReminder(storeId: string, who: CrmWho): Promise<ReminderResult> {
+  if (limited(who, "reminder")) return { ok: false, error: "Too many tries. Wait a minute, then try again." };
+  const sub = await prisma.storeSubscription.findUnique({ where: { storeId }, include: { store: { select: { name: true, slug: true } } } });
+  if (!sub || !sub.chargeFailedAt || !sub.cardAddedAt || sub.status === "cancelled" || sub.complimentary) return { ok: false, error: "No failed plan charge to remind about." };
+  const failedAt = sub.chargeFailedAt;
+  const owners = await storeOwners(storeId);
+  if (owners.length === 0) return { ok: false, error: "This store has no owner yet." };
+  const site = publicUrl();
+  await prisma.$transaction(async (tx) => {
+    for (const o of owners) {
+      const e = reminderEmail({ ...sub, chargeFailedAt: failedAt }, sub.store, o.name, site);
+      await tx.emailOutbox.create({ data: { to: o.email, storeId, kind: "plan_failed_reminder", subject: e.subject, body: e.text, html: e.html } });
+    }
+    await recordAudit(tx, { ...who, action: "payment.reminder_sent", storeId, item: storeName(sub.store), after: `${formatRand(sub.amountCents)} charge of ${failedAt.toISOString().slice(0, 10)}` });
+  });
+  return { ok: true };
 }

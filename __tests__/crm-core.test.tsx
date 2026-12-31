@@ -145,10 +145,11 @@ describe("only Kgosi staff", () => {
       () => profileActions.emailOwnerAction({ status: "idle" }, fd({ storeId: bakery, subject: "s", message: "m" })),
       () => profileActions.giveCreditAction({ status: "idle" }, fd({ storeId: bakery, kind: "credit", amount: "R10", reason: "r" })),
       () => profileActions.resendReceiptAction(fd({ storeId: bakery, number: String(paidNumber) })),
+      () => profileActions.sendReminderAction(fd({ storeId: bakery })),
       () => markCrmAlertsReadAction(),
     ];
     for (const run of runs) expect(await nextError(run())).toMatch(/404/);
-    expect(Object.keys(profileActions).sort()).toEqual(["addNoteAction", "emailOwnerAction", "giveCreditAction", "resendReceiptAction"]);
+    expect(Object.keys(profileActions).sort()).toEqual(["addNoteAction", "emailOwnerAction", "giveCreditAction", "resendReceiptAction", "sendReminderAction"]);
     expect(await prisma.crmAuditEntry.count({ where: { storeId: bakery } })).toBe(before);
     expect(await prisma.crmNote.count({ where: { storeId: bakery } })).toBe(0);
   });

@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { requireStaff } from "@/lib/crm/staff";
 import { storeIdSchema } from "@/lib/crm/stores";
 import { text, checked } from "@/lib/crm/forms";
-import { addNote, emailOwner, giveCredit, resendReceipt } from "@/lib/crm/client-actions";
+import { addNote, emailOwner, giveCredit, resendReceipt, sendPaymentReminder } from "@/lib/crm/client-actions";
 import { MESSAGE_MAX, SUBJECT_MAX } from "@/lib/crm/client-actions";
 import { NOTE_MAX } from "@/lib/crm/client";
 import { planDocNumbers } from "@/lib/plan-documents";
@@ -60,4 +60,11 @@ export async function resendReceiptAction(fd: FormData): Promise<void> {
   const billing = `${profile(storeId)}/billing`;
   if (!res.ok) redirect(`${billing}?error=resend`);
   redirect(`${billing}?sent=${planDocNumbers(number).receipt}&to=${encodeURIComponent(res.to)}`);
+}
+
+export async function sendReminderAction(fd: FormData): Promise<void> {
+  const { who } = await requireStaff();
+  const storeId = storeIdFrom(fd);
+  const res = await sendPaymentReminder(storeId, who);
+  redirect(res.ok ? `${profile(storeId)}?done=reminder` : `${profile(storeId)}?error=reminder`);
 }

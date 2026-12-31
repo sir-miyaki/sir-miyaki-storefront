@@ -50,7 +50,7 @@ export default async function CrmPlanPayments({ params, searchParams }: { params
   const toast = /^KGR-\d{4,9}$/.test(sent) && pick(sp.to) ? `Receipt ${sent} sent to ${pick(sp.to).slice(0, 60)}` : pick(sp.error) === "resend" ? "The receipt wasn't sent. Wait a minute, then try again." : null;
 
   return (
-    <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Plan payments")}>
+    <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Stores / Client profile / Plan payments")}>
       <a href={base} className={c.back}>
         <SMIcon name="arrow_back" />
         Client profile

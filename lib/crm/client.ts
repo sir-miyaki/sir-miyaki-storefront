@@ -56,6 +56,8 @@ export async function loadClient(storeId: string, range: Range, now = new Date()
   // The Plan panel's rows, as drawn: what the plan is now and what comes next.
   const plan = sub ? getPlan(sub.plan) : null;
   const rows: { label: string; value: string; phone?: boolean }[] = [];
+  let planCovered = false;
+  let canRemind = false;
   if (sub && plan) {
     const failed = profile.health.reasons.find((r) => r.check === "Charges" && r.severity === "risk");
     const status = sub.complimentary
@@ -71,14 +73,25 @@ export async function loadClient(storeId: string, range: Range, now = new Date()
               : sub.status === "cancelled"
                 ? "Cancelled"
                 : sub.status;
+    // CF-done: a credit given since the failed charge, for the whole month's
+    // amount, covers that charge. The panel then reads as drawn there.
+    const covered = !!(failed && sub.chargeFailedAt && credit && credit.createdAt >= sub.chargeFailedAt && credit.amountCents >= sub.amountCents);
     rows.push({ label: "Plan", value: `${plan.name}, ${formatRand(sub.amountCents)} a month`, phone: true });
-    rows.push({ label: "Status", value: status });
-    rows.push({ label: "Card added", value: sub.cardAddedAt ? longDay(sub.cardAddedAt) : "No card yet", phone: true });
-    if (failed && sub.chargeFailedAt) rows.push({ label: "Next try", value: longDay(new Date(sub.chargeFailedAt.getTime() + PLAN_RETRY_DAYS * DAY)), phone: true });
-    else if (sub.status === "active" && sub.paidUntil) rows.push({ label: "Next charge", value: longDay(sub.paidUntil), phone: true });
-    const end = trialEndsAt(sub);
-    if (sub.status !== "pending_card") rows.push({ label: end.getTime() <= now.getTime() ? "Trial ended" : "Trial ends", value: longDay(end) });
-    rows.push({ label: "Credit", value: credit ? `${formatRand(credit.amountCents)}, given on ${longDay(credit.createdAt)}` : "None", phone: true });
+    if (covered && sub.chargeFailedAt && credit) {
+      rows.push({ label: "Status", value: "Covered by credit", phone: true });
+      rows.push({ label: "Next charge", value: longDay(addMonth(sub.chargeFailedAt)), phone: true });
+      rows.push({ label: "Credit", value: `${formatRand(credit.amountCents)}, used on ${shortDay(credit.createdAt)}`, phone: true });
+    } else {
+      rows.push({ label: "Status", value: status });
+      rows.push({ label: "Card added", value: sub.cardAddedAt ? longDay(sub.cardAddedAt) : "No card yet", phone: true });
+      if (failed && sub.chargeFailedAt) rows.push({ label: "Next try", value: longDay(new Date(sub.chargeFailedAt.getTime() + PLAN_RETRY_DAYS * DAY)), phone: true });
+      else if (sub.status === "active" && sub.paidUntil) rows.push({ label: "Next charge", value: longDay(sub.paidUntil), phone: true });
+      const end = trialEndsAt(sub);
+      if (sub.status !== "pending_card") rows.push({ label: end.getTime() <= now.getTime() ? "Trial ended" : "Trial ends", value: longDay(end) });
+      rows.push({ label: "Credit", value: credit ? `${formatRand(credit.amountCents)}, given on ${longDay(credit.createdAt)}` : "None", phone: true });
+    }
+    planCovered = covered;
+    canRemind = !!(failed && sub.chargeFailedAt && sub.cardAddedAt && sub.status !== "cancelled" && !sub.complimentary);
   }
 
   const owner = store.members.find((m) => m.role === "owner")?.user ?? null;
@@ -98,6 +111,8 @@ export async function loadClient(storeId: string, range: Range, now = new Date()
     weeks: weeks.get(storeId) ?? [0, 0, 0, 0, 0, 0, 0, 0],
     stage,
     planRows: rows,
+    planCovered,
+    canRemind,
     owner,
     notes,
   };
@@ -128,4 +143,20 @@ export function drawBars(values: number[]) {
     return { d, hitX: left + i * slot, slot, mid: left + i * slot + slot / 2, value: v };
   });
   return { ticks, bars, left, right, base };
+}
+
+/** The same day a calendar month on (15 Dec to 15 Jan), kept inside the month. */
+export function addMonth(d: Date): Date {
+  const n = new Date(d.getTime());
+  const day = n.getUTCDate();
+  n.setUTCDate(1);
+  n.setUTCMonth(n.getUTCMonth() + 1);
+  const last = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() + 1, 0)).getUTCDate();
+  n.setUTCDate(Math.min(day, last));
+  return n;
+}
+
+/** "18 Dec", in South African time. */
+export function shortDay(d: Date): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(d);
 }

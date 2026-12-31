@@ -443,3 +443,17 @@
 .rowCheck { width: 18px; height: 18px; accent-color: #1F4D3A; margin: 0; }
 .bulkForm { display: contents; }
 .visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* CF-done: the Plan panel's buttons show at both widths. */
+.planBtns.planBtnsAll { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid #DDD2BE; }
+/* CF-done's Plan panel, the same at both widths. */
+.card.cardPlanCf { padding: 20px; gap: 18px; }
+.cardPlanCf .cardH2 { font-size: 26px; }
+.cardPlanCf .dl { gap: 14px 20px; }
+.cardPlanCf .dlItem { gap: 4px; }
+.cardPlanCf .dt { font-size: 11px; }
+.cardPlanCf .dd { margin: 0; font-size: 15px; }
+/* CF-remind: the email the reminder sends, shown before it goes. */
+.remindBox { border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; background: #ECE5D8; font-size: 14px; line-height: 1.6; color: #1E2A24; }
+.remindMeta { font: 12px var(--font-mono); color: #3A4740; margin-bottom: 8px; }
+.remindPara { margin: 0; }
+.remindPara + .remindPara { margin-top: 1.6em; }

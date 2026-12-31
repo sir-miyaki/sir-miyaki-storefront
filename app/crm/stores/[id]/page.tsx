@@ -29,10 +29,10 @@ import { dayTime, drawBars, loadClient, longDay, NOTE_MAX, STAGES, weekStarts, t
 import { REASON_ICON } from "@/lib/crm/overview";
 import { change, drawChart, MONTHS_LONG, MONTHS_SHORT, type Range, type Series } from "@/lib/dashboard/figures";
 import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
-import { MESSAGE_MAX, SUBJECT_MAX } from "@/lib/crm/client-actions";
+import { MESSAGE_MAX, reminderEmail, SUBJECT_MAX } from "@/lib/crm/client-actions";
 import { planDocNumbers } from "@/lib/plan-documents";
 import { prisma } from "@/lib/db";
-import { addNoteAction } from "./actions";
+import { addNoteAction, sendReminderAction } from "./actions";
 import type { HistoryItem } from "@/lib/crm/profile";
 
 export const dynamic = "force-dynamic";
@@ -204,6 +204,8 @@ export default async function ClientProfile({ params, searchParams }: { params: 
           ? { text: `${formatRand(amount)} refund recorded.${pick(sp.emailed) ? " The owner was emailed." : ""}`, link: false }
           : done === "note"
             ? { text: "Note saved.", link: false }
+            : done === "reminder"
+              ? { text: "Reminder sent to the owner", link: false }
             : null;
 
   // CI-emailed: "View email" opens the sent email in place, only if it is
@@ -212,7 +214,7 @@ export default async function ClientProfile({ params, searchParams }: { params: 
   const sentEmail = toast?.link && storeIdSchema.safeParse(sentId).success ? await crmEmail(sentId, store.id) : null;
 
   return (
-    <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Client profile")}>
+    <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Stores / Client profile")}>
       <span className={c.deskOnly}>
         <nav aria-label="Breadcrumb" className={c.crumb}>
           <a href={CRM_LINKS.stores}>Stores</a> <span aria-hidden="true">/</span> {name}
@@ -322,21 +324,23 @@ export default async function ClientProfile({ params, searchParams }: { params: 
       <div className={c.cols}>
         <div className={`${c.col} ${c.colWide}`}>
           {sub ? (
-            <section className={`${c.card} ${c.cardPlan}`}>
+            <section className={d.planCovered ? `${c.card} ${c.cardPlan} ${c.cardPlanCf}` : `${c.card} ${c.cardPlan}`}>
               <div className={c.cardHead}>
                 <h2 className={c.cardH2}>Plan</h2>
-                <span className={c.deskOnly}>
-                  <a href={`${base}/billing`} className={c.allLink}>
-                    All payments
-                  </a>
-                </span>
+                {d.planCovered ? null : (
+                  <span className={c.deskOnly}>
+                    <a href={`${base}/billing`} className={c.allLink}>
+                      All payments
+                    </a>
+                  </span>
+                )}
               </div>
               <dl className={c.dl}>
                 {d.planRows.map((r) => (
                   <div key={r.label} className={r.phone ? c.dlItem : `${c.dlItem} ${c.dlHideP}`}>
                     <dt className={c.dt}>{r.label}</dt>
                     <dd className={c.dd}>
-                      {r.label === "Plan" ? (
+                      {r.label === "Plan" && !d.planCovered ? (
                         <>
                           <span className={c.deskOnly}>{r.value}</span>
                           <span className={c.phoneOnly}>{r.value.replace(/ a month$/, "")}</span>
@@ -348,7 +352,13 @@ export default async function ClientProfile({ params, searchParams }: { params: 
                   </div>
                 ))}
               </dl>
-              <div className={c.planBtns}>
+              <div className={d.planCovered ? `${c.planBtns} ${c.planBtnsAll}` : c.planBtns}>
+                {d.planCovered ? (
+                  <a className={`${c.btn} ${c.btnMain}`} href={`${base}?dialog=remind`}>
+                    <SMIcon name="mail" />
+                    Send payment reminder
+                  </a>
+                ) : null}
                 <a className={c.btn} href={`${base}?dialog=credit`}>
                   <SMIcon name="redeem" />
                   Give credit
@@ -357,11 +367,14 @@ export default async function ClientProfile({ params, searchParams }: { params: 
                   <SMIcon name="undo" />
                   Refund a charge
                 </a>
-                <a className={c.btn} href={`${base}/manage`}>
-                  <SMIcon name="swap_horiz" />
-                  Change plan
-                </a>
+                {d.planCovered ? null : (
+                  <a className={c.btn} href={`${base}/manage`}>
+                    <SMIcon name="swap_horiz" />
+                    Change plan
+                  </a>
+                )}
               </div>
+              {pick(sp.error) === "reminder" ? <p className={c.fieldError}>The reminder wasn&apos;t sent. Try again in a minute.</p> : null}
             </section>
           ) : null}
           <HistoryPanel items={profile.history.items} />
@@ -445,6 +458,13 @@ export default async function ClientProfile({ params, searchParams }: { params: 
           payments={refundable.map((p) => ({ number: String(p.number), label: `${planDocNumbers(p.number).invoice} · ${formatRand(p.amountCents)} · ${longDay(p.paidAt)}`, amount: formatRand(p.amountCents) }))}
         />
       ) : null}
+      {dialog === "remind" && d.canRemind && sub?.chargeFailedAt ? (
+        <RemindDialog
+          storeId={store.id}
+          closeHref={base}
+          email={reminderEmail({ plan: sub.plan, amountCents: sub.amountCents, chargeFailedAt: sub.chargeFailedAt }, store, ownerName)}
+        />
+      ) : null}
       {toast ? (
         <Toast>
           {toast.text}
@@ -462,5 +482,42 @@ export default async function ClientProfile({ params, searchParams }: { params: 
         </>
       ) : null}
     </AppFrame>
+  );
+}
+
+/** CF-remind: the plan-failed email, shown before it goes to the owner again.
+ *  The box shows the email's own words (EM-plan-failed). */
+function RemindDialog({ storeId, closeHref, email }: { storeId: string; closeHref: string; email: { subject: string; text: string } }) {
+  const parts = email.text.split(/\n\n+/);
+  const body = parts.slice(2, -1).map((p) => p.replace(/: https?:\/\/\S+$/, ""));
+  return (
+    <div className={c.scrim}>
+      <div role="dialog" aria-modal="true" aria-label="Send this reminder?" className={c.dialog}>
+        <div className={c.dialogHead}>
+          <h2 className={c.dialogH2}>Send this reminder?</h2>
+          <a href={closeHref} aria-label="Close" className={c.close}>
+            <SMIcon name="close" />
+          </a>
+        </div>
+        <div className={c.remindBox}>
+          <div className={c.remindMeta}>To: the store owner · Subject: {email.subject}</div>
+          {body.map((p, i) => (
+            <p key={i} className={c.remindPara}>
+              {p}
+            </p>
+          ))}
+        </div>
+        <ActionForm action={sendReminderAction} className={c.dialogBtns}>
+          <input type="hidden" name="storeId" value={storeId} />
+          <button type="submit" className={`${c.btn} ${c.btnMain}`}>
+            <SMIcon name="send" />
+            Send to owner
+          </button>
+          <a href={closeHref} className={c.btn}>
+            Cancel
+          </a>
+        </ActionForm>
+      </div>
+    </div>
   );
 }
