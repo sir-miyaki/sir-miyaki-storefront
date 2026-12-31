@@ -47,6 +47,13 @@ export const PUBLIC_PRODUCT_SELECT = {
   // A Categories store's card line and light label (step 16).
   cardLine: true,
   badge: true,
+  // A Categories store's product page (step 16, HD-product).
+  specs: true,
+  madeOf: true,
+  care: true,
+  deliveryLine: true,
+  sizeDrawing: true,
+  goesWith: true,
   stock: true,
   createdAt: true,
   sizes: { select: { label: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
@@ -81,6 +88,15 @@ export interface PublicProduct {
   /** A Categories store's card line and light label (step 16, HD-home). */
   cardLine: string;
   badge: string;
+  /** HD-product's Size and weight rows ("Height|32 cm"), Made of, Care, the
+   *  delivery box's line and its size drawing ("vase" or ""). */
+  specs: string[];
+  madeOf: string;
+  care: string;
+  deliveryLine: string;
+  sizeDrawing: string;
+  /** "Goes with" by slug, in order (HD-product). */
+  goesWith: string[];
   stock: number;
   createdAt: Date;
   /** Sizes in picker order; empty for a product sold without sizes. */

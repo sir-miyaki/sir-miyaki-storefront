@@ -11,7 +11,7 @@ import { formatRand } from "@/lib/plans";
 import { groupWords } from "@/lib/shop/wording";
 import { aisleCounts, aisleHref, aislesHref, itemCount, popularChips, popularItems, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
 import type { ShelfLook } from "@/lib/shop/shelf-looks";
-import { setHref, setPieces, type ShelfSet } from "@/lib/shop/shelf-sets";
+import { seeSetLabel, setHref, setPieces, type ShelfSet } from "@/lib/shop/shelf-sets";
 import { splitAbout } from "@/lib/shop/view";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
@@ -62,7 +62,7 @@ export function ShelfHome(props: ShelfHomeProps) {
         <span className={shelf.cardNote}>{note}</span>
         {set ? (
           <a href={setHref(slug, set.slug)} className={styles.nextLink}>
-            See the {set.name.replace(/^the /i, "")} set
+            {seeSetLabel(set.name)}
           </a>
         ) : null}
       </div>

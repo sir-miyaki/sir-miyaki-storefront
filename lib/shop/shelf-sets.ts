@@ -43,3 +43,8 @@ export function setPieces(set: Pick<ShelfSet, "items">): string {
 export function addAllLabel(n: number): string {
   return n === 1 ? "Add it to bag" : `Add all ${n} to bag`;
 }
+
+/** HD-home's and HD-product's link to a set: "See the reading corner set". */
+export function seeSetLabel(name: string): string {
+  return `See the ${name.replace(/^the /i, "")} set`;
+}

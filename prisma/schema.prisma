@@ -644,6 +644,18 @@ model StoreProduct {
   /// A second, light label on the card beside tag (HD-home's "Big item").
   /// No owner screen sets it yet (undrawn); the demos are seeded.
   badge           String                  @default("")
+  /// A Categories store's product page (step 16, HD-product): the Size and
+  /// weight rows ("Height|32 cm"), the Made of and Care lines, the delivery
+  /// box's second line and the drawing beside the rows ("vase", or "" for
+  /// none). No owner screen sets them yet (undrawn); the demos are seeded.
+  specs           String[]                @default([])
+  madeOf          String                  @default("")
+  care            String                  @default("")
+  deliveryLine    String                  @default("")
+  sizeDrawing     String                  @default("")
+  /// The products under "Goes with", by slug, in order; empty shows the
+  /// store's other products, same category first.
+  goesWith        String[]                @default([])
   /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
   stock           Int                     @default(0)
   active          Boolean                 @default(true)

@@ -1,5 +1,7 @@
 // A store's product page in the original shop's design (components/storefront/StorePdp).
 import type { Metadata } from "next";
+import type React from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { publicUrl } from "@/lib/secret";
 import { activeProduct, activeProducts, decodeParam, loadStore, storeAisles } from "@/lib/shop/store";
@@ -7,7 +9,12 @@ import { whatsappDigits } from "@/lib/shop/theme";
 import { galleryOf, productHref, storeAccordions, toSMProduct } from "@/lib/shop/view";
 import { StorePdp } from "@/components/storefront/StorePdp";
 import { GroceryPdp } from "@/components/storefront/GroceryPdp";
-import { aisleHref, aislesHref, groceryItem, isGroceryKind } from "@/lib/shop/grocery";
+import { aisleHref, aislesHref, groceryItem, isCategoryShelfKind, isShelfKind, shelfBase } from "@/lib/shop/grocery";
+import { deliveryBoxTitle, specRows } from "@/lib/shop/shelf-product";
+import { seeSetLabel, setHref } from "@/lib/shop/shelf-sets";
+import { storeSets } from "@/lib/shop/shelf-sets-data";
+import { helpPaths } from "@/lib/shop/store-help-words";
+import { ShelfSize } from "@/components/storefront/ShelfSize";
 import { unitLine } from "@/lib/shop/unit-line";
 import { restockAction } from "./restock-action";
 import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
@@ -53,10 +60,16 @@ export default async function ProductPage({ params }: { params: Params }) {
   ];
   const shareUrl = `${publicUrl()}/${store.slug}/p/${encodeURIComponent(product.slug)}`;
   // A Grocery product sold without sizes gets the Grocery page (GA-product);
-  // the drawings have no sizes on it.
-  if (isGroceryKind(store.kind) && product.sizes.length === 0) {
-    const picked = related.slice(0, GROCERY_RELATED);
+  // the drawings have no sizes on it. The Categories kinds (step 16) share it,
+  // with HD-product's parts.
+  if (isShelfKind(store.kind) && product.sizes.length === 0) {
     const aisles = await storeAisles(store.id);
+    const shelf = isCategoryShelfKind(store.kind);
+    // HD-product's "Goes with" names its pieces; without them, the others.
+    const named = shelf ? product.goesWith.flatMap((s) => others.filter((o) => o.slug === s)) : [];
+    const picked = (named.length > 0 ? named : related).slice(0, GROCERY_RELATED);
+    const base = shelfBase(store.kind);
+    const shelfParts = shelf ? await categoryParts(store, product, aisles) : null;
     const item = groceryItem(product, aisles);
     const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
     const reviews = await productReviews(store.id, product.id);
@@ -70,15 +83,21 @@ export default async function ProductPage({ params }: { params: Params }) {
         compareAtCents={product.compareAtCents}
         unitLine={unitLine(product)}
         kicker={item.groupName}
-        aislesHref={aislesHref(store.slug)}
-        aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id) } : null}
+        aislesHref={aislesHref(store.slug, base)}
+        aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id, null, base) } : null}
         images={galleryOf(product)}
         stock={product.stock}
-        accordions={storeAccordions(store)}
+        accordions={shelfParts?.accordions ?? storeAccordions(store)}
+        openRows={shelfParts?.openRows}
+        crumbRoot={shelf ? "Categories" : undefined}
+        deliveryBox={shelfParts?.deliveryBox ?? null}
+        relatedHead={shelfParts?.relatedHead}
         // "More from the store" draws the group alone under the name ("Fruit").
         related={picked.map((p) => {
           const card = groceryItem(p, aisles);
-          return { item: toSMProduct(p), href: productHref(store.slug, p.slug), kicker: card.group };
+          return shelf
+            ? { item: card, href: productHref(store.slug, p.slug), kicker: card.kicker }
+            : { item: toSMProduct(p), href: productHref(store.slug, p.slug), kicker: card.group };
         })}
         wishlistHref={`/${store.slug}/wishlist`}
         shareUrl={shareUrl}
@@ -101,4 +120,36 @@ export default async function ProductPage({ params }: { params: Params }) {
       askNumber={whatsappDigits(store.whatsapp)}
     />
   );
+}
+
+type LoadedStore = NonNullable<Awaited<ReturnType<typeof loadStore>>>;
+type LoadedProduct = NonNullable<Awaited<ReturnType<typeof activeProduct>>>;
+
+/** HD-product's parts on a Categories store: Size and weight, Made of, Care
+ *  and Returns (the first two open, as drawn), the delivery box and the
+ *  "Goes with" heading with its set link. A part with no words is left out. */
+async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles: Awaited<ReturnType<typeof storeAisles>>) {
+  const rows = specRows(product.specs);
+  const accordions: { h: string; b: React.ReactNode }[] = [];
+  if (rows.length > 0) accordions.push({ h: "Size and weight", b: <ShelfSize rows={rows} drawing={product.sizeDrawing} /> });
+  if (product.madeOf.trim()) accordions.push({ h: "Made of", b: product.madeOf.trim() });
+  const openRows = accordions.length;
+  if (product.care.trim()) accordions.push({ h: "Care", b: product.care.trim() });
+  // Returns' words aren't drawn (its row is drawn closed): it points to the
+  // store's Delivery & returns page.
+  accordions.push({ h: "Returns", b: <Link href={helpPaths(store.slug).shipping} prefetch={false}>See Delivery &amp; returns.</Link> });
+  const line = product.deliveryLine.trim();
+  const deliveryBox = line ? { title: deliveryBoxTitle(store.deliveryCents, store.freeDeliveryFromCents ?? null), text: line } : null;
+  const all = (await activeProducts(store.id)).map((p) => groceryItem(p, aisles));
+  const [set] = await storeSets(store.id, all);
+  return {
+    accordions,
+    openRows: Math.max(1, openRows),
+    deliveryBox,
+    relatedHead: {
+      kicker: "Goes with",
+      title: "Pieces that sit well with it",
+      link: set ? { label: seeSetLabel(set.name), href: setHref(store.slug, set.slug) } : null,
+    },
+  };
 }

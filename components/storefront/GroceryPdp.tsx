@@ -41,7 +41,16 @@ export interface GroceryPdpProps {
   aisle: { label: string; href: string } | null;
   images: string[];
   stock: number;
-  accordions: { h: string; b: string }[];
+  accordions: { h: string; b: ReactNode }[];
+  /** How many accordion rows start open (1 on Grocery; HD-product opens 2). */
+  openRows?: number;
+  /** The crumbs' first link's words: "Aisles", or "Categories" (step 16). */
+  crumbRoot?: string;
+  /** HD-product's delivery box under the buttons; left out when null. */
+  deliveryBox?: { title: string; text: string } | null;
+  /** The section under the page: its kicker, title and link (HD-product's
+   *  "Goes with" / "Pieces that sit well with it" / the set link). */
+  relatedHead?: { kicker: string; title: string; link: { label: string; href: string } | null };
   related: GroceryCard[];
   wishlistHref: string;
   shareUrl: string;
@@ -78,8 +87,8 @@ function Thumbs({ images, name }: { images: string[]; name: string }) {
   );
 }
 
-function Accordions({ rows }: { rows: { h: string; b: string }[] }) {
-  const [open, setOpen] = useState<number[]>([0]);
+function Accordions({ rows, openRows = 1 }: { rows: { h: string; b: ReactNode }[]; openRows?: number }) {
+  const [open, setOpen] = useState<number[]>(() => rows.slice(0, openRows).map((_, i) => i));
   return (
     <div>
       {rows.map((r, i) => {
@@ -95,7 +104,7 @@ function Accordions({ rows }: { rows: { h: string; b: string }[] }) {
               <span className={styles.k}>{r.h}</span>
               <SMIcon name={isOpen ? "remove" : "add"} size={16} />
             </button>
-            {isOpen ? <p className={styles.accBody}>{r.b}</p> : null}
+            {isOpen ? typeof r.b === "string" ? <p className={styles.accBody}>{r.b}</p> : <div className={styles.accBody}>{r.b}</div> : null}
           </div>
         );
       })}
@@ -162,7 +171,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
       <section className={styles.crumbs}>
         <span className={styles.k}>
           <Link href={p.aislesHref} prefetch={false}>
-            Aisles
+            {p.crumbRoot ?? "Aisles"}
           </Link>
           {p.aisle ? (
             <>
@@ -266,16 +275,32 @@ export function GroceryPdp(p: GroceryPdpProps) {
             )}
             <Heart slug={p.slug} id={p.id} wishlistHref={p.wishlistHref} />
           </div>
+          {p.deliveryBox ? (
+            <div className={styles.shipBox}>
+              <SMIcon name="local_shipping" size={20} />
+              <span className={styles.shipText}>
+                <span className={styles.shipTitle}>{p.deliveryBox.title}</span>
+                <span className={styles.shipLine}>{p.deliveryBox.text}</span>
+              </span>
+            </div>
+          ) : null}
           <Share url={p.shareUrl} title={p.name} />
-          <Accordions rows={p.accordions} />
+          <Accordions rows={p.accordions} openRows={p.openRows} />
         </div>
       </section>
       {p.reviews ?? null}
       {p.related.length > 0 ? (
         <section className={styles.sec}>
-          <div className={styles.secHead}>
-            <span className={styles.k}>More from the store</span>
-            <h2 className={styles.h2}>You might also like</h2>
+          <div className={`${styles.secHead} ${p.relatedHead?.link ? styles.secHeadRow : ""}`}>
+            <div>
+              <span className={styles.k}>{p.relatedHead?.kicker ?? "More from the store"}</span>
+              <h2 className={styles.h2}>{p.relatedHead?.title ?? "You might also like"}</h2>
+            </div>
+            {p.relatedHead?.link ? (
+              <Link href={p.relatedHead.link.href} prefetch={false} className={styles.secLink}>
+                {p.relatedHead.link.label}
+              </Link>
+            ) : null}
           </div>
           <ProductGrid>
             {p.related.map((r) => (

@@ -144,23 +144,32 @@ describe("lib/shop/store", () => {
     const list = await activeProducts(store.id);
     expect(list.map((p) => p.name)).toEqual(["First", "Second"]);
     // Only the fields a shopper may see (step 6 adds the aisle, sub-aisle,
-    // Popular tick and the price per kilo fields a Grocery card shows).
+    // Popular tick and the price per kilo fields a Grocery card shows; step 16
+    // adds a Categories store's card line, label and product page parts).
     expect(Object.keys(list[0]).sort()).toEqual([
+      "badge",
+      "cardLine",
+      "care",
       "category",
       "categoryId",
       "compareAtCents",
       "createdAt",
+      "deliveryLine",
       "description",
       "featured",
       "galleryUrls",
+      "goesWith",
       "hoverImageUrl",
       "id",
       "imageUrl",
+      "madeOf",
       "name",
       "priceCents",
+      "sizeDrawing",
       "sizes",
       "slug",
       "soldBy",
+      "specs",
       "stock",
       "subCategoryId",
       "tag",
