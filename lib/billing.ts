@@ -17,7 +17,7 @@ import { prisma } from "@/lib/db";
 import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { planDocNumbers, queuePlanReceipt } from "@/lib/plan-documents";
-import { queuePlanCancelled, storeOwners, trialReminderEmail, trialStartEmail, type TrialFacts } from "@/lib/email/owner-emails";
+import { queuePlanCancelled, queueStoreHeld, queueStoreReopened, storeOwners, trialReminderEmail, trialStartEmail, type TrialFacts } from "@/lib/email/owner-emails";
 import {
   buildForm,
   cancelSubscription as payfastCancel,
@@ -190,6 +190,8 @@ export async function holdUnpaidPlans(storeIds?: string | string[], now = new Da
       return res.count;
     });
     changed += count;
+    // EM-store-onhold, once per charge. A lost email never undoes the hold.
+    if (count > 0) await safely(() => queueStoreHeld(s.storeId, "unpaid", now), "store on hold");
   }
   return changed;
 }
@@ -232,7 +234,31 @@ export async function holdEndedPlans(storeIds?: string | string[], now = new Dat
       data: { planEndHeldAt: new Date() },
     }),
   ]);
+  if (res.count > 0) {
+    // EM-store-ended, once per cancel, for a plan whose paid month ran out
+    // (a free-trial cancel already had EM-plan-cancelled-trial, which says
+    // when the store goes on hold; no ended email is drawn for it).
+    const held = await prisma.store.findMany({
+      where: { id: { in: ids }, status: "on_hold", holdReason: HOLD_ENDED },
+      select: { id: true, subscription: { select: { paidUntil: true, cardAddedAt: true, trialEndsAt: true, createdAt: true } } },
+    });
+    for (const h of held) {
+      const sub = h.subscription;
+      if (!sub?.paidUntil || sub.paidUntil.getTime() <= trialEndsAt(sub).getTime()) continue;
+      const endedAt = sub.paidUntil;
+      await safely(() => queueStoreHeld(h.id, "ended", endedAt), "plan ended");
+    }
+  }
   return res.count;
+}
+
+/** Runs an email step; a failure is logged (no details) and never undoes the change. */
+async function safely(step: () => Promise<void>, what: string): Promise<void> {
+  try {
+    await step();
+  } catch {
+    console.error(`billing: couldn't queue the ${what} email`);
+  }
 }
 
 /** Whether this plan is still waiting for its first card (and so its trial
@@ -485,7 +511,10 @@ export async function chargeSucceeded(storeId: string, now = new Date(), charge?
     await prisma.$transaction([
       prisma.store.updateMany({ where: { id: storeId, status: "on_hold", holdReason: HOLD_UNPAID }, data: { status: "open", holdReason: null } }),
       prisma.storeSubscription.updateMany({ where: { storeId }, data: { failHeldAt: null } }),
-    ]);
+    ]).then(async ([reopened]) => {
+      // EM-store-reopened, once per reopening.
+      if (reopened.count > 0) await safely(() => queueStoreReopened(storeId, now), "store reopened");
+    });
   }
   if (res.count === 0) {
     console.error(`billing: PayFast charged cancelled store ${storeId}; refund it and cancel the subscription in PayFast`);

@@ -22,6 +22,7 @@ import { KGOSI_LEGAL } from "@/lib/legal";
 import { SEARCH_HASH, SEARCH_INPUT_ID } from "@/lib/shop/browse";
 import { GROCERY_SHOWN, type GroceryShown } from "@/lib/shop/grocery-shown";
 import { accountPath } from "@/lib/shop/shopper-paths";
+import { HELP_WORDS, KGOSI_SITE_HREF, helpPaths } from "@/lib/shop/store-help-words";
 import { useStoreWishlist } from "./useStoreWishlist";
 import { CategoryBar, type CategoryBarProps } from "./CategoryBar";
 import type { GroceryDrawerProps } from "./GroceryDrawer";
@@ -31,6 +32,8 @@ import type { SearchItem } from "./GrocerySearch";
 // code or styles: each loads as its own chunk when a Grocery store renders it.
 const GroceryDrawer = dynamic(() => import("./GroceryDrawer").then((m) => m.GroceryDrawer));
 const GrocerySearch = dynamic(() => import("./GrocerySearch").then((m) => m.GrocerySearch));
+// GR-cookies, a Grocery store's cookie box (step 15).
+const CookieBanner = dynamic(() => import("./help/CookieBanner").then((m) => m.CookieBanner));
 
 /** What a Grocery store's chrome adds (step 6, GA-*): its search panel. */
 export interface GroceryChrome {
@@ -124,8 +127,12 @@ export function groceryFooterColumns(slug: string, contact: StoreContact, open: 
     if (shown.footerBuyAgain) shop.push({ label: "Buy again", href: `/${slug}/buy-again` });
     shop.push({ label: "Wishlist", href: `/${slug}/wishlist` });
   }
-  if (contact.email) help.push({ label: "Contact", href: `mailto:${contact.email}` });
-  if (open && shown.footerFaq) help.push({ label: "FAQ", href: `/${slug}/faq` });
+  // GA-home and every GR drawing: Delivery & returns, Contact, FAQ (step 15).
+  if (open) {
+    help.push({ label: "Delivery & returns", href: helpPaths(slug).shipping });
+    help.push({ label: "Contact", href: helpPaths(slug).contact });
+  } else if (contact.email) help.push({ label: "Contact", href: `mailto:${contact.email}` });
+  if (open && shown.footerFaq) help.push({ label: "FAQ", href: helpPaths(slug).faq });
   if (open && hasAbout) brand.push({ label: "About", href: `/${slug}#about` });
   if (open && shown.footerAccount) brand.push({ label: "Account", href: accountPath(slug) });
   return [
@@ -157,6 +164,18 @@ export function storeFooterColumns(slug: string, contact: StoreContact, { open =
     { heading: "Help", items: help },
     { heading: "Brand", items: brand },
   ].filter((c) => c.items.length > 0);
+}
+
+/** A Grocery store's legal row as drawn: POPIA (GR-data), Terms (GR-terms),
+ *  Privacy (GR-privacy) and Store runs on Kgosi. */
+export function groceryLegal(slug: string): FooterLink[] {
+  const p = helpPaths(slug);
+  return [
+    { label: "POPIA", href: p.data },
+    { label: "Terms", href: p.terms },
+    { label: "Privacy", href: p.privacy },
+    { label: HELP_WORDS.runsOnKgosi, href: KGOSI_SITE_HREF },
+  ];
 }
 
 /** The header's search icon before JavaScript loads: the store's own shop
@@ -225,6 +244,7 @@ export function StoreShell(props: StoreShellProps) {
   return (
     <div
       className="sm-app"
+      {...(grocery ? { "data-store-cookies": "" } : {})}
       style={brand && "--bg-page" in brand ? { ...brand, background: "var(--bg-page)" } : brand}
     >
       <AnnouncementBar>{announcement}</AnnouncementBar>
@@ -236,8 +256,9 @@ export function StoreShell(props: StoreShellProps) {
         name={name}
         columns={storeFooterColumns(slug, contact, { open: showCart, hasAbout, grocery: !!grocery })}
         copyright={`© ${new Date().getFullYear()} ${name}`}
-        legal={KGOSI_LEGAL}
+        legal={grocery ? groceryLegal(slug) : KGOSI_LEGAL}
       />
+      {grocery ? <CookieBanner privacyHref={helpPaths(slug).privacy} /> : null}
       {showCart ? groceryBag ? <GroceryDrawer {...groceryBag} /> : <CartDrawer /> : null}
       {grocery && showCart && searching ? (
         <GrocerySearch items={grocery.searchItems} popular={grocery.popularSearches} browseHref={`/${slug}/aisles`} onClose={closeSearch} />

@@ -1,0 +1,100 @@
+/* A Grocery store's help, policy and state pages (step 15, canvas 2,
+   approved: GR-contact, GR-shipping, GR-faq, GR-privacy, GR-terms, GR-data,
+   GR-data-sent, GR-404, GR-onhold, GR-cookies). Values copied from the
+   drawings: phone (390) by default, computer (1440) from 720px, the repo's
+   desktop breakpoint. */
+
+.k { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-muted); }
+.k10 { composes: k; font-size: 10px; display: block; }
+.disp { font-family: var(--font-display); font-weight: 400; color: var(--fg-heading); margin: 0; }
+.body15 { font-size: 15px; line-height: 1.6; color: var(--fg-body); margin: 0; overflow-wrap: anywhere; }
+
+/* The page head: 40px phone, 64px computer. */
+.head { padding: 40px var(--gutter) 32px; border-bottom: 1px solid var(--border-default); }
+.head .k { display: block; margin-bottom: 14px; }
+.h1 { composes: disp; font-size: 40px; line-height: 0.95; }
+.sub { composes: body15; margin: 18px 0 0; max-width: 560px; }
+
+/* Policy rows (GR-shipping, GR-faq, GR-privacy, GR-terms). */
+.rows { padding: 24px var(--gutter) 72px; }
+.col { max-width: 720px; }
+.row { padding: 24px 0; border-bottom: 1px solid var(--border-default); }
+.h3 { composes: disp; font-size: 24px; margin: 0 0 10px; line-height: 1.15; }
+.updated { composes: k; font-size: 10px; margin-top: 28px; letter-spacing: 0.08em; }
+
+/* GR-contact. */
+.contact { display: grid; grid-template-columns: 1fr; gap: 28px; padding: 32px var(--gutter) 72px; max-width: 1100px; }
+.fact { display: flex; gap: 14px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--border-default); }
+.factIcon { color: var(--primary); }
+.factText { display: flex; flex-direction: column; gap: 4px; }
+.factValue { font-size: 14px; color: var(--fg-heading); overflow-wrap: anywhere; }
+.factValue a { color: inherit; text-decoration: none; }
+.form { display: flex; flex-direction: column; gap: 16px; }
+.fld { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+.inp { height: 46px; padding: 0 14px; background: var(--bg-surface); border: 1px solid var(--border-strong); border-radius: 2px; color: var(--fg-heading); font: 14px var(--font-sans); box-sizing: border-box; width: 100%; }
+.inp::placeholder { color: var(--fg-muted); opacity: 1; }
+.area { composes: inp; height: 132px; padding-top: 12px; resize: vertical; }
+.areaNote { composes: area; height: 110px; }
+.err { margin: 0; font-size: 13px; color: var(--fg-heading); }
+
+/* GR-data. */
+.data { padding: 40px var(--gutter) 72px; }
+.dataCol { display: flex; flex-direction: column; gap: 16px; max-width: 560px; }
+.ask { display: flex; flex-direction: column; gap: 10px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.ask legend { padding: 0; margin-bottom: 10px; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { position: relative; font: 400 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 14px; border-radius: 2px; background: transparent; color: var(--fg-muted); border: 1px solid var(--border-strong); white-space: nowrap; cursor: pointer; }
+.chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.chip:has(input:checked) { background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.chip:has(input:focus-visible) { outline: 2px solid var(--fg-heading); outline-offset: 2px; }
+.check { margin: 0; font-size: 13px; line-height: 1.6; }
+.links { display: flex; gap: 18px; flex-wrap: wrap; }
+.textLink { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); background: none; border: 0; padding: 0; cursor: pointer; font-family: var(--font-sans); }
+
+/* Buttons, as the drawings' .b. */
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 700 12px var(--font-sans); text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid transparent; border-radius: 2px; height: 44px; padding: 0 22px; box-sizing: border-box; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.lg { height: 52px; padding: 0 28px; font-size: 13px; }
+.solid { background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.solid:hover { background: transparent; color: var(--fg-heading); }
+.out { background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.out:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+
+/* GR-data-sent: 48px phone, 96px computer; 40px / 56px title. */
+.sent { padding: 48px var(--gutter); max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+.sentTitle { composes: disp; font-size: 40px; line-height: 0.95; }
+
+/* GR-404: 56px / 120px; 48px / 96px title. */
+.lost { padding: 56px var(--gutter); max-width: 760px; display: flex; flex-direction: column; gap: 18px; }
+.lostTitle { composes: disp; font-size: 48px; line-height: 0.92; }
+.lostBody { composes: body15; max-width: 460px; }
+.btns { display: flex; gap: 12px; flex-wrap: wrap; }
+
+/* GR-onhold: only the store name in the header, and a slim footer. */
+.holdHdr { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg-page) 82%, transparent); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-default); }
+.holdHin { display: flex; align-items: center; justify-content: center; height: auto; padding: 10px 16px; }
+.logo { font-family: var(--font-display); font-size: 24px; color: var(--fg-heading); line-height: 1; letter-spacing: 0.02em; }
+.hold { padding: 64px var(--gutter); max-width: 680px; margin: 0 auto; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.holdTitle { composes: disp; font-size: 44px; line-height: 0.95; }
+.holdBody { composes: body15; max-width: 460px; }
+.holdFoot { padding: 24px var(--gutter); border-top: 1px solid var(--border-default); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.holdFoot a { text-decoration: none; }
+
+/* GR-cookies: the box at the bottom left (computer) or across (phone). */
+.cookies { position: fixed; left: 16px; right: 16px; bottom: 16px; width: auto; z-index: 62; background: var(--bg-page); border: 1px solid var(--border-strong); border-radius: 2px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 18px 50px rgba(30, 42, 36, 0.18); }
+.cookies p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--fg-body); }
+.cookieBtns { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+@media (min-width: 720px) {
+  .head { padding-top: 56px; }
+  .h1 { font-size: 64px; }
+  .contact { grid-template-columns: 1fr 1fr; gap: 56px; }
+  .sent { padding: 96px var(--gutter); }
+  .sentTitle { font-size: 56px; }
+  .lost { padding: 120px var(--gutter); }
+  .lostTitle { font-size: 96px; }
+  .holdHin { height: 64px; padding: 0 28px; }
+  .logo { font-size: 26px; }
+  .hold { padding: 140px var(--gutter); }
+  .holdTitle { font-size: 72px; }
+  .cookies { left: 28px; right: auto; bottom: 28px; width: 560px; }
+}

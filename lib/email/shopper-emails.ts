@@ -195,3 +195,27 @@ export function paymentFailedEmail(
     siteUrl: site,
   });
 }
+
+/** EM-data-copy (design file 3, approved 28 Dec): the shopper's copy of the
+ *  POPIA request they sent (GR-data). Words as drawn. */
+export function dataCopyEmail(p: { storeName: string; reference: string; asked: string; at: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your POPIA request ${p.reference}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: `Your data · ${p.reference}`,
+    heading: "We’ve got your request.",
+    parts: [
+      { type: "paragraph", size: 15, text: `You asked ${p.storeName} ${p.asked} you, on ${dayMonthSast(p.at)}.` },
+      { type: "paragraph", size: 15, text: `${p.storeName} replies by email once it has checked that the request is yours.` },
+    ],
+    footer: `You get this email because you sent a POPIA request to ${p.storeName}. Store runs on Kgosi.`,
+    siteUrl: site,
+  });
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "18 December", in South African time. */
+export function dayMonthSast(d: Date): string {
+  const t = new Date(d.getTime() + 2 * 3_600_000);
+  return `${t.getUTCDate()} ${MONTH_NAMES[t.getUTCMonth()]}`;
+}

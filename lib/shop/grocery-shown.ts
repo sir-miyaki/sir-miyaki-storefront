@@ -5,7 +5,7 @@
  *    now that the recipes pages exist (step 6, feature/grocery-recipes).
  *  - footerBuyAgain, menuBuyAgain: on, now that GN-buyagain exists (step 8,
  *    feature/grocery-buyagain); it opens /<store>/buy-again.
- *  - footerFaq: the FAQ page (step 15).
+ *  - footerFaq: on, now that the FAQ page (GR-faq) exists (step 15).
  *  - footerAccount: on, now that shopper accounts exist (step 7,
  *    feature/shopper-auth); it opens /<store>/account.
  *  - nextDelivery (GA-home's "Next delivery" card): on, now that delivery
@@ -15,7 +15,7 @@
 export const GROCERY_SHOWN = {
   footerRecipes: true,
   footerBuyAgain: true,
-  footerFaq: false,
+  footerFaq: true,
   footerAccount: true,
   menuRecipes: true,
   menuBuyAgain: true,
