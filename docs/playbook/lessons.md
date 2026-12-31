@@ -462,3 +462,5 @@ lesson changes how work is done, also update the matching playbook file.
 - 31 Dec (feature/demo-stores): the demo bar's wording was written from memory ("Kgosi demo store · Orders use…") while every demo drawing draws "Demo store · PayFast test mode, nothing is charged"; PT-home's chips counted sub-categories while the drawing counts categories. Rule: grep the drawings for every shared string and render each home page's chips against the drawing before reporting.
 
 - 31 Dec, step 17: a redrawn band doesn't remove what sat inside the old one. The How it works redraw dropped the store set-up film though no drawing removed it ("No look should change"; the owner wanted the animation and the 3D steps together). Keep every piece the drawing doesn't take out, and move it next to the new band if its old home is gone.
+
+- Step 17 (Helper P): the home demo chips and card lines were built from each store's kind, so Grocery showed its own chip. Check chip labels and counts against the drawing, not only the cards.

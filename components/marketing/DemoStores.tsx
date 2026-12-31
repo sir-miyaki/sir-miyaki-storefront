@@ -44,7 +44,7 @@ export async function loadDemos(): Promise<MarketingDemo[]> {
       return {
         slug: s.slug,
         name: s.name,
-        kind: s.kind,
+        kind: homeKind(s.kind),
         tagline: s.tagline ?? "",
         image: photos[0] ?? s.logoUrl ?? undefined,
         hoverImage: photos[1],
@@ -54,6 +54,12 @@ export async function loadDemos(): Promise<MarketingDemo[]> {
     // The page still renders (without demos) if the database is unreachable.
     return [];
   }
+}
+
+// The Kgosi home groups the Grocery demo under Food, as drawn; the store keeps its own kind.
+const HOME_KIND_LABELS: Record<string, string> = { Grocery: "Food" };
+export function homeKind(kind: string): string {
+  return HOME_KIND_LABELS[kind] ?? kind;
 }
 
 export async function DemoStores() {

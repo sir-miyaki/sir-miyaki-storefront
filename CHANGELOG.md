@@ -20,6 +20,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - New page /how-it-works (KW-how-grid): centred heading and line, the board in its own space, the four steps, then "Try it free for 14 days" with Start free trial and See pricing. The header and footer How it works links go there; "how-it-works" can't be a store address. The page is on the speed budget's list.
 - The board is CSS only and moves only transform and opacity; it stands still for visitors who ask for less motion.
 - The home demo list shows Streetwear, Bakery, Beauty and Grocery, in that order, as the home drawing lists them. The five step 16 stores stay off: no approved drawing of the list shows them.
+- The home demo chips read All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card reads "Food · Fresh fruit, veg and pantry basics.", as drawn: the home shows the Grocery kind as Food. The store keeps its Grocery kind.
 - The store set-up film (StoreSetupFilm) stays on the home, unchanged: it used to sit inside the old How it works band, so it now has its own band straight after the new one, in the same frame (420px wide at most, 72px padding).
 
 ### The new demo stores (feature/demo-stores)

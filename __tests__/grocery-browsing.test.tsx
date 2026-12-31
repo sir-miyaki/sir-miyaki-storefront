@@ -17,7 +17,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { DEMOS_NOT_ON_HOME, HOME_DEMO_ORDER, loadDemos } from "@/components/marketing/DemoStores";
+import { DEMOS_NOT_ON_HOME, HOME_DEMO_ORDER, homeKind, loadDemos } from "@/components/marketing/DemoStores";
+import { DemoStoreGrid } from "@/components/marketing/DemoStoreGrid";
 import StoreLayout from "@/app/[store]/layout";
 import StoreHomePage from "@/app/[store]/(home)/page";
 import StoreAislesPage, { metadata as aislesMetadata } from "@/app/[store]/aisles/page";
@@ -286,6 +287,18 @@ describe("the Kgosi home page's demo list", () => {
     const slugs = (await loadDemos()).map((d) => d.slug);
     expect(slugs).toEqual([...HOME_DEMO_ORDER]);
     for (const off of DEMOS_NOT_ON_HOME) expect(slugs).not.toContain(off);
+  });
+
+  it("draws the chips All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card under Food", async () => {
+    const demos = await loadDemos();
+    render(<DemoStoreGrid demos={demos} />);
+    const section = document.getElementById("demo-stores") as HTMLElement;
+    expect(within(section).getAllByRole("tab").map((t) => t.textContent?.replace(/\s+/g, ""))).toEqual(["All(4)", "Beauty(1)", "Clothing(1)", "Food(2)"]);
+    expect(within(section).getByText("Food · Fresh fruit, veg and pantry basics.")).toBeInTheDocument();
+    expect(within(section).queryByText(/^Grocery/)).toBeNull();
+    // The store itself keeps its Grocery kind.
+    expect((await prisma.store.findUnique({ where: { slug: "kgosi-demo-grocery" }, select: { kind: true } }))?.kind).toBe("Grocery");
+    expect(homeKind("Clothing")).toBe("Clothing");
   });
 });
 
