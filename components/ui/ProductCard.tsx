@@ -34,9 +34,11 @@ export interface ProductCardProps {
   note?: string | null;
   /** An icon before the note (step 16, PH-home's check_circle "Fits your phone"). */
   noteIcon?: "check_circle";
+  /** The was-price before the price (step 16, TY-home); after it elsewhere. */
+  wasFirst?: boolean;
 }
 
-export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker, note, noteIcon }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker, note, noteIcon, wasFirst = false }: ProductCardProps) {
   const list = layout === "list";
   const compact = !list && size === "compact";
   const [hover, setHover] = useState(false);
@@ -141,7 +143,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
           >
             {product.name}
           </span>
-          <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} />
+          <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} wasFirst={wasFirst} />
         </div>
         <Kicker style={{ fontSize: 10 }}>
           {kicker ?? (list && detail ? `${detail} · ${product.collection}` : product.collection)}

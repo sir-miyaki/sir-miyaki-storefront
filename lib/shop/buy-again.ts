@@ -35,6 +35,9 @@ export interface ShelfProduct extends UnitFields {
   /** PT-buyagain: a reorder reminder's weeks, and the reminder box's name. */
   remindWeeks?: number | null;
   remindName?: string;
+  /** PT-buyagain: another bag size of the same food that is in stock now
+   *  ("7 kg"), for a bought size that sold out; null when none is. */
+  inStockSize?: (size: string) => string | null;
 }
 
 export interface BoughtItem {
@@ -120,6 +123,9 @@ export function boughtLine(times: number, last: Date): string {
   return times === 1 ? `Bought once · on ${shortDate(last)}` : `Bought ${times} times · last on ${shortDate(last)}`;
 }
 
+/** PT-buyagain's line for a sold-out bag size: "the 7 kg bag of the same food is in stock". */
+export const inStockLine = (size: string) => `the ${size} bag of the same food is in stock`;
+
 /** "Add your last order again · R234". */
 export const addLastLabel = (cents: number) => `Add your last order again · ${formatRand(cents)}`;
 
@@ -168,6 +174,9 @@ export function buyAgainView(orders: BoughtOrder[], products: ShelfProduct[], no
   const items = [...seen.values()]
     .map((i) => {
       const weeks = weeksOf.get(i.productId);
+      // PT-buyagain: "· the 7 kg bag of the same food is in stock", from real stock.
+      const other = i.soldOut ? (byId.get(i.productId)?.inStockSize?.(i.size) ?? null) : null;
+      if (other) return { ...i, bought: `${boughtLine(i.times, new Date(i.lastAt))} · ${inStockLine(other)}` };
       if (!weeks) return { ...i, bought: boughtLine(i.times, new Date(i.lastAt)) };
       const u = usualLine(i.times, new Date(i.lastAt), weeks, now);
       return { ...i, bought: u.text, due: u.due };

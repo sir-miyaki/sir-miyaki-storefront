@@ -815,6 +815,9 @@ model StoreProductColour {
   name      String
   /// The swatch's fill, "#D9B8A6".
   hex       String
+  /// PH-bag (step 16): this colour's own stock, under the size's or the
+  /// product's; null: no limit of its own. No owner screen sets it yet.
+  stock     Int?
   sortOrder Int          @default(0)
 
   @@unique([productId, name])

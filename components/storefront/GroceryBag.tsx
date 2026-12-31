@@ -25,12 +25,14 @@ import {
   readSaved,
   savedKey,
   soldOutNotice,
+  swapWords,
   writeSaved,
   type BagRow,
+  type BagSwap,
   type SavedLine,
 } from "@/lib/shop/bag";
 import type { BagCheck } from "@/app/[store]/cart/bag-action";
-import { DEFAULT_PREF, prefLines, readPrefs, type LinePrefs } from "@/lib/shop/line-prefs";
+import { DEFAULT_PREF, prefLines, readPrefs, writePref, type LinePrefs } from "@/lib/shop/line-prefs";
 import { clearUsual, readUsual } from "@/lib/shop/usual-order";
 import { shortDate } from "@/lib/shop/buy-again";
 import { LOW_STOCK_AT } from "@/lib/shop/view";
@@ -111,6 +113,36 @@ function BagFit({ fits, fitNote, phone }: { fits: string[]; fitNote: string; pho
 
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
+
+/** PH-bag's sold-out row (step 16, approved): the line's colour is gone for
+ *  the phone it is for, and the same product in a colour in stock is offered. */
+function SwapRow({ row, swap, phone, onSwap, onRemove }: { row: BagRow; swap: BagSwap; phone: string; onSwap: () => void; onRemove: () => void }) {
+  const w = swapWords(swap, phone);
+  return (
+    <div className={styles.row} data-testid="bag-soldout">
+      <span className={styles.thumb}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
+        <img src={row.image} alt="" loading="lazy" className={styles.cover} />
+      </span>
+      <div className={styles.text}>
+        <div className={styles.line}>
+          <span className={styles.nm}>{`${row.name}, ${swap.soldColour.toLowerCase()}`}</span>
+          <span className={styles.pr}>{formatRand(row.unitCents)}</span>
+        </div>
+        <span className={`${styles.k} ${styles.small}`}>{w.kicker}</span>
+        <span className={styles.muted}>{w.line}</span>
+        <div className={styles.swapCtrl}>
+          <button type="button" className={`${styles.b} ${styles.out} ${styles.sm}`} onClick={onSwap}>
+            {w.button}
+          </button>
+          <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Remove ${row.name}`} onClick={onRemove}>
+            Remove
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody, giftLook = null, timeLabel = "Delivery time", buyAgainHref = null }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
@@ -299,7 +331,21 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
             </div>
           ))}
           {shownSoldOut.map((s) =>
-            g && s.similar ? (
+            s.swap ? (
+              <SwapRow
+                key={`gone-${s.id}`}
+                row={s}
+                swap={s.swap}
+                phone={prefs[s.id]?.phone ?? ""}
+                onSwap={() => {
+                  const pref = prefs[s.id];
+                  if (pref) writePref(slug, s.productId, s.swap!.pick, pref);
+                  setSoldOut((prev) => prev.filter((p) => p.id !== s.id));
+                  addToCart(slug, s.productId, s.swap!.pick, Math.max(1, s.had));
+                }}
+                onRemove={() => setSoldOut((prev) => prev.filter((p) => p.id !== s.id))}
+              />
+            ) : g && s.similar ? (
               <div key={`gone-${s.id}`} className={styles.row} data-testid="bag-soldout">
                 <span className={styles.thumb}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}

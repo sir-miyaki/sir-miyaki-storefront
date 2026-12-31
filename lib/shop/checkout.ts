@@ -123,7 +123,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
 
   const products = await prisma.storeProduct.findMany({
     where: { id: { in: [...perProduct.keys()] }, storeId: store.id, active: true },
-    include: { sizes: { select: { label: true, stock: true, priceCents: true } }, colours: { select: { name: true } } },
+    include: { sizes: { select: { label: true, stock: true, priceCents: true } }, colours: { select: { name: true, stock: true } } },
   });
   // Products the plan's limit hides (after a move to a smaller plan) can't be bought.
   const shown = await shownProductIds(store.id);

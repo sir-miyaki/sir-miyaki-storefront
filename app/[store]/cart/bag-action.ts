@@ -5,7 +5,7 @@
 import { headers } from "next/headers";
 import { clientIp, hit, rateLimitEnabled } from "@/lib/rate-limit";
 import { sanitizeCart } from "@/lib/shop/cart";
-import { MAX_SENT, checkBag, sanitizeSaved, type BagProduct, type BagRow } from "@/lib/shop/bag";
+import { MAX_SENT, checkBag, colourSwaps, sanitizeSaved, type BagProduct, type BagRow } from "@/lib/shop/bag";
 import { activeProducts, loadStore, storeAisles, storefrontShows } from "@/lib/shop/store";
 import { groceryItem, isCategoryShelfKind, isShelfKind } from "@/lib/shop/grocery";
 import { splitVariant, variantFacts, variantValues } from "@/lib/shop/variant";
@@ -112,6 +112,8 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
       ...(own?.product?.sellOut && p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
       // PH-bag: the phones a line fits, for its fit line.
       ...(own?.phones ? { fits: p.fits, fitNote: p.fitNote } : {}),
+      // PH-bag's "Swap for sage": the same case in a colour in stock now.
+      ...(own?.phones && p.colours.length > 1 ? { swapBySize: colourSwaps(picks, (p.cardLine.split(" · ")[0] || p.name).toLowerCase()) } : {}),
       ...(shelf && p.bigItem ? { bigItem: true, shortName: p.shortName } : {}),
       ...(giftLook ? giftFacts(p, products) : {}),
     };

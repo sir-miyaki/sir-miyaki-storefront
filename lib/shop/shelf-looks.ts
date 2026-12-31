@@ -53,6 +53,8 @@ export interface ShelfLook {
   /** Buy again (PT-buyagain): the search box's example words; the tabs
    *  group by category. */
   buyAgain?: { placeholder: string };
+  /** The was-price before the price on the cards (TY-home); after it elsewhere. */
+  wasFirst?: boolean;
   /** The gift stores' own parts (step 16, GF-* and TY-*); missing on Home decor. */
   gift?: GiftLook;
 }
@@ -178,6 +180,7 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
     sort: "popular",
     filterLabel: "No small parts, price",
     note: "Every toy shows its age",
+    wasFirst: true,
     list: { kicker: "New toys", title: "Hear about new toys first", text: "One email when new toys arrive, and nothing else." },
     gift: {
       page: "finder",

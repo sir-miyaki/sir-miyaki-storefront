@@ -145,7 +145,7 @@ export function GiftFinder({ slug, items, wrap, messageMax, messageWords, note, 
           {found.length > 0 ? (
             <ProductGrid>
               {found.map((p) => (
-                <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} href={productHref(slug, p.slug)} />
+                <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} wasFirst href={productHref(slug, p.slug)} />
               ))}
             </ProductGrid>
           ) : (

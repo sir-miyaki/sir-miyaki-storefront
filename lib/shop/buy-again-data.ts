@@ -10,7 +10,7 @@ import { availableFor } from "./view";
 import { safeImageSrc } from "./theme";
 import { formatRand } from "@/lib/plans";
 import { perKgLine } from "./pack";
-import { splitVariant, variantFacts } from "./variant";
+import { joinVariant, splitVariant, variantFacts } from "./variant";
 import { unitLine } from "./unit-line";
 import { buyAgainPath, buyAgainView, type BoughtOrder, type BuyAgainView, type ShelfProduct } from "./buy-again";
 
@@ -59,6 +59,11 @@ export async function groceryShelf(storeId: string, byCategory = false): Promise
             },
             remindWeeks: p.remindWeeks,
             remindName: p.crumbName || p.shortName || p.name,
+            inStockSize: (size: string) => {
+              const bought = p.sizes.find((x) => x.label === splitVariant(size).size);
+              if (!bought?.grams) return null;
+              return p.sizes.find((x) => x.label !== bought.label && x.grams && availableFor(p, joinVariant(x.label, splitVariant(size).colour)) > 0)?.label ?? null;
+            },
           }
         : {}),
     };

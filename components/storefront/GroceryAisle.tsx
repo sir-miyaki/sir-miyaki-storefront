@@ -11,6 +11,7 @@ import { AisleListing, type PhoneListing, type ShelfToolbar } from "./AisleListi
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
 import { ShelfBox } from "./ShelfBox";
+import { shelfLook } from "@/lib/shop/shelf-looks";
 
 export interface GroceryAisleProps {
   slug: string;
@@ -96,7 +97,7 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
             <span className={styles.kick}>{aisleTileCount(0, isDemo)}</span>
           </div>
         ) : (
-          <AisleListing slug={slug} items={shown} toolbar={toolbar} phones={phones} />
+          <AisleListing slug={slug} items={shown} toolbar={toolbar} phones={phones} wasFirst={!!shelfLook(kind)?.wasFirst} />
         )}
       </section>
     </main>

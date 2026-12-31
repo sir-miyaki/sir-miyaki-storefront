@@ -61,7 +61,8 @@ export interface VariantProduct {
   priceCents: number;
   stock: number;
   sizes: Array<{ label: string; stock: number; priceCents?: number | null }>;
-  colours?: Array<{ name: string }>;
+  /** A colour's own stock (PH-bag's sold-out mustard case); null: the size's or product's. */
+  colours?: Array<{ name: string; stock?: number | null }>;
   /** The most letters of a name it takes (0 or missing: none). */
   personaliseMax?: number;
 }
@@ -73,10 +74,12 @@ export function variantFacts(p: VariantProduct, value: string): { stock: number;
   if (name && cleanName(name, p.personaliseMax ?? 0) !== name) return null;
   const colours = p.colours ?? [];
   if (colours.length > 0 ? !colours.some((c) => c.name === colour) : colour !== "") return null;
+  const own = colours.find((c) => c.name === colour)?.stock;
+  const cap = (n: number) => Math.max(0, typeof own === "number" ? Math.min(n, own) : n);
   const sizes = p.sizes ?? [];
-  if (sizes.length === 0) return size === "" ? { stock: Math.max(0, p.stock), priceCents: p.priceCents } : null;
+  if (sizes.length === 0) return size === "" ? { stock: cap(p.stock), priceCents: p.priceCents } : null;
   const s = sizes.find((z) => z.label === size);
-  return s ? { stock: Math.max(0, s.stock), priceCents: s.priceCents ?? p.priceCents } : null;
+  return s ? { stock: cap(s.stock), priceCents: s.priceCents ?? p.priceCents } : null;
 }
 
 /** Every pick a product offers, in picker order. */

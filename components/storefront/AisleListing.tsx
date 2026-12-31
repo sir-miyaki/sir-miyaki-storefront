@@ -54,7 +54,7 @@ function Box<T extends string>({ label, value, options, onChange, fixed = false 
 
 const NO_PHONES: PhoneSetup = { slug: "", models: [], isDemo: false };
 
-export function AisleListing({ slug, items, toolbar, phones = null }: { slug: string; items: GroceryItem[]; toolbar?: ShelfToolbar; phones?: PhoneListing | null }) {
+export function AisleListing({ slug, items, toolbar, phones = null, wasFirst = false }: { slug: string; items: GroceryItem[]; toolbar?: ShelfToolbar; phones?: PhoneListing | null; wasFirst?: boolean }) {
   const [sort, setSort] = useState<AisleSort>(toolbar?.sort ?? "popular");
   const [filter, setFilter] = useState<AisleFilter>("all");
   const { current } = usePhones(phones ?? NO_PHONES);
@@ -87,7 +87,7 @@ export function AisleListing({ slug, items, toolbar, phones = null }: { slug: st
           {list.map((p) => {
             const line = phones ? fitLine(p.fits, p.fitNote, current) : p.note;
             const product = phones && p.fits.length > 0 ? { ...p, tag: "Fits your phone", tagTone: "voltage" as const } : p;
-            return <ProductCard key={p.id} product={product} size="compact" kicker={p.kicker} note={line} noteIcon={phones && line ? "check_circle" : undefined} href={productHref(slug, p.slug)} />;
+            return <ProductCard key={p.id} product={product} size="compact" kicker={p.kicker} note={line} noteIcon={phones && line ? "check_circle" : undefined} wasFirst={wasFirst} href={productHref(slug, p.slug)} />;
           })}
         </ProductGrid>
       )}

@@ -213,7 +213,7 @@ export function ShelfHome(props: ShelfHomeProps) {
             </div>
             <ChipLinks chips={chips} />
           </div>
-          <GroceryCards slug={slug} items={popular} />
+          <GroceryCards slug={slug} items={popular} wasFirst={!!look.wasFirst} />
         </section>
       ) : null}
       {gift?.band.place === "after" ? band : null}

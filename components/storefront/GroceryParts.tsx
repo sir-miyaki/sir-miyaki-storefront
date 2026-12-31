@@ -69,11 +69,11 @@ export function ChipLinks({ chips, className, pages = false }: { chips: GroceryC
 }
 
 /** The small grid of Grocery product cards: "Fruit · R180/kg" under each name. */
-export function GroceryCards({ slug, items }: { slug: string; items: GroceryItem[] }) {
+export function GroceryCards({ slug, items, wasFirst = false }: { slug: string; items: GroceryItem[]; wasFirst?: boolean }) {
   return (
     <ProductGrid>
       {items.map((p) => (
-        <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} note={p.note} href={productHref(slug, p.slug)} />
+        <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} note={p.note} wasFirst={wasFirst} href={productHref(slug, p.slug)} />
       ))}
     </ProductGrid>
   );

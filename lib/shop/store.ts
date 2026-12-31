@@ -58,7 +58,7 @@ export const PUBLIC_PRODUCT_SELECT = {
   createdAt: true,
   sizes: { select: { label: true, stock: true, priceCents: true, detail: true, grams: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
   // HD-product's swatches and HD-bag's big items and lines (step 16).
-  colours: { select: { name: true, hex: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
+  colours: { select: { name: true, hex: true, stock: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
   bigItem: true,
   shortName: true,
   bagLine: true,
@@ -139,7 +139,7 @@ export interface PublicProduct {
   /** Sizes in picker order; empty for a product sold without sizes. */
   sizes: PublicSize[];
   /** Colours in picker order (step 16, HD-product); empty for none. */
-  colours: { name: string; hex: string }[];
+  colours: { name: string; hex: string; stock: number | null }[];
   /** HD-bag: a big item, the summary's short name and the bag line. */
   bigItem: boolean;
   shortName: string;

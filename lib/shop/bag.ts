@@ -52,6 +52,18 @@ export interface BagRow {
   /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
   fits?: string[];
   fitNote?: string;
+  /** PH-bag's sold-out row (step 16): the same product in a colour that is
+   *  in stock now ("Swap for sage"), and the word for what it is ("case"). */
+  swap?: BagSwap;
+}
+
+/** PH-bag's swap: another colour of the same pick with stock, priced now. */
+export interface BagSwap {
+  pick: string;
+  colour: string;
+  soldColour: string;
+  word: string;
+  priceCents: number;
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -82,6 +94,8 @@ export interface BagProduct {
   /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
   fits?: string[];
   fitNote?: string;
+  /** PH-bag: by sold-out pick, the colour to swap to. */
+  swapBySize?: Record<string, BagSwap>;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -122,6 +136,7 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       ...(p.asksSellOut ? { asksSellOut: true } : {}),
       ...(p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
       ...(p.fits ? { fits: p.fits, fitNote: p.fitNote ?? "" } : {}),
+      ...(status === "soldout" && !name && p.swapBySize?.[pick] ? { swap: p.swapBySize[pick] } : {}),
     });
   }
   return rows;
@@ -251,4 +266,30 @@ export function writeSaved(slug: string, lines: SavedLine[]): void {
     // Storage full or blocked: the list just won't persist.
   }
   window.dispatchEvent(new CustomEvent(SAVED_EVENT, { detail: { slug } }));
+}
+
+/** PH-bag (step 16): for each sold-out pick of a product with colours, the
+ *  first other colour of the same size that is in stock now. */
+export function colourSwaps(picks: { v: string; stock: number; priceCents: number }[], word: string): Record<string, BagSwap> {
+  const out: Record<string, BagSwap> = {};
+  for (const k of picks) {
+    if (k.stock > 0) continue;
+    const { size, colour } = splitVariant(k.v);
+    if (!colour) continue;
+    const other = picks.find((o) => o.stock > 0 && splitVariant(o.v).size === size && splitVariant(o.v).colour !== colour);
+    if (other) out[k.v] = { pick: other.v, colour: splitVariant(other.v).colour, soldColour: colour, word, priceCents: other.priceCents };
+  }
+  return out;
+}
+
+/** PH-bag's sold-out row words: "Sold out for Demo phone A2" (the phone the
+ *  line is for; with none picked, "Sold out since you added it", undrawn), and
+ *  "The same case in sage fits your phone, R229. We only offer swaps that fit
+ *  the phone you chose." */
+export function swapWords(swap: BagSwap, phone: string) {
+  return {
+    kicker: phone ? `Sold out for ${phone}` : "Sold out since you added it",
+    line: `The same ${swap.word} in ${swap.colour.toLowerCase()} fits your phone, ${formatRand(swap.priceCents)}. We only offer swaps that fit the phone you chose.`,
+    button: `Swap for ${swap.colour.toLowerCase()}`,
+  };
 }
