@@ -176,14 +176,19 @@ export function cartState(resolved: ResolvedLine[], deliveryCents: number, freeF
   return bigItem > 0 ? { lines, subtotal, shipping, bigItem, total: subtotal + shipping + bigItem } : { lines, subtotal, shipping, total: subtotal + shipping };
 }
 
+/** The demo bar, word for word as every demo store's drawings draw it. */
+export const DEMO_ANNOUNCEMENT = "Demo store · PayFast test mode, nothing is charged";
+
 /** The store's announcement line: the demo notice (demo stores) and delivery.
  *  With Free delivery from set (approved 28 Dec): "Delivery R95, free from R1,500". */
 export function storeAnnouncement(
   store: { isDemo: boolean; deliveryCents: number; freeDeliveryFromCents?: number | null },
   formatCents: (c: number) => string,
 ): string {
+  // Every demo store's drawings (GA-home, HD/PT/PH/GF/BT-home, the older
+  // Streetwear pictures) draw the bar as this one line, with no delivery.
+  if (store.isDemo) return DEMO_ANNOUNCEMENT;
   const parts: string[] = [];
-  if (store.isDemo) parts.push("Kgosi demo store", "Orders use PayFast's test mode and nothing is charged");
   const freeFrom = store.freeDeliveryFromCents ?? 0;
   if (store.deliveryCents <= 0) parts.push("Free delivery");
   else if (freeFrom > 0) parts.push(`Delivery ${formatCents(store.deliveryCents)}, free from ${formatCents(freeFrom)}`);

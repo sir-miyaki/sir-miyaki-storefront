@@ -166,9 +166,12 @@ describe("cart lines", () => {
 
 describe("store copy", () => {
   it("puts the demo notice and delivery in one announcement line", () => {
-    expect(storeAnnouncement({ isDemo: true, deliveryCents: 4000 }, formatRand)).toBe(
-      "Kgosi demo store · Orders use PayFast's test mode and nothing is charged · Delivery R40",
-    );
+    // Every demo kind's drawings draw the same bar, with no delivery in it.
+    for (const kind of ["Streetwear", "Grocery", "Home decor", "Pet supplies", "Phone accessories", "Handmade gifts", "Beauty"]) {
+      expect(storeAnnouncement({ isDemo: true, kind, deliveryCents: 4000, freeDeliveryFromCents: 50000 } as Parameters<typeof storeAnnouncement>[0], formatRand), kind).toBe(
+        "Demo store · PayFast test mode, nothing is charged",
+      );
+    }
     expect(storeAnnouncement({ isDemo: false, deliveryCents: 0 }, formatRand)).toBe("Free delivery");
     // Free delivery from an amount (approved 28 Dec).
     expect(storeAnnouncement({ isDemo: false, deliveryCents: 9500, freeDeliveryFromCents: 150000 }, formatRand)).toBe("Delivery R95, free from R1,500");
