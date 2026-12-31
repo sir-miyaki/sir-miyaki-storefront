@@ -53,7 +53,8 @@ export const paymentHref = (storeId: string, number: number) => `${profileHref(s
  *  ("Help changing store colours?" reads "help changing store colours"). */
 export function questionLine(subject: string): string {
   const t = subject.trim().replace(/[.?!]+$/, "");
-  return t.length > 1 && t[1] !== t[1].toUpperCase() ? t[0].toLowerCase() + t.slice(1) : t;
+  const word = t.split(/\s/)[0];
+  return /^[A-Z][a-z]+$/.test(word) ? t[0].toLowerCase() + t.slice(1) : t;
 }
 
 const nameOf = (s: { name: string | null; slug: string }) => s.name?.trim() || `kgosi.shop/${s.slug}`;

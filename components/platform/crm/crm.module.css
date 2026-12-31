@@ -402,18 +402,21 @@
 .alertTitle { font-weight: 600; font-size: 15px; }
 .alertBody { font-size: 14px; line-height: 1.5; }
 .dialogNarrow { width: 520px; }
-.choice { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer; }
-.choice:has(input:checked) { border: 2px solid #1F4D3A; padding: 15px; }
-.choice input { width: 20px; height: 20px; margin: 0; accent-color: #1F4D3A; flex: none; }
-.choiceText { display: flex; flex-direction: column; gap: 4px; }
+.choice { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer; }
+.choice:has(input:checked) { border: 2px solid #1F4D3A; }
+.choice:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+.choice:has(input:focus-visible), .check:has(input:focus-visible) { outline: 3px solid #B8954F; outline-offset: 2px; }
+/* The real radio or checkbox stays for keyboards and screen readers; the
+   drawn icon beside it shows its state. */
+.hiddenInput { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0; }
+.choiceText { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
 .choiceTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
 .amount { font-family: var(--font-mono); font-size: 14px; }
 .hintSmall { font-size: 12px; font-weight: 400; color: #3A4740; }
 .reason { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.5; }
 .choiceBody { font-size: 13px; line-height: 1.45; color: #3A4740; }
-.check { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: #1E2A24; min-height: 44px; cursor: pointer; }
-.check input { width: 18px; height: 18px; accent-color: #1F4D3A; }
-.toastLink, a.toastLink { margin-left: 8px; min-height: 44px; display: inline-flex; align-items: center; color: #D4B97A; font-weight: 600; text-decoration: underline; }
+.check { position: relative; display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: #1E2A24; min-height: 44px; cursor: pointer; }
+.toastLink, a.toastLink { cursor: pointer; margin-left: 8px; min-height: 44px; display: inline-flex; align-items: center; color: #D4B97A; font-weight: 600; text-decoration: underline; }
 
 /* The range switch on the profile's sales chart and on Billing. */
 .ranges { display: inline-flex; border: 1px solid #CBBC9E; border-radius: 2px; overflow: hidden; }

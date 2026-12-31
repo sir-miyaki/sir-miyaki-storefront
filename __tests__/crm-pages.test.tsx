@@ -20,8 +20,6 @@ vi.mock("@/lib/crm/queries", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/crm/queries")>();
   return {
     ...actual,
-    listEmails: vi.fn(actual.listEmails),
-    listPayments: vi.fn(actual.listPayments),
     listUsers: vi.fn(actual.listUsers),
   };
 });
@@ -32,9 +30,6 @@ import * as actions from "@/app/crm/actions";
 import StorePage from "@/app/crm/stores/[id]/manage/page";
 import NewStorePage from "@/app/crm/stores/new/page";
 import UsersPage from "@/app/crm/users/page";
-import PaymentsPage from "@/app/crm/payments/page";
-import EmailsPage from "@/app/crm/emails/page";
-import EmailPage from "@/app/crm/emails/[id]/page";
 
 const SUF = Math.random().toString(36).slice(2, 8);
 const tag = (t: string) => `crmp-${t}-${SUF}`;
@@ -167,9 +162,6 @@ describe("who may open the CRM pages", () => {
     ["store", () => StorePage(storeProps("abc123"))],
     ["new store", () => NewStorePage()],
     ["users", () => UsersPage()],
-    ["payments", () => PaymentsPage()],
-    ["emails", () => EmailsPage()],
-    ["email", () => EmailPage({ params: Promise.resolve({ id: "abc123" }) })],
   ];
 
   it("a signed-in member gets a 404 on every page", async () => {
@@ -187,10 +179,8 @@ describe("who may open the CRM pages", () => {
     expect(await nextError(StorePage(storeProps("bad id!")))).toMatch(/404/);
   });
 
-  it("an unknown store or email is a 404 for an admin too", async () => {
+  it("an unknown store is a 404 for an admin too", async () => {
     expect(await nextError(StorePage(storeProps(tag("nope"))))).toMatch(/404/);
-    expect(await nextError(EmailPage({ params: Promise.resolve({ id: tag("nope") }) }))).toMatch(/404/);
-    expect(await nextError(EmailPage({ params: Promise.resolve({ id: "bad id!" }) }))).toMatch(/404/);
   });
 });
 
@@ -270,75 +260,7 @@ describe("store page", () => {
   });
 });
 
-describe("emails pages", () => {
-  it("the list shows each email with its store, or a dash when it has none", async () => {
-    render(await EmailsPage());
-    expect(screen.getByText(/nothing is sent/)).toBeInTheDocument();
-    const sentRow = screen.getByRole("link", { name: `Sent ${SUF}` }).closest("tr")!;
-    expect(within(sentRow).getByRole("link", { name: "Crmp full" })).toHaveAttribute("href", `/crm/stores/${full.id}`);
-    expect(within(sentRow).queryByText("Not yet")).not.toBeInTheDocument();
-    const waitingRow = screen.getByRole("link", { name: `Waiting ${SUF}` }).closest("tr")!;
-    expect(within(waitingRow).getByText("Not yet")).toBeInTheDocument();
-    expect(within(waitingRow).getByText("—")).toBeInTheDocument();
-    // A store id that no longer exists shows as no store.
-    const orphanRow = screen.getByRole("link", { name: `Orphan ${SUF}` }).closest("tr")!;
-    expect(within(orphanRow).getByText("—")).toBeInTheDocument();
-  });
 
-  it("the list says when there are none, and when it is cut at the limit", async () => {
-    vi.mocked(queries.listEmails).mockResolvedValueOnce([]);
-    render(await EmailsPage());
-    expect(screen.getByText("No emails yet.")).toBeInTheDocument();
-    cleanup();
-    const row = { to: "a@b.test", subject: "S", kind: "k", storeId: null, store: null, sendAfter: new Date(), sentAt: null, createdAt: new Date() };
-    vi.mocked(queries.listEmails).mockResolvedValueOnce(Array.from({ length: queries.LIST_LIMIT }, (_, i) => ({ ...row, id: `e${i}` })));
-    render(await EmailsPage());
-    expect(screen.getByText(`Showing the newest ${queries.LIST_LIMIT}.`)).toBeInTheDocument();
-  });
-
-  it("one email: body as plain text, its store and when it was sent", async () => {
-    render(await EmailPage({ params: Promise.resolve({ id: emailIds[0] }) }));
-    expect(screen.getByRole("heading", { name: `Sent ${SUF}` })).toBeInTheDocument();
-    expect(screen.getByText("trial_terms", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Crmp full" })).toHaveAttribute("href", `/crm/stores/${full.id}`);
-    // The HTML in the body is shown as text, never rendered.
-    expect(screen.getByText(/<b>Hello<\/b>/)).toBeInTheDocument();
-    expect(document.querySelector("pre b")).toBeNull();
-    expect(screen.queryByText(/Not yet/)).not.toBeInTheDocument();
-  });
-
-  it("an email with no store and not yet sent", async () => {
-    render(await EmailPage({ params: Promise.resolve({ id: emailIds[1] }) }));
-    expect(screen.getByText(/Not yet/)).toBeInTheDocument();
-    const storeLabel = screen.getByText("Store", { selector: "dt" });
-    expect(storeLabel.nextElementSibling).toHaveTextContent("—");
-  });
-});
-
-describe("payments page", () => {
-  it("lists notifications with reference, validity, reason, status and amount only", async () => {
-    render(await PaymentsPage());
-    const okRow = screen.getByText(`s_${full.id}`).closest("tr")!;
-    expect(within(okRow).getByText("Valid", { selector: "span" })).toBeInTheDocument();
-    expect(within(okRow).getByText("COMPLETE")).toBeInTheDocument();
-    expect(within(okRow).getByText("450")).toBeInTheDocument();
-    const badRow = screen.getByText(orderRef).closest("tr")!;
-    expect(within(badRow).getByText("Rejected")).toBeInTheDocument();
-    expect(within(badRow).getByText(`bad signature ${SUF}`)).toBeInTheDocument();
-    expect(document.body.textContent).not.toContain(`secret-${SUF}`);
-  });
-
-  it("says when there are none, and when the list is cut at the limit", async () => {
-    vi.mocked(queries.listPayments).mockResolvedValueOnce([]);
-    render(await PaymentsPage());
-    expect(screen.getByText("No payment notifications yet.")).toBeInTheDocument();
-    cleanup();
-    const row = { kind: "order", refId: "r", valid: true, reason: null, createdAt: new Date(), paymentStatus: null, amountGross: null };
-    vi.mocked(queries.listPayments).mockResolvedValueOnce(Array.from({ length: queries.LIST_LIMIT }, (_, i) => ({ ...row, id: `p${i}` })));
-    render(await PaymentsPage());
-    expect(screen.getByText(`Showing the newest ${queries.LIST_LIMIT}.`)).toBeInTheDocument();
-  });
-});
 
 describe("users page", () => {
   it("shows roles and each person's stores", async () => {
@@ -501,9 +423,5 @@ describe("read models", () => {
     expect(await queries.getStoreDetail(tag("nope"))).toBeNull();
   });
 
-  it("getEmail returns null for an unknown id and no store for a deleted one", async () => {
-    expect(await queries.getEmail(tag("nope"))).toBeNull();
-    expect((await queries.getEmail(emailIds[2]))?.store).toBeNull();
-    expect((await queries.getEmail(emailIds[0]))?.store).toEqual({ id: full.id, name: "Crmp full" });
-  });
+
 });

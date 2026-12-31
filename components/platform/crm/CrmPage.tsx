@@ -7,12 +7,12 @@ import styles from "./crm.module.css";
 
 type Icon = (typeof ICON_NAMES)[number];
 
-export function CrmHead({ kick, title, lead, phoneLead, actions }: { kick: string; title: string; lead?: string; phoneLead?: string | null; actions?: ReactNode }) {
+export function CrmHead({ kick, title, lead, phoneLead, actions, titleClass }: { kick: string; title: string; lead?: string; phoneLead?: string | null; actions?: ReactNode; titleClass?: string }) {
   return (
     <div className={styles.head}>
       <div className={styles.headText}>
         <span className={styles.kick}>{kick}</span>
-        <h1 className={styles.title}>{title}</h1>
+        <h1 className={titleClass ? `${styles.title} ${titleClass}` : styles.title}>{title}</h1>
         {lead && phoneLead === undefined ? <p className={styles.lead}>{lead}</p> : null}
         {lead && phoneLead !== undefined ? (
           <>

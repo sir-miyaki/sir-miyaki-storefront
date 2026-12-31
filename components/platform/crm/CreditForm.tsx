@@ -31,6 +31,7 @@ export function CreditForm({
   const v = state.status === "error" ? state.values : null;
   const [kind, setKind] = useState<"credit" | "refund">(v?.kind ?? start);
   const [amount, setAmount] = useState(v?.amount ?? (start === "refund" && payments[0] ? payments[0].amount : monthAmount));
+  const [email, setEmail] = useState(v ? v.email : true);
   const shown = amount.trim() || "R0";
   return (
     <div className={styles.scrim}>
@@ -52,14 +53,16 @@ export function CreditForm({
         <form key={key} {...formProps} className={styles.dialogForm}>
           <input type="hidden" name="storeId" value={storeId} />
           <label className={styles.choice}>
-            <input type="radio" name="kind" value="credit" checked={kind === "credit"} onChange={() => setKind("credit")} />
+            <input type="radio" name="kind" value="credit" checked={kind === "credit"} onChange={() => setKind("credit")} className={styles.hiddenInput} />
+            {kind === "credit" ? <SMIcon name="radio_button_checked" color="#1F4D3A" fill /> : <SMIcon name="radio_button_unchecked" color="#1F4D3A" />}
             <span className={styles.choiceText}>
               <span className={styles.choiceTitle}>Give credit</span>
               <span className={styles.choiceBody}>Takes this amount off the store&apos;s next plan charge.</span>
             </span>
           </label>
           <label className={styles.choice}>
-            <input type="radio" name="kind" value="refund" checked={kind === "refund"} onChange={() => setKind("refund")} disabled={payments.length === 0} />
+            <input type="radio" name="kind" value="refund" checked={kind === "refund"} onChange={() => setKind("refund")} disabled={payments.length === 0} className={styles.hiddenInput} />
+            {kind === "refund" ? <SMIcon name="radio_button_checked" color="#1F4D3A" fill /> : <SMIcon name="radio_button_unchecked" color="#1F4D3A" />}
             <span className={styles.choiceText}>
               <span className={styles.choiceTitle}>Refund a charge</span>
               <span className={styles.choiceBody}>Sends money back to the owner&apos;s card through PayFast. Only for charges in the last 30 days.</span>
@@ -88,7 +91,8 @@ export function CreditForm({
           </label>
           {kind === "refund" ? (
             <label className={styles.check}>
-              <input type="checkbox" name="email" defaultChecked={v ? v.email : true} />
+              <input type="checkbox" name="email" checked={email} onChange={(e) => setEmail(e.target.checked)} className={styles.hiddenInput} />
+              {email ? <SMIcon name="check_box" color="#1F4D3A" fill /> : <SMIcon name="check_box_outline_blank" color="#1F4D3A" />}
               <span>Email the owner about this</span>
             </label>
           ) : null}

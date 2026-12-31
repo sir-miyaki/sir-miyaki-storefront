@@ -19,6 +19,8 @@ import { VerdictTag } from "@/components/platform/crm/CrmTag";
 import { MoneyChart } from "@/components/platform/crm/MoneyChart";
 import { EmailOwnerForm } from "@/components/platform/crm/EmailOwnerForm";
 import { CreditForm } from "@/components/platform/crm/CreditForm";
+import { EmailPreview, PreviewLabel, PreviewNone } from "@/components/platform/crm/EmailPreview";
+import { crmEmail } from "@/lib/crm/emails-page";
 import { storeIdSchema } from "@/lib/crm/stores";
 import { recordRead, requireStaff } from "@/lib/crm/staff";
 import { crmFrame, CRM_LINKS } from "@/lib/crm/frame";
@@ -193,14 +195,19 @@ export default async function ClientProfile({ params, searchParams }: { params: 
   const amount = Number(pick(sp.amount));
   const toast =
     pick(sp.sent) && pick(sp.to)
-      ? { text: `Email sent to ${pick(sp.to).slice(0, 60)}`, link: `/crm/emails/${encodeURIComponent(pick(sp.sent).slice(0, 64))}` }
+      ? { text: `Email sent to ${pick(sp.to).slice(0, 60)}`, link: true }
       : done === "credit" && Number.isSafeInteger(amount)
-        ? { text: `${formatRand(amount)} credit given.`, link: null }
+        ? { text: `${formatRand(amount)} credit given.`, link: false }
         : done === "refund" && Number.isSafeInteger(amount)
-          ? { text: `${formatRand(amount)} refund recorded.${pick(sp.emailed) ? " The owner was emailed." : ""}`, link: null }
+          ? { text: `${formatRand(amount)} refund recorded.${pick(sp.emailed) ? " The owner was emailed." : ""}`, link: false }
           : done === "note"
-            ? { text: "Note saved.", link: null }
+            ? { text: "Note saved.", link: false }
             : null;
+
+  // CI-emailed: "View email" opens the sent email in place, only if it is
+  // this store's own.
+  const sentId = pick(sp.sent).slice(0, 64);
+  const sentEmail = toast?.link && storeIdSchema.safeParse(sentId).success ? await crmEmail(sentId, store.id) : null;
 
   return (
     <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Client profile")}>
@@ -434,12 +441,18 @@ export default async function ClientProfile({ params, searchParams }: { params: 
       {toast ? (
         <Toast>
           {toast.text}
-          {toast.link ? (
-            <a href={toast.link} className={c.toastLink}>
+          {sentEmail ? (
+            <PreviewLabel emailId={sentEmail.id} className={c.toastLink}>
               View email
-            </a>
+            </PreviewLabel>
           ) : null}
         </Toast>
+      ) : null}
+      {sentEmail ? (
+        <>
+          <PreviewNone />
+          <EmailPreview email={{ ...sentEmail.preview, fullHref: null }} />
+        </>
       ) : null}
     </AppFrame>
   );

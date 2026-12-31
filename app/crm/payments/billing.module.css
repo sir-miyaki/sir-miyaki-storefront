@@ -1,0 +1,104 @@
+/* Billing (Billing.dc.html), value for value. The head, buttons, panels and
+   table come from components/platform/crm/crm.module.css. */
+.page { display: flex; flex-direction: column; gap: 24px; }
+
+.tiles { display: flex; flex-wrap: wrap; gap: 16px; }
+.tile { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 10px; flex: 1 1 200px; }
+.kick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.tileValue { font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.tileNote { font-size: 13px; color: #3A4740; }
+
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.card { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.wide { flex: 3 1 520px; }
+.narrow { flex: 2 1 340px; }
+.half { flex: 1 1 340px; gap: 12px; }
+.chartTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.chartText { display: flex; flex-direction: column; gap: 6px; }
+.chartSub { font-size: 14px; color: #3A4740; }
+.chartBtns { display: flex; gap: 8px; }
+.tableBtn, a.tableBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: transparent;
+  color: #1E2A24;
+  font: 500 13px var(--font-sans);
+  text-decoration: none;
+}
+.tableBtn:hover { color: #1E2A24; text-decoration: none; }
+.tableBtnOn, a.tableBtnOn, a.tableBtnOn:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+
+.svg { display: block; overflow: visible; }
+.grid { stroke: #DDD2BE; stroke-width: 1; stroke-dasharray: 2 4; }
+.base { stroke: #DDD2BE; stroke-width: 1; }
+.axis { font-family: var(--font-mono); font-size: 11px; fill: #3A4740; }
+.endLabel { font-family: var(--font-mono); font-size: 12px; font-weight: 500; fill: #1E2A24; }
+.barOk { fill: #1F4D3A; }
+.barFail { fill: #8C2F23; }
+.barG:hover .barOk, .barG:hover .barFail { fill-opacity: .82; }
+.hit { fill: transparent; cursor: crosshair; }
+
+.figures { width: 100%; border-collapse: collapse; font-size: 14px; color: #3A4740; }
+.figures th, .figures td { text-align: left; padding: 8px 0; border-top: 1px solid #DDD2BE; }
+.figures td { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+
+.panel { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; }
+.panelHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.note { font-size: 13px; color: #3A4740; }
+.scroll { overflow-x: auto; }
+.failTable { min-width: 860px; }
+.storeHead { text-align: left; font-weight: 500; padding: 14px 16px; border-bottom: 1px solid #DDD2BE; }
+.storeLink, a.storeLink { color: #1E2A24; text-decoration: none; }
+.storeLink:hover { color: #1F4D3A; }
+.money { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+.right { text-align: right; }
+.rowBtns { display: flex; gap: 8px; justify-content: flex-end; }
+.smallBtn, a.smallBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  background: transparent;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+}
+.smallBtn:hover { color: #1E2A24; text-decoration: none; }
+.smallMain, a.smallMain, a.smallMain:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+.emptyCell { padding: 20px 16px; font-size: 14px; }
+
+.emptyBox { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 32px 16px; border: 1px dashed #CBBC9E; border-radius: 2px; }
+.emptyIcon { font-size: 36px; color: #A8874A; }
+.emptyTitle { font: 400 24px var(--font-display); color: #1E2A24; }
+.emptyText { font-size: 14px; max-width: 320px; line-height: 1.5; color: #3A4740; }
+
+.addons { list-style: none; margin: 0; padding: 0; }
+.addon { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; color: #1E2A24; }
+.addonPrice { font-family: var(--font-mono); color: #1E2A24; }
+.addonsHead { padding-bottom: 8px; }
+.cardTight { gap: 0; }
+
+.plans { display: flex; flex-direction: column; gap: 16px; }
+.planRow { display: flex; flex-wrap: wrap; gap: 16px; }
+.plan { flex: 1 1 260px; background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.planSoon { border-color: #A8874A; }
+.planTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.h3 { margin: 0; font: 400 28px/1 var(--font-display); color: #1E2A24; }
+.planTag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; font: 500 12px var(--font-sans); white-space: nowrap; background: #E5DCCB; color: #1E2A24; }
+.planTagSoon { background: #D4B97A; }
+.price { display: flex; align-items: baseline; gap: 6px; }
+.priceValue { font: 500 22px var(--font-mono); color: #1E2A24; }
+.per { font-size: 13px; color: #3A4740; }
+.includes { margin: 0; font-size: 14px; line-height: 1.5; color: #1E2A24; }
+.w24 { width: 24%; }
+.w10 { width: 10%; }
+.w11 { width: 11%; }

@@ -228,7 +228,16 @@ describe("the pages", () => {
     expect(screen.getByRole("status").textContent).toContain("R575 credit given.");
     cleanup();
     render(await ClientProfile(props(bakery, { sent: "abc", to: "Amahle" })));
-    expect(screen.getByRole("link", { name: "View email" })).toHaveAttribute("href", "/crm/emails/abc");
+    expect(screen.queryByText("View email")).toBeNull();
+    cleanup();
+    const sent = await prisma.emailOutbox.create({ data: { to: ownerUser.email, storeId: bakery, kind: "owner_message", subject: "About your store colours", body: "Hi", html: "<p>Hi Amahle</p>", sentAt: NOW } });
+    render(await ClientProfile(props(bakery, { sent: sent.id, to: "Amahle" })));
+    // CI-emailed: View email opens the sent email in place, as drawn.
+    expect(screen.getByText("View email").tagName).toBe("LABEL");
+    const preview = screen.getByRole("dialog", { name: "Email preview: About your store colours", hidden: true });
+    expect(preview.textContent).toContain("From Kgosi support to Amahle · Delivered");
+    expect(preview.textContent).not.toContain("Open full size");
+    await prisma.emailOutbox.delete({ where: { id: sent.id } });
   });
   it("plan payments: the invoice in place, and the note after sending it again", async () => {
     render(await CrmPlanPayments(props(bakery, { doc: `KGB-${String(paidNumber).padStart(4, "0")}`, sent: "KGR-0042", to: "Amahle" })));
