@@ -2,7 +2,7 @@
 // may open it, which plans it shows, the drawer, the notes after "Email it to
 // me", and the payments part (list, free trial, error). Every row made here
 // carries a random suffix and is removed in afterAll.
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -106,6 +106,12 @@ describe("who may open the Plan tab", () => {
 
 describe("the page", () => {
   it("shows a free trial: the frame, the Settings tabs with Plan current, the trial card and the payments loading", async () => {
+    // The trial below ends on 30 December 2026, so the page is read on a day
+    // inside it; without this the test breaks once that date has passed.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T08:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const owner = await makeUser("t-owner", "Amahle Dlamini");
     const s = await makeStore("trial", owner.id, { trialEndsAt: new Date("2026-12-30T22:00:00Z") });
     session.current = { user: owner };
