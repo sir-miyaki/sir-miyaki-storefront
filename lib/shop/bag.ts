@@ -33,6 +33,10 @@ export interface BagRow {
   bigItem?: boolean;
   /** HD-bag summary's name for it ("Rattan chair"). */
   shortName?: string;
+  /** PT-bag (step 16): the product asks "If this size sells out", and its
+   *  reorder reminder's weeks. */
+  asksSellOut?: boolean;
+  remindWeeks?: number;
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -52,6 +56,8 @@ export interface BagProduct {
   kickerBySize?: Record<string, string>;
   bigItem?: boolean;
   shortName?: string;
+  asksSellOut?: boolean;
+  remindWeeks?: number;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -79,6 +85,8 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       status,
       had: line.qty,
       ...(p.bigItem ? { bigItem: true, shortName: p.shortName || p.name } : {}),
+      ...(p.asksSellOut ? { asksSellOut: true } : {}),
+      ...(p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
     });
   }
   return rows;

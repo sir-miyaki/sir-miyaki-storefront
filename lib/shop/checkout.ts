@@ -11,12 +11,14 @@ import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
 import { deliveryCharge } from "./delivery";
 import { loadStore, shownProductIds } from "./store";
-import { isCategoryShelfKind, isGroceryKind, isShelfKind } from "./grocery";
+import { isCategoryShelfKind, isGroceryKind, isShelfKind, usesSlots } from "./grocery";
 import { bigItemCharge } from "./bag";
 import { splitVariant, variantFacts } from "./variant";
 import { checkSlot, lockSlot, storeSlots } from "./slots-data";
 import { checkCode, lockCode } from "./discount";
 import { discountCents as codeDiscount } from "./discount-words";
+import { sanitizePrefs } from "./line-prefs";
+import { shelfLook } from "./shelf-looks";
 
 const lineSchema = z.object({
   productId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -51,6 +53,9 @@ export const checkoutSchema = z.object({
   slotDate: z.string().max(10).default(""),
   slotId: z.string().max(40).default(""),
   code: z.string().max(40).default(""),
+  // PT-product's picks for each line (lib/shop/line-prefs.ts), read again
+  // below and kept only for a product that asks.
+  prefs: z.unknown().optional(),
 }).superRefine((v, ctx) => {
   // A collection needs no address; whether the store collects is checked later.
   if (!v.address && v.how !== "collect") ctx.addIssue({ code: "custom", path: ["address"], message: "Please add a delivery address." });
@@ -123,7 +128,9 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   }
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  const lines: Array<{ productId: string; name: string; size: string; colour: string; unitCents: number; qty: number }> = [];
+  const prefs = sanitizePrefs(input.prefs);
+  const asksPicks = !!shelfLook(store.kind)?.product?.sellOut;
+  const lines: Array<{ productId: string; name: string; size: string; colour: string; unitCents: number; qty: number; ifSoldOut: string; remind: boolean }> = [];
   for (const { productId, size: pick, qty } of wanted.values()) {
     const p = byId.get(productId)!;
     // The price and stock of the size (and colour) picked, from the store's
@@ -143,7 +150,17 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
         error: left <= 0 ? `${label} is sold out.` : `Only ${left} of ${label} left. Please change the quantity.`,
       };
     }
-    lines.push({ productId, name: p.name, size, colour, unitCents: facts.priceCents, qty });
+    const pref = asksPicks ? prefs[lineKey(productId, pick)] : undefined;
+    lines.push({
+      productId,
+      name: p.name,
+      size,
+      colour,
+      unitCents: facts.priceCents,
+      qty,
+      ifSoldOut: pref && p.sizes.length > 0 ? pref.ifSoldOut : "",
+      remind: !!pref?.remind && !!p.remindWeeks,
+    });
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
@@ -159,8 +176,9 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   // Categories store that sets one. Worked out here, never sent by the browser.
   const bigItemCents = isCategoryShelfKind(store.kind) ? bigItemCharge(products.some((p) => p.bigItem), store.bigItemFeeCents) : 0;
   if (!collect && !input.address) return { ok: false, error: "Please check the highlighted details.", fieldErrors: { address: "Please add a delivery address." } };
-  // A Grocery store with delivery times needs one for a delivery.
-  const slots = grocery && !collect ? await storeSlots(store) : null;
+  // A Grocery store with delivery times needs one for a delivery, and so
+  // does a Pet supplies store (step 16, PT-bag's Delivery row).
+  const slots = usesSlots(store.kind) && !collect ? await storeSlots(store) : null;
   const codeWanted = isShelfKind(store.kind) && input.code.trim() !== "";
 
   for (let attempt = 0; attempt < 4; attempt++) {

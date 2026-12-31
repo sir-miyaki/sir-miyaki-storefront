@@ -16,6 +16,7 @@ import { splitAbout } from "@/lib/shop/view";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 import { AisleTiles, ChipLinks, GroceryCards } from "./GroceryParts";
+import { NextDeliveryCard } from "./GroceryHome";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
 
@@ -37,6 +38,16 @@ export interface ShelfHomeProps {
   deliveryNote: string;
   /** The store's first set, for the hero card's link and the band. */
   set: ShelfSet | null;
+  /** PT-home's Next delivery card: the next time that can be booked and its
+   *  order-by line; null leaves the card out. */
+  nextDelivery?: { line: string; note: string } | null;
+}
+
+/** PT-home's Next delivery line under the time: "Order by 20:00 tonight.
+ *  Free delivery over R600." */
+export function orderByLine(cutoff: string, freeFromCents: number | null): string {
+  const free = freeFromCents !== null && freeFromCents > 0 ? ` Free delivery over ${formatRand(freeFromCents)}.` : "";
+  return `Order by ${cutoff} tonight.${free}`;
 }
 
 /** HD-home's Delivery card figure: "Free over R1,500". */
@@ -45,14 +56,19 @@ export function freeOverLine(cents: number): string {
 }
 
 export function ShelfHome(props: ShelfHomeProps) {
-  const { slug, kind, name, tagline, about, heroImage, isDemo, look, aisles, items, joinAction, freeFromCents, deliveryNote, set } = props;
+  const { slug, kind, name, tagline, about, heroImage, isDemo, look, aisles, items, joinAction, freeFromCents, deliveryNote, set, nextDelivery = null } = props;
   const words = groupWords(kind);
   const { lead, rest } = splitAbout(about);
   const popular = popularItems(items);
   const first = aisles[0];
   const note = deliveryNote.trim();
+  const firstHref = first ? aisleHref(slug, first.id, null, "categories") : aislesHref(slug, "categories");
+  const slotCard =
+    look.heroCard?.kind === "slot" ? (nextDelivery ? <NextDeliveryCard line={nextDelivery.line} note={nextDelivery.note} href={firstHref} linkLabel={look.heroCard.link} noteClassName={shelf.cardNote} /> : null) : undefined;
   const card =
-    freeFromCents !== null && freeFromCents > 0 && note ? (
+    slotCard !== undefined
+      ? slotCard
+      : freeFromCents !== null && freeFromCents > 0 && note ? (
       <div className={styles.nextCard}>
         <div className={styles.nextHead}>
           <SMIcon name="local_shipping" size={16} />
@@ -78,8 +94,8 @@ export function ShelfHome(props: ShelfHomeProps) {
           kicker={look.heroKicker}
           title={tagline || "The collection"}
           text={lead}
-          primary={{ label: look.heroPrimary, href: first ? aisleHref(slug, first.id, null, "categories") : aislesHref(slug, "categories") }}
-          secondary={{ label: words.all, href: aislesHref(slug, "categories") }}
+          primary={{ label: look.heroPrimary, href: firstHref }}
+          secondary={look.heroSecondary ? { label: look.heroSecondary.label, href: `/${slug}/${look.heroSecondary.path}` } : { label: words.all, href: aislesHref(slug, "categories") }}
           aside={card}
         />
       </div>

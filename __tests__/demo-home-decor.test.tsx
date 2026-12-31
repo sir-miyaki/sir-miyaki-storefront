@@ -135,7 +135,7 @@ afterAll(async () => {
 
 describe("the Categories template", () => {
   it("runs the built Categories kinds on the Grocery template, and only those", () => {
-    expect(CATEGORY_SHELF_KINDS).toEqual(["Home decor"]);
+    expect(CATEGORY_SHELF_KINDS).toEqual(["Home decor", "Pet supplies"]);
     expect(Object.keys(SHELF_LOOKS)).toEqual([...CATEGORY_SHELF_KINDS]);
     expect(isCategoryShelfKind("Home decor")).toBe(true);
     expect(isCategoryShelfKind(" Home decor ")).toBe(true);

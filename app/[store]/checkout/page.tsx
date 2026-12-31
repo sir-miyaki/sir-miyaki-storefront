@@ -77,6 +77,7 @@ export default async function CheckoutPage({
         sameDayBy={slots ? clock(slots.rules.cutoffMinute) : null}
         initialHow={wantsCollect(query) ? "collect" : "deliver"}
         groups={Object.fromEntries(shelf.items.map((i) => [i.id, i.group]))}
+        slug={store.slug}
         action={checkoutAction.bind(null, store.slug)}
         applyCode={applyCodeAction.bind(null, store.slug)}
       />

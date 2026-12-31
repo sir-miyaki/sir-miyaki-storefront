@@ -209,7 +209,7 @@ describe("linking orders to shoppers at checkout", () => {
     expect(await handleItn(signed(notice(placed.reference, amount)), { fetcher: valid })).toMatchObject({ valid: true, applied: "order_paid" });
     const paid = await paidOrders(shop.id, sipho.id);
     expect(paid).toHaveLength(1);
-    expect(paid[0].lines).toEqual([{ productId: potatoes.id, size: "", qty: 2 }]);
+    expect(paid[0].lines).toEqual([{ productId: potatoes.id, size: "", qty: 2, remind: false }]);
     // Deleting the account unlinks its orders; the store keeps them.
     const gone = await prisma.shopper.create({ data: { storeId: shop.id, email: `gone-${SUFFIX}@example.com`, firstName: "A", lastName: "B", passwordHash: "x" } });
     const o = await order(shop.id, gone.id, "2026-12-01T08:00:00Z", [{ productId: straw.id, qty: 1 }]);
@@ -283,7 +283,7 @@ describe("what the list holds", () => {
     expect(shownItems(v.items, { kind: "most" }, " RI ").length).toBe(2);
     expect(shownItems(v.items, { kind: "most" }, "pan").length).toBe(2);
     expect(shownItems(v.items, { kind: "most" }, "milk").length).toBe(0);
-    expect(buyAgainView([], shelf)).toEqual({ items: [], groups: [], lastOrder: [], lastOrderCents: 0 });
+    expect(buyAgainView([], shelf)).toEqual({ items: [], groups: [], lastOrder: [], lastOrderCents: 0, lastPlacedAt: null, reminder: null });
   });
 });
 

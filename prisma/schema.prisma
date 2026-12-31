@@ -679,6 +679,15 @@ model StoreProduct {
   /// The line under the name in the bag (HD-bag: "Bone, oat and sage · 50 ×
   /// 50 cm"); "" uses cardLine. A product with sizes or colours shows those.
   bagLine         String                  @default("")
+  /// PT-product (step 16): one pack's weight in grams (the price per kg is
+  /// worked out from it on the server), the page's own kicker and crumb
+  /// words, the paw line, and a reorder reminder's weeks (null: none). No
+  /// owner screen sets them yet (undrawn); the Pet supplies demo is seeded.
+  packGrams       Int?
+  pageKicker      String                  @default("")
+  crumbName       String                  @default("")
+  suits           String                  @default("")
+  remindWeeks     Int?
   restockRequests StoreRestockRequest[]
   viewDays        StoreProductViewDay[]
   recipeUses      StoreRecipeIngredient[]
@@ -739,6 +748,8 @@ model StoreProductSize {
   priceCents Int?
   /// The line after the label on the size button ("H 22 cm"); "" for none.
   detail     String       @default("")
+  /// This bag size's weight in grams (step 16, PT-bag's price per kg).
+  grams      Int?
   sortOrder  Int          @default(0)
 
   @@unique([productId, label])
@@ -987,6 +998,10 @@ model StoreOrderLine {
   colour    String     @default("")
   unitCents Int
   qty       Int
+  /// PT-product's "If this size sells out": "swap", "leave", or "" (asked
+  /// nothing), and "Remind me to reorder" (step 16).
+  ifSoldOut String     @default("")
+  remind    Boolean    @default(false)
 
   @@index([orderId])
 }

@@ -74,7 +74,7 @@ export function AisleListing({ slug, items, toolbar }: { slug: string; items: Gr
       ) : (
         <ProductGrid>
           {list.map((p) => (
-            <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} href={productHref(slug, p.slug)} />
+            <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} note={p.note} href={productHref(slug, p.slug)} />
           ))}
         </ProductGrid>
       )}

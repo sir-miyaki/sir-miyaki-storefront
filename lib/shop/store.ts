@@ -56,12 +56,18 @@ export const PUBLIC_PRODUCT_SELECT = {
   goesWith: true,
   stock: true,
   createdAt: true,
-  sizes: { select: { label: true, stock: true, priceCents: true, detail: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
+  sizes: { select: { label: true, stock: true, priceCents: true, detail: true, grams: true }, orderBy: [{ sortOrder: "asc" }, { label: "asc" }] },
   // HD-product's swatches and HD-bag's big items and lines (step 16).
   colours: { select: { name: true, hex: true }, orderBy: [{ sortOrder: "asc" }, { name: "asc" }] },
   bigItem: true,
   shortName: true,
   bagLine: true,
+  // PT-product's pack weight, words and reorder reminder (step 16).
+  packGrams: true,
+  pageKicker: true,
+  crumbName: true,
+  suits: true,
+  remindWeeks: true,
 } satisfies Prisma.StoreProductSelect;
 
 export interface PublicSize {
@@ -71,6 +77,8 @@ export interface PublicSize {
   priceCents: number | null;
   /** "H 22 cm" after the label on the size button; "" for none. */
   detail: string;
+  /** The bag size's weight in grams (PT-bag), or null. */
+  grams: number | null;
 }
 
 export interface PublicProduct {
@@ -116,6 +124,13 @@ export interface PublicProduct {
   bigItem: boolean;
   shortName: string;
   bagLine: string;
+  /** PT-product: one pack's grams (price per kg), the page's kicker and crumb
+   *  words, the paw line and a reorder reminder's weeks. */
+  packGrams: number | null;
+  pageKicker: string;
+  crumbName: string;
+  suits: string;
+  remindWeeks: number | null;
 }
 
 /**

@@ -6,7 +6,7 @@
 // GR-checkout-collect (step 11): with Collect picked, the Collect from card,
 // "Who’s collecting?" in place of the address, and Collection, Free in the summary.
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useServerForm } from "@/components/platform/serverForm";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { useCart } from "@/app/cart/CartProvider";
@@ -16,6 +16,7 @@ import { formatRand } from "@/lib/plans";
 import { appliedLine, discountCents } from "@/lib/shop/discount-words";
 import { PROVINCES } from "@/lib/shop/shopper-words";
 import styles from "./GroceryCheckout.module.css";
+import { readPrefs, type LinePrefs } from "@/lib/shop/line-prefs";
 
 export interface GroceryCheckoutState {
   error?: string;
@@ -101,6 +102,7 @@ export function GroceryCheckoutForm({
   groups,
   action,
   applyCode,
+  slug = null,
 }: {
   prefill: GroceryPrefill | null;
   /** The time kept on GN-slot, as "Today, 14:00 to 16:00", or null. */
@@ -118,6 +120,8 @@ export function GroceryCheckoutForm({
   initialHow: "deliver" | "collect";
   /** Each product's aisle name, for the line under its name. */
   groups: Record<string, string>;
+  /** The store, for PT-product's picks kept beside the bag (step 16). */
+  slug?: string | null;
   action: (state: GroceryCheckoutState, formData: FormData) => Promise<GroceryCheckoutState>;
   applyCode: (code: string, email: string) => Promise<CodeAnswer>;
 }) {
@@ -140,6 +144,11 @@ export function GroceryCheckoutForm({
   const bigItem = cart.bigItem ?? 0;
   const total = cart.subtotal - off + deliveryFee + bigItem;
   const lines = cart.lines.map((l) => ({ productId: l.productId, size: l.size, qty: l.qty }));
+  // PT-product's picks for these lines; the server reads them again.
+  const [prefs, setPrefs] = useState<LinePrefs>({});
+  useEffect(() => {
+    if (slug) setPrefs(readPrefs(slug));
+  }, [slug]);
 
   const apply = async () => {
     setApplying(true);
@@ -163,6 +172,7 @@ export function GroceryCheckoutForm({
       <section className={styles.gridCheckout}>
         <form {...formProps}>
           <input type="hidden" name="lines" value={JSON.stringify(lines)} />
+          {slug ? <input type="hidden" name="prefs" value={JSON.stringify(prefs)} /> : null}
           <input type="hidden" name="how" value={how} />
           <input type="hidden" name="slotDate" value={how === "deliver" && slot ? slot.date : ""} />
           <input type="hidden" name="slotId" value={how === "deliver" && slot ? slot.slotId : ""} />

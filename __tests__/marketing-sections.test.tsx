@@ -98,7 +98,7 @@ describe("Home route", () => {
     ]);
     render(await DemoStores());
     const args = findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ isDemo: true, status: "open", slug: { notIn: ["kgosi-demo-grocery", "kgosi-demo-home-decor"] } });
+    expect(args.where).toEqual({ isDemo: true, status: "open", slug: { notIn: ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] } });
     expect(args.select.products.take).toBe(2);
     expect((screen.getByAltText("Kgosi demo: Streetwear") as HTMLImageElement).src).toBe("https://example.test/a.jpg");
     // No product photos yet: the store's logo stands in.

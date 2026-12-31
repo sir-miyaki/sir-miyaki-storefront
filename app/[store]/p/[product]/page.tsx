@@ -16,6 +16,8 @@ import { storeSets } from "@/lib/shop/shelf-sets-data";
 import { helpPaths } from "@/lib/shop/store-help-words";
 import { ShelfSize } from "@/components/storefront/ShelfSize";
 import { unitLine } from "@/lib/shop/unit-line";
+import { perKgLine } from "@/lib/shop/pack";
+import { shelfLook, type ShelfProductLook } from "@/lib/shop/shelf-looks";
 import { restockAction } from "./restock-action";
 import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
 import { productReviews } from "@/lib/shop/reviews";
@@ -71,9 +73,11 @@ export default async function ProductPage({ params }: { params: Params }) {
     const named = shelf ? product.goesWith.flatMap((s) => others.filter((o) => o.slug === s)) : [];
     const picked = (named.length > 0 ? named : related).slice(0, GROCERY_RELATED);
     const base = shelfBase(store.kind);
-    const shelfParts = shelf ? await categoryParts(store, product, aisles) : null;
-    const item = groceryItem(product, aisles);
     const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
+    const own = shelfLook(store.kind)?.product ?? null;
+    const shelfParts = shelf ? await categoryParts(store, product, aisles, own) : null;
+    const sub = aisle && product.subCategoryId ? (aisle.subs.find((x) => x.id === product.subCategoryId) ?? null) : null;
+    const item = groceryItem(product, aisles);
     const reviews = await productReviews(store.id, product.id);
     // HD-product's stars line: the approved reviews' average and count.
     const rating = shelf && reviews.ratings.length > 0 ? { avg: average(reviews.ratings), count: reviews.ratings.length } : null;
@@ -81,18 +85,28 @@ export default async function ProductPage({ params }: { params: Params }) {
       <GroceryPdp
         slug={store.slug}
         id={product.id}
-        name={product.name}
+        name={own ? product.shortName || product.name : product.name}
         description={product.description}
         priceCents={product.priceCents}
         compareAtCents={product.compareAtCents}
-        unitLine={unitLine(product)}
-        kicker={item.groupName}
+        unitLine={perKgLine(product.priceCents, product.packGrams) ?? unitLine(product)}
+        kicker={product.pageKicker || item.groupName}
+        crumbSub={own && sub && aisle ? { label: sub.name, href: aisleHref(store.slug, aisle.id, sub.id, base) } : null}
+        crumbName={own ? product.crumbName : undefined}
+        suits={own ? product.suits : undefined}
+        sizeLegend={own?.sizeLegend}
+        sellOut={own?.sellOut}
+        remindWeeks={own?.sellOut ? product.remindWeeks : null}
         aislesHref={aislesHref(store.slug, base)}
         aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id, null, base) } : null}
         images={galleryOf(product)}
         stock={product.stock}
         rating={rating}
-        sizes={shelf ? product.sizes.map((z) => ({ label: z.label, detail: z.detail, priceCents: z.priceCents ?? product.priceCents, stock: z.stock })) : undefined}
+        sizes={
+          shelf
+            ? product.sizes.map((z) => ({ label: z.label, detail: z.detail, priceCents: z.priceCents ?? product.priceCents, stock: z.stock, unit: perKgLine(z.priceCents ?? product.priceCents, z.grams) }))
+            : undefined
+        }
         colours={shelf ? product.colours : undefined}
         accordions={shelfParts?.accordions ?? storeAccordions(store)}
         openRows={shelfParts?.openRows}
@@ -103,7 +117,7 @@ export default async function ProductPage({ params }: { params: Params }) {
         related={picked.map((p) => {
           const card = groceryItem(p, aisles);
           return shelf
-            ? { item: card, href: productHref(store.slug, p.slug), kicker: card.kicker }
+            ? { item: card, href: productHref(store.slug, p.slug), kicker: card.kicker, note: card.note }
             : { item: toSMProduct(p), href: productHref(store.slug, p.slug), kicker: card.group };
         })}
         wishlistHref={`/${store.slug}/wishlist`}
@@ -135,9 +149,20 @@ type LoadedProduct = NonNullable<Awaited<ReturnType<typeof activeProduct>>>;
 /** HD-product's parts on a Categories store: Size and weight, Made of, Care
  *  and Returns (the first two open, as drawn), the delivery box and the
  *  "Goes with" heading with its set link. A part with no words is left out. */
-async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles: Awaited<ReturnType<typeof storeAisles>>) {
+async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles: Awaited<ReturnType<typeof storeAisles>>, own: ShelfProductLook | null) {
   const rows = specRows(product.specs);
   const accordions: { h: string; b: React.ReactNode }[] = [];
+  const line = product.deliveryLine.trim();
+  const deliveryBox = line ? { title: deliveryBoxTitle(store.deliveryCents, store.freeDeliveryFromCents ?? null), text: line } : null;
+  if (own) {
+    // PT-product: the feeding guide, the ingredients and the returns line,
+    // all drawn open; the section under the page names no set.
+    if (rows.length > 0) accordions.push({ h: own.specsTitle, b: <ShelfSize rows={rows} drawing="" /> });
+    if (product.madeOf.trim()) accordions.push({ h: own.madeOfTitle, b: product.madeOf.trim() });
+    if (product.care.trim()) accordions.push({ h: own.careTitle, b: product.care.trim() });
+    else accordions.push({ h: own.careTitle, b: <Link href={helpPaths(store.slug).shipping} prefetch={false}>See Delivery &amp; returns.</Link> });
+    return { accordions, openRows: accordions.length, deliveryBox, relatedHead: { kicker: own.relatedKicker, title: own.relatedTitle, link: null } };
+  }
   if (rows.length > 0) accordions.push({ h: "Size and weight", b: <ShelfSize rows={rows} drawing={product.sizeDrawing} /> });
   if (product.madeOf.trim()) accordions.push({ h: "Made of", b: product.madeOf.trim() });
   const openRows = accordions.length;
@@ -145,8 +170,6 @@ async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles:
   // Returns' words aren't drawn (its row is drawn closed): it points to the
   // store's Delivery & returns page.
   accordions.push({ h: "Returns", b: <Link href={helpPaths(store.slug).shipping} prefetch={false}>See Delivery &amp; returns.</Link> });
-  const line = product.deliveryLine.trim();
-  const deliveryBox = line ? { title: deliveryBoxTitle(store.deliveryCents, store.freeDeliveryFromCents ?? null), text: line } : null;
   const all = (await activeProducts(store.id)).map((p) => groceryItem(p, aisles));
   const [set] = await storeSets(store.id, all);
   return {

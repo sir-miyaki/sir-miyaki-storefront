@@ -29,9 +29,11 @@ export interface ProductCardProps {
   size?: "standard" | "compact";
   /** The line under the name in place of the collection, e.g. "Pantry · R258/litre". */
   kicker?: string;
+  /** A light 11px line under the kicker (step 16, PT-home's "R78.43 per kg"). */
+  note?: string | null;
 }
 
-export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker, note }: ProductCardProps) {
   const list = layout === "list";
   const compact = !list && size === "compact";
   const [hover, setHover] = useState(false);
@@ -141,6 +143,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
         <Kicker style={{ fontSize: 10 }}>
           {kicker ?? (list && detail ? `${detail} · ${product.collection}` : product.collection)}
         </Kicker>
+        {note ? <span style={{ fontSize: 11, color: "var(--fg-muted)" }}>{note}</span> : null}
         {list && (product.tag || soldOut || (product.lowStock && !soldOut)) && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}

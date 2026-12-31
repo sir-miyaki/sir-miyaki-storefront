@@ -12,6 +12,8 @@ import { bagDeliveryTime } from "@/lib/shop/bag-delivery-time";
 import { bagBuyAgain } from "@/lib/shop/buy-again-data";
 import { getShopper } from "@/lib/shop/shopper-auth";
 import { checkBagAction } from "./bag-action";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { buyAgainPath } from "@/lib/shop/buy-again";
 
 /** A Categories store's empty bag line: no drawing gives one, so the Grocery
  *  line without its food words (an undrawn stand-in). */
@@ -41,6 +43,8 @@ export default async function CartPage({ params }: { params: Promise<{ store: st
         slug={store.slug} check={checkBagAction} startWith={startWith} showRecipes={!shelf && GROCERY_SHOWN.heroRecipes}
         shopHref={aislesHref(store.slug, base)} emptyBody={shelf ? SHELF_EMPTY_BODY : undefined}
         deliveryTime={deliveryTime} buyAgain={buyAgain}
+        timeLabel={shelfLook(store.kind)?.bag?.timeLabel}
+        buyAgainHref={shelfLook(store.kind)?.bag ? buyAgainPath(store.slug) : null}
       />
     );
   }

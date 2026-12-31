@@ -51,6 +51,7 @@ export default async function StoreCategoryPage({ params, searchParams }: { para
         sort: look.sort,
         note: look.note,
       }}
+      box={look.shopBox ?? null}
     />
   );
 }

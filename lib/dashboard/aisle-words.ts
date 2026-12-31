@@ -140,6 +140,21 @@ export const GROUP_ICONS = [
   "potted_plant",
   "texture",
   "image",
+  // The Pet supplies demo's categories (step 16, PT-home).
+  "sound_detection_dog_barking",
+  "pets",
+  "directions_walk",
+  "toys",
+  "content_cut",
+  // The Phone accessories demo's categories (step 16, PH-home).
+  "smartphone",
+  "shield",
+  "bolt",
+  "cable",
+  "battery_charging_full",
+  "headphones",
+  "directions_car",
+  "watch",
 ] as const;
 
 /** CT-new's twelve icon choices, in the drawn order. */

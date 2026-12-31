@@ -10,7 +10,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { formatRand } from "@/lib/plans";
-import { addLastLabel, shownItems, type BoughtItem, type BuyAgainTab } from "@/lib/shop/buy-again";
+import { addLastLabel, shownItems, type BoughtItem, type BuyAgainTab, type ReminderBox } from "@/lib/shop/buy-again";
+import { markUsual } from "@/lib/shop/usual-order";
+import { ShelfBox } from "../ShelfBox";
 import { productHref } from "@/lib/shop/view";
 import { withRecipe, type BagItem } from "../recipes/AddRecipeToBag";
 import { useCart } from "../useCart";
@@ -22,6 +24,11 @@ export interface BuyAgainProps {
   groups: string[];
   lastOrder: BagItem[];
   lastOrderCents: number;
+  /** The search box's example words (PT-buyagain's "Food, treats, toys…"). */
+  placeholder?: string;
+  /** PT-buyagain's reorder reminder box, and when the last order was placed. */
+  reminder?: ReminderBox | null;
+  lastPlacedAt?: string | null;
 }
 
 /** Longest search kept, as the aisle search. */
@@ -48,7 +55,15 @@ function Row({ slug, item, onAdd, ready }: { slug: string; item: BoughtItem; onA
         <Link href={productHref(slug, item.slug)} prefetch={false} className={styles.nm}>
           {item.name}
         </Link>
-        <span className={styles.sub}>{item.bought}</span>
+        <span className={styles.sub}>
+          {item.bought}
+          {item.due ? (
+            <>
+              {" · "}
+              <strong className={styles.due}>due about now</strong>
+            </>
+          ) : null}
+        </span>
       </span>
       <span className={styles.price}>
         <span>
@@ -69,7 +84,7 @@ function Row({ slug, item, onAdd, ready }: { slug: string; item: BoughtItem; onA
   );
 }
 
-export function BuyAgain({ slug, items, groups, lastOrder, lastOrderCents }: BuyAgainProps) {
+export function BuyAgain({ slug, items, groups, lastOrder, lastOrderCents, placeholder = "Eggs, rice, onions…", reminder = null, lastPlacedAt = null }: BuyAgainProps) {
   const router = useRouter();
   const { lines, ready, save } = useCart(slug);
   const [tab, setTab] = useState<BuyAgainTab>({ kind: "most" });
@@ -91,7 +106,7 @@ export function BuyAgain({ slug, items, groups, lastOrder, lastOrderCents }: Buy
           <input
             type="search"
             className={styles.input}
-            placeholder="Eggs, rice, onions…"
+            placeholder={placeholder}
             maxLength={SEARCH_MAX}
             value={query}
             onChange={(e) => setQuery(e.target.value.slice(0, SEARCH_MAX))}
@@ -108,6 +123,14 @@ export function BuyAgain({ slug, items, groups, lastOrder, lastOrderCents }: Buy
           );
         })}
       </div>
+      {reminder ? (
+        <ShelfBox icon="autorenew" title={`Reorder reminder: ${reminder.name}`}>
+          We email you about every {reminder.weeks} {reminder.weeks === 1 ? "week" : "weeks"}. The next email is on {reminder.next}. Nothing is charged by itself.{" "}
+          <Link href={productHref(slug, reminder.slug)} prefetch={false}>
+            Change or stop
+          </Link>
+        </ShelfBox>
+      ) : null}
       {rows.length > 0 ? (
         <div>
           {rows.map((item) => (
@@ -130,6 +153,8 @@ export function BuyAgain({ slug, items, groups, lastOrder, lastOrderCents }: Buy
           disabled={!ready}
           onClick={() => {
             save(withRecipe(lines, lastOrder));
+            // PT-bag's "This is your usual order" box.
+            if (lastPlacedAt) markUsual(slug, lastPlacedAt);
             router.push(`/${slug}/cart`);
           }}
         >

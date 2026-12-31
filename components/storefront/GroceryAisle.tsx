@@ -8,6 +8,7 @@ import { ChipLinks } from "./GroceryParts";
 import { AisleListing, type ShelfToolbar } from "./AisleListing";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
+import { ShelfBox } from "./ShelfBox";
 
 export interface GroceryAisleProps {
   slug: string;
@@ -20,9 +21,11 @@ export interface GroceryAisleProps {
   /** A Categories store's kind and toolbar (step 16, HD-shop); Grocery's by default. */
   kind?: string;
   toolbar?: ShelfToolbar;
+  /** PT-shop's note box over the toolbar. */
+  box?: { icon: string; title: string; text: string } | null;
 }
 
-export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar }: GroceryAisleProps) {
+export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, box = null }: GroceryAisleProps) {
   const words = groupWords(kind);
   const base = shelfBase(kind);
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
@@ -44,6 +47,13 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
         <h1 className={styles.h1}>{aisle.name}</h1>
         {aisle.subs.length > 0 ? <ChipLinks chips={subChips(slug, aisle, items, sub, base)} className={styles.aisleChips} pages /> : null}
       </section>
+      {box ? (
+        <section className={shelf.boxWrap}>
+          <ShelfBox icon={box.icon} title={box.title}>
+            {box.text}
+          </ShelfBox>
+        </section>
+      ) : null}
       <section className={styles.aisleBody}>
         {inAisle.length === 0 ? (
           <div className={styles.empty}>
