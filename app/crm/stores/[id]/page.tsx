@@ -1,543 +1,446 @@
-import Link from "next/link";
+// /crm/stores/<id>: the Kgosi CRM client profile (Profile at 1440,
+// PhoneProfile at 390). Kgosi staff only; opening it writes an audit entry.
+// Over it: ?dialog=email (CI-email, CI-email-failed), ?dialog=credit or
+// ?dialog=refund (CF-credit); after an action the note at the bottom
+// (CI-emailed, CF-done).
+//
+// Not built (listed in the step 18 report): the tag beside the plan and the
+// Support access button (no tags or support access in step 18's half), the
+// Tasks panel's Add and its ticks (CI-task isn't in step 18: the panel shows
+// a plain stand-in), and the Stage panel's Change (CI-stage isn't in step 18).
+// Change plan opens today's older store page (/manage) until its screen is drawn.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppShell, ui } from "@/components/platform/AppShell";
-import { recordRead, requireStaff } from "@/lib/crm/staff";
-import { shownTrialEnd } from "@/lib/billing";
-import { PLANS, formatRand, getPlan } from "@/lib/plans";
-import { getStoreDetail } from "@/lib/crm/queries";
-import { storeIdSchema } from "@/lib/crm/stores";
-import { CRM_AREA, CRM_NAV, formatDate, formatWhen, subStatusLabel } from "@/lib/crm/ui";
-import {
-  cancelPlanAction,
-  changePlanAction,
-  extendTrialAction,
-  setComplimentaryAction,
-  setStoreStatusAction,
-} from "../../actions";
-import { NewClaimLinkForm } from "./NewClaimLinkForm";
+import { AppFrame } from "@/components/platform/AppFrame";
+import { SMIcon } from "@/components/ui/SMIcon";
 import { ActionForm } from "@/components/platform/serverForm";
-import {
-  PLAN_PAYMENT_LIMIT,
-  SEVERITY,
-  cancelledByLabel,
-  getStoreProfile,
-  monthlyCents,
-} from "@/lib/crm/profile";
+import { crmStyles as c, Toast } from "@/components/platform/crm/CrmPage";
+import { VerdictTag } from "@/components/platform/crm/CrmTag";
+import { MoneyChart } from "@/components/platform/crm/MoneyChart";
+import { EmailOwnerForm } from "@/components/platform/crm/EmailOwnerForm";
+import { CreditForm } from "@/components/platform/crm/CreditForm";
+import { storeIdSchema } from "@/lib/crm/stores";
+import { recordRead, requireStaff } from "@/lib/crm/staff";
+import { crmFrame, CRM_LINKS } from "@/lib/crm/frame";
+import { dayTime, drawBars, loadClient, longDay, NOTE_MAX, STAGES, weekStarts, type ClientData } from "@/lib/crm/client";
+import { REASON_ICON } from "@/lib/crm/overview";
+import { change, drawChart, MONTHS_LONG, MONTHS_SHORT, type Range, type Series } from "@/lib/dashboard/figures";
+import { formatRand, getPlan, REFUND_DAYS } from "@/lib/plans";
+import { MESSAGE_MAX, SUBJECT_MAX } from "@/lib/crm/client-actions";
+import { planDocNumbers } from "@/lib/plan-documents";
+import { prisma } from "@/lib/db";
+import { addNoteAction } from "./actions";
+import type { HistoryItem } from "@/lib/crm/profile";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Store · Kgosi CRM", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Client profile · Kgosi CRM", robots: { index: false, follow: false } };
 
-// Messages are picked from fixed codes, so nothing from the URL is echoed.
-const DONE: Record<string, string> = {
-  plan: "Plan changed.",
-  trial: "Trial extended by 7 days.",
-  comp: "Complimentary setting saved.",
-  hold: "Store put on hold. Shoppers can't place orders.",
-  reopen: "Store reopened.",
-  cancel: "Plan cancelled. No more charges; the store stays open until its trial or paid month ends, then goes on hold.",
-};
-const ERRORS: Record<string, string> = {
-  plan: "That plan couldn't be set.",
-  trial: "The trial couldn't be extended: this store has no plan.",
-  comp: "That couldn't be saved: this store has no plan.",
-  status: "The store's status couldn't be changed.",
-  cancel: "The plan couldn't be cancelled: this store has no plan.",
-  confirm: "Tick the box to confirm before cancelling.",
-  input: "That didn't look right. Try again.",
-};
+const DAY = 86_400_000;
+const pick = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+const SALES_RANGES: Range[] = [];
+SALES_RANGES.push("30d", "12m");
+const BOX = { width: 720, height: 220, left: 52, right: 704, top: 16, base: 190, labelX: 42, font: 11, axisY: 212 };
 
-function pick(v: string | string[] | undefined): string {
-  return (Array.isArray(v) ? v[0] : v) ?? "";
+function historyIcon(text: string): "credit_card_off" | "mail" | "shopping_bag" | "payments" | "storefront" | "history" {
+  if (/failed/i.test(text)) return "credit_card_off";
+  if (/^Email/.test(text)) return "mail";
+  if (/^Order/.test(text)) return "shopping_bag";
+  if (/charge|Card/i.test(text)) return "payments";
+  if (/Store|store/.test(text)) return "storefront";
+  return "history";
 }
 
-export default async function CrmStorePage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ done?: string | string[]; error?: string | string[] }>;
-}) {
+function salesNote(s: Series): { up: boolean; text: string } | null {
+  if (s.range !== "12m") {
+    const ch = change(s.totalCents, s.beforeCents);
+    return ch ? { up: ch.up, text: `${ch.percent}% on the 30 days before` } : null;
+  }
+  const last = s.points.at(-1);
+  const prev = s.points.at(-2);
+  if (!last || !prev || last.cents === prev.cents) return null;
+  const month = (label: string) => MONTHS_LONG[MONTHS_SHORT.indexOf(label)];
+  return { up: last.cents > prev.cents, text: `in ${month(last.label)}, ${last.cents > prev.cents ? "up" : "down"} from ${formatRand(prev.cents)} in ${month(prev.label)}` };
+}
+
+function Sales({ d, base, range }: { d: ClientData; base: string; range: Range }) {
+  const s = d.sales;
+  const note = salesNote(s);
+  const year = new Intl.DateTimeFormat("en-ZA", { year: "numeric", timeZone: "Africa/Johannesburg" }).format(d.inputs.now);
+  const head = s.range === "12m" ? (s.points.at(-1)?.cents ?? 0) : s.totalCents;
+  return (
+    <section className={`${c.chartCard} ${c.salesCard}`}>
+      <div className={c.chartTop}>
+        <div className={c.chartText}>
+          <span className={c.chartKick}>Store sales · {s.range === "12m" ? year : "30 days"}</span>
+          <div className={c.salesRow}>
+            <span className={c.salesValue}>{formatRand(head)}</span>
+            {note ? (
+              <span className={`${c.tag} ${c.tagQuiet}`}>
+                <span className={note.up ? c.arrowUp : c.arrowDown}>
+                  <SMIcon name={note.up ? "arrow_upward" : "arrow_downward"} size={14} />
+                </span>
+                {note.text}
+              </span>
+            ) : null}
+          </div>
+        </div>
+        <div className={c.chips}>
+          <div role="group" aria-label="Time range" className={c.ranges}>
+            {SALES_RANGES.map((r) => (
+              <a key={r} href={r === "12m" ? base : `${base}?range=30d`} aria-current={r === range ? "true" : undefined} className={r === range ? `${c.range} ${c.rangeOn}` : c.range}>
+                {r === "12m" ? "12 months" : "30 days"}
+              </a>
+            ))}
+          </div>
+        </div>
+      </div>
+      <MoneyChart s={s} d={drawChart(s, BOX)} id="cp-sales" label={`Store sales, ${formatRand(s.totalCents)} in total`} empty="No sales yet. Paid orders show here." />
+    </section>
+  );
+}
+
+function Weeks({ values, now }: { values: number[]; now: Date }) {
+  const b = drawBars(values);
+  const starts = weekStarts(now);
+  const fmt = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(d);
+  const first = values[0];
+  const last = values.at(-1) ?? 0;
+  const label = `Paid orders each week for 8 weeks, ${last > first ? "rising" : last < first ? "falling" : "from"} ${first} ${last === first ? "to" : "to"} ${last}`;
+  return (
+    <section className={`${c.chartCard} ${c.weeksCard}`}>
+      <div className={c.chartText}>
+        <span className={c.chartKick}>Paid orders per week</span>
+        <span className={c.chartSub}>Last 8 weeks</span>
+      </div>
+      <svg viewBox="0 0 400 240" width="100%" role="img" aria-label={label} className={c.barSvg}>
+        {b.ticks.map((t, i) => (
+          <g key={t.y}>
+            <line x1={b.left} x2={b.right} y1={t.y.toFixed(1)} y2={t.y.toFixed(1)} className={i === 4 ? c.barBase : c.barGrid} />
+            <text x="32" y={(t.y + 4).toFixed(1)} textAnchor="end" className={c.barAxis}>
+              {Math.round(t.value)}
+            </text>
+          </g>
+        ))}
+        {b.bars.map((bar, i) => (
+          <g key={i}>
+            <g className={c.barG}>
+              <title>{`${fmt(starts[i])} · ${bar.value}`}</title>
+              {bar.d ? <path d={bar.d} className={c.bar} /> : null}
+              <rect x={bar.hitX.toFixed(1)} y="16" width={bar.slot.toFixed(1)} height="194" className={c.barHit} />
+            </g>
+            {i % 2 === 0 ? (
+              <text x={bar.mid.toFixed(1)} y="232" textAnchor="middle" className={c.barAxis}>
+                {fmt(starts[i])}
+              </text>
+            ) : null}
+          </g>
+        ))}
+      </svg>
+    </section>
+  );
+}
+
+function HistoryPanel({ items }: { items: HistoryItem[] }) {
+  return (
+    <section className={c.history}>
+      <div className={c.historyHead}>
+        <h2 className={c.cardH2}>History</h2>
+        <span className={c.historyKick}>Newest first</span>
+      </div>
+      <ul className={c.hList}>
+        {items.map((h, i) => (
+          <li key={`${h.seq}-${i}`} className={i >= 3 ? `${c.hItem} ${c.hDeskOnly}` : c.hItem}>
+            <span className={c.hIcon}>
+              <SMIcon name={historyIcon(h.text)} />
+            </span>
+            <div className={c.hText}>
+              <span className={c.hWhat}>{h.text.endsWith(".") ? h.text : `${h.text}.`}</span>
+              <span className={c.hWhen}>{dayTime(h.at)}</span>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export default async function ClientProfile({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { id: rawId } = await params;
-  const parsedId = storeIdSchema.safeParse(rawId);
-  if (!parsedId.success) notFound();
-  const { viewer, who } = await requireStaff(`/crm/stores/${parsedId.data}`);
-  const detail = await getStoreDetail(parsedId.data);
-  if (!detail) notFound();
-  const { store, orders, emails, payments } = detail;
-  await recordRead(who, { action: "profile.opened", storeId: store.id, item: store.name || `kgosi.shop/${store.slug}` });
-  const profile = await getStoreProfile(detail);
-  const { health, history, planEvents } = profile;
-  const sub = store.subscription;
+  const parsed = storeIdSchema.safeParse(rawId);
+  if (!parsed.success) notFound();
+  const { viewer, who } = await requireStaff(`/crm/stores/${parsed.data}`);
   const sp = await searchParams;
-  const doneMsg = DONE[pick(sp.done)];
-  const errorMsg = ERRORS[pick(sp.error)];
-  const owners = store.members.filter((m) => m.role === "owner");
-  const staff = store.members.filter((m) => m.role !== "owner");
-  const badge = subStatusLabel(sub?.status, sub?.complimentary);
-  const hidden = <input type="hidden" name="storeId" value={store.id} />;
+  const range: Range = pick(sp.range) === "30d" ? "30d" : "12m";
+  const now = new Date();
+  const d = await loadClient(parsed.data, range, now);
+  if (!d) notFound();
+  const { store, sub, profile } = d;
+  await recordRead(who, { action: "profile.opened", storeId: store.id, item: store.name || `kgosi.shop/${store.slug}` });
+
+  const base = `/crm/stores/${encodeURIComponent(store.id)}`;
+  const name = store.name || `kgosi.shop/${store.slug}`;
+  const initial = (Array.from(name.replace(/^Kgosi demo: /, ""))[0] ?? "").toUpperCase();
+  const verdict = profile.health.verdict;
+  const problems = profile.health.reasons.filter((r) => r.severity === "risk" || r.severity === "attention");
+  const reasons = problems.length > 0 ? problems : profile.health.reasons.filter((r) => r.severity === "ok").slice(0, 3);
+  const dialog = pick(sp.dialog);
+  const ownerName = d.owner?.name?.trim() || d.owner?.email || "";
+  const refundable =
+    dialog === "credit" || dialog === "refund"
+      ? await prisma.planPayment.findMany({ where: { storeId: store.id, paidAt: { gte: new Date(now.getTime() - REFUND_DAYS * DAY) } }, orderBy: { paidAt: "desc" }, take: 10, select: { number: true, plan: true, amountCents: true, paidAt: true } })
+      : [];
+  const done = pick(sp.done);
+  const amount = Number(pick(sp.amount));
+  const toast =
+    pick(sp.sent) && pick(sp.to)
+      ? { text: `Email sent to ${pick(sp.to).slice(0, 60)}`, link: `/crm/emails/${encodeURIComponent(pick(sp.sent).slice(0, 64))}` }
+      : done === "credit" && Number.isSafeInteger(amount)
+        ? { text: `${formatRand(amount)} credit given.`, link: null }
+        : done === "refund" && Number.isSafeInteger(amount)
+          ? { text: `${formatRand(amount)} refund recorded.${pick(sp.emailed) ? " The owner was emailed." : ""}`, link: null }
+          : done === "note"
+            ? { text: "Note saved.", link: null }
+            : null;
 
   return (
-    <AppShell area={CRM_AREA} nav={CRM_NAV} who={viewer.email}>
-      <p className={ui.eyebrow}>
-        <Link href="/crm">Stores</Link> / {store.slug}
-      </p>
-      <div className={`${ui.row} ${ui.between}`}>
-        <h1 className={ui.h1}>{store.name || "Not named yet"}</h1>
-        <div className={ui.row}>
-          {store.isDemo ? <span className={`${ui.badge} ${ui.badgeMuted}`}>Demo</span> : null}
-          <span className={`${ui.badge} ${store.status === "open" ? ui.badgeOk : store.status === "setup" ? ui.badgeMuted : ui.badgeDanger}`}>
-            {store.status === "open" ? "Open" : store.status === "setup" ? "Setting up" : "On hold"}
-          </span>
-          <span className={`${ui.badge} ${ui[badge.tone]}`}>{badge.text}</span>
+    <AppFrame {...crmFrame(viewer, CRM_LINKS.stores, "Client profile")}>
+      <span className={c.deskOnly}>
+        <nav aria-label="Breadcrumb" className={c.crumb}>
+          <a href={CRM_LINKS.stores}>Stores</a> <span aria-hidden="true">/</span> {name}
+        </nav>
+      </span>
+      <span className={c.phoneOnly}>
+        <a href={CRM_LINKS.stores} className={c.back}>
+          <SMIcon name="chevron_left" />
+          Stores
+        </a>
+      </span>
+      <div className={c.pHead}>
+        <div aria-hidden="true" className={c.pMark}>
+          {initial}
         </div>
-      </div>
-      <p className={ui.lead}>
-        <span className={ui.mono}>kgosi.shop/{store.slug}</span> · {store.kind} · created {formatDate(store.createdAt)}
-      </p>
-
-      {doneMsg ? (
-        <p className={`${ui.notice} ${ui.noticeOk} ${ui.section}`} role="status">
-          {doneMsg}
-        </p>
-      ) : null}
-      {errorMsg ? (
-        <p className={`${ui.notice} ${ui.noticeDanger} ${ui.section}`} role="alert">
-          {errorMsg}
-        </p>
-      ) : null}
-
-      <section className={ui.section} aria-labelledby="health-h">
-        <div className={`${ui.row} ${ui.between}`}>
-          <h2 id="health-h" className={ui.h2}>
-            Health
-          </h2>
-          <span className={`${ui.badge} ${ui[health.tone]}`}>{health.verdict}</span>
+        <div className={c.pHeadText}>
+          <div className={c.pTitleRow}>
+            <h1 className={c.pTitle}>{name}</h1>
+            <span className={c.deskOnly}>
+              <VerdictTag verdict={verdict} />
+            </span>
+          </div>
+          <div className={c.pFacts}>
+            <VerdictTag verdict={verdict} />
+            <span className={c.pAddress}>kgosi.shop/{store.slug}</span>
+          </div>
+          <div className={c.pFactsDesk}>
+            <span className={c.pAddressDesk}>kgosi.shop/{store.slug}</span>
+            <span>{sub ? `${getPlan(sub.plan).name} plan` : "No plan"}</span>
+            <span>Joined {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(store.createdAt)}</span>
+          </div>
         </div>
-        <div className={ui.tableWrap}>
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th scope="col">Check</th>
-                <th scope="col">What we found</th>
-                <th scope="col">Effect</th>
-              </tr>
-            </thead>
-            <tbody>
-              {health.reasons.map((r) => (
-                <tr key={r.check}>
-                  <td>{r.check}</td>
-                  <td>{r.finding}</td>
-                  <td>
-                    <span className={`${ui.badge} ${ui[SEVERITY[r.severity].tone]}`}>{SEVERITY[r.severity].text}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className={`${ui.grid} ${ui.grid2} ${ui.section}`}>
-        <section className={ui.card} aria-labelledby="people-h">
-          <h2 id="people-h" className={ui.h3}>
-            People
-          </h2>
-          <dl className={ui.stack} style={{ margin: 0, gap: 10 }}>
-            <div>
-              <dt className={ui.statLabel}>Owners</dt>
-              <dd style={{ margin: 0 }}>{owners.length ? owners.map((m) => m.user.email).join(", ") : "None yet"}</dd>
-            </div>
-            <div>
-              <dt className={ui.statLabel}>Staff</dt>
-              <dd style={{ margin: 0 }}>{staff.length ? staff.map((m) => m.user.email).join(", ") : "None"}</dd>
-            </div>
-            <div>
-              <dt className={ui.statLabel}>Invite pending for</dt>
-              <dd style={{ margin: 0 }}>{store.pendingOwnerEmail ?? "—"}</dd>
-            </div>
-            <div>
-              <dt className={ui.statLabel}>Products · orders</dt>
-              <dd style={{ margin: 0 }}>
-                {store._count.products} · {store._count.orders}
-              </dd>
-            </div>
-            <div>
-              <dt className={ui.statLabel}>Owner last used Kgosi</dt>
-              <dd style={{ margin: 0 }}>{profile.ownerLastActiveAt ? formatWhen(profile.ownerLastActiveAt) : "Not on record"}</dd>
-            </div>
-          </dl>
-        </section>
-
-        <section className={ui.card} aria-labelledby="plan-h">
-          <h2 id="plan-h" className={ui.h3}>
-            Plan
-          </h2>
-          {sub ? (
-            <dl className={ui.stack} style={{ margin: 0, gap: 10 }}>
-              <div>
-                <dt className={ui.statLabel}>Plan · amount</dt>
-                <dd style={{ margin: 0 }}>
-                  {getPlan(sub.plan).name} · {formatRand(monthlyCents(sub))} a month
-                </dd>
-              </div>
-              <div>
-                <dt className={ui.statLabel}>Status</dt>
-                <dd style={{ margin: 0 }}>
-                  {badge.text}
-                  {sub.complimentary ? " (no card needed)" : ""}
-                </dd>
-              </div>
-              <div>
-                <dt className={ui.statLabel}>Trial ends</dt>
-                <dd style={{ margin: 0 }}>{formatDate(shownTrialEnd(sub))}</dd>
-              </div>
-              <div>
-                <dt className={ui.statLabel}>Paid until</dt>
-                <dd style={{ margin: 0 }}>
-                  {sub.paidUntil
-                    ? formatDate(sub.paidUntil)
-                    : sub.complimentary
-                      ? "Not charged: complimentary"
-                      : "No charge yet"}
-                </dd>
-              </div>
-              <div>
-                <dt className={ui.statLabel}>Card added</dt>
-                <dd style={{ margin: 0 }}>{formatWhen(sub.cardAddedAt)}</dd>
-              </div>
-              {sub.cancelledAt ? (
-                <div>
-                  <dt className={ui.statLabel}>Cancelled</dt>
-                  <dd style={{ margin: 0 }}>
-                    {formatWhen(sub.cancelledAt)}
-                    {cancelledByLabel(sub.cancelledBy) ? ` by ${cancelledByLabel(sub.cancelledBy)}` : ""}
-                  </dd>
-                </div>
-              ) : null}
-              {sub.status === "cancelled" ? (
-                <div>
-                  <dt className={ui.statLabel}>Store open until</dt>
-                  <dd style={{ margin: 0 }}>{profile.openUntil ? formatDate(profile.openUntil) : "The plan has run out"}</dd>
-                </div>
-              ) : null}
-              {sub.planEndHeldAt ? (
-                <div>
-                  <dt className={ui.statLabel}>Put on hold when the plan ran out</dt>
-                  <dd style={{ margin: 0 }}>{formatWhen(sub.planEndHeldAt)}</dd>
-                </div>
-              ) : null}
-            </dl>
-          ) : (
-            <p className={ui.muted}>This store has no plan.</p>
-          )}
-        </section>
-      </div>
-
-      <section className={ui.section} aria-labelledby="plan-payments-h">
-        <h2 id="plan-payments-h" className={ui.h2}>
-          Plan payments
-        </h2>
-        {planEvents.length === 0 ? (
-          <p className={ui.muted}>No plan payments yet.</p>
-        ) : (
-          <>
-            <div className={ui.tableWrap}>
-              <table className={ui.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">What</th>
-                    <th scope="col">PayFast status</th>
-                    <th scope="col">Amount</th>
-                    <th scope="col">Date</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {planEvents.map((p) => (
-                    <tr key={p.id}>
-                      <td>{p.label}</td>
-                      <td className={ui.mono}>{p.paymentStatus ?? "—"}</td>
-                      <td>{p.amountCents === null ? "—" : formatRand(p.amountCents)}</td>
-                      <td>{formatWhen(p.at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {profile.planEventsCapped ? <p className={ui.small}>Showing the newest {PLAN_PAYMENT_LIMIT}.</p> : null}
-          </>
-        )}
-      </section>
-
-      <section className={ui.section} aria-labelledby="actions-h">
-        <h2 id="actions-h" className={ui.h2}>
-          Actions
-        </h2>
-        <div className={`${ui.grid} ${ui.grid2}`}>
-          {sub ? (
-            <>
-              <ActionForm action={changePlanAction} className={`${ui.card} ${ui.form}`}>
-                {hidden}
-                <div className={ui.field}>
-                  <label htmlFor="plan" className={ui.label}>
-                    Change plan
-                  </label>
-                  <select id="plan" name="plan" defaultValue={sub.plan} className={ui.select}>
-                    {PLANS.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}, {formatRand(p.priceCents)} a month{p.open ? "" : " (opening later)"}
-                      </option>
-                    ))}
-                  </select>
-                  {sub.cardAddedAt ? (
-                    <span className={ui.hint}>
-                      A card is on file: PayFast keeps charging the old amount until the subscription is updated in
-                      PayFast too.
-                    </span>
-                  ) : null}
-                </div>
-                <div>
-                  <button type="submit" className={ui.btn}>
-                    Save plan
-                  </button>
-                </div>
-              </ActionForm>
-
-              <ActionForm action={extendTrialAction} className={`${ui.card} ${ui.form}`}>
-                {hidden}
-                <p className={ui.label} style={{ margin: 0 }}>
-                  Extend trial
-                </p>
-                <p className={ui.hint} style={{ margin: 0 }}>
-                  Moves the trial end to 7 days after {formatDate(shownTrialEnd(sub))} (or after today, if it already
-                  ended).
-                  {sub.cardAddedAt ? " PayFast's first charge date doesn't move by itself." : ""}
-                </p>
-                <div>
-                  <button type="submit" className={ui.btn}>
-                    Add 7 days
-                  </button>
-                </div>
-              </ActionForm>
-
-              <ActionForm action={setComplimentaryAction} className={`${ui.card} ${ui.form}`}>
-                {hidden}
-                <input type="hidden" name="complimentary" value={sub.complimentary ? "false" : "true"} />
-                <p className={ui.label} style={{ margin: 0 }}>
-                  Complimentary
-                </p>
-                <p className={ui.hint} style={{ margin: 0 }}>
-                  {sub.complimentary
-                    ? "Kgosi covers this store's plan. Taking that away means the owner needs a card on file."
-                    : "Comp the store: its plan is live without a card and never charged."}
-                </p>
-                <div>
-                  <button type="submit" className={ui.btn}>
-                    {sub.complimentary ? "Stop complimentary" : "Make complimentary"}
-                  </button>
-                </div>
-              </ActionForm>
-
-              {sub.status !== "cancelled" ? (
-                <ActionForm action={cancelPlanAction} className={`${ui.card} ${ui.form}`}>
-                  {hidden}
-                  <p className={ui.label} style={{ margin: 0 }}>
-                    Cancel plan
-                  </p>
-                  <p className={ui.hint} style={{ margin: 0 }}>
-                    Stops future charges (also in PayFast, if a card is on file). The store stays open until its trial
-                    ends. Refunds are done separately.
-                  </p>
-                  <label className={ui.check}>
-                    <input type="checkbox" name="confirm" required />
-                    <span>Yes, cancel this store&apos;s plan</span>
-                  </label>
-                  <div>
-                    <button type="submit" className={`${ui.btn} ${ui.btnDanger}`}>
-                      Cancel plan
-                    </button>
-                  </div>
-                </ActionForm>
-              ) : null}
-            </>
-          ) : null}
-
-          {/* A store still in its owner's sign-up opens only from the sign-up. */}
-          {store.status === "setup" ? null : (
-            <ActionForm action={setStoreStatusAction} className={`${ui.card} ${ui.form}`}>
-              {hidden}
-              <input type="hidden" name="status" value={store.status === "open" ? "on_hold" : "open"} />
-              <p className={ui.label} style={{ margin: 0 }}>
-                {store.status === "open" ? "Put on hold" : "Reopen"}
-              </p>
-              <p className={ui.hint} style={{ margin: 0 }}>
-                {store.status === "open"
-                  ? "Shoppers can still see the store but can't place orders."
-                  : "The store takes orders again, as long as its plan is live."}
-              </p>
-              <div>
-                <button type="submit" className={`${ui.btn} ${store.status === "open" ? ui.btnDanger : ""}`}>
-                  {store.status === "open" ? "Put on hold" : "Reopen store"}
-                </button>
-              </div>
-            </ActionForm>
-          )}
-
-          <div className={`${ui.card} ${ui.stack}`}>
-            <p className={ui.label} style={{ margin: 0 }}>
-              Storefront and dashboard
-            </p>
-            <a href={`/${store.slug}`} className={ui.btn} target="_blank" rel="noopener noreferrer">
-              Open storefront
+        <div className={c.pActions}>
+          <span className={c.deskOnly}>
+            <a className={c.btn} href={`/${store.slug}`}>
+              <SMIcon name="open_in_new" />
+              Open store
             </a>
-            <p className={ui.hint} style={{ margin: 0 }}>
-              The owner runs the store at /dashboard/{store.slug}. Owner dashboards are only for the store&apos;s
-              owners and staff, so the Kgosi team can&apos;t open it from here.
-            </p>
-          </div>
+          </span>
+          {d.owner ? (
+            <a className={`${c.btn} ${c.btnMain}`} href={`${base}?dialog=email`}>
+              <SMIcon name="mail" />
+              Email owner
+            </a>
+          ) : null}
+          <span className={c.phoneOnly}>
+            <a className={c.btn} href={CRM_LINKS.support}>
+              <SMIcon name="support_agent" />
+              Support
+            </a>
+          </span>
+        </div>
+      </div>
+
+      <section aria-label="Health" className={c.health}>
+        <div className={c.healthSide}>
+          <span className={`${c.healthKick} ${c.healthKickP}`}>Health: {verdict.toLowerCase()}</span>
+          <span className={c.deskOnly}>
+            <span className={c.healthKick}>Health</span>
+          </span>
+          <span className={c.healthWord}>{verdict}</span>
+          <span className={c.healthLead}>{problems.length > 0 ? "Work through these in order. Each one clears by itself once it is fixed." : "Nothing needs you for this store right now."}</span>
+        </div>
+        <ol className={c.healthList}>
+          {reasons.map((r, i) => (
+            <li key={r.check} className={i >= 2 ? `${c.healthItem} ${c.healthMore}` : c.healthItem}>
+              <span className={c.healthIcon}>
+                <SMIcon name={REASON_ICON[r.check] ?? "error"} />
+              </span>
+              <span>{r.finding}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section aria-label="Totals" className={c.totals}>
+        <div className={c.total}>
+          <span className={c.totalKick}>Sales, all time</span>
+          <span className={c.totalValue}>{formatRand(d.totals.sales)}</span>
+        </div>
+        <div className={c.total}>
+          <span className={c.totalKick}>Paid orders</span>
+          <span className={c.totalValue}>{d.totals.paidOrders}</span>
+        </div>
+        <div className={`${c.total} ${c.totalMore}`}>
+          <span className={c.totalKick}>Products</span>
+          <span className={c.totalValue}>{d.totals.products}</span>
+        </div>
+        <div className={`${c.total} ${c.totalMore}`}>
+          <span className={c.totalKick}>Plan paid to Kgosi</span>
+          <span className={c.totalValue}>{formatRand(d.totals.planPaid)}</span>
         </div>
       </section>
 
-      {owners.length === 0 ? (
-        <section className={ui.section} aria-labelledby="claim-h">
-          <h2 id="claim-h" className={ui.h2}>
-            Claim link
-          </h2>
-          <p className={ui.lead}>This store has no owner yet. Make a new one-time link for the person who should own it.</p>
-          <NewClaimLinkForm storeId={store.id} defaultEmail={store.pendingOwnerEmail ?? ""} />
-        </section>
+      <span className={c.deskOnly}>
+        <div className={c.charts}>
+          <Sales d={d} base={base} range={range} />
+          <Weeks values={d.weeks} now={now} />
+        </div>
+      </span>
+
+      <div className={c.cols}>
+        <div className={`${c.col} ${c.colWide}`}>
+          {sub ? (
+            <section className={`${c.card} ${c.cardPlan}`}>
+              <div className={c.cardHead}>
+                <h2 className={c.cardH2}>Plan</h2>
+                <span className={c.deskOnly}>
+                  <a href={`${base}/billing`} className={c.allLink}>
+                    All payments
+                  </a>
+                </span>
+              </div>
+              <dl className={c.dl}>
+                {d.planRows.map((r) => (
+                  <div key={r.label} className={r.phone ? c.dlItem : `${c.dlItem} ${c.dlHideP}`}>
+                    <dt className={c.dt}>{r.label}</dt>
+                    <dd className={c.dd}>
+                      {r.label === "Plan" ? (
+                        <>
+                          <span className={c.deskOnly}>{r.value}</span>
+                          <span className={c.phoneOnly}>{r.value.replace(/ a month$/, "")}</span>
+                        </>
+                      ) : (
+                        r.value
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className={c.planBtns}>
+                <a className={c.btn} href={`${base}?dialog=credit`}>
+                  <SMIcon name="redeem" />
+                  Give credit
+                </a>
+                <a className={c.btn} href={`${base}?dialog=refund`}>
+                  <SMIcon name="undo" />
+                  Refund a charge
+                </a>
+                <a className={c.btn} href={`${base}/manage`}>
+                  <SMIcon name="swap_horiz" />
+                  Change plan
+                </a>
+              </div>
+            </section>
+          ) : null}
+          <HistoryPanel items={profile.history.items} />
+        </div>
+        <div className={`${c.col} ${c.colNarrow}`}>
+          <section className={`${c.card} ${c.cardStage} ${c.deskPanel}`}>
+            <h2 className={c.cardH2}>Stage</h2>
+            <div className={c.stageRow}>
+              {STAGES.map((s, i) => {
+                const at = STAGES.indexOf(d.stage);
+                return (
+                  <div key={s} className={c.stage}>
+                    <div className={i <= at ? `${c.stageBar} ${c.stageBarOn}` : c.stageBar} />
+                    <span className={i === at ? `${c.stageWord} ${c.stageWordOn}` : c.stageWord}>{s}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+          <section className={`${c.card} ${c.deskPanel}`}>
+            <h2 className={c.cardH2}>Owner</h2>
+            <dl className={c.dl}>
+              <div className={c.dlItem}>
+                <dt className={c.dt}>Name</dt>
+                <dd className={c.dd}>{ownerName || "No owner yet"}</dd>
+              </div>
+              <div className={c.dlItem}>
+                <dt className={c.dt}>Signed in</dt>
+                <dd className={c.dd}>{profile.ownerLastActiveAt ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(profile.ownerLastActiveAt) : "Not on record"}</dd>
+              </div>
+              <div className={c.dlItem}>
+                <dt className={c.dt}>Email</dt>
+                <dd className={c.dd}>{d.owner?.email ?? store.pendingOwnerEmail ?? "Not given"}</dd>
+              </div>
+              <div className={c.dlItem}>
+                <dt className={c.dt}>Phone</dt>
+                <dd className={c.dd}>{store.contactPhone || "Not given"}</dd>
+              </div>
+            </dl>
+          </section>
+          <section className={`${c.card} ${c.cardTasks} ${c.deskPanel}`}>
+            <div className={c.cardHead}>
+              <h2 className={c.cardH2}>Tasks</h2>
+            </div>
+            <p className={c.empty}>No tasks yet.</p>
+          </section>
+          <section className={`${c.card} ${c.deskPanel}`}>
+            <h2 className={c.cardH2}>Notes</h2>
+            <ActionForm action={addNoteAction} className={c.dialogForm}>
+              <input type="hidden" name="storeId" value={store.id} />
+              <label className={c.noteLabel}>
+                Add a note
+                <textarea name="note" rows={3} placeholder="Only Kgosi staff see notes." maxLength={NOTE_MAX} required className={c.noteBox} />
+              </label>
+              {pick(sp.error) === "note" ? <p className={c.fieldError}>Make this shorter.</p> : null}
+              <button type="submit" className={`${c.btn} ${c.btnSelf}`}>
+                Save note
+              </button>
+            </ActionForm>
+            {d.notes.map((n) => (
+              <div key={n.id} className={c.note}>
+                {n.body}
+                <div className={c.noteBy}>
+                  {n.authorName} · {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(n.createdAt)}
+                </div>
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+
+      {dialog === "email" && d.owner ? (
+        <EmailOwnerForm storeId={store.id} to={`${ownerName.split(/\s+/)[0]} · owner of ${name}`} closeHref={base} subjectMax={SUBJECT_MAX} messageMax={MESSAGE_MAX} />
       ) : null}
-
-      <section className={ui.section} aria-labelledby="orders-h">
-        <h2 id="orders-h" className={ui.h2}>
-          Recent orders
-        </h2>
-        {orders.length === 0 ? (
-          <p className={ui.muted}>No orders yet.</p>
-        ) : (
-          <div className={ui.tableWrap}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Reference</th>
-                  <th scope="col">Total</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {orders.map((o) => (
-                  <tr key={o.id}>
-                    <td className={ui.mono}>{o.reference}</td>
-                    <td>{formatRand(o.totalCents)}</td>
-                    <td>{o.status.replace(/_/g, " ")}</td>
-                    <td>{formatWhen(o.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className={ui.section} aria-labelledby="emails-h">
-        <h2 id="emails-h" className={ui.h2}>
-          Emails
-        </h2>
-        {emails.length === 0 ? (
-          <p className={ui.muted}>No emails for this store.</p>
-        ) : (
-          <div className={ui.tableWrap}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">To</th>
-                  <th scope="col">Subject</th>
-                  <th scope="col">Kind</th>
-                  <th scope="col">Send after</th>
-                  <th scope="col">Sent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {emails.map((e) => (
-                  <tr key={e.id}>
-                    <td>{e.to}</td>
-                    <td>
-                      <a href={`/crm/emails/${e.id}`}>{e.subject}</a>
-                    </td>
-                    <td className={ui.mono}>{e.kind}</td>
-                    <td>{formatWhen(e.sendAfter)}</td>
-                    <td>{e.sentAt ? formatWhen(e.sentAt) : "Not yet"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className={ui.section} aria-labelledby="payments-h">
-        <h2 id="payments-h" className={ui.h2}>
-          Payment notifications
-        </h2>
-        {payments.length === 0 ? (
-          <p className={ui.muted}>None yet.</p>
-        ) : (
-          <div className={ui.tableWrap}>
-            <table className={ui.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Kind</th>
-                  <th scope="col">Valid</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.kind}</td>
-                    <td>
-                      <span className={`${ui.badge} ${p.valid ? ui.badgeOk : ui.badgeDanger}`}>{p.valid ? "Valid" : "Rejected"}</span>
-                    </td>
-                    <td>{p.reason ?? "—"}</td>
-                    <td className={ui.mono}>{p.paymentStatus ?? "—"}</td>
-                    <td className={ui.mono}>{p.amountGross ?? "—"}</td>
-                    <td>{formatWhen(p.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className={ui.section} aria-labelledby="history-h">
-        <h2 id="history-h" className={ui.h2}>
-          History
-        </h2>
-        <div className={ui.tableWrap}>
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th scope="col">When</th>
-                <th scope="col">What happened</th>
-              </tr>
-            </thead>
-            <tbody>
-              {history.items.map((h) => (
-                <tr key={`${h.seq}`}>
-                  <td>{formatWhen(h.at)}</td>
-                  <td>{h.text}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {profile.historyCut ? <p className={ui.small}>Showing the newest {history.items.length}.</p> : null}
-      </section>
-    </AppShell>
+      {(dialog === "credit" || dialog === "refund") && sub ? (
+        <CreditForm
+          storeId={store.id}
+          closeHref={base}
+          start={dialog === "refund" && refundable.length > 0 ? "refund" : "credit"}
+          monthAmount={formatRand(getPlan(sub.plan).priceCents)}
+          payments={refundable.map((p) => ({ number: String(p.number), label: `${planDocNumbers(p.number).invoice} · ${formatRand(p.amountCents)} · ${longDay(p.paidAt)}`, amount: formatRand(p.amountCents) }))}
+        />
+      ) : null}
+      {toast ? (
+        <Toast>
+          {toast.text}
+          {toast.link ? (
+            <a href={toast.link} className={c.toastLink}>
+              View email
+            </a>
+          ) : null}
+        </Toast>
+      ) : null}
+    </AppFrame>
   );
 }

@@ -26,12 +26,12 @@ function storeIdFrom(fd: FormData): string {
 
 function done(storeId: string, code: string): never {
   revalidatePath("/crm");
-  revalidatePath(`/crm/stores/${storeId}`);
-  redirect(`/crm/stores/${storeId}?done=${code}`);
+  revalidatePath(`/crm/stores/${storeId}/manage`);
+  redirect(`/crm/stores/${storeId}/manage?done=${code}`);
 }
 
 function failed(storeId: string, code: string): never {
-  redirect(`/crm/stores/${storeId}?error=${code}`);
+  redirect(`/crm/stores/${storeId}/manage?error=${code}`);
 }
 
 export async function createStoreAction(_prev: CreateStoreState, fd: FormData): Promise<CreateStoreState> {
@@ -106,6 +106,6 @@ export async function newClaimLinkAction(_prev: ClaimLinkState, fd: FormData): P
   const storeId = storeIdFrom(fd);
   const res = await newOwnerClaimLink(storeId, text(fd, "email", 320), who);
   if (!res.ok) return { status: "error", error: res.error };
-  revalidatePath(`/crm/stores/${storeId}`);
+  revalidatePath(`/crm/stores/${storeId}/manage`);
   return { status: "created", link: res.link, email: res.email };
 }

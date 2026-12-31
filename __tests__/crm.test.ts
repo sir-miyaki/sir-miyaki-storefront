@@ -350,7 +350,7 @@ describe("pages", () => {
     const pages = await Promise.all([
       import("@/app/crm/page"),
       import("@/app/crm/stores/new/page"),
-      import("@/app/crm/stores/[id]/page"),
+      import("@/app/crm/stores/[id]/manage/page"),
       import("@/app/crm/emails/page"),
       import("@/app/crm/emails/[id]/page"),
       import("@/app/crm/payments/page"),
@@ -390,7 +390,7 @@ describe("store detail page", () => {
       data: { kind: "subscription", refId: `s_${storeId}`, valid: true, payload: { payment_status: "COMPLETE", amount_gross: "575.00", token: `tok-${RUN}` } },
     });
     try {
-      const { default: Page } = await import("@/app/crm/stores/[id]/page");
+      const { default: Page } = await import("@/app/crm/stores/[id]/manage/page");
       const el = await Page({ params: Promise.resolve({ id: storeId }), searchParams: Promise.resolve({ done: "<script>" }) });
       const json = toJson(el);
       expect(json).toContain(`Hello ${RUN}`);

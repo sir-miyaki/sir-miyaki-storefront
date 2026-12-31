@@ -32,7 +32,7 @@ import {
   type HealthInput,
   type HealthReason,
 } from "@/lib/crm/profile";
-import StorePage from "@/app/crm/stores/[id]/page";
+import StorePage from "@/app/crm/stores/[id]/manage/page";
 
 const SUF = Math.random().toString(36).slice(2, 8);
 const tag = (t: string) => `crmprof-${t}-${SUF}`;

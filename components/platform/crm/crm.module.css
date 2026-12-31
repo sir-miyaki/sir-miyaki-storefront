@@ -218,3 +218,213 @@
 .pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
 .pagerLinks { margin-left: auto; display: flex; gap: 8px; }
 .pageOn, a.pageOn, a.pageOn:hover { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; padding: 0 16px; }
+
+/* The client profile (Profile at 1440, PhoneProfile at 390). */
+.crumb { font-size: 14px; }
+.back, a.back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; min-height: 32px; color: #1F4D3A; }
+.pHead { display: flex; flex-direction: column; gap: 8px; }
+.pMark { display: none; }
+.pHeadText { display: contents; }
+.pTitleRow { display: contents; }
+.pTitle { margin: 0; font: 400 34px/1.05 var(--font-display); color: #1E2A24; }
+.pFacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pAddress { font: 12px var(--font-mono); }
+.pFactsDesk { display: none; }
+.pActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pActions .btn, .pActions a.btn { justify-content: center; }
+
+.health { background: #1E2A24; color: #F3EEE4; border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.healthKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #D4B97A; }
+.healthWord, .healthLead { display: none; }
+.healthList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.healthItem { display: flex; gap: 10px; font-size: 14px; line-height: 1.45; }
+.healthIcon { color: #D4B97A; display: inline-flex; }
+.healthMore { display: none; }
+
+.totals { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.total { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.total + .total { border-left: 1px solid #DDD2BE; }
+.totalMore { display: none; }
+.totalKick { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.totalValue { font: 400 28px/1 var(--font-display); color: #1E2A24; }
+
+.cols, .col { display: contents; }
+.deskPanel { display: none; }
+.card { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; }
+.cardH2 { margin: 0; font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dlItem { display: flex; flex-direction: column; }
+.dlHideP { display: none; }
+.dt { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.dd { margin: 4px 0 0; color: #1E2A24; font-size: 14px; }
+.planBtns { display: none; }
+.allLink, a.allLink { font-size: 14px; color: #1F4D3A; }
+
+.history { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; }
+.historyHead { padding-bottom: 6px; }
+.historyKick { display: none; }
+.hList { list-style: none; margin: 0; padding: 0; }
+.hItem { padding: 12px 0; border-top: 1px solid #DDD2BE; display: flex; flex-direction: column; gap: 2px; }
+.hIcon { display: none; }
+.hText { display: contents; }
+.hWhat { font-size: 14px; color: #1E2A24; line-height: 1.4; }
+.hWhen { font: 12px var(--font-mono); }
+.hDeskOnly { display: none; }
+
+.stageRow { display: flex; gap: 8px; }
+.stage { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.stageBar { height: 4px; border-radius: 2px; background: #DDD2BE; }
+.stageBarOn { background: #1F4D3A; }
+.stageWord { font-size: 13px; color: #3A4740; font-weight: 400; }
+.stageWordOn { color: #1E2A24; font-weight: 500; }
+
+.noteLabel { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.noteBox { padding: 10px 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: #ECE5D8; font: 14px var(--font-sans); color: #1E2A24; resize: vertical; }
+.note { padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; line-height: 1.5; color: #1E2A24; white-space: pre-line; }
+.noteBy { font: 12px var(--font-mono); color: #3A4740; margin-top: 4px; white-space: normal; }
+.empty { margin: 0; font-size: 14px; padding: 10px 0; border-top: 1px solid #DDD2BE; }
+.fieldError { margin: 0; font-size: 13px; color: #8C2F23; }
+
+.chartCard { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chartTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.chartText { display: flex; flex-direction: column; gap: 6px; }
+.chartKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.chartSub { font-size: 14px; }
+.salesRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.salesValue { font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.barSvg { display: block; overflow: visible; }
+.barGrid { stroke: #DDD2BE; stroke-width: 1; stroke-dasharray: 2 4; }
+.barBase { stroke: #DDD2BE; stroke-width: 1; }
+.barAxis { font-family: var(--font-mono); font-size: 11px; fill: #3A4740; }
+.bar { fill: #1F4D3A; }
+.barG:hover .bar { fill-opacity: .82; }
+.barHit { fill: transparent; cursor: crosshair; }
+
+@media (min-width: 800px) {
+  .pHead { flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: center; }
+  .pMark {
+    display: flex;
+    width: 72px;
+    height: 72px;
+    border-radius: 2px;
+    background: #1F4D3A;
+    color: #F3EEE4;
+    align-items: center;
+    justify-content: center;
+    font: 400 40px var(--font-display);
+  }
+  .pHeadText { display: flex; flex: 1 1 320px; flex-direction: column; gap: 8px; }
+  .pTitleRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pTitle { font: 400 44px/1 var(--font-display); }
+  .pFacts { display: none; }
+  .pFactsDesk { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+  .pAddressDesk { font-family: var(--font-mono); }
+  .pActions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .health { padding: 24px; flex-direction: row; flex-wrap: wrap; gap: 24px; }
+  .healthSide { flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; }
+  .healthKickP { display: none; }
+  .healthWord { display: block; font: 400 36px/1.05 var(--font-display); }
+  .healthLead { display: block; font-size: 14px; line-height: 1.5; color: #E5DCCB; }
+  .healthList { flex: 2 1 420px; }
+  .healthItem { gap: 12px; align-items: flex-start; font-size: 15px; }
+  .healthMore { display: flex; }
+
+  .totals { display: flex; flex-wrap: wrap; }
+  .total { flex: 1 1 140px; padding: 16px 20px; border-left: 1px solid #DDD2BE; }
+  .totalMore { display: flex; }
+  .totalKick { font-size: 11px; }
+  .totalValue { font: 400 34px/1 var(--font-display); }
+
+  .deskPanel { display: flex; }
+  .charts { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+  .salesCard { flex: 3 1 520px; }
+  .weeksCard { flex: 2 1 340px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .colWide { flex: 3 1 520px; }
+  .colNarrow { flex: 2 1 340px; }
+  .card { padding: 20px; gap: 16px; }
+  .cardPlan { gap: 20px; }
+  .cardStage { gap: 14px; }
+  .cardTasks { gap: 8px; }
+  .cardH2 { font-size: 26px; }
+  .dl { gap: 16px 24px; }
+  .dlItem { gap: 4px; }
+  .dlHideP { display: flex; }
+  .dt { font-size: 11px; }
+  .dd { margin: 0; font-size: 15px; }
+  .planBtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid #DDD2BE; }
+
+  .history { padding: 20px; }
+  .historyHead { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
+  .historyKick { display: inline; font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+  .hItem { flex-direction: row; gap: 14px; padding: 14px 0; }
+  .hIcon { display: inline-flex; color: #1F4D3A; }
+  .hText { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .hWhat { line-height: 1.45; }
+  .hWhen { color: #3A4740; }
+  .hDeskOnly { display: flex; }
+}
+
+/* The dialogs over a profile (CI-email, CI-email-failed, CF-credit) and the
+   document view over Plan payments (CI-billing). */
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(30,42,36,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.dialog {
+  background: #F3EEE4;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  width: 560px;
+  max-width: 100%;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 16px 48px rgba(30,42,36,.3);
+}
+.dialogForm { display: contents; }
+.dialogHead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dialogH2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.close, a.close { color: #1E2A24; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24; min-width: 0; }
+.fieldPlain { font-weight: 400; }
+.input { min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%; }
+.textarea { padding: 10px 12px; min-height: 120px; resize: vertical; }
+.fieldHint { font-size: 13px; font-weight: 400; color: #3A4740; }
+.dialogNote { margin: 0; font-size: 14px; }
+.dialogBtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.alert { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #8C2F23; color: #F3EEE4; border-radius: 2px; }
+.alertText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.alertTitle { font-weight: 600; font-size: 15px; }
+.alertBody { font-size: 14px; line-height: 1.5; }
+.dialogNarrow { width: 520px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer; }
+.choice:has(input:checked) { border: 2px solid #1F4D3A; padding: 15px; }
+.choice input { width: 20px; height: 20px; margin: 0; accent-color: #1F4D3A; flex: none; }
+.choiceText { display: flex; flex-direction: column; gap: 4px; }
+.choiceTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
+.amount { font-family: var(--font-mono); font-size: 14px; }
+.hintSmall { font-size: 12px; font-weight: 400; color: #3A4740; }
+.reason { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.5; }
+.choiceBody { font-size: 13px; line-height: 1.45; color: #3A4740; }
+.check { display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: #1E2A24; min-height: 44px; cursor: pointer; }
+.check input { width: 18px; height: 18px; accent-color: #1F4D3A; }
+.toastLink, a.toastLink { margin-left: 8px; min-height: 44px; display: inline-flex; align-items: center; color: #D4B97A; font-weight: 600; text-decoration: underline; }
+
+/* The range switch on the profile's sales chart and on Billing. */
+.ranges { display: inline-flex; border: 1px solid #CBBC9E; border-radius: 2px; overflow: hidden; }
+.range, a.range { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: none; background: transparent; color: #1E2A24; font: 500 13px var(--font-sans); text-decoration: none; }
+.range + .range { border-left: 1px solid #CBBC9E; }
+.range:hover { color: #1E2A24; text-decoration: none; }
+.rangeOn, a.rangeOn, a.rangeOn:hover { background: #1F4D3A; color: #F3EEE4; }
+.arrowUp { color: #1F4D3A; display: inline-flex; }
+.arrowDown { color: #8C2F23; display: inline-flex; }
+
+/* Plan payments (CI-billing). */
+.paymentsTable { min-width: 640px; }
+.docLink, a.docLink { color: #1E2A24; text-decoration: underline; }
+.docLink:hover { color: #1F4D3A; }

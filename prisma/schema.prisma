@@ -595,6 +595,13 @@ model PlanRefundRequest {
   /// "Why are you asking?", up to 1,000 characters (may be empty).
   reason      String      @default("")
   createdAt   DateTime    @default(now())
+  /// Step 18: what the Kgosi team decided, "refunded" or "declined", when
+  /// and who. Recorded only: the money is sent outside Kgosi.
+  decision    String?
+  decidedAt   DateTime?
+  decidedBy   String?
+  /// The note to the owner with a decline (EM-refund-declined), up to 500.
+  decisionNote String     @default("")
 
   @@index([storeId, createdAt])
 }
@@ -1290,6 +1297,43 @@ model StorePopiaRequest {
 /// change. The database refuses every UPDATE and DELETE on this table
 /// (migration 20261231001200_crm_audit_log), so nobody can edit or remove an
 /// entry from the app. No foreign keys: an entry outlives its store and person.
+/// Step 18: a Kgosi staff note on a client profile (Profile, Notes). Only
+/// staff see notes. Never edited or removed from the app.
+model CrmNote {
+  id         String   @id @default(cuid())
+  storeId    String
+  authorId   String
+  authorName String
+  /// Up to 1,000 characters, shown as text only.
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+/// Step 18: a credit given or a refund recorded from a client profile
+/// (CF-credit, CF-done). Recorded only: nothing here moves money. A credit
+/// comes off the store's next plan charge by hand; a refund is sent back on
+/// PayFast's own site.
+model CrmCredit {
+  id          String   @id @default(cuid())
+  storeId     String
+  /// "credit" | "refund"
+  kind        String
+  amountCents Int
+  /// The plan payment a refund is for (PlanPayment.number), if any.
+  paymentNumber Int?
+  /// "Reason, kept in the audit log", up to 500 characters.
+  reason      String   @default("")
+  emailed     Boolean  @default(false)
+  byId        String
+  byName      String
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([createdAt])
+}
+
 model CrmAuditEntry {
   id        String   @id @default(cuid())
   /// A running number, shown as the entry's reference (AL-1712-0042).

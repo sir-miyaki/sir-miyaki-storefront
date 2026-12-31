@@ -29,7 +29,7 @@ vi.mock("@/lib/crm/queries", async (importOriginal) => {
 import { prisma } from "@/lib/db";
 import * as queries from "@/lib/crm/queries";
 import * as actions from "@/app/crm/actions";
-import StorePage from "@/app/crm/stores/[id]/page";
+import StorePage from "@/app/crm/stores/[id]/manage/page";
 import NewStorePage from "@/app/crm/stores/new/page";
 import UsersPage from "@/app/crm/users/page";
 import PaymentsPage from "@/app/crm/payments/page";
