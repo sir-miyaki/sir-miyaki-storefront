@@ -1,6 +1,6 @@
 // Kgosi home page (route /), laid out as the original shop's home page with
 // Kgosi's words: photo hero with the glass card, the manifesto band, the
-// How it works (centred heading, the setup board and the four steps as a grid), the collection grid (demo stores), the
+// How it works (centred heading, the setup board and the four steps as a grid), the film of a store being set up, the collection grid (demo stores), the
 // about page's pillars (values, what's made for here), plans, and the
 // newsletter band as a call to action. Every price and limit comes from
 // lib/plans.ts. The route passes in the demo stores to show.
@@ -13,6 +13,8 @@ import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
 import { MarketingShell } from "./MarketingShell";
 import { PlanTiles } from "./PlanTiles";
 import { HowItWorksHome } from "./HowItWorks";
+import styles from "./marketing.module.css";
+import { StoreSetupFilm } from "./StoreSetupFilm";
 import {
   BODY_STYLE,
   CtaBand,
@@ -116,6 +118,14 @@ export function MarketingHome({ demos = [], demoSlot }: MarketingHomeProps) {
       <Manifesto kicker="Our vision">{VISION}</Manifesto>
 
       <HowItWorksHome />
+
+      {/* The store set-up film, unchanged, in its own band straight after How
+          it works (it used to sit inside the old How it works band). */}
+      <section className={styles.filmBand} aria-label="A store being set up on Kgosi">
+        <div className={styles.splitMedia}>
+          <StoreSetupFilm />
+        </div>
+      </section>
 
       {demoSlot ?? <DemoStoreGrid demos={demos} />}
 

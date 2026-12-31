@@ -45,6 +45,15 @@ const DEMOS = [
 ];
 
 describe("MarketingHome", () => {
+  it("keeps the store set-up film straight after How it works", () => {
+    const { container } = render(<MarketingHome demos={DEMOS} />);
+    const film = screen.getByRole("figure", { name: "A store being set up on Kgosi" });
+    const how = container.querySelector("#how-it-works");
+    expect(how).not.toBeNull();
+    expect(how!.contains(film)).toBe(false);
+    expect(how!.nextElementSibling?.contains(film)).toBe(true);
+  });
+
   it("renders the tagline as the main heading", () => {
     render(<MarketingHome demos={DEMOS} />);
     const h1 = screen.getByRole("heading", { level: 1 });
