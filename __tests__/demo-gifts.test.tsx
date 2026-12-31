@@ -731,6 +731,17 @@ describe("checkout and PayFast charge the gift as the server works it out", () =
     expect(placed).toMatchObject({ ok: true, totalCents: 10000 + 8500 });
   });
 
+  it("refuses tampered gift input: another store's wrap, Send it ahead with nothing made to order, a name over nameMax", async () => {
+    const other = await prisma.storeGiftWrap.findFirstOrThrow({ where: { store: { slug: DEMO } }, orderBy: { priceCents: "desc" } });
+    const wrapped = await placeOrder(gifts.slug, { ...shopper, lines: [{ productId: ids.candle, size: "", qty: 1 }], gift: { wrapId: other.id } });
+    expect(wrapped).toMatchObject({ ok: true, totalCents: 18500 + 8500 });
+    if (!wrapped.ok) return;
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { reference: wrapped.reference } })).toMatchObject({ giftWrapName: "", giftWrapCents: 0 });
+    const ahead = await placeOrder(gifts.slug, { ...shopper, lines: [{ productId: ids.candle, size: "", qty: 1 }, { productId: ids.plain, size: "", qty: 1 }], gift: { ahead: true } });
+    expect(ahead).toMatchObject({ ok: true, totalCents: 18500 + 10000 + 8500 });
+    expect(await placeOrder(gifts.slug, { ...shopper, lines: [{ productId: ids.mug, size: `Bear#${"A".repeat(13)}`, qty: 1 }] })).toEqual({ ok: false, error: "Please check the name for Animal mug in your cart." });
+  });
+
   it("charges no gift on a Home decor store, whatever the form sends", async () => {
     const decor = await prisma.store.create({
       data: {

@@ -56,13 +56,20 @@ export async function cancelOrder(storeId: string, reference: string, reason: Or
       where: { id: row.id },
       data: { status: "cancelled", cancelledAt: now, cancelReason: reason, refundCents: row.totalCents, refundState: "owed" },
     });
-    const lines = await tx.storeOrderLine.findMany({ where: { orderId: row.id }, select: { productId: true, size: true, qty: true } });
+    const lines = await tx.storeOrderLine.findMany({ where: { orderId: row.id }, select: { productId: true, size: true, colour: true, qty: true } });
     for (const line of lines) {
       if (!line.productId || line.qty <= 0) continue;
       // The size bought, then the product's own total, as markOrderPaid took them.
       if (line.size) {
         await tx.storeProductSize.updateMany({
           where: { productId: line.productId, label: line.size, product: { storeId } },
+          data: { stock: { increment: line.qty } },
+        });
+      }
+      // The colour's own stock, where it keeps one (null: no limit, nothing to give back).
+      if (line.colour) {
+        await tx.storeProductColour.updateMany({
+          where: { productId: line.productId, name: line.colour, stock: { not: null }, product: { storeId } },
           data: { stock: { increment: line.qty } },
         });
       }

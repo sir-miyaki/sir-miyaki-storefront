@@ -136,6 +136,21 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   const asksPicks = !!shelfLook(store.kind)?.product?.sellOut;
   const asksPhone = !!shelfLook(store.kind)?.phones;
   const lines: Array<{ productId: string; name: string; size: string; colour: string; personal: string; unitCents: number; qty: number; ifSoldOut: string; remind: boolean; phone: string }> = [];
+  // A colour's own stock is shared by every size of it (PH-bag), so the
+  // quantities of one product and colour are added up before it is checked.
+  const perColour = new Map<string, number>();
+  for (const { productId, size: pick, qty } of wanted.values()) {
+    const { colour } = splitVariant(pick);
+    if (colour) perColour.set(`${productId}\u0000${colour}`, (perColour.get(`${productId}\u0000${colour}`) ?? 0) + qty);
+  }
+  for (const [key, qty] of perColour) {
+    const [productId, colour] = key.split("\u0000");
+    const own = byId.get(productId)!.colours.find((c) => c.name === colour)?.stock;
+    if (typeof own === "number" && own < qty) {
+      const name = byId.get(productId)!.name;
+      return { ok: false, error: own <= 0 ? `${name} in ${colour} is sold out.` : `Only ${own} of ${name} in ${colour} left. Please change the quantity.` };
+    }
+  }
   for (const { productId, size: pick, qty } of wanted.values()) {
     const p = byId.get(productId)!;
     // The price and stock of the size (and colour) picked, from the store's

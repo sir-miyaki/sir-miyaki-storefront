@@ -34,6 +34,8 @@ import { checkBagAction, type BagCheck } from "@/app/[store]/cart/bag-action";
 import { GroceryBag } from "@/components/storefront/GroceryBag";
 import { PhoneBar, PhonePick } from "@/components/storefront/phones/Phones";
 import { placeOrder } from "@/lib/shop/checkout";
+import { markOrderPaid } from "@/lib/shop/paid";
+import { cancelOrder } from "@/lib/shop/order-cancel";
 import { readPrefs, sanitizePrefs } from "@/lib/shop/line-prefs";
 import { shelfLook, withPhone } from "@/lib/shop/shelf-looks";
 import { FIRST_LABEL, MAX_PHONES, addPhone, fitLine, fitsPhone, matchModels, phonesKey, readPhones, sanitizePhones, savedLine, startPhones, writePhones } from "@/lib/shop/phones";
@@ -373,6 +375,56 @@ describe("PH-bag and checkout", () => {
     expect(wrong.ok).toBe(true);
     if (!wrong.ok) return;
     expect((await prisma.storeOrderLine.findFirstOrThrow({ where: { order: { reference: wrong.reference } } })).phone).toBe("");
+  });
+
+  it("takes a colour's own stock when the order is paid, and a cancel gives it back", async () => {
+    const tone = await prisma.storeProduct.create({
+      data: {
+        storeId: shop.id, slug: `tone-${SUFFIX}`, name: "Two-tone case", priceCents: 10000, stock: 20, fits: ["Test phone 1"],
+        colours: { create: [{ name: "Red", hex: "#AA3322", stock: 4, sortOrder: 0 }, { name: "Grey", hex: "#888888", sortOrder: 1 }] },
+      },
+    });
+    const placed = await placeOrder(shop.slug, { ...shopperIn, lines: [{ productId: tone.id, size: "|Red", qty: 3 }, { productId: tone.id, size: "|Grey", qty: 2 }] });
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    const order = await prisma.storeOrder.findUniqueOrThrow({ where: { reference: placed.reference }, include: { lines: true } });
+    expect(await markOrderPaid(order, { payfastPaymentId: "1" })).toBe(true);
+    const colours = async () => Object.fromEntries((await prisma.storeProductColour.findMany({ where: { productId: tone.id } })).map((c) => [c.name, c.stock]));
+    expect(await colours()).toEqual({ Red: 1, Grey: null });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: tone.id } })).stock).toBe(15);
+    // A second paid order for more than is left takes the colour to 0, never below.
+    const more = await prisma.storeOrder.create({
+      data: { reference: `T${SUFFIX}X`, storeId: shop.id, status: "pending_payment", name: "A", email: "a@example.com", phone: "0820000000", address: "x", subtotalCents: 1, totalCents: 1,
+        lines: { create: [{ productId: tone.id, name: "Two-tone case", size: "", colour: "Red", unitCents: 1, qty: 2 }] } },
+      include: { lines: true },
+    });
+    expect(await markOrderPaid(more, {})).toBe(true);
+    expect((await colours()).Red).toBe(0);
+    expect(await cancelOrder(shop.id, placed.reference, "stock")).toMatchObject({ ok: true });
+    expect(await colours()).toEqual({ Red: 3, Grey: null });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: tone.id } })).stock).toBe(18);
+  });
+
+  it("adds up one colour's quantities across sizes before checking its stock", async () => {
+    const sized = await prisma.storeProduct.create({
+      data: {
+        storeId: shop.id, slug: `sized-${SUFFIX}`, name: "Strap", priceCents: 5000, stock: 20,
+        sizes: { create: [{ label: "S", stock: 10, sortOrder: 0 }, { label: "L", stock: 10, sortOrder: 1 }] },
+        colours: { create: [{ name: "Blue", hex: "#2244AA", stock: 3 }, { name: "Green", hex: "#22AA44", stock: 0 }] },
+      },
+    });
+    expect(await placeOrder(shop.slug, { ...shopperIn, lines: [{ productId: sized.id, size: "S|Blue", qty: 2 }, { productId: sized.id, size: "L|Blue", qty: 2 }] })).toEqual({
+      ok: false, error: "Only 3 of Strap in Blue left. Please change the quantity.",
+    });
+    expect(await placeOrder(shop.slug, { ...shopperIn, lines: [{ productId: sized.id, size: "S|Green", qty: 1 }] })).toEqual({ ok: false, error: "Strap in Green is sold out." });
+    expect(await placeOrder(shop.slug, { ...shopperIn, lines: [{ productId: sized.id, size: "S|Blue", qty: 2 }, { productId: sized.id, size: "L|Blue", qty: 1 }] })).toMatchObject({ ok: true });
+  });
+
+  it("refuses a phone the case isn't made for", async () => {
+    const placed = await placeOrder(shop.slug, { ...shopperIn, lines: [{ productId: ids.kase, size: "|Black", qty: 1 }], prefs: { [`${ids.kase}||Black`]: { ifSoldOut: "swap", remind: false, phone: "Not a real phone" } } });
+    expect(placed.ok).toBe(true);
+    if (!placed.ok) return;
+    expect((await prisma.storeOrderLine.findFirstOrThrow({ where: { order: { reference: placed.reference } } })).phone).toBe("");
   });
 
   it("serves the bag page with the Delivery row label", async () => {
