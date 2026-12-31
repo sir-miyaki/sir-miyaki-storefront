@@ -31,6 +31,8 @@ export interface ViewProduct {
   bigItem?: boolean;
   /** Colours a pick needs (step 16); none for most products. */
   colours?: Array<{ name: string }>;
+  /** The most letters of a name it takes (step 16, GF-product); missing or 0 for none. */
+  personaliseMax?: number;
 }
 
 /** A store product as the original components see it, plus its slug for links. */

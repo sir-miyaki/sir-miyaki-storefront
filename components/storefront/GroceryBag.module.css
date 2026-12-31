@@ -470,3 +470,9 @@
   font-size: 12px;
   color: var(--fg-muted);
 }
+
+/* The gift stores' bag parts (step 16, GF-bag, TY-bag, approved). */
+.underlineLink { composes: underline; }
+.swapCtrl { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
+.ticks { display: flex; flex-direction: column; gap: 6px; padding: 0 0 12px; border-bottom: 1px solid var(--border-default); margin-bottom: 6px; }
+.ticksPlain { padding: 0 0 12px; border-bottom: 1px solid var(--border-default); margin-bottom: 6px; }

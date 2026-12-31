@@ -10,10 +10,12 @@ import { ProductCard, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
 import { formatRand } from "@/lib/plans";
 import { MAX_QTY } from "@/lib/shop/cart";
-import { joinVariant } from "@/lib/shop/variant";
+import { cleanName, joinVariant } from "@/lib/shop/variant";
+import { letters, lettersUsed, nameLabel, readGift, writeGift } from "@/lib/shop/gift";
 import { inSentenceName } from "@/lib/email/words";
 import type { StoreItem } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
+import { GiftTick } from "./gift/GiftTick";
 import { useWishlistToggle } from "./useWishlistToggle";
 import styles from "./GroceryProduct.module.css";
 
@@ -42,13 +44,30 @@ export interface GroceryPdpProps {
   aisle: { label: string; href: string } | null;
   images: string[];
   stock: number;
-  accordions: { h: string; b: ReactNode }[];
+  /** Each row's words; a row with open set starts open or closed as drawn
+   *  (GF-product, TY-product), otherwise the first openRows start open. */
+  accordions: { h: string; b: ReactNode; open?: boolean }[];
   /** How many accordion rows start open (1 on Grocery; HD-product opens 2). */
   openRows?: number;
   /** The crumbs' first link's words: "Aisles", or "Categories" (step 16). */
   crumbRoot?: string;
-  /** HD-product's delivery box under the buttons; left out when null. */
-  deliveryBox?: { title: string; text: string } | null;
+  /** HD-product's delivery box under the buttons; left out when null. GF-product's
+   *  made-to-order box draws a clock in place of the van. */
+  deliveryBox?: { title: string; text: string; icon?: string } | null;
+  /** The picker's heading ("Animal", "Numbers"); "Size" when missing. When
+   *  every pick has the same price, the heading names the pick ("Animal:
+   *  Bear") and the buttons show no price (GF-product). */
+  optionLabel?: string;
+  /** GF-product's name field and its preview. */
+  personalise?: { label: string; max: number; note: string; drawing: string } | null;
+  /** TY-product's labels under the text ("Age 3+" filled, the rest light). */
+  tags?: string[];
+  /** TY-product's warning box. */
+  warning?: { title: string; text: string } | null;
+  /** GF-product's "Sending it as a gift?" box. */
+  giftBox?: { text: string; href: string } | null;
+  /** TY-product's gift wrap tick: ticking it wraps this piece. */
+  wrapTick?: { label: string; line: string; wrapId: string } | null;
   /** The section under the page: its kicker, title and link (HD-product's
    *  "Goes with" / "Pieces that sit well with it" / the set link). */
   relatedHead?: { kicker: string; title: string; link: { label: string; href: string } | null };
@@ -94,8 +113,10 @@ function Thumbs({ images, name }: { images: string[]; name: string }) {
   );
 }
 
-function Accordions({ rows, openRows = 1 }: { rows: { h: string; b: ReactNode }[]; openRows?: number }) {
-  const [open, setOpen] = useState<number[]>(() => rows.slice(0, openRows).map((_, i) => i));
+function Accordions({ rows, openRows = 1 }: { rows: { h: string; b: ReactNode; open?: boolean }[]; openRows?: number }) {
+  const [open, setOpen] = useState<number[]>(() =>
+    rows.some((r) => r.open !== undefined) ? rows.flatMap((r, i) => (r.open ? [i] : [])) : rows.slice(0, openRows).map((_, i) => i),
+  );
   return (
     <div>
       {rows.map((r, i) => {
@@ -172,6 +193,17 @@ export function firstSize(sizes: { priceCents: number; stock: number }[], priceC
   return Math.max(0, sizes.findIndex((s) => s.stock > 0));
 }
 
+/** GF-product's preview drawings beside the name: the mug. */
+function NameDrawing({ kind }: { kind: string }) {
+  if (kind !== "mug") return null;
+  return (
+    <svg aria-hidden="true" viewBox="0 0 60 50" width={60} height={50}>
+      <path d="M6 8 h38 v30 c0 5 -4 8 -9 8 h-20 c-5 0 -9 -3 -9 -8 z" fill="#E5DCCB" stroke="#1E2A24" strokeWidth={1.2} />
+      <path d="M44 16 c10 0 10 16 0 16" fill="none" stroke="#1E2A24" strokeWidth={1.2} />
+    </svg>
+  );
+}
+
 function Stars({ avg, count }: { avg: string; count: number }) {
   const full = Math.round(Number(avg));
   return (
@@ -206,6 +238,13 @@ export function GroceryPdp(p: GroceryPdpProps) {
   const max = Math.max(1, Math.min(MAX_QTY, stock));
   const onSale = p.compareAtCents !== null && p.compareAtCents > priceCents;
   const thing = inSentenceName(p.name);
+  const [name, setName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [wrapOn, setWrapOn] = useState(false);
+  const personalise = p.personalise && p.personalise.max > 0 ? p.personalise : null;
+  // GF-product: when every pick costs the same, the heading names the pick and the buttons show no price.
+  const samePrice = sizes.length > 1 && sizes.every((z) => z.priceCents === sizes[0].priceCents);
+  const optionLabel = p.optionLabel?.trim() || "Size";
 
   return (
     <main>
@@ -242,10 +281,28 @@ export function GroceryPdp(p: GroceryPdpProps) {
             </div>
           </div>
           {p.description ? <p className={styles.body15}>{p.description}</p> : null}
+          {p.tags && p.tags.length > 0 ? (
+            <div className={styles.tagRow}>
+              {p.tags.map((t, i) => (
+                <span key={t} className={i === 0 ? styles.tagVolt : styles.tagSoft}>
+                  {t}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {p.warning ? (
+            <div className={styles.warnBox}>
+              <SMIcon name="warning" size={20} />
+              <span className={styles.warnText}>
+                <span className={styles.shipTitle}>{p.warning.title}</span>
+                <span className={styles.warnLine}>{p.warning.text}</span>
+              </span>
+            </div>
+          ) : null}
           {sizes.length > 0 ? (
             <div className={styles.pick}>
-              <span className={styles.k}>Size</span>
-              <div role="radiogroup" aria-label="Size" className={styles.opts}>
+              <span className={styles.k}>{samePrice && size ? `${optionLabel}: ${size.label}` : optionLabel}</span>
+              <div role="radiogroup" aria-label={optionLabel} className={styles.opts}>
                 {sizes.map((s, i) => (
                   <button
                     key={s.label}
@@ -259,8 +316,19 @@ export function GroceryPdp(p: GroceryPdpProps) {
                     }}
                   >
                     {s.detail ? `${s.label} · ${s.detail}` : s.label}
-                    <br />
-                    <span className={styles.sizePrice}>{s.stock > 0 ? formatRand(s.priceCents) : `${formatRand(s.priceCents)} · Sold out`}</span>
+                    {samePrice ? (
+                      s.stock > 0 ? null : (
+                        <>
+                          <br />
+                          <span className={styles.sizePrice}>Sold out</span>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <br />
+                        <span className={styles.sizePrice}>{s.stock > 0 ? formatRand(s.priceCents) : `${formatRand(s.priceCents)} · Sold out`}</span>
+                      </>
+                    )}
                   </button>
                 ))}
               </div>
@@ -286,6 +354,38 @@ export function GroceryPdp(p: GroceryPdpProps) {
               </div>
             </div>
           ) : null}
+          {personalise && !soldOut ? (
+            <div className={styles.nameWrap}>
+              <label className={styles.fld}>
+                <span className={styles.k}>{nameLabel(personalise.label, personalise.max)}</span>
+                <input
+                  className={styles.inp}
+                  value={name}
+                  maxLength={personalise.max}
+                  autoComplete="off"
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby="name-note"
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    setNameError(null);
+                  }}
+                />
+                <span id="name-note" className={nameError ? styles.alert : styles.nameNote} role={nameError ? "alert" : undefined}>
+                  {nameError ?? lettersUsed(letters(name), personalise.max, personalise.note)}
+                </span>
+              </label>
+              {name.trim() ? (
+                <div className={styles.preview}>
+                  <NameDrawing kind={personalise.drawing} />
+                  <span className={styles.previewText}>
+                    <span className={styles.previewK}>How it will look</span>
+                    <span className={styles.previewName}>{name.trim()}</span>
+                  </span>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {p.wrapTick && !soldOut ? <GiftTick on={wrapOn} title={p.wrapTick.label} line={p.wrapTick.line} onToggle={() => setWrapOn((v) => !v)} /> : null}
           {soldOut && state.done ? (
             <div role="status" className={styles.done}>
               <SMIcon name="check_circle" size={18} style={{ flex: "none" }} />
@@ -343,7 +443,18 @@ export function GroceryPdp(p: GroceryPdpProps) {
                   className={`${styles.b} ${styles.solid} ${styles.lg} ${styles.grow}`}
                   disabled={sizeGone}
                   onClick={async () => {
-                    await add({ productId: p.id, size: joinVariant(size?.label ?? "", colour?.name ?? ""), qty });
+                    const typed = personalise ? cleanName(name, personalise.max) : "";
+                    if (typed === null) {
+                      setNameError(NAME_HELP);
+                      return;
+                    }
+                    await add({ productId: p.id, size: joinVariant(size?.label ?? "", colour?.name ?? "", typed), qty });
+                    // TY-product's tick: this piece goes as the gift, with the store's wrap.
+                    if (p.wrapTick && wrapOn) {
+                      const prev = readGift(p.slug);
+                      // Hide prices is "Recommended for gifts": on, unless the shopper turned it off before.
+                      writeGift(p.slug, { ...prev, wrapId: p.wrapTick.wrapId, forProductId: p.id, hidePrices: prev.wrapId ? prev.hidePrices : true });
+                    }
                     openDrawer();
                   }}
                 >
@@ -364,10 +475,24 @@ export function GroceryPdp(p: GroceryPdpProps) {
           </div>
           {p.deliveryBox ? (
             <div className={styles.shipBox}>
-              <SMIcon name="local_shipping" size={20} />
+              <SMIcon name={p.deliveryBox.icon ?? "local_shipping"} size={20} />
               <span className={styles.shipText}>
                 <span className={styles.shipTitle}>{p.deliveryBox.title}</span>
                 <span className={styles.shipLine}>{p.deliveryBox.text}</span>
+              </span>
+            </div>
+          ) : null}
+          {p.giftBox ? (
+            <div className={styles.shipBox}>
+              <SMIcon name="redeem" size={20} />
+              <span className={styles.shipText}>
+                <span className={styles.shipTitle}>Sending it as a gift?</span>
+                <span className={styles.shipLine}>
+                  {p.giftBox.text}{" "}
+                  <Link href={p.giftBox.href} prefetch={false} className={styles.shipLink}>
+                    See gift options
+                  </Link>
+                </span>
               </span>
             </div>
           ) : null}
@@ -401,6 +526,9 @@ export function GroceryPdp(p: GroceryPdpProps) {
 }
 
 export default GroceryPdp;
+
+/** Shown under the name field when what was typed isn't a name (no drawing gives these words). */
+export const NAME_HELP = "Use letters, spaces, ' and - only.";
 
 /** A swatch's fill, only as a plain #RGB or #RRGGBB colour. */
 export function safeHex(hex: string): string {

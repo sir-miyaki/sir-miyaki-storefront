@@ -104,9 +104,9 @@ describe("a pick: a size, a colour or both (lib/shop/variant)", () => {
   it("joins, splits and words a pick", () => {
     expect(joinVariant("Large", "Sage")).toBe("Large|Sage");
     expect(joinVariant("Large", "")).toBe("Large");
-    expect(splitVariant("Large|Blush clay")).toEqual({ size: "Large", colour: "Blush clay" });
-    expect(splitVariant("|Sage")).toEqual({ size: "", colour: "Sage" });
-    expect(splitVariant("M")).toEqual({ size: "M", colour: "" });
+    expect(splitVariant("Large|Blush clay")).toEqual({ size: "Large", colour: "Blush clay", name: "" });
+    expect(splitVariant("|Sage")).toEqual({ size: "", colour: "Sage", name: "" });
+    expect(splitVariant("M")).toEqual({ size: "M", colour: "", name: "" });
     expect(variantWords("Large|Blush clay")).toBe("Large · Blush clay");
     expect(variantWords("|Sage")).toBe("Sage");
     expect(variantWords("")).toBe("");
@@ -167,8 +167,8 @@ describe("HD-bag's words and sums", () => {
       [32000, "Small · Sage · H 22 cm", false, ""],
     ]);
     // R7,900 + R320, free delivery over R1,500, one R350 fee for two chairs.
-    expect(bagTotals(rows, 9500, 150000, 35000)).toEqual({ subtotal: 822000, delivery: 0, bigItem: 35000, total: 857000, free: true });
-    expect(bagTotals(rows.slice(1), 9500, 150000, 35000)).toEqual({ subtotal: 32000, delivery: 9500, bigItem: 0, total: 41500, free: false });
+    expect(bagTotals(rows, 9500, 150000, 35000)).toEqual({ subtotal: 822000, delivery: 0, bigItem: 35000, gift: 0, ahead: 0, total: 857000, free: true });
+    expect(bagTotals(rows.slice(1), 9500, 150000, 35000)).toEqual({ subtotal: 32000, delivery: 9500, bigItem: 0, gift: 0, ahead: 0, total: 41500, free: false });
     // A sold-out big item pays no fee.
     expect(bagTotals([{ ...rows[0], status: "soldout" } as BagRow, rows[1]], 9500, null, 35000).bigItem).toBe(0);
   });
@@ -207,7 +207,7 @@ describe("the bag check on the server (HD-bag)", () => {
     const r = (await checkBagAction(grocer.slug, [{ productId: ids.heavy, size: "", qty: 1 }, { productId: ids.apples, size: "", qty: 2 }], []))!;
     expect(r).toMatchObject({ shelf: false, bigItemFeeCents: null, smallItemDays: "", bigItemDays: "" });
     expect(r.rows.every((x) => !x.bigItem)).toBe(true);
-    expect(bagTotals(r.rows, r.deliveryCents, r.freeFromCents, r.bigItemFeeCents)).toEqual({ subtotal: 15000, delivery: 9500, bigItem: 0, total: 24500, free: false });
+    expect(bagTotals(r.rows, r.deliveryCents, r.freeFromCents, r.bigItemFeeCents)).toEqual({ subtotal: 15000, delivery: 9500, bigItem: 0, gift: 0, ahead: 0, total: 24500, free: false });
   });
 });
 

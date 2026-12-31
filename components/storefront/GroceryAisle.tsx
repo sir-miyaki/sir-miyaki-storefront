@@ -2,6 +2,7 @@
 // and phone): the breadcrumb, "Aisle · 5 items", the aisle's name, its
 // sub-aisle chips with counts, Sort and Filter, and the small grid.
 import Link from "next/link";
+import { SMIcon } from "@/components/ui/SMIcon";
 import { groupWords } from "@/lib/shop/wording";
 import { aislesHref, aisleTileCount, itemCount, shelfBase, subChips, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
 import { ChipLinks } from "./GroceryParts";
@@ -20,9 +21,13 @@ export interface GroceryAisleProps {
   /** A Categories store's kind and toolbar (step 16, HD-shop); Grocery's by default. */
   kind?: string;
   toolbar?: ShelfToolbar;
+  /** The gift stores' box under the chips (step 16, GF-shop, TY-shop), and
+   *  TY-shop's Age chips over it. */
+  note?: { icon: string; title: string; text: string } | null;
+  ages?: { label: string; href: string; on: boolean }[] | null;
 }
 
-export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar }: GroceryAisleProps) {
+export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, note = null, ages = null }: GroceryAisleProps) {
   const words = groupWords(kind);
   const base = shelfBase(kind);
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
@@ -44,6 +49,29 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
         <h1 className={styles.h1}>{aisle.name}</h1>
         {aisle.subs.length > 0 ? <ChipLinks chips={subChips(slug, aisle, items, sub, base)} className={styles.aisleChips} pages /> : null}
       </section>
+      {note || ages ? (
+        <section className={shelf.noteSec}>
+          {ages ? (
+            <div className={shelf.ageRow}>
+              <span className={shelf.ageK}>Age</span>
+              {ages.map((a) => (
+                <Link key={a.href} href={a.href} prefetch={false} className={a.on ? `${styles.chip} ${styles.chipOn}` : styles.chip} aria-current={a.on ? "page" : undefined}>
+                  {a.label}
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {note ? (
+            <div className={shelf.infoBox}>
+              <SMIcon name={note.icon} size={20} />
+              <span className={shelf.infoText}>
+                <span className={shelf.infoTitle}>{note.title}</span>
+                <span className={shelf.infoLine}>{note.text}</span>
+              </span>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       <section className={styles.aisleBody}>
         {inAisle.length === 0 ? (
           <div className={styles.empty}>

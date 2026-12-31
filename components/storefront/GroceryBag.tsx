@@ -15,6 +15,7 @@ import { BIG_ITEM_ROW, arrivalRows, bigItemLine, bigItemNote, smallItemLine } fr
 import {
   EMPTY_BAG,
   SAVED_EVENT,
+  aheadPair,
   bagKickerLine,
   bagTotals,
   fewerNotice,
@@ -30,6 +31,9 @@ import {
 } from "@/lib/shop/bag";
 import type { BagCheck } from "@/app/[store]/cart/bag-action";
 import { useCart } from "./useCart";
+import { GiftTick } from "./gift/GiftTick";
+import { useGift } from "./gift/useGift";
+import { GIFT_ADDED, GIFT_ROW, aboutDays, aheadNote, aheadRow, aheadTick, defaultWrap, giftTick, writeGift } from "@/lib/shop/gift";
 import styles from "./GroceryBag.module.css";
 
 /** One product on GN-cart's Buy again row (from the shopper's paid orders here). */
@@ -58,6 +62,10 @@ export interface GroceryBagProps {
   shopHref?: string;
   /** The empty bag's line; a Categories store's leaves out the food words (undrawn stand-in). */
   emptyBody?: string;
+  /** A gift store's bag parts (step 16, GF-bag, TY-bag): the tick under the
+   *  arrival row (the wrap, or Hide prices), the link beside it and where
+   *  "Edit the message" goes. */
+  giftLook?: { bagTick: "wrap" | "hide"; arrivalLink: { label: string; href: string }; giftHref: string } | null;
 }
 
 function useSaved(slug: string): SavedLine[] {
@@ -84,8 +92,9 @@ function useSaved(slug: string): SavedLine[] {
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
-export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody }: GroceryBagProps) {
+export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody, giftLook = null }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
+  const [gift] = useGift(slug);
   const saved = useSaved(slug);
   const [result, setResult] = useState<BagCheck | null>(null);
   /** Lines that sold out while in the bag: still shown, greyed, until removed. */
@@ -207,15 +216,36 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
     );
   }
 
-  const totals = bagTotals(rows, result.deliveryCents, result.freeFromCents, result.bigItemFeeCents);
+  // A gift store (step 16, GF-bag, TY-bag): the wrap picked, and "Send it ahead".
+  const g = giftLook ? (result.gift ?? null) : null;
+  const wrap = g ? (g.wraps.find((w) => w.id === gift.wrapId) ?? null) : null;
+  const fallbackWrap = g ? defaultWrap(g.wraps) : null;
+  const pair = g && g.splitShipCents ? aheadPair(rows) : null;
+  const aheadOn = !!pair && gift.ahead;
+  const totals = bagTotals(rows, result.deliveryCents, result.freeFromCents, result.bigItemFeeCents, {
+    giftCents: wrap?.priceCents ?? 0,
+    aheadCents: aheadOn ? (g?.splitShipCents ?? 0) : 0,
+  });
+  const madeMost = Math.max(0, ...rows.map((r) => r.makeDays ?? 0));
+  const giftArrival = g
+    ? madeMost > 0
+      ? { k: "Arrives together", v: aboutDays(madeMost + g.deliveryMaxDays) }
+      : g.arrival
+        ? { k: "Arrives", v: g.arrival }
+        : null
+    : null;
   // HD-bag (step 16): each line's delivery words, and the summary's arrival rows.
   const lineNotes = (r: BagRow): string[] =>
-    r.bigItem
+    r.note
+      ? [r.note]
+      : g
+        ? []
+        : r.bigItem
       ? [result.bigItemFeeCents ? bigItemNote(result.bigItemFeeCents) : "", result.bigItemDays ? bigItemLine(result.bigItemDays) : ""].filter(Boolean)
       : result.smallItemDays
         ? [smallItemLine(result.smallItemDays)]
         : [];
-  const arrivals = arrivalRows(
+  const arrivals = g ? [] : arrivalRows(
     result.smallItemDays,
     result.bigItemDays,
     rows.some((r) => !r.bigItem),
@@ -239,7 +269,40 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
               <span>{n.text}</span>
             </div>
           ))}
-          {shownSoldOut.map((s) => (
+          {shownSoldOut.map((s) =>
+            g && s.similar ? (
+              <div key={`gone-${s.id}`} className={styles.row} data-testid="bag-soldout">
+                <span className={styles.thumb}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
+                  <img src={s.image} alt="" loading="lazy" className={styles.cover} />
+                </span>
+                <div className={styles.text}>
+                  <div className={styles.line}>
+                    <span className={styles.nm}>{s.name}</span>
+                    <span className={styles.pr}>{formatRand(s.unitCents)}</span>
+                  </div>
+                  <span className={`${styles.k} ${styles.small}`}>Sold out since you added it</span>
+                  <span className={styles.muted}>
+                    A similar piece is ready: {s.similar.name}, {formatRand(s.similar.priceCents)}.
+                  </span>
+                  <div className={styles.swapCtrl}>
+                    <button
+                      type="button"
+                      className={`${styles.b} ${styles.out} ${styles.sm}`}
+                      onClick={() => {
+                        setSoldOut((prev) => prev.filter((p) => p.id !== s.id));
+                        addToCart(slug, s.similar!.productId, "", Math.max(1, s.had));
+                      }}
+                    >
+                      Swap for the {s.similar.shortName}
+                    </button>
+                    <button type="button" className={`${styles.k} ${styles.textBtn}`} aria-label={`Remove ${s.name}`} onClick={() => setSoldOut((prev) => prev.filter((p) => p.id !== s.id))}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
             <div key={`gone-${s.id}`} className={`${styles.row} ${styles.gone}`} data-testid="bag-soldout">
               <span className={styles.thumb}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- owner photos live on other hosts */}
@@ -261,7 +324,8 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                 </div>
               </div>
             </div>
-          ))}
+            ),
+          )}
           {rows.map((r) => (
             <div key={r.id} className={styles.row} data-testid="bag-row">
               <span className={styles.thumb}>
@@ -279,6 +343,21 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                     {n}
                   </span>
                 ))}
+                {g && r.personal ? (
+                  <span className={styles.muted}>
+                    <Link className={styles.underlineLink} href={r.href} prefetch={false}>
+                      Change the name
+                    </Link>
+                  </span>
+                ) : null}
+                {g && wrap && gift.forProductId === r.productId ? (
+                  <span className={styles.muted}>
+                    {GIFT_ADDED}{" "}
+                    <Link className={styles.underlineLink} href={giftLook!.giftHref} prefetch={false}>
+                      Edit the message
+                    </Link>
+                  </span>
+                ) : null}
                 {fewer[r.id] ? <span className={styles.short}>{fewerRowNote(fewer[r.id].left, fewer[r.id].had)}</span> : null}
                 <div className={styles.ctrl}>
                   <span className={styles.stepper}>
@@ -389,6 +468,40 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                 </span>
               </div>
             ))}
+            {giftArrival ? (
+              <div className={styles.timeRow}>
+                <span className={styles.sumStack}>
+                  <span className={`${styles.k} ${styles.timeK}`}>{giftArrival.k}</span>
+                  <span className={`${styles.nm} ${styles.timeNm}`}>{giftArrival.v}</span>
+                </span>
+                <Link className={styles.timeChange} href={giftLook!.arrivalLink.href}>
+                  {giftLook!.arrivalLink.label}
+                </Link>
+              </div>
+            ) : null}
+            {g && giftLook ? (
+              <div className={giftLook.bagTick === "wrap" ? styles.ticks : styles.ticksPlain}>
+                {giftLook.bagTick === "wrap" && pair && g.splitShipCents ? (
+                  <GiftTick
+                    on={aheadOn}
+                    title={aheadTick(pair.ready.shortName ?? pair.ready.name, g.splitShipCents)}
+                    line={g.deliveryTime ? aheadNote(g.deliveryTime, pair.made.shortName ?? pair.made.name) : ""}
+                    onToggle={() => writeGift(slug, { ...gift, ahead: !gift.ahead })}
+                  />
+                ) : null}
+                {giftLook.bagTick === "wrap" && fallbackWrap ? (
+                  <GiftTick
+                    on={!!wrap}
+                    title={giftTick((wrap ?? fallbackWrap).priceCents)}
+                    line={g.giftLine}
+                    onToggle={() => writeGift(slug, { ...gift, wrapId: wrap ? "" : fallbackWrap.id })}
+                  />
+                ) : null}
+                {giftLook.bagTick === "hide" ? (
+                  <GiftTick on={gift.hidePrices} title="Hide prices on the packing slip" line="Recommended for gifts" onToggle={() => writeGift(slug, { ...gift, hidePrices: !gift.hidePrices })} />
+                ) : null}
+              </div>
+            ) : null}
             {deliveryTime ? (
               <div className={styles.timeRow}>
                 <span className={styles.sumStack}>
@@ -404,6 +517,18 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
               <span className={styles.sumLabel}>Subtotal</span>
               <span className={styles.pr}>{formatRand(totals.subtotal)}</span>
             </div>
+            {totals.gift > 0 ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{GIFT_ROW}</span>
+                <span className={styles.pr}>{formatRand(totals.gift)}</span>
+              </div>
+            ) : null}
+            {totals.ahead > 0 && pair ? (
+              <div className={styles.sumRow}>
+                <span className={styles.sumLabel}>{aheadRow(pair.ready.shortName ?? pair.ready.name)}</span>
+                <span className={styles.pr}>{formatRand(totals.ahead)}</span>
+              </div>
+            ) : null}
             <div className={styles.sumRow}>
               {result.shelf ? (
                 <span className={styles.sumLabel}>{result.freeFromCents ? `Delivery, free over ${formatRand(result.freeFromCents)}` : "Delivery"}</span>

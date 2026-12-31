@@ -10,6 +10,7 @@ import { MAX_QTY, SIZE_RE, lineKey, type CartLine } from "./cart";
 export const MAX_SENT = 200;
 import { deliveryCharge } from "./delivery";
 import { bigItemCharge } from "./big-item";
+import { cleanName, splitVariant, variantBase } from "./variant";
 export { bigItemCharge };
 
 /** One bag line as the server priced it just now. */
@@ -31,8 +32,19 @@ export interface BagRow {
   had: number;
   /** A big item (step 16, HD-bag): two people bring it inside. */
   bigItem?: boolean;
-  /** HD-bag summary's name for it ("Rattan chair"). */
+  /** HD-bag summary's name for it ("Rattan chair"); on a gift store every
+   *  line's ("candle"), for GF-bag's "Send the candle ahead". */
   shortName?: string;
+  /** The gift stores' line under the kicker (step 16, GF-bag's "Ready to
+   *  send.", TY-bag's "Small parts. Not for children under 3."); in place of
+   *  HD-bag's delivery lines. */
+  note?: string;
+  /** Days to make it first (GF-bag's "Made to order"); missing: ready to send. */
+  makeDays?: number;
+  /** The name the shopper added (GF-bag's "Name: Lerato"), or missing. */
+  personal?: string;
+  /** GF-bag's sold-out line: a similar piece that can be bought now. */
+  similar?: { productId: string; name: string; priceCents: number; shortName: string };
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -52,6 +64,12 @@ export interface BagProduct {
   kickerBySize?: Record<string, string>;
   bigItem?: boolean;
   shortName?: string;
+  /** The gift stores' extras for every line of this product (step 16). */
+  note?: string;
+  makeDays?: number;
+  similar?: BagRow["similar"];
+  /** The most letters of a name it takes (GF-product); missing: none. */
+  nameMax?: number;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -62,8 +80,13 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
   for (const line of lines) {
     const p = byId.get(line.productId);
     if (!p) continue;
-    if (!Object.hasOwn(p.stockBySize, line.size)) continue;
-    const available = Math.max(0, Math.min(MAX_QTY, p.stockBySize[line.size] ?? 0));
+    // A name the shopper added rides after the pick (GF-product): the pick
+    // decides stock and price, and the name must be one this product takes.
+    const pick = variantBase(line.size);
+    const { name } = splitVariant(line.size);
+    if (name && cleanName(name, p.nameMax ?? 0) !== name) continue;
+    if (!Object.hasOwn(p.stockBySize, pick)) continue;
+    const available = Math.max(0, Math.min(MAX_QTY, p.stockBySize[pick] ?? 0));
     const status: BagRow["status"] = available <= 0 ? "soldout" : line.qty > available ? "fewer" : "ok";
     rows.push({
       id: lineKey(line.productId, line.size),
@@ -72,13 +95,18 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       name: p.name,
       href: p.href,
       image: p.image,
-      kicker: p.kickerBySize?.[line.size] ?? p.kicker,
-      unitCents: p.priceBySize?.[line.size] ?? p.priceCents,
+      kicker: [p.kickerBySize?.[pick] ?? p.kicker, name ? `Name: ${name}` : ""].filter(Boolean).join(" · "),
+      unitCents: p.priceBySize?.[pick] ?? p.priceCents,
       qty: status === "fewer" ? available : status === "soldout" ? 0 : line.qty,
       available,
       status,
       had: line.qty,
       ...(p.bigItem ? { bigItem: true, shortName: p.shortName || p.name } : {}),
+      ...(p.note ? { note: p.note } : {}),
+      ...(p.makeDays ? { makeDays: p.makeDays } : {}),
+      ...(name ? { personal: name } : {}),
+      ...(p.similar ? { similar: p.similar } : {}),
+      ...(!p.bigItem && p.shortName ? { shortName: p.shortName } : {}),
     });
   }
   return rows;
@@ -93,12 +121,24 @@ export function fixedLines(rows: BagRow[]): CartLine[] {
 /** Subtotal, delivery, the big-item fee and total of the lines that can be
  *  bought. The fee (step 16, HD-bag) is added once when any big item is in
  *  the bag and the store sets one; checkout works it out the same way. */
-export function bagTotals(rows: BagRow[], deliveryCents: number, freeFromCents: number | null, bigItemFeeCents: number | null = null) {
+export function bagTotals(rows: BagRow[], deliveryCents: number, freeFromCents: number | null, bigItemFeeCents: number | null = null, extras: { giftCents?: number; aheadCents?: number } = {}) {
   const buying = rows.filter((r) => r.status !== "soldout");
   const subtotal = buying.reduce((n, r) => n + r.unitCents * r.qty, 0);
   const delivery = subtotal > 0 ? deliveryCharge(subtotal, deliveryCents, freeFromCents) : 0;
   const bigItem = bigItemCharge(buying.some((r) => r.bigItem && r.qty > 0), bigItemFeeCents);
-  return { subtotal, delivery, bigItem, total: subtotal + delivery + bigItem, free: subtotal > 0 && delivery === 0 };
+  // The gift stores' wrap and "Send it ahead" fee (step 16), as checkout charges them.
+  const gift = subtotal > 0 ? Math.max(0, extras.giftCents ?? 0) : 0;
+  const ahead = subtotal > 0 ? Math.max(0, extras.aheadCents ?? 0) : 0;
+  return { subtotal, delivery, bigItem, gift, ahead, total: subtotal + delivery + bigItem + gift + ahead, free: subtotal > 0 && delivery === 0 };
+}
+
+/** GF-bag's "Send the candle ahead" offer: the first ready piece and the
+ *  first made-to-order piece, when the bag holds both; null otherwise. */
+export function aheadPair(rows: BagRow[]): { ready: BagRow; made: BagRow } | null {
+  const buying = rows.filter((r) => r.status !== "soldout" && r.qty > 0);
+  const ready = buying.find((r) => !r.makeDays);
+  const made = buying.find((r) => (r.makeDays ?? 0) > 0);
+  return ready && made ? { ready, made } : null;
 }
 
 

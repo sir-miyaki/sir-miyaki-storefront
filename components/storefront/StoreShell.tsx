@@ -80,6 +80,8 @@ export interface StoreShellProps {
    *  its menu and footer, the Grocery legal row and cookie box, and the
    *  account icon. */
   shelf?: ShelfChrome;
+  /** The footer's town after the name (step 16, GF-home's "· Pretoria"); "" for none. */
+  town?: string;
   children: ReactNode;
 }
 
@@ -268,7 +270,7 @@ function StoreHeader({ slug, name, logo, categories, showCart, productIds, groce
 }
 
 export function StoreShell(props: StoreShellProps) {
-  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, grocery, shelf, children } = props;
+  const { slug, name, announcement, contact, brand, showCart = true, hasAbout = false, categoryBar, groceryBag, grocery, shelf, town = "", children } = props;
   const template = !!grocery || !!shelf;
   const pathname = usePathname();
   const [searching, setSearching] = useState(false);
@@ -292,7 +294,7 @@ export function StoreShell(props: StoreShellProps) {
       <Footer
         name={name}
         columns={storeFooterColumns(slug, contact, { open: showCart, hasAbout, grocery: !!grocery, shelf })}
-        copyright={`© ${new Date().getFullYear()} ${name}`}
+        copyright={`© ${new Date().getFullYear()} ${name}${town.trim() ? ` · ${town.trim()}` : ""}`}
         legal={template ? groceryLegal(slug) : KGOSI_LEGAL}
       />
       {template ? <CookieBanner privacyHref={helpPaths(slug).privacy} /> : null}

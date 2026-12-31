@@ -35,6 +35,8 @@ export async function checkoutAction(slug: string, _prev: CheckoutState, formDat
     slotDate: text(formData.get("slotDate")).slice(0, 10),
     slotId: text(formData.get("slotId")).slice(0, 40),
     code: text(formData.get("code")).slice(0, 40),
+    // A gift store's gift choice (step 16); priced by placeOrder.
+    ...(formData.get("gift") !== null ? { gift: parseLinesField(formData.get("gift")) } : {}),
   }, { shopperId: (await getShopper(String(slug)))?.id ?? null });
   if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors };
   // placeOrder only succeeds for a real store, so the slug is a checked store address.

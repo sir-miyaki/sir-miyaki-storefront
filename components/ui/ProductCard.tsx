@@ -110,7 +110,7 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
         )}
         {!list && product.lowStock && !soldOut && (
           <div style={{ position: "absolute", bottom: 12, left: 12 }}>
-            <Tag tone="live">Only {product.lowStock} left</Tag>
+            <Tag tone="live">{product.lowStockLabel ?? `Only ${product.lowStock} left`}</Tag>
           </div>
         )}
       </div>

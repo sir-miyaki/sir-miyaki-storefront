@@ -27,6 +27,8 @@ export async function loadOrder(storeId: string, rawRef: string) {
       subtotalCents: true,
       deliveryCents: true,
       bigItemCents: true,
+      giftWrapCents: true,
+      splitShipCents: true,
       totalCents: true,
       collect: true,
       slotDate: true,
@@ -34,7 +36,7 @@ export async function loadOrder(storeId: string, rawRef: string) {
       slotEndMinute: true,
       discountCode: true,
       discountCents: true,
-      lines: { select: { id: true, name: true, size: true, colour: true, unitCents: true, qty: true }, orderBy: { id: "asc" } },
+      lines: { select: { id: true, name: true, size: true, colour: true, personal: true, unitCents: true, qty: true }, orderBy: { id: "asc" } },
     },
   });
 }

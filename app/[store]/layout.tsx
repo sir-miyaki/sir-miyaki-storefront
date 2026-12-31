@@ -95,6 +95,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
     brand: brandStyle(store),
     hasAbout: hasAboutBand(store.about),
     productIds: products.map((p) => p.id),
+    town: store.town,
     ...(grocery
       ? {
           // GR-drawer: each bag line shows its sub-aisle, else its aisle, under the name.
