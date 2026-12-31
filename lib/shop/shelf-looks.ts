@@ -29,6 +29,9 @@ export interface ShelfLook {
   filterLabel: string;
   /** The line at the right of the shop page's toolbar. */
   note: string;
+  /** PT-home's last chip ("Food (3)"): the shown products with a price per
+   *  kg, to the category of this name. */
+  foodChip?: string;
   /** The list band under the home page. */
   list: { kicker: string; title: string; text: string };
   /** The hero's second button; All categories when left out (HD-home). */
@@ -228,6 +231,7 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
     sort: "perkg",
     filterLabel: "Size, life stage",
     note: "Food shows its price per kg",
+    foodChip: "Food",
     list: { kicker: "Reorder reminders", title: "Never run out of food", text: "We email you when a bag should be nearly empty. Nothing is charged by itself." },
     shopBox: {
       icon: "pets",

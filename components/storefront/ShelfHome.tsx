@@ -68,6 +68,22 @@ export function cardLineChips(slug: string, items: GroceryItem[], aisles: Grocer
   ];
 }
 
+/** PT-home's chips: All, each category of the shown products ("Dog (5)",
+ *  not their sub-categories), then the shown products sold by weight (a
+ *  price per kg) as "Food (3)", to the category of that name. */
+export function petChips(slug: string, items: GroceryItem[], aisles: GroceryAisle[], food: string): GroceryChip[] {
+  const seen = new Map<string, number>();
+  for (const i of items) if (i.aisleId) seen.set(i.aisleId, (seen.get(i.aisleId) ?? 0) + 1);
+  const chips: GroceryChip[] = [{ label: `All (${items.length})`, href: aislesHref(slug, "categories"), on: true }];
+  for (const a of aisles) {
+    const n = seen.get(a.id);
+    if (n) chips.push({ label: `${a.name} (${n})`, href: aisleHref(slug, a.id, null, "categories"), on: false });
+  }
+  const weighed = items.filter((i) => i.perKgCents !== null).length;
+  if (weighed > 0) chips.push({ label: `${food} (${weighed})`, href: shelfToHref(slug, { category: food }, aisles), on: false });
+  return chips;
+}
+
 /** TY-home's chips: All ages, then each age, to the first category. */
 export function ageChips(slug: string, aisles: GroceryAisle[]): GroceryChip[] {
   return [
@@ -134,7 +150,7 @@ export function ShelfHome(props: ShelfHomeProps) {
       </div>
     </section>
   ) : null;
-  const chips = gift?.chips === "age" ? ageChips(slug, aisles) : gift?.chips === "cardLine" ? cardLineChips(slug, popular, aisles) : popularChips(slug, popular, "categories");
+  const chips = gift?.chips === "age" ? ageChips(slug, aisles) : gift?.chips === "cardLine" ? cardLineChips(slug, popular, aisles) : look.foodChip ? petChips(slug, popular, aisles, look.foodChip) : popularChips(slug, popular, "categories");
   const card =
     giftCard ??
     (slotCard !== undefined

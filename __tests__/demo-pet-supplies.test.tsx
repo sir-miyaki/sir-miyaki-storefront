@@ -44,7 +44,7 @@ import { CartContext } from "@/app/cart/CartProvider";
 import { checkBagAction, type BagCheck } from "@/app/[store]/cart/bag-action";
 import { GroceryBag } from "@/components/storefront/GroceryBag";
 import { BuyAgain } from "@/components/storefront/account/BuyAgain";
-import { orderByLine } from "@/components/storefront/ShelfHome";
+import { orderByLine, petChips } from "@/components/storefront/ShelfHome";
 import { placeOrder } from "@/lib/shop/checkout";
 import { CATEGORY_SHELF_KINDS, SLOT_KINDS, groceryItem, isCategoryShelfKind, shelfSorts, sortAndFilter, usesSlots, type GroceryProduct } from "@/lib/shop/grocery";
 import { SHELF_LOOKS, shelfLook } from "@/lib/shop/shelf-looks";
@@ -277,6 +277,13 @@ describe("the Pet supplies kind on the template", () => {
 });
 
 describe("PT-home, PT-categories and PT-shop", () => {
+  it("counts the chips by category and adds Food only for what is sold by weight", () => {
+    const aisles = [{ id: "d", name: "Dog", icon: "pets", showInBar: true, subs: [] }];
+    const item = (aisleId: string | null, perKgCents: number | null) => ({ aisleId, perKgCents }) as unknown as Parameters<typeof petChips>[1][number];
+    expect(petChips("s", [item("d", null), item(null, null)], aisles, "Food").map((c) => c.label)).toEqual(["All (2)", "Dog (1)"]);
+    expect(petChips("s", [item("d", 100)], aisles, "Food").map((c) => [c.label, c.href])).toEqual([["All (1)", "/s/categories"], ["Dog (1)", "/s/categories/d"], ["Food (1)", "/s/categories"]]);
+  });
+
   it("draws the home page: hero, Next delivery card, tiles, Most bought and the reminder band", async () => {
     const view = await inStore(DEMO, StoreHomePage(p(DEMO)));
     const main = view.container.querySelector("main")!;
@@ -290,6 +297,11 @@ describe("PT-home, PT-categories and PT-shop", () => {
     expect(within(main).getByRole("link", { name: "Shop for tomorrow" }).getAttribute("href")).toBe(`/${DEMO}/categories/${dog.id}`);
     expect(within(main).getByText("Most bought this month")).toBeInTheDocument();
     expect(within(main).getByText("Index · 6 items")).toBeInTheDocument();
+    // PT-home's chips, as drawn: All (6) | Dog (5) | Cat (1) | Food (3).
+    const chipRow = within(main).getByRole("link", { name: "All (6)" }).parentElement!;
+    const foodCat = await prisma.storeCategory.findFirstOrThrow({ where: { store: { slug: DEMO }, name: "Food" } });
+    expect(within(chipRow).getAllByRole("link").map((a) => a.textContent)).toEqual(["All (6)", "Dog (5)", "Cat (1)", "Food (3)"]);
+    expect(within(chipRow).getByRole("link", { name: "Food (3)" }).getAttribute("href")).toBe(`/${DEMO}/categories/${foodCat.id}`);
     expect(within(main).getAllByText("R78.43 per kg").length).toBeGreaterThan(0);
     expect(within(main).getByText("R109.67 per kg")).toBeInTheDocument();
     expect(within(main).getByText("Most bought")).toBeInTheDocument();
