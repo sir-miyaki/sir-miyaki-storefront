@@ -57,7 +57,7 @@ export function bucketMonths<T>(items: T[], at: (t: T) => Date, value: (t: T) =>
 export function niceStep(max: number, minStep = 1): number {
   const raw = Math.max(max / 3, minStep);
   const p = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * p).find((s) => s >= raw) ?? 10 * p;
+  const step = raw <= p ? p : raw <= 2 * p ? 2 * p : raw <= 5 * p ? 5 * p : 10 * p;
   return Math.max(step, minStep);
 }
 

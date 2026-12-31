@@ -23,6 +23,26 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock("@/app/crm/stores/[id]/actions", () => ({ giveCreditAction: vi.fn(async () => ({ status: "idle" })) }));
+// The read models run for real; a test can make one return a fixed answer once.
+vi.mock("@/lib/crm/billing-page", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crm/billing-page")>();
+  return { ...actual, loadBilling: vi.fn(actual.loadBilling) };
+});
+vi.mock("@/lib/crm/emails-page", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/crm/emails-page")>();
+  return { ...actual, listCrmEmails: vi.fn(actual.listCrmEmails) };
+});
+const formState = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }));
+vi.mock("@/components/platform/serverForm", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/platform/serverForm")>();
+  return {
+    ...actual,
+    useServerForm: (action: unknown, initial: unknown) => {
+      const real = actual.useServerForm(action as never, initial as never);
+      return formState.current ? { ...real, state: formState.current } : real;
+    },
+  };
+});
 
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
@@ -82,7 +102,7 @@ beforeAll(async () => {
     },
   });
   storeId = s.id;
-  const o = await prisma.store.create({ data: { name: "", slug: tag("other"), kind: "Other", status: "open", subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500 } } } });
+  const o = await prisma.store.create({ data: { name: "", slug: tag("other"), kind: "Other", status: "open", subscription: { create: { plan: "starter", status: "trialing", amountCents: 57500, chargeFailedAt: failedAt } } } });
   otherId = o.id;
   await prisma.planPayment.create({ data: { storeId, plan: "middle", amountCents: 103500, periodStart: NOW, periodEnd: new Date(NOW.getTime() + 30 * DAY), paidAt: new Date(NOW.getTime() - 60_000), pfPaymentId: tag("pf1") } });
   for (const at of [failedAt, new Date(NOW.getTime() - 1 * DAY)]) {
@@ -92,6 +112,7 @@ beforeAll(async () => {
     data: [
       { storeId, kind: "credit", amountCents: 5000, reason: "Outage", byId: admin.id, byName: "Test admin" },
       { storeId, kind: "refund", amountCents: 103500, reason: "", byId: admin.id, byName: "Test admin" },
+      { storeId: tag("gone"), kind: "credit", amountCents: 100, reason: "", byId: admin.id, byName: "Test admin" },
     ],
   });
   await prisma.shopper.create({ data: { storeId, email: shopperEmail, firstName: "Thandi", lastName: "T", passwordHash: "not-a-hash" } });
@@ -105,6 +126,7 @@ beforeAll(async () => {
   await add("reset", { kind: "owner_reset", sentAt: NOW, html: "<p>secret link</p>" });
   await add("claim", { kind: "store_claim", html: "<p>claim</p>" });
   await add("failed", { failedAt: NOW });
+  await add("other", { storeId: otherId, to: `${tag("y")}@example.test`, kind: "trial_terms" });
   await add("nostore", { storeId: null, to: `${tag("x")}@example.test`, kind: "trial_terms" });
   await prisma.supportQuestion.create({ data: { storeId, askedById: owner.id, subject: `Help changing store colours ${RUN}?`, body: "Can you?", createdAt: new Date(NOW.getTime() - DAY) } });
   await prisma.supportQuestion.create({ data: { storeId, askedById: owner.id, subject: `Answered one ${RUN}`, body: "x", status: "answered", createdAt: new Date(NOW.getTime() - 2 * DAY) } });
@@ -113,7 +135,7 @@ beforeAll(async () => {
 afterAll(async () => {
   const ids = [storeId, otherId].filter(Boolean);
   await prisma.emailOutbox.deleteMany({ where: { id: { in: Object.values(mail) } } });
-  await prisma.crmCredit.deleteMany({ where: { storeId: { in: ids } } });
+  await prisma.crmCredit.deleteMany({ where: { storeId: { in: [...ids, tag("gone")] } } });
   await prisma.paymentEvent.deleteMany({ where: { refId: { in: ids.map((i) => `s_${i}`) } } });
   await prisma.store.deleteMany({ where: { id: { in: ids } } });
   await prisma.user.deleteMany({ where: { id: { in: [admin.id, member.id, owner.id] } } });
@@ -147,7 +169,7 @@ describe("Billing", () => {
     expect(within(row).getByText("R1,035")).toBeInTheDocument();
     expect(within(row).getByText("2")).toBeInTheDocument();
     expect(within(row).getByRole("link", { name: "Email owner" })).toHaveAttribute("href", `/crm/stores/${storeId}?dialog=email`);
-    expect(screen.getByText(/Credit by Test admin/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Credit by Test admin/).length).toBeGreaterThan(0);
     expect(screen.getByText("Own domain")).toBeInTheDocument();
     expect(screen.getByText("Coming soon")).toBeInTheDocument();
     expect(screen.getAllByRole("img", { name: /Money collected each month/ }).length).toBe(1);
@@ -167,6 +189,23 @@ describe("Billing", () => {
     expect(d.collected).toHaveLength(6);
     expect(d.refundsCents).toBeGreaterThanOrEqual(103500);
     expect(d.planCounts.middle).toBeGreaterThanOrEqual(1);
+    expect(d.failed.find((x) => x.storeId === otherId)?.storeName).toBe(`kgosi.shop/${tag("other")}`);
+    expect(d.credits.find((x) => x.storeId === tag("gone"))?.storeName).toBe("A closed store");
+  });
+  it("the empty states, and one refund and one credit", async () => {
+    const real = await loadBilling("6m", NOW);
+    vi.mocked(loadBilling).mockResolvedValueOnce({ ...real, failed: [], credits: [], refundsCents: 0, creditsCents: 0, planCounts: {} });
+    render(await CrmPayments({ searchParams: Promise.resolve({ view: ["chart"] }) }));
+    expect(screen.getByText("No failed charges.")).toBeInTheDocument();
+    expect(screen.getByText("Nothing refunded this month")).toBeInTheDocument();
+    expect(screen.getAllByText("None this month")).toHaveLength(2);
+    expect(screen.getAllByText("0 stores")).toHaveLength(2);
+    cleanup();
+    const one = real.credits.find((x) => x.kind === "credit")!;
+    vi.mocked(loadBilling).mockResolvedValueOnce({ ...real, credits: [one, { ...one, id: "r", kind: "refund" }], refundsCents: 1, creditsCents: 1 });
+    render(await CrmPayments(sp()));
+    expect(screen.getByText("1 refund this month")).toBeInTheDocument();
+    expect(screen.getByText("1 credit this month")).toBeInTheDocument();
   });
   it("the CSV is logged before it is sent and escapes every cell", async () => {
     const before = await prisma.crmAuditEntry.count({ where: { action: "export.downloaded", item: "Plan payments" } });
@@ -186,6 +225,7 @@ describe("Billing", () => {
     expect(niceStep(2)).toBe(1);
     expect(niceStep(0)).toBe(1);
     expect(niceStep(25)).toBe(10);
+    expect(niceStep(6)).toBe(2);
     expect(randAxis(1_500_000)).toBe("R15k");
     expect(randAxis(250_000)).toBe("R2.5k");
     expect(randAxis(50_000)).toBe("R500");
@@ -234,6 +274,11 @@ describe("CE-emails", () => {
     expect(screen.getAllByText("Waiting").length).toBeGreaterThan(0);
     expect(document.body.textContent).not.toContain("SAMPLE DATA");
   });
+  it("no emails yet", async () => {
+    vi.mocked(listCrmEmails).mockResolvedValueOnce([]);
+    render(await CrmEmails());
+    expect(screen.getByText("No emails yet.")).toBeInTheDocument();
+  });
   it("full size: the email in a sandbox, and a 404 for private or unknown ones", async () => {
     render(await CrmEmailFull({ params: Promise.resolve({ id: mail.sent }) }));
     expect(screen.getByTitle("The email as it was sent")).toHaveAttribute("sandbox", "");
@@ -253,6 +298,8 @@ describe("CE-emails", () => {
     expect(by(mail.nostore).storeName).toBe("Kgosi");
     expect(by(mail.nostore).sent).toBe("—");
     expect(await crmEmail(mail.sent, otherId)).toBeNull();
+    expect((await crmEmail(mail.nostore))?.storeName).toBe("Kgosi");
+    expect((await crmEmail(mail.other))?.storeName).toBe(`kgosi.shop/${tag("other")}`);
     expect(await crmEmail(tag("nope"))).toBeNull();
   });
   it("the words", () => {
@@ -326,5 +373,15 @@ describe("CF-credit's drawn choice", () => {
     fireEvent.click(box);
     expect(box).not.toBeChecked();
     expect(screen.getByText("check_box_outline_blank")).toBeInTheDocument();
+  });
+  it("keeps what was typed after a refused try", () => {
+    formState.current = { status: "error", error: "Make this shorter.", values: { kind: "refund", amount: "R10", reason: "Why", payment: "1", email: false } };
+    render(<CreditForm storeId="s1" closeHref="/x" start="credit" monthAmount="R575" payments={[{ number: "1", label: "KGB-0001", amount: "R575" }]} />);
+    formState.current = null;
+    expect(screen.getByRole("alert").textContent).toContain("Make this shorter.");
+    expect(screen.getByRole("radio", { name: /Refund a charge/ })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Email the owner about this" })).not.toBeChecked();
+    fireEvent.change(screen.getByRole("textbox", { name: /Amount/ }), { target: { value: " " } });
+    expect(screen.getByRole("button", { name: "Refund R0" })).toBeInTheDocument();
   });
 });
