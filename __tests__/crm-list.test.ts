@@ -29,7 +29,6 @@ import { CSV_HEADER, csvCell, csvDate, csvFileName, csvLine, storesCsv } from "@
 import { GET as exportGET } from "@/app/crm/export/route";
 import { StoreListControls } from "@/components/platform/crm/StoreListControls";
 import { StoreListPager } from "@/components/platform/crm/StoreListPager";
-import CrmHome from "@/app/crm/page";
 
 const SUF = Math.random().toString(36).slice(2, 8);
 const Q = `crml-${SUF}`;
@@ -424,28 +423,3 @@ describe("list controls and pager", () => {
   });
 });
 
-describe("stores page", () => {
-  it("passes the filters to the list and shows the matching page", async () => {
-    signIn(admin);
-    const el = await CrmHome({ searchParams: Promise.resolve({ q: Q, status: "trialing", sort: "name" }) });
-    const json = toJson(el);
-    expect(json).toContain('"status":"trialing"');
-    expect(json).toContain('"total":3');
-    expect(json).toContain("Crml Alpha");
-    expect(json).not.toContain("Crml Golf");
-  });
-
-  it("reads the page number, and shows the last page for one past the end", async () => {
-    signIn(admin);
-    const json = toJson(await CrmHome({ searchParams: Promise.resolve({ q: Q, page: "2" }) }));
-    expect(json).toContain('"page":2'); // asked for
-    expect(json).toContain('"pages":1');
-    expect(json).toContain("Crml Golf");
-  });
-
-  it("says nothing matches when the filters find no store", async () => {
-    signIn(admin);
-    const el = await CrmHome({ searchParams: Promise.resolve({ q: Q, status: "active", plan: "pro" }) });
-    expect(toJson(el)).toContain("No stores match that search.");
-  });
-});

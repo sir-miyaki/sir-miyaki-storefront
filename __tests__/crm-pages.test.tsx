@@ -386,7 +386,7 @@ describe("server actions", () => {
     return makeStore(`act${++n}`, { subscription: { create: { plan: "starter", status: "pending_card", amountCents: 25000, ...sub } } });
   }
   const sub = (storeId: string) => prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
-  const back = (id: string, q: string) => new RegExp(`NEXT_REDIRECT;.*/crm/stores/${id}\\?${q.replace("?", "\\?")};`);
+  const back = (id: string, q: string) => new RegExp(`NEXT_REDIRECT;.*/crm/stores/${id}/manage\\?${q.replace("?", "\\?")};`);
 
   it("refuse a badly formed store id with a 404", async () => {
     expect(await nextError(actions.extendTrialAction(fd({ storeId: "../x" })))).toMatch(/404/);

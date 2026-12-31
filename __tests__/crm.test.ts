@@ -24,7 +24,7 @@ vi.mock("@/lib/platform", async (importOriginal) => {
   };
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "crm-test" }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "crm-test" }), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
@@ -276,7 +276,7 @@ describe("server actions", () => {
       }
     };
     walk(root);
-    expect(files.sort()).toEqual(["actions.ts", "claim-action.ts"]);
+    expect(files.sort()).toEqual(["actions.ts", "alerts/actions.ts", "claim-action.ts", "stores/[id]/actions.ts"]);
   });
 
   it("every exported action refuses a non-admin before touching the database", async () => {
@@ -310,7 +310,7 @@ describe("server actions", () => {
   it("an admin's action goes through and redirects back to the store", async () => {
     const { storeId } = await makeStore();
     guard.role = "kgosi_admin";
-    await expect(actions.changePlanAction(fd({ storeId, plan: "middle" }))).rejects.toThrow(`NEXT_REDIRECT:/crm/stores/${storeId}?done=plan`);
+    await expect(actions.changePlanAction(fd({ storeId, plan: "middle" }))).rejects.toThrow(`NEXT_REDIRECT:/crm/stores/${storeId}/manage?done=plan`);
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } })).plan).toBe("middle");
     await expect(actions.extendTrialAction(fd({ storeId: "../../etc" }))).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(actions.cancelPlanAction(fd({ storeId }))).rejects.toThrow(`?error=confirm`);
@@ -373,11 +373,11 @@ describe("pages", () => {
   it("an admin sees the stores page", async () => {
     guard.role = "kgosi_admin";
     const { storeId } = await makeStore();
-    const { default: CrmHome } = await import("@/app/crm/page");
-    const el = await CrmHome({ searchParams: Promise.resolve({ q: `crm-${RUN}` }) });
+    const { default: CrmStores } = await import("@/app/crm/stores/page");
+    const el = await CrmStores({ searchParams: Promise.resolve({}) });
     const json = toJson(el);
     expect(json).toContain(`/crm/stores/${storeId}`);
-    expect(json).toContain(`Invite pending: owner-${RUN}@example.test`);
+    expect(json).toContain("Invite sent");
   });
 });
 

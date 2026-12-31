@@ -11,6 +11,7 @@ import { newClaimToken } from "@/lib/platform";
 import { slugProblem } from "@/lib/routes";
 import { recordAudit } from "@/lib/crm/audit";
 import type { CrmWho } from "@/lib/crm/staff";
+import { storeClaimEmail } from "@/lib/email/crm-emails";
 import { publicUrl } from "@/lib/secret";
 
 const DAY = 86_400_000;
@@ -109,6 +110,7 @@ export async function createStoreForOwner(input: unknown, who: CrmWho): Promise<
         select: { id: true, slug: true },
       });
       const token = await newClaimToken(store.id, tx);
+      await queueClaimEmail(tx, { storeId: store.id, to: d.ownerEmail, storeName: d.name, slug: store.slug, link: claimLink(token) });
       await recordAudit(tx, {
         ...who,
         action: "store.created",
@@ -128,6 +130,13 @@ export async function createStoreForOwner(input: unknown, who: CrmWho): Promise<
 }
 
 class SlugTaken extends Error {}
+
+/** EM-store-claim, to the address the store was made for only, through the
+ *  outbox. A newer link replaces the older email's link, which stops working. */
+async function queueClaimEmail(tx: Prisma.TransactionClient, p: { storeId: string; to: string; storeName: string; slug: string; link: string }): Promise<void> {
+  const e = storeClaimEmail({ name: "", storeName: p.storeName, slug: p.slug, link: p.link }, publicUrl());
+  await tx.emailOutbox.create({ data: { to: p.to, storeId: p.storeId, kind: "store_claim", subject: e.subject, body: e.text, html: e.html } });
+}
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -246,6 +255,7 @@ export async function newOwnerClaimLink(storeId: string, email: unknown, who: Cr
   const token = await prisma.$transaction(async (tx) => {
     await tx.store.update({ where: { id: storeId }, data: { pendingOwnerEmail: parsed.data } });
     const t = await newClaimToken(storeId, tx);
+    await queueClaimEmail(tx, { storeId, to: parsed.data, storeName: store.name || "your store", slug: store.slug, link: claimLink(t) });
     // The link itself is a secret: the entry names only who it is for.
     await recordAudit(tx, { ...who, action: "store.claim_link", storeId, item: storeItem(store), after: `For ${parsed.data}` });
     return t;
