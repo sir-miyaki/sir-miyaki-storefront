@@ -18,6 +18,7 @@ const TITLES: Record<SearchType, { chip: string; panel: string }> = {
   stores: { chip: "Stores", panel: "Stores" },
   owners: { chip: "Owners", panel: "Owners" },
   payments: { chip: "Payments", panel: "Plan payments" },
+  support: { chip: "Support", panel: "Support questions" },
   emails: { chip: "Emails", panel: "Emails Kgosi sent" },
 };
 

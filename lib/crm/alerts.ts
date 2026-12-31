@@ -2,8 +2,8 @@
 // newest first, read from the stores' own data. "Mark all as read" keeps its
 // time in a cookie for /crm, so the database never changes (as the owner's
 // alerts do, lib/dashboard/alerts-seen.ts). Callers must have passed
-// requireAdmin(). New support questions come with the support inbox
-// (feature/crm-support).
+// requireAdmin(). New support questions are listed with a Waiting tag while
+// they are open.
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { formatRand } from "@/lib/plans";
@@ -29,8 +29,8 @@ export interface CrmAlert {
   detail: string;
   at: Date;
   storeId: string;
-  /** "risk" | "attention": the drawn tag beside the row. */
-  tag: "risk" | "attention" | null;
+  /** "risk" | "attention" | "waiting": the drawn tag beside the row. */
+  tag: "risk" | "attention" | "waiting" | null;
   action: { href: string; label: string };
   /** Still true now (a trial about to end), not a thing that happened. */
   standing?: boolean;
@@ -46,7 +46,15 @@ function weekday(d: Date): string {
 }
 
 export const profileHref = (storeId: string) => `/crm/stores/${encodeURIComponent(storeId)}`;
+export const supportHref = (questionId: string) => `/crm/support?open=${encodeURIComponent(questionId)}`;
 export const paymentHref = (storeId: string, number: number) => `${profileHref(storeId)}/billing?doc=${planDocNumbers(number).invoice}`;
+
+/** The question's subject as the alert's line: first letter small, no end stop
+ *  ("Help changing store colours?" reads "help changing store colours"). */
+export function questionLine(subject: string): string {
+  const t = subject.trim().replace(/[.?!]+$/, "");
+  return t.length > 1 && t[1] !== t[1].toUpperCase() ? t[0].toLowerCase() + t.slice(1) : t;
+}
 
 const nameOf = (s: { name: string | null; slug: string }) => s.name?.trim() || `kgosi.shop/${s.slug}`;
 
@@ -81,6 +89,16 @@ export async function crmAlerts(stores: StoreWithHealth[], now = new Date()): Pr
   for (const p of paid) {
     const s = byId.get(p.storeId)!;
     out.push({ key: `paid-${p.id}`, icon: "credit_card", title: "Plan charge paid", storeName: nameOf(s.store), detail: `${formatRand(p.amountCents)}.`, at: p.paidAt, storeId: p.storeId, tag: null, action: { href: paymentHref(p.storeId, p.number), label: "Open payment" } });
+  }
+  const questions = await prisma.supportQuestion.findMany({
+    where: { createdAt: { gte: since }, storeId: { in: [...byId.keys()] } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PER_KIND,
+    select: { id: true, storeId: true, subject: true, status: true, createdAt: true },
+  });
+  for (const q of questions) {
+    const s = byId.get(q.storeId)!;
+    out.push({ key: `question-${q.id}`, icon: "support_agent", title: "New support question", storeName: nameOf(s.store), detail: `${questionLine(q.subject)}.`, at: q.createdAt, storeId: q.storeId, tag: q.status === "open" ? "waiting" : null, action: { href: supportHref(q.id), label: "Open question" } });
   }
   return out.sort((a, b) => b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key));
 }

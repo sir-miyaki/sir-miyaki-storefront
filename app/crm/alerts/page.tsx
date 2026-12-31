@@ -22,7 +22,7 @@ function row(a: CrmAlert, isNew: boolean): ResultRow {
     icon: a.icon,
     title: a.title,
     body: `${a.storeName} · ${alertDay(a.at)} · ${a.detail}`,
-    tag: a.tag === "risk" ? <CrmTag tone="risk" icon="warning">At risk</CrmTag> : a.tag === "attention" ? <CrmTag tone="attention" icon="error">Needs attention</CrmTag> : undefined,
+    tag: a.tag === "risk" ? <CrmTag tone="risk" icon="warning">At risk</CrmTag> : a.tag === "attention" ? <CrmTag tone="attention" icon="error">Needs attention</CrmTag> : a.tag === "waiting" ? <CrmTag tone="attention" icon="schedule">Waiting</CrmTag> : undefined,
     action: a.action,
     isNew,
   };

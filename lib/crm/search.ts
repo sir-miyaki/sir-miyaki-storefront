@@ -1,17 +1,17 @@
 // The Kgosi CRM search (CO-search, CO-search-p): stores, owners, plan payments
-// and emails Kgosi sent that match the words, read from the stores' own data.
-// Callers must have passed requireAdmin(). Support questions come with the
-// support inbox (feature/crm-support). Every list is capped.
+// owners' support questions and emails Kgosi sent that match the words, read
+// from the stores' own data. Callers must have passed requireAdmin(). Every
+// list is capped.
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan } from "@/lib/plans";
 import { MONTHS_LONG } from "@/lib/dashboard/figures";
-import { alertDay, paymentHref, profileHref } from "@/lib/crm/alerts";
+import { alertDay, paymentHref, profileHref, supportHref } from "@/lib/crm/alerts";
 import { CRM_MAX_QUERY } from "@/lib/crm/frame";
 import type { StoreWithHealth } from "@/lib/crm/health-all";
 import type { ICON_NAMES } from "@/app/fonts";
 
 export const PER_GROUP = 20;
-export const SEARCH_TYPES = ["stores", "owners", "payments", "emails"] as const;
+export const SEARCH_TYPES = ["stores", "owners", "payments", "support", "emails"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 
 export interface SearchHit {
@@ -39,7 +39,7 @@ function verdictTag(v: StoreWithHealth["health"]["verdict"]): SearchHit["tag"] {
 }
 
 export async function crmSearch(q: string, stores: StoreWithHealth[]): Promise<Record<SearchType, SearchHit[]>> {
-  const empty = { stores: [], owners: [], payments: [], emails: [] };
+  const empty = { stores: [], owners: [], payments: [], support: [], emails: [] };
   if (!q) return empty;
   const needle = q.toLowerCase();
   const has = (v: string | null | undefined) => !!v && v.toLowerCase().includes(needle);
@@ -111,6 +111,22 @@ export async function crmSearch(q: string, stores: StoreWithHealth[]): Promise<R
     });
   }
 
+  const like = { contains: q, mode: "insensitive" as const };
+  const questionRows = await prisma.supportQuestion.findMany({
+    where: { OR: [{ subject: like }, { body: like }, { storeId: { in: matchIds } }] },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: PER_GROUP,
+    select: { id: true, subject: true, status: true, storeId: true, createdAt: true, store: { select: { name: true, slug: true } } },
+  });
+  const supportOut: SearchHit[] = questionRows.map((r) => ({
+    key: `q-${r.id}`,
+    icon: "support_agent",
+    title: r.subject,
+    body: `${nameOf(r.store)} · asked ${alertDay(r.createdAt)}`,
+    tag: r.status === "answered" ? { tone: "healthy", icon: "check_circle", label: "Answered" } : { tone: "attention", icon: "schedule", label: "Waiting" },
+    action: { href: supportHref(r.id), label: "Open question" },
+  }));
+
   const emailRows = await prisma.emailOutbox.findMany({
     where: { OR: [{ subject: { contains: q, mode: "insensitive" } }, { storeId: { in: matchIds } }] },
     orderBy: { createdAt: "desc" },
@@ -129,5 +145,5 @@ export async function crmSearch(q: string, stores: StoreWithHealth[]): Promise<R
     };
   });
 
-  return { stores: storesOut, owners: ownersOut, payments: paymentsOut.slice(0, PER_GROUP), emails: emailsOut };
+  return { stores: storesOut, owners: ownersOut, payments: paymentsOut.slice(0, PER_GROUP), support: supportOut, emails: emailsOut };
 }
