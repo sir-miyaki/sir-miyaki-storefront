@@ -44,7 +44,7 @@ export default async function CartPage({ params }: { params: Promise<{ store: st
         shopHref={aislesHref(store.slug, base)} emptyBody={shelf ? SHELF_EMPTY_BODY : undefined}
         deliveryTime={deliveryTime} buyAgain={buyAgain}
         timeLabel={shelfLook(store.kind)?.bag?.timeLabel}
-        buyAgainHref={shelfLook(store.kind)?.bag ? buyAgainPath(store.slug) : null}
+        buyAgainHref={shelfLook(store.kind)?.buyAgain ? buyAgainPath(store.slug) : null}
       />
     );
   }

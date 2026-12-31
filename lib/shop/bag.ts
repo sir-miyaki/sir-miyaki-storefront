@@ -37,6 +37,9 @@ export interface BagRow {
    *  reorder reminder's weeks. */
   asksSellOut?: boolean;
   remindWeeks?: number;
+  /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
+  fits?: string[];
+  fitNote?: string;
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -58,6 +61,9 @@ export interface BagProduct {
   shortName?: string;
   asksSellOut?: boolean;
   remindWeeks?: number;
+  /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
+  fits?: string[];
+  fitNote?: string;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -87,6 +93,7 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       ...(p.bigItem ? { bigItem: true, shortName: p.shortName || p.name } : {}),
       ...(p.asksSellOut ? { asksSellOut: true } : {}),
       ...(p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
+      ...(p.fits ? { fits: p.fits, fitNote: p.fitNote ?? "" } : {}),
     });
   }
   return rows;

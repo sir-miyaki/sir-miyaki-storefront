@@ -8,6 +8,7 @@ import { isCategoryShelfKind, shelfFilters, shelfSorts } from "@/lib/shop/grocer
 import { groceryShelf } from "@/lib/shop/grocery-data";
 import { shelfLook } from "@/lib/shop/shelf-looks";
 import { GroceryAisle } from "@/components/storefront/GroceryAisle";
+import { PhoneBar, PhoneShopBox } from "@/components/storefront/phones/Phones";
 
 type Params = Promise<{ store: string; category: string }>;
 type Search = Promise<Record<string, string | string[] | undefined>>;
@@ -37,6 +38,8 @@ export default async function StoreCategoryPage({ params, searchParams }: { para
   const subParam = typeof raw === "string" ? raw : null;
   const sub = category.subs.some((s) => s.id === subParam) ? subParam : null;
   const { items } = await groceryShelf(store.id);
+  // PH-shop: the "Shopping for" bar, the box with the phone's name and only what fits.
+  const setup = look.phones ? { slug: store.slug, models: store.phoneModels, isDemo: store.isDemo } : null;
   return (
     <GroceryAisle
       slug={store.slug}
@@ -51,7 +54,10 @@ export default async function StoreCategoryPage({ params, searchParams }: { para
         sort: look.sort,
         note: look.note,
       }}
-      box={look.shopBox ?? null}
+      box={setup ? null : (look.shopBox ?? null)}
+      top={setup ? <PhoneBar setup={setup} /> : null}
+      boxNode={setup && look.shopBox ? <PhoneShopBox setup={setup} {...look.shopBox} /> : null}
+      phones={setup && look.phones ? { ...setup, filterLabel: look.phones.filterLabel } : null}
     />
   );
 }

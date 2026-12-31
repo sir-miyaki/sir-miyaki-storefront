@@ -488,3 +488,6 @@
 .usualStack { display: flex; flex-direction: column; gap: 2px; }
 .usualNm { font-size: 14px; }
 .usualLine { font-size: 12px; color: var(--fg-muted); }
+
+/* PH-bag's fit line under a line's name (step 16). */
+.fitLine { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--fg-muted); }

@@ -89,6 +89,18 @@ function useSaved(slug: string): SavedLine[] {
   return saved;
 }
 
+/** PH-bag's fit line: "Fits your Demo phone A2", or the line for any phone. */
+function BagFit({ fits, fitNote, phone }: { fits: string[]; fitNote: string; phone: string }) {
+  const text = fits.length === 0 ? fitNote.trim() : phone && fits.includes(phone) ? `Fits your ${phone}` : "";
+  if (!text) return null;
+  return (
+    <span className={styles.fitLine}>
+      <SMIcon name="check_circle" size={14} />
+      {text}
+    </span>
+  );
+}
+
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
@@ -290,16 +302,17 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                   <span className={styles.nm}>{r.name}</span>
                   <span className={styles.pr}>{formatRand(r.unitCents * r.qty)}</span>
                 </div>
-                <span className={`${styles.k} ${styles.small}`}>{r.kicker}</span>
+                <span className={`${styles.k} ${styles.small}`}>{r.fits && r.fits.length > 0 && prefs[r.id]?.phone ? `${r.kicker} · ${prefs[r.id].phone}` : r.kicker}</span>
                 {[
                   ...lineNotes(r),
                   ...(r.asksSellOut || r.remindWeeks ? prefLines(prefs[r.id] ?? DEFAULT_PREF, r.size, r.remindWeeks ?? null, !!r.asksSellOut) : []),
-                  ...(result.bagExtras && r.qty > 1 ? [`${formatRand(r.unitCents)} each.`] : []),
+                  ...(result.eachLine && r.qty > 1 ? [`${formatRand(r.unitCents)} each.`] : []),
                 ].map((n) => (
                   <span key={n} className={styles.muted}>
                     {n}
                   </span>
                 ))}
+                {r.fits ? <BagFit fits={r.fits} fitNote={r.fitNote ?? ""} phone={prefs[r.id]?.phone ?? ""} /> : null}
                 {fewer[r.id] ? <span className={styles.short}>{fewerRowNote(fewer[r.id].left, fewer[r.id].had)}</span> : null}
                 <div className={styles.ctrl}>
                   <span className={styles.stepper}>

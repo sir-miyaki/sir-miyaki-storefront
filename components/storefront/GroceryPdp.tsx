@@ -4,7 +4,7 @@
 // computer as drawn (GroceryProduct.module.css). Adding opens the bag drawer.
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ProductCard, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
@@ -17,6 +17,7 @@ import type { StoreItem } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
 import { useWishlistToggle } from "./useWishlistToggle";
 import styles from "./GroceryProduct.module.css";
+import { PhonePick, type PhoneSetup } from "./phones/Phones";
 
 export type RestockState = { done: false; error: string | null } | { done: true; email: string };
 export type RestockAction = (prev: RestockState, form: FormData) => Promise<RestockState>;
@@ -75,6 +76,10 @@ export interface GroceryPdpProps {
   sellOut?: boolean;
   /** PT-product's "Remind me to reorder", every this many weeks; null for none. */
   remindWeeks?: number | null;
+  /** PH-product: the "Shopping for" bar, and the "Your phone" fieldset with
+   *  the fit box for a product made for some phones. */
+  top?: ReactNode;
+  phones?: { setup: PhoneSetup; fits: string[] } | null;
   /** HD-product's colour swatches. */
   colours?: { name: string; hex: string }[];
   /** "What shoppers say" (step 13), drawn on the server and passed in, so
@@ -227,6 +232,8 @@ export function GroceryPdp(p: GroceryPdpProps) {
   const [colourAt, setColourAt] = useState(0);
   const [ifSoldOut, setIfSoldOut] = useState<IfSoldOut>(DEFAULT_PREF.ifSoldOut);
   const [remind, setRemind] = useState(DEFAULT_PREF.remind);
+  const [phone, setPhone] = useState("");
+  const onPhone = useCallback((v: string) => setPhone(v), []);
   const size = sizes[sizeAt] ?? null;
   const colour = colours[colourAt] ?? null;
   const stock = size ? size.stock : p.stock;
@@ -240,6 +247,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
 
   return (
     <main>
+      {p.top ?? null}
       <section className={styles.crumbs}>
         <span className={styles.k}>
           <Link href={p.aislesHref} prefetch={false}>
@@ -348,6 +356,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
               </div>
             </div>
           ) : null}
+          {p.phones && p.phones.fits.length > 0 ? <PhonePick setup={p.phones.setup} fits={p.phones.fits} onPhone={onPhone} /> : null}
           {colours.length > 0 ? (
             <div className={styles.pick}>
               <span className={styles.k}>Colour: {colour?.name}</span>
@@ -428,6 +437,8 @@ export function GroceryPdp(p: GroceryPdpProps) {
                     const pick = joinVariant(size?.label ?? "", colour?.name ?? "");
                     // PT-product's picks travel beside the line (lib/shop/line-prefs.ts).
                     if ((p.sellOut && sizes.length > 0) || p.remindWeeks) writePref(p.slug, p.id, pick, { ifSoldOut, remind: !!p.remindWeeks && remind });
+                    // PH-product: the line is for the phone picked above.
+                    else if (p.phones && p.phones.fits.length > 0 && phone) writePref(p.slug, p.id, pick, { ifSoldOut: "swap", remind: false, phone });
                     await add({ productId: p.id, size: pick, qty });
                     openDrawer();
                   }}

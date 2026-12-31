@@ -430,6 +430,9 @@ model Store {
   slotClosedDays        String                @default("")
   /// Where same-day delivery goes, for GA-home's Next delivery card ("Johannesburg").
   slotArea              String                @default("")
+  /// The phones the store sells for, by name (step 16, PH-phones' list). No
+  /// owner screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  phoneModels           String[]              @default([])
   deliverySlots         DeliverySlot[]
   sets                  StoreSet[]
   discountCodes         DiscountCode[]
@@ -688,6 +691,13 @@ model StoreProduct {
   crumbName       String                  @default("")
   suits           String                  @default("")
   remindWeeks     Int?
+  /// PH-product (step 16): the phones it is made for (none: it fits any
+  /// phone, as fitNote says, "Fits all USB-C phones") and the "Phones it
+  /// fits" rows ("Demo phone A2 Plus|No, see the Plus case"). No owner
+  /// screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  fits            String[]                @default([])
+  fitNote         String                  @default("")
+  fitRows         String[]                @default([])
   restockRequests StoreRestockRequest[]
   viewDays        StoreProductViewDay[]
   recipeUses      StoreRecipeIngredient[]
@@ -1002,6 +1012,8 @@ model StoreOrderLine {
   /// nothing), and "Remind me to reorder" (step 16).
   ifSoldOut String     @default("")
   remind    Boolean    @default(false)
+  /// The phone the shopper picked for the line (step 16, PH-bag), or "".
+  phone     String     @default("")
 
   @@index([orderId])
 }

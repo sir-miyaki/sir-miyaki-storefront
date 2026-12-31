@@ -12,7 +12,11 @@ export type IfSoldOut = "swap" | "leave";
 export interface LinePref {
   ifSoldOut: IfSoldOut;
   remind: boolean;
+  /** PH-product: the phone the line is for ("Demo phone A2"). */
+  phone?: string;
 }
+
+const PHONE_RE = /^[\p{L}\p{N} +.-]{1,40}$/u;
 
 /** A line's picks by its key (lineKey: product id and size). */
 export type LinePrefs = Record<string, LinePref>;
@@ -32,9 +36,9 @@ export function sanitizePrefs(raw: unknown): LinePrefs {
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (Object.keys(out).length >= MAX_LINES) break;
     if (key.length > MAX_KEY || !key.includes("|") || !value || typeof value !== "object") continue;
-    const { ifSoldOut, remind } = value as { ifSoldOut?: unknown; remind?: unknown };
+    const { ifSoldOut, remind, phone } = value as { ifSoldOut?: unknown; remind?: unknown; phone?: unknown };
     if ((ifSoldOut !== "swap" && ifSoldOut !== "leave") || typeof remind !== "boolean") continue;
-    out[key] = { ifSoldOut, remind };
+    out[key] = typeof phone === "string" && PHONE_RE.test(phone) ? { ifSoldOut, remind, phone } : { ifSoldOut, remind };
   }
   return out;
 }

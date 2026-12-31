@@ -18,6 +18,7 @@ import { ShelfSize } from "@/components/storefront/ShelfSize";
 import { unitLine } from "@/lib/shop/unit-line";
 import { perKgLine } from "@/lib/shop/pack";
 import { shelfLook, type ShelfProductLook } from "@/lib/shop/shelf-looks";
+import { PhoneBar } from "@/components/storefront/phones/Phones";
 import { restockAction } from "./restock-action";
 import { ProductReviews } from "@/components/storefront/reviews/ProductReviews";
 import { productReviews } from "@/lib/shop/reviews";
@@ -75,6 +76,8 @@ export default async function ProductPage({ params }: { params: Params }) {
     const base = shelfBase(store.kind);
     const aisle = aisles.find((a) => a.id === product.categoryId) ?? null;
     const own = shelfLook(store.kind)?.product ?? null;
+    // PH-product: the store's phones, for the bar and the "Your phone" fieldset.
+    const phoneSetup = shelfLook(store.kind)?.phones ? { slug: store.slug, models: store.phoneModels, isDemo: store.isDemo } : null;
     const shelfParts = shelf ? await categoryParts(store, product, aisles, own) : null;
     const sub = aisle && product.subCategoryId ? (aisle.subs.find((x) => x.id === product.subCategoryId) ?? null) : null;
     const item = groceryItem(product, aisles);
@@ -97,6 +100,8 @@ export default async function ProductPage({ params }: { params: Params }) {
         sizeLegend={own?.sizeLegend}
         sellOut={own?.sellOut}
         remindWeeks={own?.sellOut ? product.remindWeeks : null}
+        top={phoneSetup ? <PhoneBar setup={phoneSetup} /> : null}
+        phones={phoneSetup ? { setup: phoneSetup, fits: product.fits } : null}
         aislesHref={aislesHref(store.slug, base)}
         aisle={aisle ? { label: aisle.name, href: aisleHref(store.slug, aisle.id, null, base) } : null}
         images={galleryOf(product)}
@@ -157,6 +162,9 @@ async function categoryParts(store: LoadedStore, product: LoadedProduct, aisles:
   if (own) {
     // PT-product: the feeding guide, the ingredients and the returns line,
     // all drawn open; the section under the page names no set.
+    // PH-product's first row: the phones it fits.
+    const fitRows = specRows(product.fitRows);
+    if (own.fitTitle && fitRows.length > 0) accordions.push({ h: own.fitTitle, b: <ShelfSize rows={fitRows} drawing="" /> });
     if (rows.length > 0) accordions.push({ h: own.specsTitle, b: <ShelfSize rows={rows} drawing="" /> });
     if (product.madeOf.trim()) accordions.push({ h: own.madeOfTitle, b: product.madeOf.trim() });
     if (product.care.trim()) accordions.push({ h: own.careTitle, b: product.care.trim() });

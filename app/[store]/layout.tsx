@@ -84,7 +84,8 @@ export default async function StoreLayout({ children, params }: { children: Reac
   // category bar, its menu and footer.
   const look = open ? shelfLook(store.kind) : null;
   const aisles = grocery || look ? await storeAisles(store.id) : [];
-  const firstCategory = aisles[0] ?? null;
+  // PH-home's menu leads to its own category ("Charging"), the others' to the first.
+  const firstCategory = (look?.firstCategory ? aisles.find((a) => a.name === look.firstCategory) : null) ?? aisles[0] ?? null;
   const shell = {
     slug: store.slug,
     name: store.name,

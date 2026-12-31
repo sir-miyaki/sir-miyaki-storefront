@@ -130,7 +130,8 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
 
   const prefs = sanitizePrefs(input.prefs);
   const asksPicks = !!shelfLook(store.kind)?.product?.sellOut;
-  const lines: Array<{ productId: string; name: string; size: string; colour: string; unitCents: number; qty: number; ifSoldOut: string; remind: boolean }> = [];
+  const asksPhone = !!shelfLook(store.kind)?.phones;
+  const lines: Array<{ productId: string; name: string; size: string; colour: string; unitCents: number; qty: number; ifSoldOut: string; remind: boolean; phone: string }> = [];
   for (const { productId, size: pick, qty } of wanted.values()) {
     const p = byId.get(productId)!;
     // The price and stock of the size (and colour) picked, from the store's
@@ -150,7 +151,9 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
         error: left <= 0 ? `${label} is sold out.` : `Only ${left} of ${label} left. Please change the quantity.`,
       };
     }
-    const pref = asksPicks ? prefs[lineKey(productId, pick)] : undefined;
+    const pref = asksPicks || asksPhone ? prefs[lineKey(productId, pick)] : undefined;
+    // PH-bag: the phone a case is for, only one of the phones it is made for.
+    const phone = asksPhone && pref?.phone && p.fits.includes(pref.phone) ? pref.phone : "";
     lines.push({
       productId,
       name: p.name,
@@ -158,8 +161,9 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
       colour,
       unitCents: facts.priceCents,
       qty,
-      ifSoldOut: pref && p.sizes.length > 0 ? pref.ifSoldOut : "",
-      remind: !!pref?.remind && !!p.remindWeeks,
+      ifSoldOut: asksPicks && pref && p.sizes.length > 0 ? pref.ifSoldOut : "",
+      remind: asksPicks && !!pref?.remind && !!p.remindWeeks,
+      phone,
     });
   }
 

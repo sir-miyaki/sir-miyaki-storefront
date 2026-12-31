@@ -1,11 +1,12 @@
 // One aisle of a Grocery store (step 6, design GA-aisle, approved, computer
 // and phone): the breadcrumb, "Aisle · 5 items", the aisle's name, its
 // sub-aisle chips with counts, Sort and Filter, and the small grid.
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { groupWords } from "@/lib/shop/wording";
 import { aislesHref, aisleTileCount, itemCount, shelfBase, subChips, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
 import { ChipLinks } from "./GroceryParts";
-import { AisleListing, type ShelfToolbar } from "./AisleListing";
+import { AisleListing, type PhoneListing, type ShelfToolbar } from "./AisleListing";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
 import { ShelfBox } from "./ShelfBox";
@@ -23,15 +24,21 @@ export interface GroceryAisleProps {
   toolbar?: ShelfToolbar;
   /** PT-shop's note box over the toolbar. */
   box?: { icon: string; title: string; text: string } | null;
+  /** PH-shop: the "Shopping for" bar over the page and its own note box. */
+  top?: ReactNode;
+  boxNode?: ReactNode;
+  /** PH-shop: the listing shows only what fits the phone. */
+  phones?: PhoneListing | null;
 }
 
-export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, box = null }: GroceryAisleProps) {
+export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, box = null, top = null, boxNode = null, phones = null }: GroceryAisleProps) {
   const words = groupWords(kind);
   const base = shelfBase(kind);
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
   const shown = sub ? inAisle.filter((i) => i.subId === sub) : inAisle;
   return (
     <main>
+      {top}
       <section className={styles.crumbs}>
         <span className={styles.kick10}>
           <Link href={aislesHref(slug, base)} prefetch={false}>
@@ -47,6 +54,7 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
         <h1 className={styles.h1}>{aisle.name}</h1>
         {aisle.subs.length > 0 ? <ChipLinks chips={subChips(slug, aisle, items, sub, base)} className={styles.aisleChips} pages /> : null}
       </section>
+      {boxNode}
       {box ? (
         <section className={shelf.boxWrap}>
           <ShelfBox icon={box.icon} title={box.title}>
@@ -60,7 +68,7 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
             <span className={styles.kick}>{aisleTileCount(0, isDemo)}</span>
           </div>
         ) : (
-          <AisleListing slug={slug} items={shown} toolbar={toolbar} />
+          <AisleListing slug={slug} items={shown} toolbar={toolbar} phones={phones} />
         )}
       </section>
     </main>

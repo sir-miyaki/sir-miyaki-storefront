@@ -17,6 +17,7 @@ import { SMIcon } from "@/components/ui/SMIcon";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 import { AisleTiles, ChipLinks, GroceryCards } from "./GroceryParts";
 import { NextDeliveryCard } from "./GroceryHome";
+import { PhoneCollection, PhoneHeroCard } from "./phones/Phones";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
 
@@ -41,6 +42,8 @@ export interface ShelfHomeProps {
   /** PT-home's Next delivery card: the next time that can be booked and its
    *  order-by line; null leaves the card out. */
   nextDelivery?: { line: string; note: string } | null;
+  /** PH-home: the store's phones, for the "Your phone" card and the grid of what fits. */
+  phoneModels?: string[];
 }
 
 /** PT-home's Next delivery line under the time: "Order by 20:00 tonight.
@@ -56,15 +59,20 @@ export function freeOverLine(cents: number): string {
 }
 
 export function ShelfHome(props: ShelfHomeProps) {
-  const { slug, kind, name, tagline, about, heroImage, isDemo, look, aisles, items, joinAction, freeFromCents, deliveryNote, set, nextDelivery = null } = props;
+  const { slug, kind, name, tagline, about, heroImage, isDemo, look, aisles, items, joinAction, freeFromCents, deliveryNote, set, nextDelivery = null, phoneModels = [] } = props;
   const words = groupWords(kind);
   const { lead, rest } = splitAbout(about);
   const popular = popularItems(items);
-  const first = aisles[0];
+  const first = (look.firstCategory ? aisles.find((a) => a.name === look.firstCategory) : null) ?? aisles[0];
+  const phoneSetup = look.phones ? { slug, models: phoneModels, isDemo } : null;
   const note = deliveryNote.trim();
   const firstHref = first ? aisleHref(slug, first.id, null, "categories") : aislesHref(slug, "categories");
   const slotCard =
-    look.heroCard?.kind === "slot" ? (nextDelivery ? <NextDeliveryCard line={nextDelivery.line} note={nextDelivery.note} href={firstHref} linkLabel={look.heroCard.link} noteClassName={shelf.cardNote} /> : null) : undefined;
+    look.heroCard?.kind === "slot" ? (
+      nextDelivery ? <NextDeliveryCard line={nextDelivery.line} note={nextDelivery.note} href={firstHref} linkLabel={look.heroCard.link} noteClassName={shelf.cardNote} /> : null
+    ) : look.heroCard?.kind === "phone" && phoneSetup ? (
+      <PhoneHeroCard setup={phoneSetup} note={look.heroCard.note} link={look.heroCard.link} />
+    ) : undefined;
   const card =
     slotCard !== undefined
       ? slotCard
@@ -122,7 +130,9 @@ export function ShelfHome(props: ShelfHomeProps) {
           <AisleTiles slug={slug} aisles={aisles} counts={aisleCounts(items)} isDemo={isDemo} base="categories" className={shelf.tiles} />
         </section>
       ) : null}
-      {popular.length > 0 ? (
+      {phoneSetup && look.phones && popular.length > 0 ? (
+        <PhoneCollection setup={phoneSetup} items={popular} chips={popularChips(slug, popular, "categories")} title={look.phones.collectionTitle} />
+      ) : popular.length > 0 ? (
         <section className={shelf.setBand} aria-labelledby="the-collection">
           <div className={styles.secHead}>
             <div>

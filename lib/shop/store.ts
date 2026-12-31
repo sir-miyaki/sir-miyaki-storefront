@@ -68,6 +68,10 @@ export const PUBLIC_PRODUCT_SELECT = {
   crumbName: true,
   suits: true,
   remindWeeks: true,
+  // PH-product's phones (step 16).
+  fits: true,
+  fitNote: true,
+  fitRows: true,
 } satisfies Prisma.StoreProductSelect;
 
 export interface PublicSize {
@@ -131,6 +135,11 @@ export interface PublicProduct {
   crumbName: string;
   suits: string;
   remindWeeks: number | null;
+  /** PH-product: the phones it is made for, its line for any phone and the
+   *  "Phones it fits" rows. */
+  fits: string[];
+  fitNote: string;
+  fitRows: string[];
 }
 
 /**

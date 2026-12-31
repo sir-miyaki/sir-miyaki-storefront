@@ -20,7 +20,7 @@ export function isGroceryKind(kind: string | null | undefined): boolean {
  */
 // A kind joins this list when its store is built (lib/shop/shelf-looks.ts
 // holds its words); until then it keeps the older store pages.
-export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Pet supplies"];
+export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Pet supplies", "Phone accessories"];
 
 /** True when a store says Categories and runs on the Grocery template. */
 export function isCategoryShelfKind(kind: string | null | undefined): boolean {
@@ -35,7 +35,7 @@ export function isShelfKind(kind: string | null | undefined): boolean {
 
 /** The kinds that book a delivery time (GN-slot): Grocery, and Pet supplies
  *  (step 16, PT-home's Next delivery card and PT-bag's Delivery row). */
-export const SLOT_KINDS: readonly string[] = ["Pet supplies"];
+export const SLOT_KINDS: readonly string[] = ["Pet supplies", "Phone accessories"];
 export function usesSlots(kind: string | null | undefined): boolean {
   return isGroceryKind(kind) || (!!kind && SLOT_KINDS.includes(kind.trim()));
 }
@@ -56,7 +56,7 @@ export interface GroceryAisle {
 }
 
 export type GroceryProduct = ViewProduct &
-  UnitFields & { categoryId: string | null; subCategoryId: string | null; featured: boolean; cardLine?: string; badge?: string; packGrams?: number | null };
+  UnitFields & { categoryId: string | null; subCategoryId: string | null; featured: boolean; cardLine?: string; badge?: string; packGrams?: number | null; fits?: string[]; fitNote?: string };
 
 /** A product on a Grocery card: its aisle and sub-aisle, and the line under its name. */
 export type GroceryItem = StoreItem & {
@@ -75,6 +75,9 @@ export type GroceryItem = StoreItem & {
   note: string | null;
   /** The price of a kg in cents (PT-shop's "Price per kg" sort), or null. */
   perKgCents: number | null;
+  /** PH-home: the phones it is made for (none: any phone) and its line for any phone. */
+  fits: string[];
+  fitNote: string;
 };
 
 /**
@@ -107,6 +110,8 @@ export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryI
     featured: p.featured,
     note: perKgLine(p.priceCents, p.packGrams),
     perKgCents: perKgCents(p.priceCents, p.packGrams),
+    fits: p.fits ?? [],
+    fitNote: p.fitNote ?? "",
   };
 }
 

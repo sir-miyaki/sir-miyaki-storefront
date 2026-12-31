@@ -36,14 +36,20 @@ export interface ShelfLook {
   /** The hero card: HD-home's Delivery card, or PT-home's Next delivery
    *  card (the store's next delivery time, its order-by line and a link to
    *  the first category). */
-  heroCard?: { kind: "slot"; link: string };
+  heroCard?: { kind: "slot"; link: string } | { kind: "phone"; link: string; note: string };
+  /** The category the menu and the hero's first button lead to, by name
+   *  (PH-home's "Charging"); the first category when left out. */
+  firstCategory?: string;
+  /** PH-*: the pick-your-phone filter. "{phone}" in these words stands for
+   *  the phone being shopped for. */
+  phones?: { collectionTitle: string; filterLabel: string };
   /** The note box above a category's toolbar (PT-shop). */
   shopBox?: { icon: string; title: string; text: string };
   /** The product page's words (PT-product); HD-product's when left out. */
   product?: ShelfProductLook;
-  /** The bag's words (PT-bag): the delivery row's label and the rows'
-   *  short names. */
-  bag?: { timeLabel: string; shortNames: boolean };
+  /** The bag's words (PT-bag, PH-bag): the delivery row's label, the rows'
+   *  short names and PT-bag's "R95 each." */
+  bag?: { timeLabel: string; shortNames: boolean; eachLine: boolean };
   /** Buy again (PT-buyagain): the search box's example words; the tabs
    *  group by category. */
   buyAgain?: { placeholder: string };
@@ -55,8 +61,10 @@ export interface ShelfProductLook {
   specsTitle: string;
   madeOfTitle: string;
   careTitle: string;
+  /** PH-product's first row, the phones it fits ("Phones it fits"). */
+  fitTitle?: string;
   /** The sizes drawn as a list of radios under this legend ("Bag size"). */
-  sizeLegend: string;
+  sizeLegend?: string;
   /** "If this size sells out" and "Remind me to reorder". */
   sellOut: boolean;
   /** The section under the page. */
@@ -103,10 +111,45 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
       relatedKicker: "Often bought with it",
       relatedTitle: "For the same dog",
     },
-    bag: { timeLabel: "Delivery", shortNames: true },
+    bag: { timeLabel: "Delivery", shortNames: true, eachLine: true },
     buyAgain: { placeholder: "Food, treats, toys…" },
   },
+  "Phone accessories": {
+    heroKicker: "Phone accessories",
+    heroPrimary: "Shop what fits",
+    heroSecondary: { label: "Add your phone", path: "phones" },
+    heroCard: { kind: "phone", link: "Change phone", note: "Tell us your phone once and the shop only shows cases and screen guards that fit it." },
+    firstCategory: "Charging",
+    special: { menu: "My phones", footer: "My phones", path: "phones" },
+    collectionTitle: "Fits your phone",
+    sortLabel: "Most popular",
+    sort: "popular",
+    filterLabel: "Fits your phone",
+    note: "Showing what fits your phone",
+    list: { kicker: "New cases", title: "Know when new cases land", text: "One email when cases for your phone arrive, and nothing else." },
+    phones: { collectionTitle: "Fits your {phone}", filterLabel: "Fits {phone}" },
+    shopBox: {
+      icon: "filter_alt",
+      title: "Everything here fits your phone",
+      text: "Chargers and cables fit any USB-C phone. In Cases and Screen guards you only see the ones made for {phone}.",
+    },
+    product: {
+      fitTitle: "Phones it fits",
+      specsTitle: "Details",
+      madeOfTitle: "Made of",
+      careTitle: "Returns",
+      sellOut: false,
+      relatedKicker: "Goes with it",
+      relatedTitle: "Charge it too",
+    },
+    bag: { timeLabel: "Delivery", shortNames: false, eachLine: false },
+  },
 };
+
+/** A look's words with the phone being shopped for in place of "{phone}". */
+export function withPhone(words: string, phone: string): string {
+  return words.split("{phone}").join(phone || "your phone");
+}
 
 /** The look for a Categories kind, or null for any other kind. */
 export function shelfLook(kind: string | null | undefined): ShelfLook | null {

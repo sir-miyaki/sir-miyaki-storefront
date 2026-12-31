@@ -78,6 +78,7 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
         deliveryNote={store.deliveryNote}
         set={set ?? null}
         nextDelivery={nextDelivery}
+        phoneModels={store.phoneModels}
       />
     );
   }

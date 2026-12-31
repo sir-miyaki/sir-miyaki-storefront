@@ -32,6 +32,8 @@ export interface BagCheck {
   /** PT-bag's extras (step 16): "R95 each." under a line of more than one,
    *  and "Only 4 left" on a saved line when few are left. */
   bagExtras?: boolean;
+  /** PT-bag's "R95 each." under a line of more than one. */
+  eachLine?: boolean;
   bigItemFeeCents: number | null;
   smallItemDays: string;
   bigItemDays: string;
@@ -81,6 +83,8 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
           : {}),
       ...(own?.product?.sellOut && p.sizes.length > 0 ? { asksSellOut: true } : {}),
       ...(own?.product?.sellOut && p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
+      // PH-bag: the phones a line fits, for its fit line.
+      ...(own?.phones ? { fits: p.fits, fitNote: p.fitNote } : {}),
       ...(shelf && p.bigItem ? { bigItem: true, shortName: p.shortName } : {}),
     };
   });
@@ -93,6 +97,7 @@ export async function checkBagAction(slug: unknown, rawLines: unknown, rawSaved:
     collectionOn: store.collectionOn,
     shelf,
     bagExtras: !!own?.bag,
+    eachLine: !!own?.bag?.eachLine,
     bigItemFeeCents: shelf ? (store.bigItemFeeCents ?? null) : null,
     smallItemDays: shelf ? store.smallItemDays : "",
     bigItemDays: shelf ? store.bigItemDays : "",

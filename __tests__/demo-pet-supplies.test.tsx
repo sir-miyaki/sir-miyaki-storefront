@@ -224,7 +224,7 @@ describe("the Pet supplies kind on the template", () => {
   it("is a Categories kind that books delivery times; the others don't", () => {
     expect(CATEGORY_SHELF_KINDS).toContain("Pet supplies");
     expect(isCategoryShelfKind("Pet supplies")).toBe(true);
-    expect(SLOT_KINDS).toEqual(["Pet supplies"]);
+    expect(SLOT_KINDS).toEqual(["Pet supplies", "Phone accessories"]);
     expect(usesSlots("Pet supplies")).toBe(true);
     expect(usesSlots(" Grocery ")).toBe(true);
     expect(usesSlots("Home decor")).toBe(false);
@@ -243,7 +243,7 @@ describe("the Pet supplies kind on the template", () => {
       filterLabel: "Size, life stage",
       note: "Food shows its price per kg",
       list: { kicker: "Reorder reminders", title: "Never run out of food" },
-      bag: { timeLabel: "Delivery", shortNames: true },
+      bag: { timeLabel: "Delivery", shortNames: true, eachLine: true },
     });
     expect(orderByLine("20:00", 60000)).toBe("Order by 20:00 tonight. Free delivery over R600.");
     expect(orderByLine("20:00", null)).toBe("Order by 20:00 tonight.");
@@ -405,6 +405,7 @@ describe("PT-bag", () => {
     ]);
     expect(r.saved.map((x) => [x.name, x.kicker, x.available])).toEqual([["Padded dog bed, medium", "Up to 20 kg", 4]]);
     expect(r.bagExtras).toBe(true);
+    expect(r.eachLine).toBe(true);
     // A size's own price per kg, from its own weight.
     const big = (await checkBagAction(DEMO, [{ productId: FOOD, size: "12 kg", qty: 1 }], []))!;
     expect(big.rows[0].kicker).toBe("12 kg · R72.42 per kg");
@@ -419,7 +420,7 @@ describe("PT-bag", () => {
         { id: `${WAND}|`, productId: WAND, size: "", name: "Feather wand cat toy", href: "/w", image: "/i", kicker: "Cat · All ages", unitCents: 8500, qty: 1, available: 15, status: "ok", had: 1 },
       ],
       saved: [{ id: `${BED}|`, productId: BED, size: "", name: "Padded dog bed, medium", href: "/b", image: "/i", kicker: "Up to 20 kg", unitCents: 69000, qty: 1, available: 4, status: "ok", had: 1 }],
-      deliveryCents: 7500, freeFromCents: 60000, collectionOn: false, shelf: true, bagExtras: true, bigItemFeeCents: null, smallItemDays: "", bigItemDays: "",
+      deliveryCents: 7500, freeFromCents: 60000, collectionOn: false, shelf: true, bagExtras: true, eachLine: true, bigItemFeeCents: null, smallItemDays: "", bigItemDays: "",
     });
     window.localStorage.setItem(`kgosi-cart:${DEMO}`, JSON.stringify([{ productId: FOOD, size: "7 kg", qty: 1 }, { productId: TREATS, size: "", qty: 2 }, { productId: WAND, size: "", qty: 1 }]));
     window.localStorage.setItem(`kgosi-saved:${DEMO}`, JSON.stringify([{ productId: BED, size: "" }]));
