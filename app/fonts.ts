@@ -142,6 +142,7 @@ export const ICON_NAMES = [
   "science",
   "search",
   "sell",
+  "send",
   "set_meal",
   "settings",
   "share",

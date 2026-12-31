@@ -457,6 +457,7 @@ model Store {
   restockRequests       StoreRestockRequest[]
   reviews               StoreReview[]
   popiaRequests         StorePopiaRequest[]
+  supportQuestions      SupportQuestion[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
@@ -1364,4 +1365,42 @@ model CrmAuditEntry {
   @@index([actorId, createdAt])
   @@index([storeId, createdAt])
   @@map("crm_audit_entry")
+}
+
+/// A store owner's question to Kgosi (CP-inbox). Kgosi staff read it in the
+/// CRM's Support page and reply there; the reply goes to the owner who asked,
+/// by email (EM-support-reply).
+model SupportQuestion {
+  id          String         @id @default(cuid())
+  storeId     String
+  store       Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// The owner who asked: their reply email goes to this person only.
+  askedById   String
+  subject     String
+  body        String
+  /// "open" | "answered"
+  status      String         @default("open")
+  createdAt   DateTime       @default(now())
+  answeredAt  DateTime?
+  replies     SupportReply[]
+
+  @@index([status, createdAt])
+  @@index([storeId, createdAt])
+  @@map("support_question")
+}
+
+/// A Kgosi staff member's reply to a SupportQuestion.
+model SupportReply {
+  id         String          @id @default(cuid())
+  questionId String
+  question   SupportQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  authorId   String
+  /// The staff member's name and role when they replied.
+  authorName String
+  authorRole String
+  body       String
+  createdAt  DateTime        @default(now())
+
+  @@index([questionId, createdAt])
+  @@map("support_reply")
 }
