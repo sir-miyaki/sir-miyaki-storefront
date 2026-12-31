@@ -10,7 +10,7 @@ import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
  * site's step puts it there (build list, Temporary links). The new demo
  * stores (step 16) stay off it too until step 17.
  */
-export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys"] as const;
+export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] as const;
 
 export async function loadDemos(): Promise<MarketingDemo[]> {
   try {

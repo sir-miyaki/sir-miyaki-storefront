@@ -4,7 +4,7 @@
 // computer as drawn (GroceryProduct.module.css). Adding opens the bag drawer.
 "use client";
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ProductCard, SMIcon } from "@/components/ui";
 import { useCart } from "@/app/cart/CartProvider";
@@ -12,12 +12,14 @@ import { formatRand } from "@/lib/plans";
 import { MAX_QTY } from "@/lib/shop/cart";
 import { cleanName, joinVariant } from "@/lib/shop/variant";
 import { letters, lettersUsed, nameLabel, readGift, writeGift } from "@/lib/shop/gift";
+import { DEFAULT_PREF, remindLine, writePref, type IfSoldOut } from "@/lib/shop/line-prefs";
 import { inSentenceName } from "@/lib/email/words";
 import type { StoreItem } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
 import { GiftTick } from "./gift/GiftTick";
 import { useWishlistToggle } from "./useWishlistToggle";
 import styles from "./GroceryProduct.module.css";
+import { PhonePick, type PhoneSetup } from "./phones/Phones";
 
 export type RestockState = { done: false; error: string | null } | { done: true; email: string };
 export type RestockAction = (prev: RestockState, form: FormData) => Promise<RestockState>;
@@ -27,6 +29,8 @@ export interface GroceryCard {
   href: string;
   /** The line under the name, e.g. "Veg · R12.71/kg". */
   kicker: string;
+  /** PT-product's light line under it ("R190 per kg"), or none. */
+  note?: string | null;
 }
 
 export interface GroceryPdpProps {
@@ -77,8 +81,24 @@ export interface GroceryPdpProps {
   restock: RestockAction;
   /** HD-product's stars line ("4.8 · 9 reviews"); left out when null. */
   rating?: { avg: string; count: number } | null;
-  /** HD-product's priced sizes ("Small · H 22 cm", R320), each with its stock. */
-  sizes?: { label: string; detail: string; priceCents: number; stock: number }[];
+  /** HD-product's priced sizes ("Small · H 22 cm", R320), each with its stock
+   *  and, on PT-product, its price per kg ("R78.43 per kg"). */
+  sizes?: { label: string; detail: string; priceCents: number; stock: number; unit?: string | null }[];
+  /** PT-product: the sizes drawn as radios under this legend ("Bag size"). */
+  sizeLegend?: string;
+  /** PT-product's crumbs: the sub-category, and the last words ("Adult dog food"). */
+  crumbSub?: { label: string; href: string } | null;
+  crumbName?: string;
+  /** PT-product's line with the paw ("Suits adult dogs, …"). */
+  suits?: string;
+  /** PT-product's "If this size sells out" choice. */
+  sellOut?: boolean;
+  /** PT-product's "Remind me to reorder", every this many weeks; null for none. */
+  remindWeeks?: number | null;
+  /** PH-product: the "Shopping for" bar, and the "Your phone" fieldset with
+   *  the fit box for a product made for some phones. */
+  top?: ReactNode;
+  phones?: { setup: PhoneSetup; fits: string[] } | null;
   /** HD-product's colour swatches. */
   colours?: { name: string; hex: string }[];
   /** "What shoppers say" (step 13), drawn on the server and passed in, so
@@ -220,6 +240,20 @@ function Stars({ avg, count }: { avg: string; count: number }) {
   );
 }
 
+/** One radio of PT-product's fieldsets: the drawn circle icon over a real radio. */
+function Choice({ name, checked, disabled = false, onPick, title, line }: { name: string; checked: boolean; disabled?: boolean; onPick: () => void; title: string; line: string }) {
+  return (
+    <label className={styles.choice}>
+      <input type="radio" name={name} className={styles.choiceInput} checked={checked} disabled={disabled} onChange={onPick} />
+      <SMIcon name={checked ? "radio_button_checked" : "radio_button_unchecked"} size={20} />
+      <span className={styles.choiceText}>
+        <span className={styles.choiceTitle}>{title}</span>
+        {line ? <span className={styles.choiceLine}>{line}</span> : null}
+      </span>
+    </label>
+  );
+}
+
 export function GroceryPdp(p: GroceryPdpProps) {
   const { add, openDrawer } = useCart();
   const [qty, setQty] = useState(1);
@@ -228,6 +262,10 @@ export function GroceryPdp(p: GroceryPdpProps) {
   const colours = p.colours ?? [];
   const [sizeAt, setSizeAt] = useState(() => firstSize(sizes, p.priceCents));
   const [colourAt, setColourAt] = useState(0);
+  const [ifSoldOut, setIfSoldOut] = useState<IfSoldOut>(DEFAULT_PREF.ifSoldOut);
+  const [remind, setRemind] = useState(DEFAULT_PREF.remind);
+  const [phone, setPhone] = useState("");
+  const onPhone = useCallback((v: string) => setPhone(v), []);
   const size = sizes[sizeAt] ?? null;
   const colour = colours[colourAt] ?? null;
   const stock = size ? size.stock : p.stock;
@@ -248,6 +286,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
 
   return (
     <main>
+      {p.top ?? null}
       <section className={styles.crumbs}>
         <span className={styles.k}>
           <Link href={p.aislesHref} prefetch={false}>
@@ -261,8 +300,16 @@ export function GroceryPdp(p: GroceryPdpProps) {
               </Link>
             </>
           ) : null}
+          {p.crumbSub ? (
+            <>
+              {" / "}
+              <Link href={p.crumbSub.href} prefetch={false}>
+                {p.crumbSub.label}
+              </Link>
+            </>
+          ) : null}
           {" / "}
-          {p.name}
+          {p.crumbName || p.name}
         </span>
       </section>
       <section className={styles.hero}>
@@ -276,8 +323,9 @@ export function GroceryPdp(p: GroceryPdpProps) {
                 {onSale ? <span className={styles.was}>{formatRand(p.compareAtCents!)}</span> : null}
                 {formatRand(priceCents)}
               </span>
+              {soldOut ? <span className={styles.tag}>Sold out</span> : (size?.unit ?? p.unitLine) ? <span className={styles.unit}>{size?.unit ?? p.unitLine}</span> : null}
+              {/* PT-product draws the stars after the price per kg. */}
               {p.rating ? <Stars avg={p.rating.avg} count={p.rating.count} /> : null}
-              {soldOut ? <span className={styles.tag}>Sold out</span> : p.unitLine ? <span className={styles.unit}>{p.unitLine}</span> : null}
             </div>
           </div>
           {p.description ? <p className={styles.body15}>{p.description}</p> : null}
@@ -299,7 +347,49 @@ export function GroceryPdp(p: GroceryPdpProps) {
               </span>
             </div>
           ) : null}
-          {sizes.length > 0 ? (
+          {p.suits ? (
+            <div className={styles.suits}>
+              <SMIcon name="pets" size={16} />
+              <span>{p.suits}</span>
+            </div>
+          ) : null}
+          {sizes.length > 0 && p.sizeLegend ? (
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>{p.sizeLegend}</legend>
+              {sizes.map((s, i) => (
+                <Choice
+                  key={s.label}
+                  name="size"
+                  checked={i === sizeAt}
+                  disabled={s.stock <= 0}
+                  onPick={() => {
+                    setSizeAt(i);
+                    setQty(1);
+                  }}
+                  title={`${s.label} · ${formatRand(s.priceCents)}${s.stock > 0 ? "" : " · Sold out"}`}
+                  line={s.detail}
+                />
+              ))}
+            </fieldset>
+          ) : null}
+          {sizes.length > 0 && p.sellOut ? (
+            <fieldset className={styles.fieldset}>
+              <legend className={styles.legend}>If this size sells out</legend>
+              <Choice name="if-sold-out" checked={ifSoldOut === "swap"} onPick={() => setIfSoldOut("swap")} title="Send the same food in another size" line="We ask you first if the price changes" />
+              <Choice name="if-sold-out" checked={ifSoldOut === "leave"} onPick={() => setIfSoldOut("leave")} title="Leave it out" line="You are not charged for it" />
+            </fieldset>
+          ) : null}
+          {p.remindWeeks ? (
+            <label className={styles.choice}>
+              <input type="checkbox" className={styles.choiceInput} checked={remind} onChange={(e) => setRemind(e.target.checked)} />
+              <SMIcon name={remind ? "check_box" : "check_box_outline_blank"} size={20} />
+              <span className={styles.choiceText}>
+                <span className={styles.choiceTitle}>Remind me to reorder</span>
+                <span className={styles.choiceLine}>{remindLine(p.remindWeeks)}</span>
+              </span>
+            </label>
+          ) : null}
+          {sizes.length > 0 && !p.sizeLegend ? (
             <div className={styles.pick}>
               <span className={styles.k}>{samePrice && size ? `${optionLabel}: ${size.label}` : optionLabel}</span>
               <div role="radiogroup" aria-label={optionLabel} className={styles.opts}>
@@ -334,6 +424,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
               </div>
             </div>
           ) : null}
+          {p.phones && p.phones.fits.length > 0 ? <PhonePick setup={p.phones.setup} fits={p.phones.fits} onPhone={onPhone} /> : null}
           {colours.length > 0 ? (
             <div className={styles.pick}>
               <span className={styles.k}>Colour: {colour?.name}</span>
@@ -448,7 +539,12 @@ export function GroceryPdp(p: GroceryPdpProps) {
                       setNameError(NAME_HELP);
                       return;
                     }
-                    await add({ productId: p.id, size: joinVariant(size?.label ?? "", colour?.name ?? "", typed), qty });
+                    const pick = joinVariant(size?.label ?? "", colour?.name ?? "", typed);
+                    // PT-product's picks travel beside the line (lib/shop/line-prefs.ts).
+                    if ((p.sellOut && sizes.length > 0) || p.remindWeeks) writePref(p.slug, p.id, pick, { ifSoldOut, remind: !!p.remindWeeks && remind });
+                    // PH-product: the line is for the phone picked above.
+                    else if (p.phones && p.phones.fits.length > 0 && phone) writePref(p.slug, p.id, pick, { ifSoldOut: "swap", remind: false, phone });
+                    await add({ productId: p.id, size: pick, qty });
                     // TY-product's tick: this piece goes as the gift, with the store's wrap.
                     if (p.wrapTick && wrapOn) {
                       const prev = readGift(p.slug);
@@ -516,7 +612,7 @@ export function GroceryPdp(p: GroceryPdpProps) {
           </div>
           <ProductGrid>
             {p.related.map((r) => (
-              <ProductCard key={r.item.id} product={r.item} href={r.href} size="compact" kicker={r.kicker} />
+              <ProductCard key={r.item.id} product={r.item} href={r.href} size="compact" kicker={r.kicker} note={r.note} />
             ))}
           </ProductGrid>
         </section>

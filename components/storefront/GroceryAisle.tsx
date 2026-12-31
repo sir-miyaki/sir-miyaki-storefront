@@ -1,14 +1,16 @@
 // One aisle of a Grocery store (step 6, design GA-aisle, approved, computer
 // and phone): the breadcrumb, "Aisle · 5 items", the aisle's name, its
 // sub-aisle chips with counts, Sort and Filter, and the small grid.
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { groupWords } from "@/lib/shop/wording";
 import { aislesHref, aisleTileCount, itemCount, shelfBase, subChips, type GroceryAisle, type GroceryItem } from "@/lib/shop/grocery";
 import { ChipLinks } from "./GroceryParts";
-import { AisleListing, type ShelfToolbar } from "./AisleListing";
+import { AisleListing, type PhoneListing, type ShelfToolbar } from "./AisleListing";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
+import { ShelfBox } from "./ShelfBox";
 
 export interface GroceryAisleProps {
   slug: string;
@@ -21,19 +23,27 @@ export interface GroceryAisleProps {
   /** A Categories store's kind and toolbar (step 16, HD-shop); Grocery's by default. */
   kind?: string;
   toolbar?: ShelfToolbar;
+  /** PT-shop's note box over the toolbar. */
+  box?: { icon: string; title: string; text: string } | null;
+  /** PH-shop: the "Shopping for" bar over the page and its own note box. */
+  top?: ReactNode;
+  boxNode?: ReactNode;
+  /** PH-shop: the listing shows only what fits the phone. */
+  phones?: PhoneListing | null;
   /** The gift stores' box under the chips (step 16, GF-shop, TY-shop), and
    *  TY-shop's Age chips over it. */
   note?: { icon: string; title: string; text: string } | null;
   ages?: { label: string; href: string; on: boolean }[] | null;
 }
 
-export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, note = null, ages = null }: GroceryAisleProps) {
+export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery", toolbar, note = null, ages = null, box = null, top = null, boxNode = null, phones = null }: GroceryAisleProps) {
   const words = groupWords(kind);
   const base = shelfBase(kind);
   const inAisle = items.filter((i) => i.aisleId === aisle.id);
   const shown = sub ? inAisle.filter((i) => i.subId === sub) : inAisle;
   return (
     <main>
+      {top}
       <section className={styles.crumbs}>
         <span className={styles.kick10}>
           <Link href={aislesHref(slug, base)} prefetch={false}>
@@ -72,13 +82,21 @@ export function GroceryAisle({ slug, isDemo, aisle, items, sub, kind = "Grocery"
           ) : null}
         </section>
       ) : null}
+      {boxNode}
+      {box ? (
+        <section className={shelf.boxWrap}>
+          <ShelfBox icon={box.icon} title={box.title}>
+            {box.text}
+          </ShelfBox>
+        </section>
+      ) : null}
       <section className={styles.aisleBody}>
         {inAisle.length === 0 ? (
           <div className={styles.empty}>
             <span className={styles.kick}>{aisleTileCount(0, isDemo)}</span>
           </div>
         ) : (
-          <AisleListing slug={slug} items={shown} toolbar={toolbar} />
+          <AisleListing slug={slug} items={shown} toolbar={toolbar} phones={phones} />
         )}
       </section>
     </main>

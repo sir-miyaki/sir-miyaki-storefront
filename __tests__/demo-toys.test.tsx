@@ -109,7 +109,7 @@ afterAll(async () => {
 
 describe("the Kids' toys kind on the Categories template", () => {
   it("runs on the Grocery template with its own look", () => {
-    expect(CATEGORY_SHELF_KINDS).toEqual(["Home decor", "Handmade gifts", "Kids' toys"]);
+    expect(CATEGORY_SHELF_KINDS).toEqual(["Home decor", "Handmade gifts", "Kids' toys", "Pet supplies", "Phone accessories"]);
     expect(Object.keys(SHELF_LOOKS)).toEqual([...CATEGORY_SHELF_KINDS]);
     expect(isCategoryShelfKind("Kids' toys")).toBe(true);
     const look = shelfLook("Kids' toys")!;
@@ -235,8 +235,8 @@ describe("TY-home", () => {
 describe("TY-categories and TY-shop", () => {
   it("lists every category with its drawn count", async () => {
     await inStore(DEMO, StoreCategoriesPage(p(DEMO)));
-    expect(screen.getByRole("link", { name: /^Wooden toys6 items in the demo$/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^PuzzlesEmpty in the demo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Wooden toys6 items ?in the demo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^PuzzlesEmpty ?in the demo$/ })).toBeInTheDocument();
   });
 
   const shop = (age?: string) =>

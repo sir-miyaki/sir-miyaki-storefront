@@ -41,7 +41,7 @@ export interface GroceryHomeProps {
 export const GROCERY_KICKER = "Food";
 
 /** GA-home's glass card: the first delivery time that can still be booked. */
-export function NextDeliveryCard({ line, note, href }: { line: string; note: string; href: string }) {
+export function NextDeliveryCard({ line, note, href, linkLabel = "See all delivery times", noteClassName }: { line: string; note: string; href: string; linkLabel?: string; noteClassName?: string }) {
   return (
     <div className={styles.nextCard}>
       <div className={styles.nextHead}>
@@ -49,9 +49,9 @@ export function NextDeliveryCard({ line, note, href }: { line: string; note: str
         <span className={styles.nextKick}>Next delivery</span>
       </div>
       <span className={styles.nextLine}>{line}</span>
-      <span className={styles.nextNote}>{note}</span>
+      <span className={noteClassName ?? styles.nextNote}>{note}</span>
       <a href={href} className={styles.nextLink}>
-        See all delivery times
+        {linkLabel}
       </a>
     </div>
   );

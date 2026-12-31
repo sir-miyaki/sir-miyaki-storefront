@@ -4,6 +4,7 @@
 import { AISLE_KINDS } from "./wording";
 import { cardKicker, unitLine, type UnitFields } from "./unit-line";
 import { toSMProduct, type StoreItem, type ViewProduct } from "./view";
+import { perKgCents, perKgLine } from "./pack";
 
 /** True when a store's pages use the Grocery designs (GA-*). */
 export function isGroceryKind(kind: string | null | undefined): boolean {
@@ -19,7 +20,7 @@ export function isGroceryKind(kind: string | null | undefined): boolean {
  */
 // A kind joins this list when its store is built (lib/shop/shelf-looks.ts
 // holds its words); until then it keeps the older store pages.
-export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Handmade gifts", "Kids' toys"];
+export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Handmade gifts", "Kids' toys", "Pet supplies", "Phone accessories"];
 
 /** True when a store says Categories and runs on the Grocery template. */
 export function isCategoryShelfKind(kind: string | null | undefined): boolean {
@@ -30,6 +31,13 @@ export function isCategoryShelfKind(kind: string | null | undefined): boolean {
  *  the Categories kinds above. */
 export function isShelfKind(kind: string | null | undefined): boolean {
   return isGroceryKind(kind) || isCategoryShelfKind(kind);
+}
+
+/** The kinds that book a delivery time (GN-slot): Grocery, and Pet supplies
+ *  (step 16, PT-home's Next delivery card and PT-bag's Delivery row). */
+export const SLOT_KINDS: readonly string[] = ["Pet supplies", "Phone accessories"];
+export function usesSlots(kind: string | null | undefined): boolean {
+  return isGroceryKind(kind) || (!!kind && SLOT_KINDS.includes(kind.trim()));
 }
 
 /** Where a template store's group pages live: /aisles on Grocery, /categories
@@ -58,6 +66,9 @@ export type GroceryProduct = ViewProduct &
     ageMin?: number | null;
     likes?: string[];
     smallParts?: boolean;
+    packGrams?: number | null;
+    fits?: string[];
+    fitNote?: string;
   };
 
 /** A product on a Grocery card: its aisle and sub-aisle, and the line under its name. */
@@ -77,6 +88,13 @@ export type GroceryItem = StoreItem & {
   ageMin?: number | null;
   likes?: string[];
   smallParts?: boolean;
+  /** PT-home's light line under the kicker ("R78.43 per kg"), or null. */
+  note: string | null;
+  /** The price of a kg in cents (PT-shop's "Price per kg" sort), or null. */
+  perKgCents: number | null;
+  /** PH-home: the phones it is made for (none: any phone) and its line for any phone. */
+  fits: string[];
+  fitNote: string;
 };
 
 /**
@@ -117,6 +135,10 @@ export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryI
     groupName,
     kicker: line || cardKicker(group, unitLine(p)),
     featured: p.featured,
+    note: perKgLine(p.priceCents, p.packGrams),
+    perKgCents: perKgCents(p.priceCents, p.packGrams),
+    fits: p.fits ?? [],
+    fitNote: p.fitNote ?? "",
   };
 }
 
@@ -176,7 +198,7 @@ export const AISLE_SORTS = [
   { value: "low", label: "Price, low to high" },
   { value: "high", label: "Price, high to low" },
 ] as const;
-export type AisleSort = (typeof AISLE_SORTS)[number]["value"] | "newest";
+export type AisleSort = (typeof AISLE_SORTS)[number]["value"] | "newest" | "perkg";
 
 /** The aisle page's Filter choices. */
 export const AISLE_FILTERS = [
@@ -192,7 +214,7 @@ export const EXTRA_FILTERS = [
 ] as const;
 export type AisleFilter = (typeof AISLE_FILTERS)[number]["value"] | (typeof EXTRA_FILTERS)[number]["value"];
 
-export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut" | "createdAt"> & { smallParts?: boolean }>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
+export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | "soldOut" | "createdAt"> & { smallParts?: boolean; perKgCents?: number | null }>(items: T[], sort: AisleSort, filter: AisleFilter): T[] {
   const sale = filter === "sale" || filter === "sale-stock";
   const stock = filter === "stock" || filter === "sale-stock";
   const out = items.filter(
@@ -206,13 +228,17 @@ export function sortAndFilter<T extends Pick<StoreItem, "price" | "compareAt" | 
   if (sort === "high") return [...out].sort((a, b) => b.price - a.price);
   // Newest first (HD-shop's "Newest"); ties keep the shelf order.
   if (sort === "newest") return [...out].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+  // Lowest price per kg first (PT-shop's "Price per kg"); what has no weight
+  // keeps the shelf order after it.
+  if (sort === "perkg") return [...out].sort((a, b) => (a.perKgCents ?? Number.MAX_SAFE_INTEGER) - (b.perKgCents ?? Number.MAX_SAFE_INTEGER));
   return out;
 }
 
 /** A Categories store's Sort choices: its own first choice (HD-shop's
  *  "Newest"), then the price orders. */
-export function shelfSorts(first: { value: "newest" | "popular"; label: string }): { value: AisleSort; label: string }[] {
-  return [first, ...AISLE_SORTS.filter((s) => s.value !== "popular")];
+export function shelfSorts(first: { value: "newest" | "popular" | "perkg"; label: string }): { value: AisleSort; label: string }[] {
+  // PT-shop's "Price per kg" keeps Most popular among the rest.
+  return [first, ...AISLE_SORTS.filter((s) => s.value !== "popular" || first.value === "perkg")];
 }
 
 /** A Categories store's Filter choices: its own words for Everything

@@ -300,8 +300,8 @@ describe("GF-home", () => {
 describe("GF-categories and GF-shop", () => {
   it("lists every category with its drawn count", async () => {
     await inStore(DEMO, StoreCategoriesPage(p(DEMO)));
-    expect(screen.getByRole("link", { name: /^Personalised2 items in the demo$/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^Cards & wrapEmpty in the demo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Personalised2 items ?in the demo$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Cards & wrapEmpty ?in the demo$/ })).toBeInTheDocument();
   });
 
   it("draws Home & living with its sub-categories, the day box, the toolbar and the four pieces, newest first", async () => {

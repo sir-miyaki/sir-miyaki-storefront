@@ -30,6 +30,10 @@ import {
   type SavedLine,
 } from "@/lib/shop/bag";
 import type { BagCheck } from "@/app/[store]/cart/bag-action";
+import { DEFAULT_PREF, prefLines, readPrefs, type LinePrefs } from "@/lib/shop/line-prefs";
+import { clearUsual, readUsual } from "@/lib/shop/usual-order";
+import { shortDate } from "@/lib/shop/buy-again";
+import { LOW_STOCK_AT } from "@/lib/shop/view";
 import { useCart } from "./useCart";
 import { GiftTick } from "./gift/GiftTick";
 import { useGift } from "./gift/useGift";
@@ -66,6 +70,10 @@ export interface GroceryBagProps {
    *  arrival row (the wrap, or Hide prices), the link beside it and where
    *  "Edit the message" goes. */
   giftLook?: { bagTick: "wrap" | "hide"; arrivalLink: { label: string; href: string }; giftHref: string } | null;
+  /** The delivery time row's label: "Delivery time" (GN-cart), "Delivery" (PT-bag). */
+  timeLabel?: string;
+  /** PT-bag's "See everything you bought" link under the usual-order box; null for no box. */
+  buyAgainHref?: string | null;
 }
 
 function useSaved(slug: string): SavedLine[] {
@@ -89,13 +97,34 @@ function useSaved(slug: string): SavedLine[] {
   return saved;
 }
 
+/** PH-bag's fit line: "Fits your Demo phone A2", or the line for any phone. */
+function BagFit({ fits, fitNote, phone }: { fits: string[]; fitNote: string; phone: string }) {
+  const text = fits.length === 0 ? fitNote.trim() : phone && fits.includes(phone) ? `Fits your ${phone}` : "";
+  if (!text) return null;
+  return (
+    <span className={styles.fitLine}>
+      <SMIcon name="check_circle" size={14} />
+      {text}
+    </span>
+  );
+}
+
 const same = (a: { productId: string; size: string; qty: number }[], b: typeof a) =>
   a.length === b.length && a.every((l, i) => l.productId === b[i].productId && l.size === b[i].size && l.qty === b[i].qty);
 
-export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody, giftLook = null }: GroceryBagProps) {
+export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime = null, buyAgain = null, shopHref, emptyBody, giftLook = null, timeLabel = "Delivery time", buyAgainHref = null }: GroceryBagProps) {
   const { lines, ready } = useCart(slug);
   const [gift] = useGift(slug);
   const saved = useSaved(slug);
+  // PT-bag: the picks made on the product page, and the usual-order day.
+  const [prefs, setPrefs] = useState<LinePrefs>({});
+  const [usual, setUsual] = useState<Date | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    setPrefs(readPrefs(slug));
+    if (lines.length === 0) clearUsual(slug);
+    setUsual(lines.length > 0 ? readUsual(slug) : null);
+  }, [slug, lines, ready]);
   const [result, setResult] = useState<BagCheck | null>(null);
   /** Lines that sold out while in the bag: still shown, greyed, until removed. */
   const [soldOut, setSoldOut] = useState<BagRow[]>([]);
@@ -337,8 +366,12 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                   <span className={styles.nm}>{r.name}</span>
                   <span className={styles.pr}>{formatRand(r.unitCents * r.qty)}</span>
                 </div>
-                <span className={`${styles.k} ${styles.small}`}>{r.kicker}</span>
-                {lineNotes(r).map((n) => (
+                <span className={`${styles.k} ${styles.small}`}>{r.fits && r.fits.length > 0 && prefs[r.id]?.phone ? `${r.kicker} · ${prefs[r.id].phone}` : r.kicker}</span>
+                {[
+                  ...lineNotes(r),
+                  ...(r.asksSellOut || r.remindWeeks ? prefLines(prefs[r.id] ?? DEFAULT_PREF, r.size, r.remindWeeks ?? null, !!r.asksSellOut) : []),
+                  ...(result.eachLine && r.qty > 1 ? [`${formatRand(r.unitCents)} each.`] : []),
+                ].map((n) => (
                   <span key={n} className={styles.muted}>
                     {n}
                   </span>
@@ -358,6 +391,7 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                     </Link>
                   </span>
                 ) : null}
+                {r.fits ? <BagFit fits={r.fits} fitNote={r.fitNote ?? ""} phone={prefs[r.id]?.phone ?? ""} /> : null}
                 {fewer[r.id] ? <span className={styles.short}>{fewerRowNote(fewer[r.id].left, fewer[r.id].had)}</span> : null}
                 <div className={styles.ctrl}>
                   <span className={styles.stepper}>
@@ -430,7 +464,9 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                       <span className={styles.nm}>{s.name}</span>
                       <span className={styles.pr}>{formatRand(s.unitCents)}</span>
                     </div>
-                    <span className={`${styles.k} ${styles.small}`}>{s.kicker}</span>
+                    <span className={`${styles.k} ${styles.small}`}>
+                      {result.bagExtras && s.available > 0 && s.available <= LOW_STOCK_AT ? `${s.kicker} · Only ${s.available} left` : s.kicker}
+                    </span>
                     <div className={styles.savedCtrl}>
                       <button type="button" className={`${styles.b} ${styles.out} ${styles.sm}`} disabled={s.available < 1} onClick={() => moveToBag(s)}>
                         Move to bag
@@ -442,6 +478,20 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
                   </div>
                 </div>
               ))}
+            </div>
+          ) : null}
+          {buyAgainHref && usual && rows.length > 0 ? (
+            <div className={styles.usual} data-testid="bag-usual">
+              <span className={styles.usualText}>
+                <SMIcon name="autorenew" size={16} />
+                <span className={styles.usualStack}>
+                  <span className={`${styles.nm} ${styles.usualNm}`}>This is your usual order</span>
+                  <span className={styles.usualLine}>Added from Buy again. Last time on {shortDate(usual)}.</span>
+                </span>
+              </span>
+              <Link className={styles.timeChange} href={buyAgainHref} prefetch={false}>
+                See everything you bought
+              </Link>
             </div>
           ) : null}
         </div>
@@ -505,7 +555,7 @@ export function GroceryBag({ slug, check, startWith, showRecipes, deliveryTime =
             {deliveryTime ? (
               <div className={styles.timeRow}>
                 <span className={styles.sumStack}>
-                  <span className={`${styles.k} ${styles.timeK}`}>Delivery time</span>
+                  <span className={`${styles.k} ${styles.timeK}`}>{timeLabel}</span>
                   <span className={`${styles.nm} ${styles.timeNm}`}>{deliveryTime.line}</span>
                 </span>
                 <Link className={styles.timeChange} href={deliveryTime.href}>

@@ -45,6 +45,13 @@ export interface BagRow {
   personal?: string;
   /** GF-bag's sold-out line: a similar piece that can be bought now. */
   similar?: { productId: string; name: string; priceCents: number; shortName: string };
+  /** PT-bag (step 16): the product asks "If this size sells out", and its
+   *  reorder reminder's weeks. */
+  asksSellOut?: boolean;
+  remindWeeks?: number;
+  /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
+  fits?: string[];
+  fitNote?: string;
 }
 
 /** The facts the server knows about a product for the bag. */
@@ -70,6 +77,11 @@ export interface BagProduct {
   similar?: BagRow["similar"];
   /** The most letters of a name it takes (GF-product); missing: none. */
   nameMax?: number;
+  asksSellOut?: boolean;
+  remindWeeks?: number;
+  /** PH-bag (step 16): the phones it is made for, and its line for any phone. */
+  fits?: string[];
+  fitNote?: string;
 }
 
 /** Checks saved lines against the products as they are now. Lines for
@@ -107,6 +119,9 @@ export function checkBag(lines: CartLine[], products: BagProduct[]): BagRow[] {
       ...(name ? { personal: name } : {}),
       ...(p.similar ? { similar: p.similar } : {}),
       ...(!p.bigItem && p.shortName ? { shortName: p.shortName } : {}),
+      ...(p.asksSellOut ? { asksSellOut: true } : {}),
+      ...(p.remindWeeks ? { remindWeeks: p.remindWeeks } : {}),
+      ...(p.fits ? { fits: p.fits, fitNote: p.fitNote ?? "" } : {}),
     });
   }
   return rows;

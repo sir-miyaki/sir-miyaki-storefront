@@ -11,6 +11,13 @@ import { productHref } from "@/lib/shop/view";
 import { ProductGrid } from "./ProductGrid";
 import styles from "./Grocery.module.css";
 import shelf from "./Shelf.module.css";
+import { fittingItems, usePhones, type PhoneSetup } from "./phones/Phones";
+import { fitLine } from "@/lib/shop/phones";
+import { withPhone } from "@/lib/shop/shelf-looks";
+
+/** PH-shop: only what fits the phone, with its fit line, and the phone's
+ *  name in the Filter box's words ("Fits Demo phone A2"). */
+export type PhoneListing = PhoneSetup & { filterLabel: string };
 
 /** A Categories store's own toolbar (step 16, HD-shop): its Sort and Filter
  *  choices, the first Sort choice, and the note at the right. */
@@ -45,17 +52,21 @@ function Box<T extends string>({ label, value, options, onChange, fixed = false 
   );
 }
 
-export function AisleListing({ slug, items, toolbar }: { slug: string; items: GroceryItem[]; toolbar?: ShelfToolbar }) {
+const NO_PHONES: PhoneSetup = { slug: "", models: [], isDemo: false };
+
+export function AisleListing({ slug, items, toolbar, phones = null }: { slug: string; items: GroceryItem[]; toolbar?: ShelfToolbar; phones?: PhoneListing | null }) {
   const [sort, setSort] = useState<AisleSort>(toolbar?.sort ?? "popular");
   const [filter, setFilter] = useState<AisleFilter>("all");
-  const list = sortAndFilter(items, sort, filter);
+  const { current } = usePhones(phones ?? NO_PHONES);
+  const list = sortAndFilter(phones ? fittingItems(items, current) : items, sort, filter);
+  const filters = toolbar && phones ? toolbar.filters.map((f) => (f.value === "all" ? { ...f, label: withPhone(phones.filterLabel, current) } : f)) : toolbar?.filters;
   return (
     <>
       {toolbar ? (
         // HD-shop: the two boxes and the note sit in one row, the note at the right.
         <div className={shelf.toolbar}>
           <Box label="Sort" value={sort} options={toolbar.sorts} onChange={setSort} fixed />
-          <Box label="Filter" value={filter} options={toolbar.filters} onChange={setFilter} fixed />
+          <Box label="Filter" value={filter} options={filters ?? toolbar.filters} onChange={setFilter} fixed />
           <span className={shelf.toolbarNote}>{toolbar.note}</span>
         </div>
       ) : (
@@ -73,9 +84,11 @@ export function AisleListing({ slug, items, toolbar }: { slug: string; items: Gr
         </div>
       ) : (
         <ProductGrid>
-          {list.map((p) => (
-            <ProductCard key={p.id} product={p} size="compact" kicker={p.kicker} href={productHref(slug, p.slug)} />
-          ))}
+          {list.map((p) => {
+            const line = phones ? fitLine(p.fits, p.fitNote, current) : p.note;
+            const product = phones && p.fits.length > 0 ? { ...p, tag: "Fits your phone", tagTone: "voltage" as const } : p;
+            return <ProductCard key={p.id} product={product} size="compact" kicker={p.kicker} note={line} noteIcon={phones && line ? "check_circle" : undefined} href={productHref(slug, p.slug)} />;
+          })}
         </ProductGrid>
       )}
     </>

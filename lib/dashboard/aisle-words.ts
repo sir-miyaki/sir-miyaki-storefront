@@ -155,6 +155,19 @@ export const GROUP_ICONS = [
   "extension",
   "theater_comedy",
   "child_care",
+  // The Pet supplies demo's categories (step 16, PT-home).
+  "sound_detection_dog_barking",
+  "directions_walk",
+  "content_cut",
+  // The Phone accessories demo's categories (step 16, PH-home).
+  "smartphone",
+  "shield",
+  "bolt",
+  "cable",
+  "battery_charging_full",
+  "headphones",
+  "directions_car",
+  "watch",
 ] as const;
 
 /** CT-new's twelve icon choices, in the drawn order. */

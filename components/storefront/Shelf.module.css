@@ -53,6 +53,7 @@
 
 @media (max-width: 719px) {
   .setGrid { grid-template-columns: 1fr; }
+  .demoWords { display: none; }
   .setTitle { font-size: 32px; }
 }
 
@@ -140,3 +141,12 @@
 @media (max-width: 719px) {
   .bandGrid { grid-template-columns: 1fr; }
 }
+/* A note box with an icon (PT-shop's "Tell us about your pet once",
+   PT-buyagain's reorder reminder): 14px 16px, the surface colour, a light
+   border; a 14px title and a 13px muted line at line height 1.5. */
+.boxWrap { padding: 16px var(--gutter) 0; }
+.box { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: 2px; background: var(--bg-surface); }
+.boxText { display: flex; flex-direction: column; gap: 3px; }
+.boxTitle { font-size: 14px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.boxLine { font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
+.boxLine a { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }
