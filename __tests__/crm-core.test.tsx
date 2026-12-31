@@ -376,13 +376,13 @@ describe("the parts", () => {
   it("store table helpers", async () => {
     const stores = await storesWithHealth(NOW, [bakery, quiet]);
     const p = parseStoreTable({ show: "risk", plan: "starter", page: "x" });
-    expect(p).toEqual({ show: "risk", plan: "starter", page: 1 });
-    expect(parseStoreTable({ show: "nope", plan: "gold", page: "3" })).toEqual({ show: "all", plan: "", page: 3 });
+    expect(p).toEqual({ show: "risk", plan: "starter", tag: "", page: 1 });
+    expect(parseStoreTable({ show: "nope", plan: "gold", page: "3" })).toEqual({ show: "all", plan: "", tag: "", page: 3 });
     expect(storeTableHref(p, { page: 2 })).toBe("/crm/stores?show=risk&plan=starter&page=2");
-    expect(storeTableHref({ show: "all", plan: "", page: 1 })).toBe("/crm/stores");
-    const t = storeTable(stores, { show: "all", plan: "", page: 9 });
+    expect(storeTableHref({ show: "all", plan: "", tag: "", page: 1 })).toBe("/crm/stores");
+    const t = storeTable(stores, { show: "all", plan: "", tag: "", page: 9 });
     expect(t.page).toBe(1);
-    for (const chip of ["healthy", "attention", "risk", "trial", "hold"] as const) storeTable(stores, { show: chip, plan: "", page: 1 });
+    for (const chip of ["healthy", "attention", "risk", "trial", "hold"] as const) storeTable(stores, { show: chip, plan: "", tag: "", page: 1 });
     expect(stores.map(healthTag).sort()).toEqual(["hold", "risk"]);
     expect(lastPaidLabel(null)).toBe("None yet");
     expect(lastPaidLabel(NOW, NOW)).toBe("Today");

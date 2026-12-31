@@ -431,3 +431,15 @@
 .paymentsTable { min-width: 640px; }
 .docLink, a.docLink { color: #1E2A24; text-decoration: underline; }
 .docLink:hover { color: #1F4D3A; }
+
+/* Stores: the Tag picker, row checkboxes and the bar for selected rows. */
+.tagPick { margin-left: 0; }
+.bulkBar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: #1E2A24; color: #F3EEE4; border-radius: 2px; font-size: 14px; }
+.btn.bulkBtn { min-height: 36px; padding: 0 12px; background: transparent; color: #F3EEE4; border: 1px solid #3A4740; }
+.btn.bulkBtn:hover { color: #F3EEE4; }
+.btn.bulkClear { margin-left: auto; min-height: 36px; padding: 0 12px; background: transparent; color: #D4B97A; border: none; }
+.btn.bulkClear:hover { color: #D4B97A; }
+.selCell { display: flex; align-items: center; justify-content: center; }
+.rowCheck { width: 18px; height: 18px; accent-color: #1F4D3A; margin: 0; }
+.bulkForm { display: contents; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

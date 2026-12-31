@@ -1329,6 +1329,18 @@ model CrmCredit {
   @@index([createdAt])
 }
 
+/// A tag the Kgosi team put on a store (Stores' Tag picker, Add tag).
+model CrmStoreTag {
+  storeId   String
+  /// One of STORE_TAGS in lib/crm/tags.ts: "vip" | "setup_call"
+  tag       String
+  byId      String
+  createdAt DateTime @default(now())
+
+  @@id([storeId, tag])
+  @@index([tag])
+}
+
 /// One change made in the Kgosi CRM, or one sensitive read there (an export,
 /// a client profile), for the audit log (CA-audit-full). Written only by
 /// recordAudit() in lib/crm/audit.ts, inside the same transaction as the

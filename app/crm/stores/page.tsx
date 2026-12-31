@@ -2,15 +2,19 @@
 // for anyone else). The health chips and the Plan picker are links and a GET
 // form, so the page works without scripts.
 //
-// Not built (listed in the step 18 report): Import, the Tag picker and the
-// row checkboxes with their bar (Add tag, Email owners, Export), which need
-// tags and bulk steps that no step-18 screen draws.
+// The Tag picker filters by the team's store tags; the row checkboxes feed
+// the bar for selected rows (Add tag, Email owners, Export).
+//
+// Not built (listed in the step 18 report): Import, which no step-18 screen
+// draws beyond its button.
 import type { Metadata } from "next";
 import { AppFrame } from "@/components/platform/AppFrame";
 import { SMIcon } from "@/components/ui/SMIcon";
-import { CrmHead, crmStyles as c } from "@/components/platform/crm/CrmPage";
+import { CrmHead, crmStyles as c, Toast } from "@/components/platform/crm/CrmPage";
 import { CrmTag, VerdictTag } from "@/components/platform/crm/CrmTag";
 import { AutoSubmitSelect } from "@/components/platform/crm/AutoSubmit";
+import { BulkBar } from "@/components/platform/crm/BulkBar";
+import { STORE_TAGS, tagsByStore } from "@/lib/crm/tags";
 import { requireAdmin } from "@/lib/platform";
 import { crmFrame, CRM_LINKS } from "@/lib/crm/frame";
 import { storesWithHealth, type StoreWithHealth } from "@/lib/crm/health-all";
@@ -59,14 +63,28 @@ function Spark({ values, risk, id, label }: { values: number[]; risk: boolean; i
   );
 }
 
+/** After Add tag or Email owners (no drawing: a plain stand-in). */
+function bulkToast(sp: Record<string, string | string[] | undefined>): string | null {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const n = Number(one(sp.n));
+  if (!Number.isSafeInteger(n) || n < 0 || n > 25) return null;
+  const stores = `${n} ${n === 1 ? "store" : "stores"}`;
+  if (one(sp.done) === "tag") return n === 0 ? "Those stores already have that tag." : `Tag added to ${stores}.`;
+  if (one(sp.done) === "email") return `Email sent to the owners of ${stores}.`;
+  return null;
+}
+
 const storeName = (s: StoreWithHealth) => s.store.name || `kgosi.shop/${s.store.slug}`;
 
 export default async function CrmStores({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const viewer = await requireAdmin("/crm/stores");
-  const params = parseStoreTable(await searchParams);
+  const sp = await searchParams;
+  const params = parseStoreTable(sp);
+  const toast = bulkToast(sp);
   const now = new Date();
   const stores = await storesWithHealth(now);
-  const table = storeTable(stores, params);
+  const tags = await tagsByStore(stores.map((s) => s.store.id));
+  const table = storeTable(stores, params, tags);
   const [weeks, newAlerts] = await Promise.all([weeklyOrders(table.rows.map((r) => r.store.id), now), crmNewAlerts(stores, now)]);
   const shown = { ...params, page: table.page };
 
@@ -89,6 +107,7 @@ export default async function CrmStores({ searchParams }: { searchParams: Promis
           </>
         }
       />
+      {toast ? <Toast>{toast}</Toast> : null}
       <div className={c.filterBar}>
         <div role="group" aria-label="Filter by health" className={c.chips}>
           {HEALTH_CHIPS.map((chip) => {
@@ -114,6 +133,17 @@ export default async function CrmStores({ searchParams }: { searchParams: Promis
               ))}
             </AutoSubmitSelect>
           </label>
+          <label className={c.pick}>
+            Tag
+            <AutoSubmitSelect name="tag" value={params.tag} className={c.select}>
+              <option value="">Any tag</option>
+              {STORE_TAGS.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label}
+                </option>
+              ))}
+            </AutoSubmitSelect>
+          </label>
           <noscript>
             <button type="submit" className={c.btn}>
               Show
@@ -121,30 +151,40 @@ export default async function CrmStores({ searchParams }: { searchParams: Promis
           </noscript>
         </form>
       </div>
+      <form id="stores-bulk" method="get" action="/crm/stores/bulk" className={c.bulkForm}>
+      <BulkBar formId="stores-bulk" exportHref={CRM_LINKS.export} stepHref="/crm/stores/bulk" />
       <section className={c.tableCard}>
         <table className={`${c.t} ${c.storesTable}`}>
           <thead>
             <tr>
-              <th scope="col" style={{ width: "25%" }}>Store</th>
-              <th scope="col" style={{ width: "11%" }}>Owner</th>
+              <th scope="col" style={{ width: "5%" }}>
+                <span className={c.visuallyHidden}>Select</span>
+              </th>
+              <th scope="col" style={{ width: "23%" }}>Store</th>
+              <th scope="col" style={{ width: "10%" }}>Owner</th>
               <th scope="col" style={{ width: "9%" }}>Plan</th>
               <th scope="col" style={{ width: "14%" }}>Health</th>
-              <th scope="col" style={{ width: "11%" }}>Orders, 8 weeks</th>
+              <th scope="col" style={{ width: "10%" }}>Orders, 8 weeks</th>
               <th scope="col" style={{ width: "10%", textAlign: "right" }}>Monthly</th>
               <th scope="col" style={{ width: "11%" }}>Last paid order</th>
-              <th scope="col" style={{ width: "9%" }}>Joined</th>
+              <th scope="col" style={{ width: "8%" }}>Joined</th>
             </tr>
           </thead>
           <tbody>
             {table.rows.length === 0 ? (
               <tr>
-                <td colSpan={8} className={c.emptyCell}>
+                <td colSpan={9} className={c.emptyCell}>
                   {stores.length === 0 ? "No stores yet." : "No stores match these filters."}
                 </td>
               </tr>
             ) : (
               table.rows.map((s, i) => (
                 <tr key={s.store.id}>
+                  <td>
+                    <div className={c.selCell}>
+                      <input type="checkbox" name="id" value={s.store.id} aria-label={`Select ${storeName(s)}`} className={c.rowCheck} />
+                    </div>
+                  </td>
                   <th scope="row" className={c.rowHead}>
                     <div className={c.storeCell}>
                       <div aria-hidden="true" className={c.initial}>
@@ -175,6 +215,7 @@ export default async function CrmStores({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </section>
+      </form>
       <nav aria-label="Pages" className={c.pager}>
         <span>
           {table.total === 0 ? "No stores" : `Showing ${table.from} to ${table.to} of ${table.total} ${table.total === 1 ? "store" : "stores"}`}

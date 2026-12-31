@@ -34,6 +34,7 @@ export const AUDIT_ACTIONS = {
   "store.complimentary": { label: "Changed complimentary", category: "store" },
   "store.cancelled": { label: "Cancelled the plan", category: "store" },
   "store.claim_link": { label: "Made a new claim link", category: "store" },
+  "store.tag_added": { label: "Added a tag", category: "store" },
   "store.note_added": { label: "Added a note", category: "store" },
   "owner.emailed": { label: "Emailed the owner", category: "store" },
   "support.replied": { label: "Replied to a question", category: "store" },

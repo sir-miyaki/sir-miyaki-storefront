@@ -8,3 +8,6 @@ export type EmailFormState =
 export type CreditFormState =
   | { status: "idle" }
   | { status: "error"; error: string; values: { kind: "credit" | "refund"; amount: string; reason: string; email: boolean; payment: string } };
+
+export type BulkTagState = { status: "idle" } | { status: "error"; error: string };
+export type BulkEmailState = EmailFormState;

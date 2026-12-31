@@ -277,8 +277,8 @@ describe("server actions", () => {
       }
     };
     walk(root);
-    // security/ and support/ actions are covered in __tests__/crm-support.test.tsx.
-    expect(files.sort()).toEqual(["actions.ts", "alerts/actions.ts", "claim-action.ts", "security/actions.ts", "stores/[id]/actions.ts", "support/actions.ts"]);
+    // security/ and support/ actions are covered in __tests__/crm-support.test.tsx, stores/bulk/ in __tests__/crm-tags.test.tsx.
+    expect(files.sort()).toEqual(["actions.ts", "alerts/actions.ts", "claim-action.ts", "security/actions.ts", "stores/[id]/actions.ts", "stores/bulk/actions.ts", "support/actions.ts"]);
   });
 
   it("every exported action refuses a non-admin before touching the database", async () => {

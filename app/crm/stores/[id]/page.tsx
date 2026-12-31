@@ -15,7 +15,8 @@ import { AppFrame } from "@/components/platform/AppFrame";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { ActionForm } from "@/components/platform/serverForm";
 import { crmStyles as c, Toast } from "@/components/platform/crm/CrmPage";
-import { VerdictTag } from "@/components/platform/crm/CrmTag";
+import { CrmTag, VerdictTag } from "@/components/platform/crm/CrmTag";
+import { tagLabel, tagsByStore } from "@/lib/crm/tags";
 import { MoneyChart } from "@/components/platform/crm/MoneyChart";
 import { EmailOwnerForm } from "@/components/platform/crm/EmailOwnerForm";
 import { CreditForm } from "@/components/platform/crm/CreditForm";
@@ -177,6 +178,7 @@ export default async function ClientProfile({ params, searchParams }: { params: 
   const d = await loadClient(parsed.data, range, now);
   if (!d) notFound();
   const { store, sub, profile } = d;
+  const storeTags = (await tagsByStore([store.id])).get(store.id) ?? [];
   await recordRead(who, { action: "profile.opened", storeId: store.id, item: store.name || `kgosi.shop/${store.slug}` });
 
   const base = `/crm/stores/${encodeURIComponent(store.id)}`;
@@ -241,6 +243,11 @@ export default async function ClientProfile({ params, searchParams }: { params: 
             <span className={c.pAddressDesk}>kgosi.shop/{store.slug}</span>
             <span>{sub ? `${getPlan(sub.plan).name} plan` : "No plan"}</span>
             <span>Joined {new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Africa/Johannesburg" }).format(store.createdAt)}</span>
+            {storeTags.map((t) => (
+              <CrmTag key={t} tone="quiet" icon="sell">
+                {tagLabel(t)}
+              </CrmTag>
+            ))}
           </div>
         </div>
         <div className={c.pActions}>

@@ -6,6 +6,7 @@ import { getPlan, isPlanId, PLANS } from "@/lib/plans";
 import { curve } from "@/lib/dashboard/figures";
 import { monthlyCents } from "@/lib/crm/profile";
 import type { StoreWithHealth } from "@/lib/crm/health-all";
+import { isStoreTag, type StoreTagId } from "@/lib/crm/tags";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -24,6 +25,8 @@ export type HealthChip = (typeof HEALTH_CHIPS)[number]["id"];
 export interface StoreTableParams {
   show: HealthChip;
   plan: string;
+  /** The Tag picker: "" is Any tag. */
+  tag: StoreTagId | "";
   page: number;
 }
 
@@ -33,9 +36,11 @@ export function parseStoreTable(raw: Record<string, string | string[] | undefine
   const show = first(raw.show);
   const plan = first(raw.plan);
   const page = Number(first(raw.page));
+  const tag = first(raw.tag);
   return {
     show: (HEALTH_CHIPS.some((c) => c.id === show) ? show : "all") as HealthChip,
     plan: isPlanId(plan) ? plan : "",
+    tag: isStoreTag(tag) ? tag : "",
     page: Number.isSafeInteger(page) && page >= 1 && page <= 10_000 ? page : 1,
   };
 }
@@ -45,6 +50,7 @@ export function storeTableHref(p: StoreTableParams, over: Partial<StoreTablePara
   const q = new URLSearchParams();
   if (n.show !== "all") q.set("show", n.show);
   if (n.plan) q.set("plan", n.plan);
+  if (n.tag) q.set("tag", n.tag);
   if (n.page > 1) q.set("page", String(n.page));
   const s = q.toString();
   return s ? `/crm/stores?${s}` : "/crm/stores";
@@ -135,8 +141,8 @@ export function monthly(s: StoreWithHealth): number {
 
 export const PLAN_OPTIONS = PLANS.map((p) => ({ id: p.id, label: p.name }));
 
-export function storeTable(stores: StoreWithHealth[], p: StoreTableParams) {
-  const byPlan = p.plan ? stores.filter((s) => s.store.subscription?.plan === p.plan) : stores;
+export function storeTable(stores: StoreWithHealth[], p: StoreTableParams, tags: Map<string, StoreTagId[]> = new Map()) {
+  const byPlan = stores.filter((s) => (!p.plan || s.store.subscription?.plan === p.plan) && (!p.tag || (tags.get(s.store.id) ?? []).includes(p.tag)));
   const counts = Object.fromEntries(HEALTH_CHIPS.map((c) => [c.id, byPlan.filter((s) => inChip(s, c.id)).length])) as Record<HealthChip, number>;
   const rows = byPlan.filter((s) => inChip(s, p.show));
   const pages = Math.max(1, Math.ceil(rows.length / STORES_PER_PAGE));
