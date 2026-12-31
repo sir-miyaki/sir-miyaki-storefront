@@ -130,6 +130,51 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
       messageLabel: "Your message",
     },
   },
+  "Kids' toys": {
+    heroKicker: "Kids' toys",
+    heroPrimary: "Shop by age",
+    special: { menu: "Gift finder", footer: "Gift finder", path: "gift" },
+    collectionTitle: "Loved this month",
+    sortLabel: "Most popular",
+    sort: "popular",
+    filterLabel: "No small parts, price",
+    note: "Every toy shows its age",
+    list: { kicker: "New toys", title: "Hear about new toys first", text: "One email when new toys arrive, and nothing else." },
+    gift: {
+      page: "finder",
+      heroSecondary: "Gift finder",
+      heroCard: {
+        icon: "cake",
+        kicker: "Shopping for a birthday?",
+        title: "Find a gift by age",
+        text: "Choose their age and budget, and we show toys that suit them, with gift wrap and a card.",
+        link: { label: "Open the gift finder", to: { path: "gift" } },
+      },
+      band: {
+        kicker: "Shop by age",
+        title: "How old are they?",
+        place: "before",
+        tiles: [
+          { title: "Babies", note: "Up to 1 year", to: { first: true, age: "0-1" } },
+          { title: "Toddlers", note: "1 to 3 years", to: { first: true, age: "1-3" } },
+          { title: "Little makers", note: "3 years and up", to: { first: true, age: "3-5" } },
+        ],
+      },
+      chips: "age",
+      shopNote: {
+        icon: "verified_user",
+        title: "Every toy shows its age and safety notes",
+        text: "Toys with small parts are marked, so you can leave them out for children under 3 with the No small parts filter.",
+      },
+      ageChips: true,
+      filters: ["nosmall"],
+      related: { kicker: "Also for {tag}", title: "Plays well with it" },
+      pdpGift: "tick",
+      arrivalLink: { label: "Change", to: { path: "checkout" } },
+      bagTick: "hide",
+      messageLabel: "Message for the card",
+    },
+  },
 };
 
 /** The look for a Categories kind, or null for any other kind. */

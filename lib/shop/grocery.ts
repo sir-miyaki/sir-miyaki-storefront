@@ -19,7 +19,7 @@ export function isGroceryKind(kind: string | null | undefined): boolean {
  */
 // A kind joins this list when its store is built (lib/shop/shelf-looks.ts
 // holds its words); until then it keeps the older store pages.
-export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Handmade gifts"];
+export const CATEGORY_SHELF_KINDS: readonly string[] = ["Home decor", "Handmade gifts", "Kids' toys"];
 
 /** True when a store says Categories and runs on the Grocery template. */
 export function isCategoryShelfKind(kind: string | null | undefined): boolean {
@@ -96,6 +96,11 @@ export function groceryItem(p: GroceryProduct, aisles: GroceryAisle[]): GroceryI
   const card = toSMProduct(p);
   const badge = p.badge?.trim();
   if (badge) card.badge = badge;
+  // TY-home's gift box: a light label and a was-price draw no "Sale" tag.
+  if (badge && !p.tag.trim() && card.tag === "Sale") {
+    delete card.tag;
+    delete card.tagTone;
+  }
   // A Categories store's own card line (HD-home); Grocery leaves it empty and
   // keeps the price per kilo line.
   const line = p.cardLine?.trim();

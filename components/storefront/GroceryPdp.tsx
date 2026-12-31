@@ -450,7 +450,11 @@ export function GroceryPdp(p: GroceryPdpProps) {
                     }
                     await add({ productId: p.id, size: joinVariant(size?.label ?? "", colour?.name ?? "", typed), qty });
                     // TY-product's tick: this piece goes as the gift, with the store's wrap.
-                    if (p.wrapTick && wrapOn) writeGift(p.slug, { ...readGift(p.slug), wrapId: p.wrapTick.wrapId, forProductId: p.id });
+                    if (p.wrapTick && wrapOn) {
+                      const prev = readGift(p.slug);
+                      // Hide prices is "Recommended for gifts": on, unless the shopper turned it off before.
+                      writeGift(p.slug, { ...prev, wrapId: p.wrapTick.wrapId, forProductId: p.id, hidePrices: prev.wrapId ? prev.hidePrices : true });
+                    }
                     openDrawer();
                   }}
                 >
