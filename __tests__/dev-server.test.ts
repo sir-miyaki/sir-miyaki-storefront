@@ -36,8 +36,15 @@ async function freePort(): Promise<number> {
 let proc: ChildProcess | undefined;
 
 afterAll(() => {
-  if (proc && !proc.killed) {
-    proc.kill("SIGKILL");
+  // npx starts `next dev`, which starts next-server: killing only npx left
+  // both running after every test run. The server runs in its own process
+  // group, so the whole group is stopped.
+  if (proc?.pid) {
+    try {
+      process.kill(-proc.pid, "SIGKILL");
+    } catch {
+      // Already gone.
+    }
   }
 });
 
@@ -54,6 +61,7 @@ describe("AC2 — `npm run dev` serves the placeholder page at /", () => {
         {
           cwd: root,
           stdio: "pipe",
+          detached: true,
           env: {
             ...process.env,
             // next dev needs a DATABASE_URL present for any module that reads it;
