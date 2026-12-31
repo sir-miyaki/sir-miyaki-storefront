@@ -61,10 +61,12 @@ export async function requireViewer(nextPath: string): Promise<Viewer> {
   return viewer;
 }
 
-/** Kgosi team only. Anyone else gets a plain 404, so the CRM isn't advertised. */
-export async function requireAdmin(nextPath = "/crm"): Promise<Viewer> {
-  const viewer = await requireViewer(nextPath);
-  if (viewer.role !== "kgosi_admin") notFound();
+/** Kgosi team only. Anyone else, signed out included, gets a plain 404, so the
+ *  CRM isn't advertised and doesn't bounce visitors to a sign-in page. Staff
+ *  sign in at /signin (its own address) first. */
+export async function requireAdmin(_nextPath = "/crm"): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer || viewer.role !== "kgosi_admin") notFound();
   return viewer;
 }
 

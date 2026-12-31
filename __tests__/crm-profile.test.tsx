@@ -687,9 +687,9 @@ beforeEach(() => signIn(admin));
 afterEach(() => cleanup());
 
 describe("who may open the client profile", () => {
-  it("a signed-out visitor is sent to sign in and comes back to the store", async () => {
+  it("a signed-out visitor gets a 404, not a sign-in page", async () => {
     signIn(null);
-    expect(await nextError(StorePage(props(healthy.id)))).toMatch(new RegExp(`NEXT_REDIRECT;.*/signin\\?next=%2Fcrm%2Fstores%2F${healthy.id};`));
+    expect(await nextError(StorePage(props(healthy.id)))).toMatch(/404/);
   });
 
   it("a signed-in member gets a 404, even as the store's owner", async () => {

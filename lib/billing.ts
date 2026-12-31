@@ -31,13 +31,9 @@ import {
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
 /** Days after the trial ends that the CRM still counts a first charge as on time
- *  (PayFast retries a failed charge 3 days later). It no longer closes a store:
+ *  (Kgosi's own retry timing, PLAN_RETRY_DAYS). It no longer closes a store:
  *  see PLAN_FAIL_HOLD_DAYS. */
 export const TRIAL_GRACE_DAYS = 3;
-/** PayFast tries a failed plan charge again this many days later. Kgosi keeps
- *  no retry date of its own (PayFast sends none), so the CRM's "Next try"
- *  counts from the last failed try. */
-export const PAYFAST_RETRY_DAYS = 3;
 /** A failed plan charge keeps the store open; this many days after the first
  *  failed try with no payment, the store goes on hold (OS-plan-failed and
  *  EM-plan-failed, approved 18 Dec). Counts for the first charge after the

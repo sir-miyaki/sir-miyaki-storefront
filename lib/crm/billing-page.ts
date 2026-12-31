@@ -4,9 +4,8 @@
 // from the stores' own data; nothing here moves money. Server only: callers
 // must have passed requireAdmin().
 import { prisma } from "@/lib/db";
-import { PAYFAST_RETRY_DAYS } from "@/lib/billing";
 import { planEvent } from "@/lib/crm/profile";
-import { getPlan } from "@/lib/plans";
+import { getPlan, PLAN_RETRY_DAYS } from "@/lib/plans";
 import { bucketMonths, monthsBack, type BillingRange, type MonthBucket } from "@/lib/crm/billing-words";
 
 const DAY = 86_400_000;
@@ -86,7 +85,7 @@ export async function loadBilling(range: BillingRange, now = new Date()): Promis
       amountCents: s.amountCents,
       failedOn: first,
       tries: Math.max(1, tries.length),
-      nextTry: new Date(lastTry.getTime() + PAYFAST_RETRY_DAYS * DAY),
+      nextTry: new Date(lastTry.getTime() + PLAN_RETRY_DAYS * DAY),
     };
   });
 

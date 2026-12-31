@@ -15,6 +15,7 @@ vi.mock("@/lib/platform", async (importOriginal) => {
   return {
     ...actual,
     requireViewer: vi.fn(async () => viewer()),
+    getViewer: vi.fn(async () => viewer()),
     requireAdmin: vi.fn(async () => {
       if (guard.role !== "kgosi_admin") throw new Error("NEXT_NOT_FOUND");
       return viewer();

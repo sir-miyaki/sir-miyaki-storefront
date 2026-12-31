@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { adminClaimOpen, requireViewer } from "@/lib/platform";
+import { adminClaimOpen, getViewer } from "@/lib/platform";
 import { CRM_AREA } from "@/lib/crm/ui";
 import { storesWithHealth } from "@/lib/crm/health-all";
 import { crmRange, loadOverview } from "@/lib/crm/overview";
@@ -18,7 +18,8 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Overview · Kgosi CRM", robots: { index: false, follow: false } };
 
 export default async function CrmHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const viewer = await requireViewer("/crm");
+  const viewer = await getViewer();
+  if (!viewer) notFound();
 
   if (viewer.role !== "kgosi_admin") {
     if (!(await adminClaimOpen(viewer.email))) notFound();

@@ -169,9 +169,13 @@ describe("who may open the CRM pages", () => {
     for (const [name, run] of pages) expect(await nextError(run()), name).toMatch(/404/);
   });
 
-  it("a signed-out visitor is sent to sign in, and comes back to the page", async () => {
+  it("a signed-out visitor gets the same 404, not a sign-in page", async () => {
     signIn(null);
-    for (const [name, run] of pages) expect(await nextError(run()), name).toMatch(/NEXT_REDIRECT;.*\/signin\?next=%2Fcrm/);
+    for (const [name, run] of pages) {
+      const e = await nextError(run());
+      expect(e, name).toMatch(/404/);
+      expect(e, name).not.toMatch(/signin/);
+    }
   });
 
   it("a badly formed store id is a 404 before anyone is asked to sign in", async () => {

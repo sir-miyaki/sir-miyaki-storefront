@@ -65,6 +65,15 @@ export const creditSchema = z.object({
   payment: z.string().max(12).optional(),
 });
 
+const OVER_REFUND = "No more than the charge itself.";
+
+type CreditReader = Pick<typeof prisma, "crmCredit">;
+/** Refunds already recorded against one plan payment, in cents. */
+async function refundedCents(db: CreditReader, storeId: string, paymentNumber: number): Promise<number> {
+  const r = await db.crmCredit.aggregate({ where: { storeId, kind: "refund", paymentNumber }, _sum: { amountCents: true } });
+  return r._sum.amountCents ?? 0;
+}
+
 export type CreditResult = { ok: true; kind: "credit" | "refund"; amountCents: number; emailed: boolean } | Fail;
 
 /** Records a credit off the next plan charge, or a refund of one plan charge
@@ -72,6 +81,7 @@ export type CreditResult = { ok: true; kind: "credit" | "refund"; amountCents: n
 export async function giveCredit(storeId: string, input: unknown, who: CrmWho, now = new Date()): Promise<CreditResult> {
   const parsed = creditSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Check the form and try again." };
+  if (limited(who, "credit")) return { ok: false, error: "Too many tries. Wait a minute, then try again." };
   const d = parsed.data;
   const reason = cleanText(d.reason, REASON_MAX);
   if (reason === null) return { ok: false, error: "Make this shorter." };
@@ -87,11 +97,14 @@ export async function giveCredit(storeId: string, input: unknown, who: CrmWho, n
     const number = Number(d.payment);
     payment = Number.isSafeInteger(number) && number > 0 ? await prisma.planPayment.findFirst({ where: { storeId, number }, select: { number: true, plan: true, amountCents: true, paidAt: true } }) : null;
     if (!payment || now.getTime() - payment.paidAt.getTime() > REFUND_DAYS * DAY) return { ok: false, error: "Only for charges in the last 30 days." };
-    if (cents > payment.amountCents) return { ok: false, error: "No more than the charge itself." };
+    if (cents + (await refundedCents(prisma, storeId, payment.number)) > payment.amountCents) return { ok: false, error: OVER_REFUND };
   }
   const owners = d.email && d.kind === "refund" ? await storeOwners(storeId) : [];
   const site = publicUrl();
-  await prisma.$transaction(async (tx) => {
+  const over = await prisma.$transaction(async (tx) => {
+    // Checked again inside the transaction, so two refunds sent at once can't
+    // together go over the charge.
+    if (payment && cents + (await refundedCents(tx, storeId, payment.number)) > payment.amountCents) return true;
     await tx.crmCredit.create({
       data: { storeId, kind: d.kind, amountCents: cents, paymentNumber: payment?.number ?? null, reason, emailed: owners.length > 0, byId: who.actor.id, byName: who.actor.name },
     });
@@ -119,7 +132,9 @@ export async function giveCredit(storeId: string, input: unknown, who: CrmWho, n
         }),
       });
     }
+    return false;
   });
+  if (over) return { ok: false, error: OVER_REFUND };
   return { ok: true, kind: d.kind, amountCents: cents, emailed: owners.length > 0 };
 }
 

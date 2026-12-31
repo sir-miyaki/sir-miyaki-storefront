@@ -2,8 +2,8 @@
 // totals, sales, plan, stage, owner, notes and history. Callers must have
 // passed requireAdmin().
 import { prisma } from "@/lib/db";
-import { PAYFAST_RETRY_DAYS, trialEndsAt } from "@/lib/billing";
-import { formatRand, getPlan } from "@/lib/plans";
+import { trialEndsAt } from "@/lib/billing";
+import { formatRand, getPlan, PLAN_RETRY_DAYS } from "@/lib/plans";
 import { dayKey, series, type DayTotal, type FigureInputs, type Range } from "@/lib/dashboard/figures";
 import { getStoreDetail } from "@/lib/crm/queries";
 import { getStoreProfile } from "@/lib/crm/profile";
@@ -74,7 +74,7 @@ export async function loadClient(storeId: string, range: Range, now = new Date()
     rows.push({ label: "Plan", value: `${plan.name}, ${formatRand(sub.amountCents)} a month`, phone: true });
     rows.push({ label: "Status", value: status });
     rows.push({ label: "Card added", value: sub.cardAddedAt ? longDay(sub.cardAddedAt) : "No card yet", phone: true });
-    if (failed && sub.chargeFailedAt) rows.push({ label: "Next try", value: longDay(new Date(sub.chargeFailedAt.getTime() + PAYFAST_RETRY_DAYS * DAY)), phone: true });
+    if (failed && sub.chargeFailedAt) rows.push({ label: "Next try", value: longDay(new Date(sub.chargeFailedAt.getTime() + PLAN_RETRY_DAYS * DAY)), phone: true });
     else if (sub.status === "active" && sub.paidUntil) rows.push({ label: "Next charge", value: longDay(sub.paidUntil), phone: true });
     const end = trialEndsAt(sub);
     if (sub.status !== "pending_card") rows.push({ label: end.getTime() <= now.getTime() ? "Trial ended" : "Trial ends", value: longDay(end) });

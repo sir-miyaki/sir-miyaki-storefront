@@ -283,6 +283,23 @@ describe("profile actions", () => {
     expect(await profileActions.giveCreditAction({ status: "idle" }, fd({ storeId: bakery, kind: "credit", amount: "R5000", reason: "x" }))).toMatchObject({ status: "error" });
   });
 
+  it("refunds recorded against one charge can't add up to more than the charge", async () => {
+    // The last test refunded R575 of this R575 charge already.
+    expect(await giveCredit(bakery, { kind: "refund", amount: "R1", reason: "Again", email: false, payment: String(paidNumber) }, who)).toEqual({ ok: false, error: "No more than the charge itself." });
+    expect(await prisma.crmCredit.count({ where: { storeId: bakery, kind: "refund", paymentNumber: paidNumber } })).toBe(1);
+  });
+
+  it("credits and refunds are rate limited per staff member", async () => {
+    process.env.RATE_LIMIT = "on";
+    try {
+      for (let i = 0; i < 10; i++) expect(await giveCredit(bakery, { kind: "credit", amount: "abc", reason: "x", email: false }, who)).toEqual({ ok: false, error: "Enter an amount in rand, like R575." });
+      expect(await giveCredit(bakery, { kind: "credit", amount: "R10", reason: "x", email: false }, who)).toEqual({ ok: false, error: "Too many tries. Wait a minute, then try again." });
+    } finally {
+      delete process.env.RATE_LIMIT;
+      resetRateLimits();
+    }
+  });
+
   it("a refund request is declined to the owner who asked, with the note", async () => {
     const req = await prisma.planRefundRequest.create({ data: { storeId: bakery, paymentId: (await prisma.planPayment.findFirstOrThrow({ where: { number: oldNumber } })).id, requestedBy: ownerUser.id, reason: "Please" } });
     expect(await declineRefund(bakery, "bad id!", "", who)).toMatchObject({ ok: false });

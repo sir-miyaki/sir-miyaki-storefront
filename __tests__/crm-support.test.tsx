@@ -265,7 +265,7 @@ describe("Send reply (the action)", () => {
     signIn(member);
     expect(await thrown(sendReplyAction(fd({ question: "x", reply: "Hi" })))).toBe("NOT_FOUND");
     signIn(null);
-    expect(await thrown(sendReplyAction(fd({ question: "x", reply: "Hi" })))).toMatch(/^REDIRECT \/signin/);
+    expect(await thrown(sendReplyAction(fd({ question: "x", reply: "Hi" })))).toBe("NOT_FOUND");
   });
 
   it("sends, then shows the question with the note; errors come back to the panel", async () => {
@@ -395,7 +395,10 @@ describe("the audit log", () => {
     expect(first.rows).toHaveLength(AUDIT_PAGE_SIZE);
     expect(first.total).toBeGreaterThanOrEqual(AUDIT_PAGE_SIZE + 3);
     expect(first.older).toBe(true);
-    expect(first.people.map((x) => x.id)).toContain(admin.id);
+    // The log can't be cleared, so a reused test database collects people from
+    // earlier runs; the list shows the first 100 by id.
+    const actors = (await prisma.crmAuditEntry.findMany({ distinct: ["actorId"], select: { actorId: true }, orderBy: { actorId: "asc" }, take: 100 })).map((x) => x.actorId);
+    expect(first.people.map((x) => x.id)).toEqual(actors);
     const two = await auditLog.listAudit({ ...base, pages: 2 });
     expect(two.rows.length).toBeGreaterThan(AUDIT_PAGE_SIZE);
     expect(two.older).toBe(false);

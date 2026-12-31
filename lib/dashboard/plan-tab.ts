@@ -4,16 +4,13 @@
 import type { StoreSubscription } from "@prisma/client";
 import type { SettingsTab } from "@/components/platform/SettingsTabs";
 import { failHoldDay, firstFailedTry, trialEndsAt } from "@/lib/billing";
-import { formatRand, getPlan } from "@/lib/plans";
+import { formatRand, getPlan, PLAN_RETRY_DAYS } from "@/lib/plans";
 import { payfastHost, type PayfastMode } from "@/lib/payfast";
 import { docDate, longDate, paymentMonth, planDocFiles, planDocNumbers } from "@/lib/plan-documents";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAY_MS = 86_400_000;
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** PayFast tries a failed plan charge again 3 days after the first try. */
-export const PLAN_RETRY_DAYS = 3;
 
 /** "30 December": a South African day with no year (FP-empty). */
 export function dayMonth(d: Date): string {
