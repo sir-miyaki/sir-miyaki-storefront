@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { auth } from "@/lib/kgosi-auth";
 import { prisma } from "@/lib/db";
 import { isStaging } from "@/lib/env";
+import { recordAudit } from "@/lib/crm/audit";
 
 export type PlatformRole = "kgosi_admin" | "member";
 export type StoreRole = "owner" | "staff";
@@ -91,7 +92,7 @@ export async function adminClaimOpen(email: string): Promise<boolean> {
 /** Any fixed number; it only has to match between claims. */
 const ADMIN_CLAIM_LOCK = 4_710_001;
 
-export async function claimAdmin(viewer: Viewer): Promise<boolean> {
+export async function claimAdmin(viewer: Viewer, requestHeaders?: Headers | null): Promise<boolean> {
   if (!isStaging() || !adminClaimAllowed(viewer.email)) return false;
   return prisma.$transaction(async (tx) => {
     // One claim at a time: two people pressing Claim together can't both win.
@@ -99,6 +100,14 @@ export async function claimAdmin(viewer: Viewer): Promise<boolean> {
     const admins = await tx.user.count({ where: { role: "kgosi_admin" } });
     if (admins > 0) return false;
     await tx.user.update({ where: { id: viewer.id }, data: { role: "kgosi_admin" } });
+    await recordAudit(tx, {
+      actor: { id: viewer.id, name: viewer.name?.trim() || viewer.email, role: "kgosi_admin" },
+      action: "admin.claimed",
+      item: viewer.email,
+      before: "Member",
+      after: "Kgosi admin",
+      headers: requestHeaders,
+    });
     return true;
   });
 }
@@ -160,10 +169,10 @@ function hashToken(token: string): string {
 }
 
 /** A one-time link the Kgosi team gives a new owner. Only its hash is kept. */
-export async function newClaimToken(storeId: string): Promise<string> {
+export async function newClaimToken(storeId: string, db: Pick<typeof prisma, "verification"> = prisma): Promise<string> {
   const token = randomBytes(24).toString("base64url");
-  await prisma.verification.deleteMany({ where: { identifier: CLAIM_PREFIX + storeId } });
-  await prisma.verification.create({
+  await db.verification.deleteMany({ where: { identifier: CLAIM_PREFIX + storeId } });
+  await db.verification.create({
     data: {
       id: randomBytes(12).toString("hex"),
       identifier: CLAIM_PREFIX + storeId,

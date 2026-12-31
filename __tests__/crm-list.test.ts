@@ -345,8 +345,10 @@ describe("CSV download route", () => {
     expect(res.status).toBe(404);
     expect(res.headers.get("Cache-Control")).toBe("no-store");
     signIn(member);
+    const before = await prisma.crmAuditEntry.count({ where: { action: "export.downloaded" } });
     res = await exportGET(req(`?q=${Q}`));
     expect(res.status).toBe(404);
+    expect(await prisma.crmAuditEntry.count({ where: { action: "export.downloaded" } })).toBe(before);
     expect(await res.text()).not.toContain("Crml");
   });
 
@@ -360,6 +362,9 @@ describe("CSV download route", () => {
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
     const lines = (await res.text()).trimEnd().split("\r\n");
     expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(['"Crml Alpha"', '"Crml Bravo"', '"Crml Hotel"']);
+    // Step 18: the download is in the audit log, with how many stores it held.
+    const entry = await prisma.crmAuditEntry.findFirst({ where: { action: "export.downloaded", actorId: admin.id }, orderBy: { number: "desc" } });
+    expect(entry).toMatchObject({ category: "read", item: "Stores", after: "3 stores" });
   });
 
   it("gives just the header row when nothing matches", async () => {

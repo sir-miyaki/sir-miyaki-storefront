@@ -4,6 +4,9 @@ import type { NextRequest } from "next/server";
 import { getViewer } from "@/lib/platform";
 import { listStoresForExport, parseListParams } from "@/lib/crm/list";
 import { csvFileName, storesCsv } from "@/lib/crm/export";
+import { prisma } from "@/lib/db";
+import { recordAudit } from "@/lib/crm/audit";
+import { staffActor } from "@/lib/crm/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +22,10 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   const now = new Date();
   const rows = await listStoresForExport(parseListParams(raw), now);
+  // An export is a sensitive read: it is logged before anything is sent.
+  await prisma.$transaction((tx) =>
+    recordAudit(tx, { actor: staffActor(viewer), action: "export.downloaded", item: "Stores", after: `${rows.length} ${rows.length === 1 ? "store" : "stores"}`, headers: req.headers }),
+  );
   return new Response(storesCsv(rows, now), {
     status: 200,
     headers: {

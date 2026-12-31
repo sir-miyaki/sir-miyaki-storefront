@@ -20,6 +20,7 @@ import {
   storeTakesOrders,
 } from "@/lib/billing";
 import { setStoreStatus } from "@/lib/crm/stores";
+import { TEST_WHO } from "./support/crm-who";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
 const DAY = 86_400_000;
@@ -152,7 +153,7 @@ describe("an admin reopen, an admin hold and the hold interval", () => {
     const s = await makeStore("reopen", { status: "trialing", trialEndsAt: ago(11), chargeFailedAt: ago(11) });
     expect(await holdUnpaidPlans(s.id)).toBe(1);
     expect(storeTakesOrders({ status: await status(s.id) }, await sub(s.id))).toBe(false);
-    expect(await setStoreStatus(s.id, "open")).toEqual({ ok: true });
+    expect(await setStoreStatus(s.id, "open", TEST_WHO)).toEqual({ ok: true });
     expect(await holdUnpaidPlans(s.id)).toBe(0);
     expect(storeTakesOrders({ status: await status(s.id) }, await sub(s.id))).toBe(true);
   });
@@ -160,8 +161,8 @@ describe("an admin reopen, an admin hold and the hold interval", () => {
   it("a payment doesn't reopen a store a Kgosi admin put on hold after reopening it", async () => {
     const s = await makeStore("admin-hold", { status: "trialing", trialEndsAt: ago(11), chargeFailedAt: ago(11) });
     await holdUnpaidPlans(s.id);
-    await setStoreStatus(s.id, "open");
-    await setStoreStatus(s.id, "on_hold");
+    await setStoreStatus(s.id, "open", TEST_WHO);
+    await setStoreStatus(s.id, "on_hold", TEST_WHO);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).holdReason).toBe("kgosi");
     await chargeSucceeded(s.id);
     expect(await status(s.id)).toBe("on_hold");

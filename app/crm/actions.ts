@@ -5,7 +5,7 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/platform";
+import { requireStaff } from "@/lib/crm/staff";
 import { checked, text, type ClaimLinkState, type CreateStoreState } from "@/lib/crm/forms";
 import {
   cancelStorePlan,
@@ -35,7 +35,7 @@ function failed(storeId: string, code: string): never {
 }
 
 export async function createStoreAction(_prev: CreateStoreState, fd: FormData): Promise<CreateStoreState> {
-  await requireAdmin("/crm/stores/new");
+  const { who } = await requireStaff("/crm/stores/new");
   const values = {
     name: text(fd, "name", 200),
     slug: text(fd, "slug", 100),
@@ -45,7 +45,7 @@ export async function createStoreAction(_prev: CreateStoreState, fd: FormData): 
     complimentary: checked(fd, "complimentary"),
     isDemo: checked(fd, "isDemo"),
   };
-  const result = await createStoreForOwner(values);
+  const result = await createStoreForOwner(values, who);
   if (!result.ok) return { status: "error", errors: result.errors, values };
   revalidatePath("/crm");
   // The link is returned to this one form render only: never put in a URL, never logged.
@@ -53,17 +53,17 @@ export async function createStoreAction(_prev: CreateStoreState, fd: FormData): 
 }
 
 export async function changePlanAction(fd: FormData): Promise<void> {
-  await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
-  const res = await changePlan(storeId, text(fd, "plan", 20));
+  const res = await changePlan(storeId, text(fd, "plan", 20), who);
   if (!res.ok) failed(storeId, "plan");
   done(storeId, "plan");
 }
 
 export async function extendTrialAction(fd: FormData): Promise<void> {
-  await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
-  const res = await extendTrial(storeId);
+  const res = await extendTrial(storeId, who);
   if (!res.ok) failed(storeId, "trial");
   done(storeId, "trial");
 }
@@ -71,11 +71,11 @@ export async function extendTrialAction(fd: FormData): Promise<void> {
 const onOff = z.enum(["true", "false"]);
 
 export async function setComplimentaryAction(fd: FormData): Promise<void> {
-  await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
   const parsed = onOff.safeParse(text(fd, "complimentary", 10));
   if (!parsed.success) failed(storeId, "input");
-  const res = await setComplimentary(storeId, parsed.data === "true");
+  const res = await setComplimentary(storeId, parsed.data === "true", who);
   if (!res.ok) failed(storeId, "comp");
   done(storeId, "comp");
 }
@@ -83,28 +83,28 @@ export async function setComplimentaryAction(fd: FormData): Promise<void> {
 const storeStatus = z.enum(["open", "on_hold"]);
 
 export async function setStoreStatusAction(fd: FormData): Promise<void> {
-  await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
   const parsed = storeStatus.safeParse(text(fd, "status", 20));
   if (!parsed.success) failed(storeId, "input");
-  const res = await setStoreStatus(storeId, parsed.data);
+  const res = await setStoreStatus(storeId, parsed.data, who);
   if (!res.ok) failed(storeId, "status");
   done(storeId, parsed.data === "on_hold" ? "hold" : "reopen");
 }
 
 export async function cancelPlanAction(fd: FormData): Promise<void> {
-  const viewer = await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
   if (!checked(fd, "confirm")) failed(storeId, "confirm");
-  const res = await cancelStorePlan(storeId, viewer.id);
+  const res = await cancelStorePlan(storeId, who);
   if (!res.ok) failed(storeId, "cancel");
   done(storeId, "cancel");
 }
 
 export async function newClaimLinkAction(_prev: ClaimLinkState, fd: FormData): Promise<ClaimLinkState> {
-  await requireAdmin();
+  const { who } = await requireStaff();
   const storeId = storeIdFrom(fd);
-  const res = await newOwnerClaimLink(storeId, text(fd, "email", 320));
+  const res = await newOwnerClaimLink(storeId, text(fd, "email", 320), who);
   if (!res.ok) return { status: "error", error: res.error };
   revalidatePath(`/crm/stores/${storeId}`);
   return { status: "created", link: res.link, email: res.email };
