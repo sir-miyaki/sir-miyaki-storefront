@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { trialEndsAt } from "@/lib/billing";
 import { dayKey, MONTHS_LONG, MONTHS_SHORT, series, type DayTotal, type FigureInputs, type Range, type Series } from "@/lib/dashboard/figures";
 import type { HealthReason } from "@/lib/crm/profile";
+import { questionLine } from "@/lib/crm/alerts";
 import type { StoreWithHealth } from "@/lib/crm/health-all";
 import type { ICON_NAMES } from "@/app/fonts";
 
@@ -131,8 +132,10 @@ export function needLine(s: StoreWithHealth, now: Date, help?: { subject: string
     }
   }
   if (help && (s.health.verdict === "Healthy" || !r)) {
-    const subject = help.subject.replace(/[.!?]+$/, "");
-    return { s, icon: "support_agent", line: `The owner asked for help: ${subject}.`, phoneLine: `Owner asked for help: ${subject}.` };
+    // "Help changing store colours?" reads "The owner asked for help changing store colours."
+    const q = questionLine(help.subject);
+    const asked = /^help\b/.test(q) ? `asked for ${q}` : `asked: ${q}`;
+    return { s, icon: "support_agent", line: `The owner ${asked}.`, phoneLine: `Owner ${asked}.` };
   }
   return { s, icon: REASON_ICON[r?.check ?? ""] ?? "error", line: r?.finding ?? "", phoneLine: r?.finding ?? "" };
 }

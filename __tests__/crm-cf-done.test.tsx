@@ -175,8 +175,9 @@ describe("CF-done, CF-remind and the crumbs", () => {
     expect(trial).toMatchObject({ icon: "hourglass_bottom", line: "Trial ends Saturday and no card has been added yet.", phoneLine: "Trial ends Saturday with no card added." });
     const ended = needLine(mk([{ check: "Plan", severity: "risk", finding: "Ended." }], { status: "trialing", cardAddedAt: null, trialEndsAt: new Date("2026-12-10T08:00:00Z"), createdAt: new Date("2026-11-26T08:00:00Z") }), now);
     expect(ended.line).toBe("Ended.");
-    const help = needLine(mk([], null, "Healthy"), now, { subject: "Changing my store colours." });
-    expect(help).toMatchObject({ icon: "support_agent", line: "The owner asked for help: Changing my store colours.", phoneLine: "Owner asked for help: Changing my store colours." });
+    const help = needLine(mk([], null, "Healthy"), now, { subject: "Help changing store colours?" });
+    expect(help).toMatchObject({ icon: "support_agent", line: "The owner asked for help changing store colours.", phoneLine: "Owner asked for help changing store colours." });
+    expect(needLine(mk([], null, "Healthy"), now, { subject: "Where is my payout?" }).line).toBe("The owner asked: where is my payout.");
     expect(needLine(mk([{ check: "Mystery", severity: "risk", finding: "M" }], null), now)).toMatchObject({ icon: "error", line: "M" });
     expect(needLine(mk([], null, "Healthy"), now)).toMatchObject({ line: "" });
     expect(await needsToday([], now)).toEqual([]);
