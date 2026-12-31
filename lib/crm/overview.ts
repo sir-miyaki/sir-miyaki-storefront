@@ -89,6 +89,66 @@ export function needsYou(stores: StoreWithHealth[]): StoreWithHealth[] {
   return stores.filter((s) => s.health.verdict !== "Healthy").sort((a, b) => rank[a.health.verdict] - rank[b.health.verdict]);
 }
 
+/** One row of Needs you today: the store, its icon and the drawn short
+ *  lines (computer and phone), built from the store's own data. */
+export interface NeedRow {
+  s: StoreWithHealth;
+  icon: Icon;
+  line: string;
+  phoneLine: string;
+}
+
+const SAST = "Africa/Johannesburg";
+const dayMonthShort = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: SAST }).format(d);
+const weekday = (d: Date) => new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: SAST }).format(d);
+
+/** "Saturday" within the next 6 days, "today" or "tomorrow", else "on 3 Jan". */
+export function whenShort(d: Date, now: Date): string {
+  const key = (x: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: SAST }).format(x);
+  const days = Math.round((Date.parse(key(d)) - Date.parse(key(now))) / DAY);
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  if (days > 1 && days < 7) return weekday(d);
+  return `on ${dayMonthShort(d)}`;
+}
+
+/** The drawn line for a store's first reason. PayFast's own retry date isn't
+ *  known to Kgosi, so the failed-charge line leaves "PayFast will try again
+ *  on …" out (listed in the step 18 report). Reasons the drawing doesn't show
+ *  keep the health finding. */
+export function needLine(s: StoreWithHealth, now: Date, help?: { subject: string } | null): NeedRow {
+  const r = s.health.reasons[0];
+  const sub = s.store.subscription;
+  if (r && r.check === "Charges" && r.severity === "risk" && sub?.chargeFailedAt) {
+    const line = `Plan charge failed on ${dayMonthShort(sub.chargeFailedAt)}.`;
+    return { s, icon: "credit_card_off", line, phoneLine: line };
+  }
+  if (r && r.check === "Plan" && sub?.status === "trialing" && !sub.cardAddedAt) {
+    const end = trialEndsAt(sub);
+    if (end.getTime() > now.getTime()) {
+      const when = whenShort(end, now);
+      return { s, icon: "hourglass_bottom", line: `Trial ends ${when} and no card has been added yet.`, phoneLine: `Trial ends ${when} with no card added.` };
+    }
+  }
+  if (help && (s.health.verdict === "Healthy" || !r)) {
+    const subject = help.subject.replace(/[.!?]+$/, "");
+    return { s, icon: "support_agent", line: `The owner asked for help: ${subject}.`, phoneLine: `Owner asked for help: ${subject}.` };
+  }
+  return { s, icon: REASON_ICON[r?.check ?? ""] ?? "error", line: r?.finding ?? "", phoneLine: r?.finding ?? "" };
+}
+
+/** Needs you today: at-risk stores, then those needing attention, then
+ *  healthy stores whose owner has an open question for the Kgosi team. */
+export async function needsToday(stores: StoreWithHealth[], now = new Date()): Promise<NeedRow[]> {
+  const need = needsYou(stores);
+  const ids = stores.map((s) => s.store.id);
+  const open = ids.length ? await prisma.supportQuestion.findMany({ where: { storeId: { in: ids }, status: "open" }, orderBy: { createdAt: "asc" }, select: { storeId: true, subject: true } }) : [];
+  const help = new Map<string, { subject: string }>();
+  for (const q of open) if (!help.has(q.storeId)) help.set(q.storeId, q);
+  const asking = stores.filter((s) => s.health.verdict === "Healthy" && help.has(s.store.id));
+  return [...need, ...asking].map((s) => needLine(s, now, help.get(s.store.id)));
+}
+
 export const REASON_ICON: Record<string, Icon> = {
   Charges: "credit_card_off",
   Plan: "hourglass_bottom",
@@ -186,7 +246,7 @@ export async function loadOverview(stores: StoreWithHealth[], range: Range, now 
     income: series(input, range),
     incomePhone: series(input, "12m"),
     input,
-    needs: needsYou(stores),
+    needs: await needsToday(stores, now),
   };
 }
 

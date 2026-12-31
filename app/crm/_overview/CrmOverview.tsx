@@ -9,7 +9,7 @@ import { MoneyChart, TileSpark } from "@/components/platform/crm/MoneyChart";
 import { change, COMPUTER_BOX, drawChart, drawSpark, PHONE_BOX, type Range, type Series, type View } from "@/lib/dashboard/figures";
 import { formatRand } from "@/lib/plans";
 import { crmFrame, CRM_LINKS } from "@/lib/crm/frame";
-import { crmTodayKick, incomeHeadline, REASON_ICON, type KeyFigure } from "@/lib/crm/overview";
+import { crmTodayKick, incomeHeadline, type KeyFigure, type NeedRow } from "@/lib/crm/overview";
 import type { StoreWithHealth } from "@/lib/crm/health-all";
 import styles from "@/app/dashboard/[slug]/_overview/Figures.module.css";
 
@@ -163,7 +163,7 @@ function PhoneIncome({ s, now }: { s: Series; now: Date }) {
 const profileHref = (id: string) => `/crm/stores/${encodeURIComponent(id)}`;
 const storeName = (s: StoreWithHealth) => s.store.name || `kgosi.shop/${s.store.slug}`;
 
-function Needs({ rows }: { rows: StoreWithHealth[] }) {
+function Needs({ rows }: { rows: NeedRow[] }) {
   return (
     <section className={styles.needs} aria-labelledby="needs-h">
       <div className={styles.needsHead}>
@@ -188,14 +188,14 @@ function Needs({ rows }: { rows: StoreWithHealth[] }) {
               </div>
             </li>
           ) : (
-            rows.map((r) => (
+            rows.map(({ s: r, icon, line }) => (
               <li key={r.store.id} className={styles.row}>
                 <span className={styles.rowIcon}>
-                  <SMIcon name={REASON_ICON[r.health.reasons[0]?.check] ?? "error"} size={24} />
+                  <SMIcon name={icon} size={24} />
                 </span>
                 <div className={styles.rowText}>
                   <span className={styles.rowTitle}>{storeName(r)}</span>
-                  <span className={styles.rowBody}>{r.health.reasons[0]?.finding}</span>
+                  <span className={styles.rowBody}>{line}</span>
                 </div>
                 <VerdictTag verdict={r.health.verdict} />
                 <a className={`${o.btn} ${o.btnQuiet}`} href={profileHref(r.store.id)}>
@@ -219,7 +219,7 @@ function Needs({ rows }: { rows: StoreWithHealth[] }) {
               </span>
             </li>
           ) : (
-            rows.map((r) => (
+            rows.map(({ s: r, phoneLine }) => (
               <li key={r.store.id} className={styles.prow}>
                 <div className={styles.prowTop}>
                   <a href={profileHref(r.store.id)} className={styles.prowTitle}>
@@ -227,7 +227,7 @@ function Needs({ rows }: { rows: StoreWithHealth[] }) {
                   </a>
                   <VerdictTag verdict={r.health.verdict} />
                 </div>
-                <span className={styles.prowBody}>{r.health.reasons[0]?.finding}</span>
+                <span className={styles.prowBody}>{phoneLine}</span>
               </li>
             ))
           )}
@@ -254,7 +254,7 @@ export function CrmOverview({
   figures: KeyFigure[];
   income: Series;
   incomePhone: Series;
-  needs: StoreWithHealth[];
+  needs: NeedRow[];
   view: View;
   newAlerts: number;
   now: Date;

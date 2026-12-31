@@ -31,6 +31,8 @@ import * as profileActions from "@/app/crm/stores/[id]/actions";
 import { sendPaymentReminder, SEND_LIMIT } from "@/lib/crm/client-actions";
 import { addMonth, shortDay } from "@/lib/crm/client";
 import type { CrmWho } from "@/lib/crm/staff";
+import { needLine, needsToday, whenShort } from "@/lib/crm/overview";
+import type { StoreWithHealth } from "@/lib/crm/health-all";
 
 const RUN = Math.random().toString(36).slice(2, 8);
 const t = (s: string) => `crmcf-${s}-${RUN}`;
@@ -157,5 +159,26 @@ describe("CF-done, CF-remind and the crumbs", () => {
   it("a month on, kept inside the month", () => {
     expect(addMonth(new Date("2026-12-15T04:00:00Z")).toISOString().slice(0, 10)).toBe("2027-01-15");
     expect(addMonth(new Date("2027-01-31T10:00:00Z")).toISOString().slice(0, 10)).toBe("2027-02-28");
+  });
+
+  it("Needs you today: the drawn short lines, from the data", async () => {
+    const now = new Date("2026-12-17T08:00:00Z"); // a Thursday
+    expect(whenShort(new Date("2026-12-19T08:00:00Z"), now)).toBe("Saturday");
+    expect(whenShort(new Date("2026-12-17T12:00:00Z"), now)).toBe("today");
+    expect(whenShort(new Date("2026-12-18T12:00:00Z"), now)).toBe("tomorrow");
+    expect(whenShort(new Date("2027-01-03T08:00:00Z"), now)).toBe("on 3 Jan");
+    const mk = (reasons: Array<{ check: string; severity: string; finding: string }>, sub: Record<string, unknown> | null, verdict = "At risk") =>
+      ({ store: { id: "x", name: "S", slug: "s", subscription: sub }, health: { verdict, reasons }, lastPaidOrderAt: null, ownerLastActiveAt: null, planEvents: [] }) as unknown as StoreWithHealth;
+    const failed = needLine(mk([{ check: "Charges", severity: "risk", finding: "f" }], { chargeFailedAt: new Date("2026-12-15T04:00:00Z") }), now);
+    expect(failed).toMatchObject({ icon: "credit_card_off", line: "Plan charge failed on 15 Dec.", phoneLine: "Plan charge failed on 15 Dec." });
+    const trial = needLine(mk([{ check: "Plan", severity: "attention", finding: "f" }], { status: "trialing", cardAddedAt: null, trialEndsAt: new Date("2026-12-19T08:00:00Z"), createdAt: new Date("2026-12-05T08:00:00Z") }, "Needs attention"), now);
+    expect(trial).toMatchObject({ icon: "hourglass_bottom", line: "Trial ends Saturday and no card has been added yet.", phoneLine: "Trial ends Saturday with no card added." });
+    const ended = needLine(mk([{ check: "Plan", severity: "risk", finding: "Ended." }], { status: "trialing", cardAddedAt: null, trialEndsAt: new Date("2026-12-10T08:00:00Z"), createdAt: new Date("2026-11-26T08:00:00Z") }), now);
+    expect(ended.line).toBe("Ended.");
+    const help = needLine(mk([], null, "Healthy"), now, { subject: "Changing my store colours." });
+    expect(help).toMatchObject({ icon: "support_agent", line: "The owner asked for help: Changing my store colours.", phoneLine: "Owner asked for help: Changing my store colours." });
+    expect(needLine(mk([{ check: "Mystery", severity: "risk", finding: "M" }], null), now)).toMatchObject({ icon: "error", line: "M" });
+    expect(needLine(mk([], null, "Healthy"), now)).toMatchObject({ line: "" });
+    expect(await needsToday([], now)).toEqual([]);
   });
 });
