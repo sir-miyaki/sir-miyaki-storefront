@@ -6,6 +6,7 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## 31 Dec 2026: two plan tests read on a fixed day (fix/date-tests)
 
 - The Plan tab test "shows a free trial" and the plan change test "the Plan tab's Change plan goes to FG-plan" build a trial that ends on 30 December 2026, and began failing once that date passed. Each now reads the page on 20 December 2026 (only Date is faked, and the real clock comes back after the test). No app code changed.
+- The dev server test (__tests__/dev-server.test.ts) now stops the whole `next dev` process group after it runs. It used to kill only `npx`, which left `next dev` and its server running after every test run; on 31 Dec about 16 of them held 7 GB and stopped builds.
 
 ## Unreleased
 
