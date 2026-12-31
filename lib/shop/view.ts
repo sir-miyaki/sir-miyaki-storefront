@@ -11,6 +11,7 @@ import { variantFacts } from "./variant";
 import { bigItemCharge } from "./big-item";
 import { formatRand } from "@/lib/plans";
 import { safeEmail, safeImageSrc, whatsappDigits } from "./theme";
+import { isShelfKind } from "./grocery";
 
 /** The fields of a store product these helpers read (PublicProduct satisfies it). */
 export interface ViewProduct {
@@ -182,13 +183,16 @@ export const DEMO_ANNOUNCEMENT = "Demo store · PayFast test mode, nothing is ch
 /** The store's announcement line: the demo notice (demo stores) and delivery.
  *  With Free delivery from set (approved 28 Dec): "Delivery R95, free from R1,500". */
 export function storeAnnouncement(
-  store: { isDemo: boolean; deliveryCents: number; freeDeliveryFromCents?: number | null },
+  store: { isDemo: boolean; kind?: string | null; deliveryCents: number; freeDeliveryFromCents?: number | null },
   formatCents: (c: number) => string,
 ): string {
-  // Every demo store's drawings (GA-home, HD/PT/PH/GF/BT-home, the older
-  // Streetwear pictures) draw the bar as this one line, with no delivery.
-  if (store.isDemo) return DEMO_ANNOUNCEMENT;
+  // The Grocery template's demo drawings (GA-home and the five step 16 stores)
+  // draw the bar as this one line, with no delivery. The older demo stores
+  // keep the bar their approved pictures show (e2e/visual.spec.ts), which is
+  // listed for Tshepo to decide.
+  if (store.isDemo && isShelfKind(store.kind)) return DEMO_ANNOUNCEMENT;
   const parts: string[] = [];
+  if (store.isDemo) parts.push("Kgosi demo store", "Orders use PayFast's test mode and nothing is charged");
   const freeFrom = store.freeDeliveryFromCents ?? 0;
   if (store.deliveryCents <= 0) parts.push("Free delivery");
   else if (freeFrom > 0) parts.push(`Delivery ${formatCents(store.deliveryCents)}, free from ${formatCents(freeFrom)}`);

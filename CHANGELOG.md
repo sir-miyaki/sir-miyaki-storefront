@@ -3,6 +3,10 @@
 All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
+
+## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
+
+- "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.
 ## 31 Dec 2026: two plan tests read on a fixed day (fix/date-tests)
 
 - The Plan tab test "shows a free trial" and the plan change test "the Plan tab's Change plan goes to FG-plan" build a trial that ends on 30 December 2026, and began failing once that date passed. Each now reads the page on 20 December 2026 (only Date is faked, and the real clock comes back after the test). No app code changed.
