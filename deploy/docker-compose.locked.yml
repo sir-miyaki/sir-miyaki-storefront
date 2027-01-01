@@ -10,7 +10,7 @@
 services:
   app:
     labels:
-      - traefik.http.routers.${STACK_NAME:?set STACK_NAME}.middlewares=${STACK_NAME}-auth
+      - traefik.http.routers.${STACK_NAME:?set STACK_NAME}.middlewares=${STACK_NAME}-auth,${STACK_NAME}-compress
       - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.users=${SITE_BASIC_AUTH:?set SITE_BASIC_AUTH}
       - traefik.http.middlewares.${STACK_NAME}-auth.basicauth.realm=Kgosi
       # PayFast's payment notices can't type the site password. This one path
