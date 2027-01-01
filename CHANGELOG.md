@@ -48,6 +48,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Tests: the CRM server-action guard test now lists security/ and support/ actions; every Your security action is checked to answer 404 to non-staff and write no audit entry.
 - Undrawn, plain stand-ins: a Support search or chip that finds nothing ("No questions match"); the empty-reply line; the nothing-found heading for chips other than Plan prices; the Date choices past "Last 7 days"; a Show button for Person and Date only when scripts are off; a staff member without two-step sign-in ("Off."); "Address unknown" and "Unknown device"; the device's area (no address is looked up, so the area is left out).
 
+## 1 Jan 2027: product and home pages draw their photo with the first paint (fix/streetwear-lcp)
+
+- The speed check's phone LCP on /kgosi-demo-streetwear/p/meridian-tee sat at 2978-3129 ms (budget 3000), with first paint 300-400 ms earlier. Cause: React 19.3 sends a finished Suspense boundary hidden when the page passes 12.8 KB, and swaps it in with a script that waits at least 300 ms after the loading outline paints. The product page's 17 KB behind loading.tsx always went that way, so the phone drew the outline first and the photo after the wait. `npm run build` now runs scripts/patch-next-stream.cjs, which removes that size limit in Next's bundled renderers: a page that is ready goes out in one piece; a page still waiting on data streams behind its outline as before.
+- The patch stops the build if an upgraded Next has neither React's default nor the patch, so the fix can't vanish unseen (review finding). The store home's list form is unchanged: a stand-in form lost what a visitor typed before the page was ready (review finding).
+- Tests: the React behaviour and the patch (__tests__/patch-next-stream.test.ts).
 
 ## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
 
