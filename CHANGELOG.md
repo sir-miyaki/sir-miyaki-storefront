@@ -6,6 +6,11 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+## 2 Jan 2027: step 19, two links to their real pages (fix/step19-links)
+
+- The "Payments aren’t linked yet" alert now opens the Payments tab (/dashboard/<store>/settings/payments) instead of the Settings front page.
+- CT-list's "See it in your store" now opens the store's All aisles page (/<store>/aisles) on Grocery, or All categories (/<store>/categories) on the Categories kinds. Older store kinds have no such page and still open the store's home.
+- Both were rows in the build list's Temporary links table.
 ## 2 Jan 2027: email sender tests no longer race the database clock (feature/deploy-host)
 
 - Two sender tests failed now and then on CI ("a network error is retried", "two runs at once send each mail once"). Their rows took sendAfter from Postgres, which rounds its time to the millisecond, so a row sent straight after it was made could be due a fraction of a millisecond after the sender's own clock and be skipped. The test rows are now due a second back.

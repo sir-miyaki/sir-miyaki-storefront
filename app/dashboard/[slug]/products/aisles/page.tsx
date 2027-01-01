@@ -8,6 +8,7 @@ import { listGroups } from "@/lib/dashboard/aisles";
 import { moveGroupAction, reorderAction } from "./actions";
 import { AisleList } from "./AisleList";
 import { aislePage, Back, Frame, Head, Panel, styles } from "./ui";
+import { isShelfKind, shelfBase } from "@/lib/shop/grocery";
 
 export const metadata: Metadata = { title: "Aisles · Kgosi", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function AislesPage({
           <SMIcon name="add" />
           {w.add}
         </a>
-        <a className={`${styles.btn} ${styles.btnQuiet}`} href={`/${store.slug}`}>
+        <a className={`${styles.btn} ${styles.btnQuiet}`} href={storeGroupsHref(store.slug, store.kind)}>
           <SMIcon name="open_in_new" />
           See it in your store
         </a>
@@ -103,4 +104,11 @@ export default async function AislesPage({
       )}
     </Frame>
   );
+}
+
+/** "See it in your store": the store's All aisles or All categories page
+ *  (GA-aisles) on a Grocery-template store; older store kinds have no such
+ *  page, so their home. */
+function storeGroupsHref(slug: string, kind: string | null): string {
+  return isShelfKind(kind) ? `/${slug}/${shelfBase(kind)}` : `/${slug}`;
 }

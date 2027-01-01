@@ -167,7 +167,7 @@ export async function storeAlerts(store: AlertStore, now = new Date()): Promise<
       icon: "link",
       title: "Payments aren’t linked yet",
       detail: "Link Paystack or PayFast so shoppers can pay you",
-      href: `${base}/settings`,
+      href: `${base}/settings/payments`,
       at: store.createdAt,
       standing: true,
     });

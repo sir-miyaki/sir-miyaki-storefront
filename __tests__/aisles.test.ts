@@ -212,6 +212,9 @@ describe("Aisles screens", () => {
       "arrow_back Products Products · Aisles Aisles Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories. view_list 0 aisles add Add an aisle open_in_new See it in your store view_list No aisles yet Add your first aisle, like Fruit & veg. Shoppers see your aisles in the bar under your store’s menu. add Add an aisle",
     );
     expect(t).not.toContain("Your aisles show in the bar under your store’s menu, in this order. Drag to change the order. Other store kinds call these categories. view_list 0 aisles add Add an aisle open_in_new See it in your store Your aisles");
+     // "See it in your store" opens the store's All aisles page (GA-aisles).
+    const markup = await html(AislesPage({ params: Promise.resolve({ slug: grocery.slug }) }));
+    expect(markup).toContain(`href="/${grocery.slug}/aisles"`);
   });
 
   it("Add an aisle saves a new aisle with its sub-aisles and products, then shows CT-saved", async () => {
@@ -370,6 +373,10 @@ describe("Categories in every other store (CT-list-categories)", () => {
     expect(t).toContain("arrow_back Products Products · Categories Categories Your categories show in the bar under your store’s menu, in this order. Drag, or use the arrows, to change the order. view_list 2 categories add Add a category open_in_new See it in your store Your categories 1 category has no products yet. It still shows in your store, with a note that more is coming.");
     expect(t).toContain("apparel Tops T-shirts, Shirts, Hoodies 1 product");
     expect(t).not.toMatch(/aisle/i);
+    // An older store kind has no All categories page, so it opens the store's home.
+    const streetMarkup = await html(AislesPage({ params: Promise.resolve({ slug: street.slug }) }));
+    expect(streetMarkup).toContain(`href="/${street.slug}"`);
+    expect(streetMarkup).not.toContain(`href="/${street.slug}/categories"`);
     const id = (await listGroups(street))[0].id;
     const e = text(await html(AislePage({ params: Promise.resolve({ slug: street.slug, id }) })));
     expect(e).toContain("arrow_back Categories Products · Categories Tops");
