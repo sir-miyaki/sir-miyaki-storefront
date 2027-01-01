@@ -1,0 +1,6 @@
+# Traefik settings that aren't per app. Copied beside deploy/traefik/docker-compose.yml.
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      sniStrict: true

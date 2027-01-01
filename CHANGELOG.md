@@ -4,6 +4,14 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+## 1 Jan 2027: a fresh server can run staging from the repository (feature/deploy-host)
+
+- Traefik is now in the repository (deploy/traefik): HTTPS with Let's Encrypt, every HTTP request sent to HTTPS, TLS 1.2 or newer, no dashboard, and only containers marked traefik.enable=true routed, so kgosi.shop stays closed while PROD_OFFLINE is not false. It was set up by hand on the deleted VPS and never kept.
+- Pages are compressed (brotli or gzip) by a Traefik middleware on each app's router; the app keeps compress: false. On locked sites the password check runs first, then compression. Security headers still come only from the app.
+- The deploy now passes RESEND_API_KEY / STAGING_RESEND_API_KEY (GitHub secrets, checked to be a re_ key and masked) and EMAIL_FROM / STAGING_EMAIL_FROM (variables) into the app container. Without them emails wait in the outbox, as before. The deploy job stays off until SERVER_READY is true.
+- The plan drawer test now reads the page on 20 December 2026, like its two neighbours; it began failing on 1 January. No app code changed.
+- docs/deploy/new-server.md lists what the owner sets on the new server and in GitHub (names only).
+
 ## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
 
 - "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.

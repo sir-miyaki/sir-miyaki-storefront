@@ -29,6 +29,12 @@
 #   PAYSTACK_MODE                   off (default) or sandbox; staging only uses Kgosi's Paystack test account
 #   PAYSTACK_SECRET_KEY             Kgosi's own Paystack test secret key (demo-store test orders on staging)
 #   KGOSI_ADMIN_EMAILS              staging only: who may claim the Kgosi admin role (comma-separated)
+#   RESEND_API_KEY, EMAIL_FROM      email sending (lib/email/send.ts); mail stays queued while either is empty
+#
+# Traefik itself is in deploy/traefik (set up once per server, see docs/deploy/new-server.md).
+# It compresses pages (brotli or gzip) through the -compress middleware below, because
+# the app runs with compress: false (next.config.ts). Security headers come from the
+# app (lib/security-headers.ts); Traefik adds none, so nothing is sent twice.
 
 name: ${STACK_NAME:-sir-miyaki}
 
@@ -81,6 +87,9 @@ services:
       PAYSTACK_SECRET_KEY: ${PAYSTACK_SECRET_KEY:-}
       # Staging only: emails allowed to claim the Kgosi admin role. Empty: anyone signed in.
       KGOSI_ADMIN_EMAILS: ${KGOSI_ADMIN_EMAILS:-}
+      # Email sending through Resend. Empty: every email waits in the outbox.
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
     depends_on:
       db:
         condition: service_healthy
@@ -98,6 +107,9 @@ services:
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}.entrypoints=websecure
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}.tls.certresolver=letsencrypt
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}.service=${STACK_NAME:-sir-miyaki}
+      # docker-compose.locked.yml sets this list again with the password first; keep the two in step.
+      - traefik.http.routers.${STACK_NAME:-sir-miyaki}.middlewares=${STACK_NAME:-sir-miyaki}-compress
+      - traefik.http.middlewares.${STACK_NAME:-sir-miyaki}-compress.compress.encodings=br,gzip
       - traefik.http.services.${STACK_NAME:-sir-miyaki}.loadbalancer.server.port=3000
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.entrypoints=web

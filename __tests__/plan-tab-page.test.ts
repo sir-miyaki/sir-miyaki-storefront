@@ -149,6 +149,12 @@ describe("the page", () => {
   });
 
   it("opens a payment's invoice or receipt in the drawer, and never another store's", async () => {
+    // The payment below covers December 2026, so the page is read inside that
+    // month; from 1 January the plan shows as overdue and "Next payment" goes.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T08:00:00Z") });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const owner = await makeUser("d-owner");
     const s = await makeStore("drawer", owner.id, {});
     const other = await makeStore("drawer-other", owner.id, {});
