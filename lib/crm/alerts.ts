@@ -25,7 +25,7 @@ export interface CrmAlert {
   icon: (typeof ICON_NAMES)[number];
   title: string;
   storeName: string;
-  /** What follows the store and the day: "PayFast tries again in a few days." */
+  /** What follows the store and the day, e.g. "no card added yet."; empty when nothing does. */
   detail: string;
   at: Date;
   storeId: string;
@@ -71,7 +71,7 @@ export async function crmAlerts(stores: StoreWithHealth[], now = new Date()): Pr
     for (const e of s.planEvents) {
       if (e.kind !== "failed" || e.at < since || failed >= PER_KIND) continue;
       failed += 1;
-      out.push({ key: `failed-${e.id}`, icon: "credit_card_off", title: "Plan charge failed", storeName: name, detail: "PayFast tries again in a few days.", at: e.at, storeId: s.store.id, tag: risk, action: { href: profileHref(s.store.id), label: "Open profile" } });
+      out.push({ key: `failed-${e.id}`, icon: "credit_card_off", title: "Plan charge failed", storeName: name, detail: "", at: e.at, storeId: s.store.id, tag: risk, action: { href: profileHref(s.store.id), label: "Open profile" } });
     }
     const sub = s.store.subscription;
     if (sub && !sub.complimentary && sub.status === "trialing" && !sub.cardAddedAt) {

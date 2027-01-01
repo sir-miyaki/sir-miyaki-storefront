@@ -23,11 +23,6 @@ export interface Plan {
 
 export const TRIAL_DAYS = 14;
 export const REFUND_DAYS = 30;
-/** Kgosi's own retry timing for a failed plan charge: the "Next try" date shown
- *  to owners and staff is this many days after the last failed try. It is
- *  Kgosi's figure, not a rule PayFast publishes, and Kgosi itself doesn't
- *  charge again on that date (PayFast runs the subscription). */
-export const PLAN_RETRY_DAYS = 3;
 /** Each extra staff user, per month, in cents. */
 export const STAFF_SEAT_CENTS = 6900;
 

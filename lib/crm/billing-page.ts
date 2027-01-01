@@ -5,10 +5,9 @@
 // must have passed requireAdmin().
 import { prisma } from "@/lib/db";
 import { planEvent } from "@/lib/crm/profile";
-import { getPlan, PLAN_RETRY_DAYS } from "@/lib/plans";
+import { getPlan } from "@/lib/plans";
 import { bucketMonths, monthsBack, type BillingRange, type MonthBucket } from "@/lib/crm/billing-words";
 
-const DAY = 86_400_000;
 /** At most this many failed charges, and refunds or credits, are listed. */
 export const BILLING_ROWS = 50;
 
@@ -19,7 +18,6 @@ export interface FailedCharge {
   amountCents: number;
   failedOn: Date;
   tries: number;
-  nextTry: Date;
 }
 
 export interface CreditRow {
@@ -77,7 +75,6 @@ export async function loadBilling(range: BillingRange, now = new Date()): Promis
   const failed: FailedCharge[] = failingSubs.map((s) => {
     const first = s.chargeFailedAt as Date;
     const tries = failedEvents.filter((e) => e.storeId === s.storeId && e.ev.at.getTime() >= first.getTime() - 60_000);
-    const lastTry = tries.reduce((d, e) => (e.ev.at > d ? e.ev.at : d), first);
     return {
       storeId: s.storeId,
       storeName: nameOf(s.store),
@@ -85,7 +82,6 @@ export async function loadBilling(range: BillingRange, now = new Date()): Promis
       amountCents: s.amountCents,
       failedOn: first,
       tries: Math.max(1, tries.length),
-      nextTry: new Date(lastTry.getTime() + PLAN_RETRY_DAYS * DAY),
     };
   });
 

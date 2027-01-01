@@ -40,12 +40,11 @@ describe("planFailed: the words and dates", () => {
     const f = planFailed(ACTIVE, new Date("2027-01-01T10:00:00Z"));
     expect(f).toEqual({
       title: "Your R1,035 plan payment didn't go through",
-      text: "PayFast tried your card on 31 December. It tries again on 3 January, and your store stays open until then. If your card has changed, update it on PayFast first.",
+      text: "PayFast tried your card on 31 December. If your card has changed, update it on PayFast first.",
       heading: "Middle plan",
       rows: [
         { label: "Amount", value: "R1,035 a month", mono: true },
         { label: "Last try", value: "31 Dec · Didn’t go through" },
-        { label: "Next try", value: "3 Jan" },
         { label: "Card", value: "Kept by PayFast" },
       ],
       holdLine: "If the payment still fails on 10 January, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.",
@@ -67,7 +66,7 @@ describe("planFailed: the words and dates", () => {
 
   it("counts a charge that never came in from its due date, as the hold does", () => {
     const f = planFailed({ ...ACTIVE, chargeFailedAt: null }, new Date("2027-01-01T10:00:00Z"));
-    expect(f?.text).toBe("PayFast tried your card on 31 December. It tries again on 3 January, and your store stays open until then. If your card has changed, update it on PayFast first.");
+    expect(f?.text).toBe("PayFast tried your card on 31 December. If your card has changed, update it on PayFast first.");
   });
 
   it("sends Update card to PayFast's live update-card page, and to the billing page otherwise", () => {
@@ -147,12 +146,13 @@ describe("the Plan tab with a failed charge", () => {
     const html = await page(s.slug);
     expect(html).toContain('role="alert"');
     expect(html).toContain("Your R1,035 plan payment didn&#x27;t go through");
-    expect(html).toContain(`PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(new Date(first.getTime() + 3 * 86_400_000))}, and your store stays open until then. If your card has changed, update it on PayFast first.`);
+    expect(html).toContain(`PayFast tried your card on ${dayMonth(first)}. If your card has changed, update it on PayFast first.`);
     expect(html).toContain(`>Update card on PayFast</a>`);
     expect(html).toContain(`href="/dashboard/${s.slug}/settings/plan"`);
     expect(html).toContain("<dt>Last try</dt>");
     expect(html).toContain(`${dayShort(first)} · Didn’t go through`);
-    expect(html).toContain("<dt>Next try</dt>");
+    expect(html).not.toContain("Next try");
+    expect(html).not.toContain("tries again");
     expect(html).toContain(`If the payment still fails on ${dayMonth(new Date(first.getTime() + 10 * 86_400_000))}, your store goes on hold.`);
     expect(html).not.toContain("Change plan");
     expect(html).not.toContain("Payments to Kgosi");

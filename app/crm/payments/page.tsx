@@ -199,9 +199,6 @@ export default async function CrmPayments({ searchParams }: { searchParams: Prom
                   <th scope="col" className={b.w10}>
                     Tries so far
                   </th>
-                  <th scope="col" className={b.w11}>
-                    Next try
-                  </th>
                   <th scope="col" className={`${b.w24} ${b.right}`}>
                     Actions
                   </th>
@@ -210,7 +207,7 @@ export default async function CrmPayments({ searchParams }: { searchParams: Prom
               <tbody>
                 {d.failed.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className={b.emptyCell}>
+                    <td colSpan={6} className={b.emptyCell}>
                       No failed charges.
                     </td>
                   </tr>
@@ -226,7 +223,6 @@ export default async function CrmPayments({ searchParams }: { searchParams: Prom
                       <td className={b.money}>{formatRand(f.amountCents)}</td>
                       <td>{shortDay(f.failedOn)}</td>
                       <td>{f.tries}</td>
-                      <td>{shortDay(f.nextTry)}</td>
                       <td>
                         <div className={b.rowBtns}>
                           <a href={`${profileHref(f.storeId)}?dialog=email`} className={b.smallBtn}>

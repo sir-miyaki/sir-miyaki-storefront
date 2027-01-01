@@ -181,11 +181,11 @@ describe("Billing", () => {
     expect(screen.getByRole("link", { name: "Show the figures as a chart" })).toHaveAttribute("href", "/crm/payments?range=12m");
     expect(screen.getByRole("link", { name: "12 months" })).toHaveAttribute("aria-current", "true");
   });
-  it("the data: next try counts from the last failed try", async () => {
+  it("the data: tries are counted, and no next-try date is made up", async () => {
     const d = await loadBilling("6m", NOW);
     const f = d.failed.find((x) => x.storeId === storeId)!;
     expect(f.tries).toBe(2);
-    expect(f.nextTry.getTime()).toBe(NOW.getTime() - DAY + 3 * DAY);
+    expect("nextTry" in f).toBe(false);
     expect(d.collected).toHaveLength(6);
     expect(d.refundsCents).toBeGreaterThanOrEqual(103500);
     expect(d.planCounts.middle).toBeGreaterThanOrEqual(1);

@@ -1566,6 +1566,8 @@ model SupportReply {
 
   @@index([questionId, createdAt])
   @@map("support_reply")
+}
+
 /// A set of products that go together (step 16, HD-home's "Goes together"
 /// band and HD-set). No owner screen makes sets yet (undrawn); the Home decor
 /// demo is seeded.

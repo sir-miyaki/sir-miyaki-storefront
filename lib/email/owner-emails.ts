@@ -9,7 +9,7 @@
 // dedupeKey, so a repeated notice or a second tab can't queue it twice.
 import { renderEmail, type RenderedEmail } from "@/lib/email/frame";
 import { prisma } from "@/lib/db";
-import { formatRand, getPlan, PLAN_RETRY_DAYS, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plans";
+import { formatRand, getPlan, REFUND_DAYS, TRIAL_DAYS } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
 import { dayMonthSast } from "@/lib/email/shopper-emails";
 
@@ -17,9 +17,8 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const SAST_MS = 2 * 3_600_000;
 export const DAY_MS = 86_400_000;
 
-/** EM-plan-failed: the next try is PLAN_RETRY_DAYS later (Kgosi's own retry
- *  timing, not PayFast's), and the
- *  store goes on hold if it still fails 10 days after the first try (the
+/** EM-plan-failed: PayFast's retry date isn't known to Kgosi, so the email
+ *  names none (approved 1 Jan 2027). The store goes on hold if it still fails 10 days after the first try (the
  *  design's 30 January, 2 February and 9 February). */
 export const FAILED_HOLD_DAYS = 10;
 
@@ -157,7 +156,6 @@ export function planFailedEmail(
   site: string,
 ): RenderedEmail {
   const amount = formatRand(p.amountCents);
-  const retry = new Date(p.failedAt.getTime() + PLAN_RETRY_DAYS * DAY_MS);
   const hold = new Date(p.failedAt.getTime() + FAILED_HOLD_DAYS * DAY_MS);
   return renderEmail({
     subject: `Your ${amount} plan payment didn’t go through`,
@@ -169,7 +167,7 @@ export function planFailedEmail(
       {
         type: "paragraph",
         size: 15,
-        text: `Your store is still open. PayFast tries again on ${dayMonth(retry)}. If your card has changed, update it on PayFast before then.`,
+        text: `Your store is still open. If your card has changed, update it on PayFast.`,
       },
       { type: "button", label: "Update your card", href: planTab(site, p.slug) },
       { type: "paragraph", size: 14, text: `If it still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.` },

@@ -315,7 +315,7 @@ describe("subscription ITN", () => {
     expect(failedSub.chargeFailedAt).toBeInstanceOf(Date);
     // The retry and hold dates count from that first try.
     const plus = (days: number) => dayMonth(new Date(failedSub.chargeFailedAt!.getTime() + days * 86_400_000));
-    expect(failed[0].body).toContain(`PayFast tries again on ${plus(3)}`);
+    expect(failed[0].body).not.toContain("tries again");
     expect(failed[0].body).toContain(`If it still fails on ${plus(10)}`);
     expect((await prisma.store.findUniqueOrThrow({ where: { id: s.id } })).status).toBe("open");
     // A failed notice that isn't signed right queues nothing.
