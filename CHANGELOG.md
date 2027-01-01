@@ -5,6 +5,21 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+
+## 2 Jan 2027: email sender tests no longer race the database clock (feature/deploy-host)
+
+- Two sender tests failed now and then on CI ("a network error is retried", "two runs at once send each mail once"). Their rows took sendAfter from Postgres, which rounds its time to the millisecond, so a row sent straight after it was made could be due a fraction of a millisecond after the sender's own clock and be skipped. The test rows are now due a second back.
+## 1 Jan 2027: review fixes (feature/deploy-host)
+
+- Traefik leaves text/x-component and text/event-stream replies uncompressed, so server-action saves and live updates are never held back (the reason the app has compress: false). The new-server note says to check a save on staging first.
+## 1 Jan 2027: a fresh server can run staging from the repository (feature/deploy-host)
+
+- Traefik is now in the repository (deploy/traefik): HTTPS with Let's Encrypt, every HTTP request sent to HTTPS, TLS 1.2 or newer, no dashboard, and only containers marked traefik.enable=true routed, so kgosi.shop stays closed while PROD_OFFLINE is not false. It was set up by hand on the deleted VPS and never kept.
+- Pages are compressed (brotli or gzip) by a Traefik middleware on each app's router; the app keeps compress: false. On locked sites the password check runs first, then compression. Security headers still come only from the app.
+- The deploy now passes RESEND_API_KEY / STAGING_RESEND_API_KEY (GitHub secrets, checked to be a re_ key and masked) and EMAIL_FROM / STAGING_EMAIL_FROM (variables) into the app container. Without them emails wait in the outbox, as before. The deploy job stays off until SERVER_READY is true.
+- The plan drawer test now reads the page on 20 December 2026, like its two neighbours; it began failing on 1 January. No app code changed.
+- docs/deploy/new-server.md lists what the owner sets on the new server and in GitHub (names only).
+
 ## 1 Jan 2027: refunds go back through the store's own PayFast or Paystack (feature/refunds-send)
 
 - Tshepo decided on 1 Jan 2027, answering "Should refunds go back through the owner's own PayFast or Paystack, or only be recorded for the owner to refund in their dashboard?": "Send it back".

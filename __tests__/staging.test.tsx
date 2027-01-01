@@ -187,6 +187,48 @@ describe("deploy wiring", () => {
     expect(workflow).not.toContain("vars.DEPLOY_ENABLED");
   });
 
+  it("keeps the reverse proxy in the repository, as the app's routes expect", () => {
+    const traefik = fs.readFileSync(path.join(root, "deploy/traefik/docker-compose.yml"), "utf8");
+    const dynamic = fs.readFileSync(path.join(root, "deploy/traefik/dynamic.yml"), "utf8");
+    expect(traefik).toContain("--providers.docker.exposedbydefault=false");
+    expect(traefik).toContain("--entrypoints.web.address=:80");
+    expect(traefik).toContain("--entrypoints.websecure.address=:443");
+    expect(traefik).toContain("--entrypoints.web.http.redirections.entrypoint.to=websecure");
+    expect(traefik).toContain("--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web");
+    expect(traefik).toContain("/var/run/docker.sock:/var/run/docker.sock:ro");
+    expect(traefik).toContain("--api.dashboard=false");
+    expect(traefik).not.toContain("--api.insecure");
+    expect(dynamic).toContain("minVersion: VersionTLS12");
+    // The app's labels name the same entrypoints and resolver.
+    expect(compose).toContain(".entrypoints=websecure");
+    expect(compose).toContain(".tls.certresolver=letsencrypt");
+    // Headers come from the app only, so the proxy must not set its own CSP.
+    expect(traefik + compose).not.toMatch(/\.headers\.|contentSecurityPolicy/i);
+  });
+
+  it("compresses pages at the proxy, with the password still first on locked sites", () => {
+    const locked = fs.readFileSync(path.join(root, "deploy/docker-compose.locked.yml"), "utf8");
+    expect(compose).toContain("-compress.compress.encodings=br,gzip");
+    // Server-action and live-update replies stay uncompressed (the reason the app has compress: false).
+    expect(compose).toContain("-compress.compress.excludedcontenttypes=text/x-component,text/event-stream");
+    expect(compose).toContain(".middlewares=${STACK_NAME:-sir-miyaki}-compress");
+    expect(locked).toContain(".middlewares=${STACK_NAME}-auth,${STACK_NAME}-compress");
+    const config = fs.readFileSync(path.join(root, "next.config.ts"), "utf8");
+    expect(config).toContain("compress: false");
+  });
+
+  it("passes the Resend key and sender from GitHub to the app, never a value", () => {
+    expect(compose).toContain("RESEND_API_KEY: ${RESEND_API_KEY:-}");
+    expect(compose).toContain("EMAIL_FROM: ${EMAIL_FROM:-}");
+    expect(workflow).toContain("PROD_RESEND: ${{ secrets.RESEND_API_KEY }}");
+    expect(workflow).toContain("STG_RESEND: ${{ secrets.STAGING_RESEND_API_KEY }}");
+    expect(workflow).toContain('if [[ ! "$key" =~ ^re_[A-Za-z0-9_]{8,200}$ ]]; then');
+    expect(workflow).toContain('echo "::add-mask::${key}"');
+    expect(workflow).toContain('echo "RESEND_API_KEY=${RESEND_API_KEY:-}"');
+    expect(workflow).toContain("echo \"EMAIL_FROM='${EMAIL_FROM:-}'\"");
+    expect(workflow).not.toMatch(/re_[A-Za-z0-9]{8,}/);
+  });
+
   it("keeps production closed to visitors unless PROD_OFFLINE is false", () => {
     const offline = fs.readFileSync(path.join(root, "deploy/docker-compose.offline.yml"), "utf8");
     expect(offline).toContain("traefik.enable=false");

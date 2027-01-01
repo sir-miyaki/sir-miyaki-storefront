@@ -12,8 +12,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // No gzip from Node. With it on, a server action that redirects (Next
   // streams the next page from itself inside the same response) left browser
-  // tests stuck on "Saving…"; the exact cause in Next isn't confirmed. Pages go
-  // out uncompressed until compression is set up in Traefik and checked there.
+  // tests stuck on "Saving…"; the exact cause in Next isn't confirmed. Traefik
+  // compresses instead (the -compress middleware in deploy/docker-compose.yml).
   compress: false,
   // The PDF maker reads its own data files from its folder at run time, so it
   // runs from node_modules rather than from Next's bundle.

@@ -33,6 +33,8 @@
 #                       Once set, never remove or change it: the passphrases need it.
 #   STAGING_PASSWORD    password that opens the staging site (you set it yourself;
 #                       until it exists, staging is locked with a throwaway one)
+#   RESEND_API_KEY, STAGING_RESEND_API_KEY   Resend sending keys (re_…) for email;
+#                       while one is unset, that site's emails wait in the outbox
 #   PROD_SITE_PASSWORD  password that opens the live site while it is locked (you
 #                       set it yourself; until it exists, a throwaway one locks it)
 # and these repository variables:
@@ -47,6 +49,8 @@
 #   PROD_OFFLINE        the live site is closed to visitors (no route) unless this is `false`
 #   PROD_LOCKED         the live site is password-locked unless this is `false`
 #   PROD_USER           optional user name for the live password, defaults to kgosi-live
+#   EMAIL_FROM, STAGING_EMAIL_FROM   sender on the verified Resend domain,
+#                       e.g. Kgosi <hello@kgosi.shop>; unset: emails wait in the outbox
 #   POSTGRES_USER       optional, defaults to sirmiyaki
 #   POSTGRES_DB         optional, defaults to sir_miyaki
 
@@ -422,6 +426,42 @@ jobs:
           fi
           echo "DATA_ENCRYPTION_KEY=${dek}" >> "$GITHUB_ENV"
 
+      # Email sending (lib/email/send.ts). Optional: without a key and a
+      # sender, every email waits in the outbox and the deploy warns.
+      - name: Pick email sender
+        env:
+          PROD_RESEND: ${{ secrets.RESEND_API_KEY }}
+          STG_RESEND: ${{ secrets.STAGING_RESEND_API_KEY }}
+          PROD_FROM: ${{ vars.EMAIL_FROM }}
+          STG_FROM: ${{ vars.STAGING_EMAIL_FROM }}
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            main) key="$PROD_RESEND"; from="$PROD_FROM"; name=RESEND_API_KEY; fname=EMAIL_FROM ;;
+            develop) key="$STG_RESEND"; from="$STG_FROM"; name=STAGING_RESEND_API_KEY; fname=STAGING_EMAIL_FROM ;;
+            *) echo "::error::Deploys run from main or develop only"; exit 1 ;;
+          esac
+          key="${key#"${key%%[![:space:]]*}"}"
+          key="${key%"${key##*[![:space:]]}"}"
+          if [ -z "$key" ] || [ -z "$from" ]; then
+            echo "::warning::${name} or ${fname} is not set, so ${TARGET} emails wait in the outbox."
+            exit 0
+          fi
+          # Shape first, before anything echoes it: a Resend key is re_ then
+          # letters, digits and underscores, so it can't add settings to the .env.
+          if [[ ! "$key" =~ ^re_[A-Za-z0-9_]{8,200}$ ]]; then
+            echo "::error::${name} must be a Resend API key (it starts with re_)."
+            exit 1
+          fi
+          echo "::add-mask::${key}"
+          if [[ ! "$from" =~ ^[A-Za-z0-9\ @._+\<\>-]{3,200}$ ]]; then
+            echo "::error::${fname} may only hold a name and an address, like Kgosi <hello@kgosi.shop>."
+            exit 1
+          fi
+          {
+            echo "RESEND_API_KEY=${key}"
+            echo "EMAIL_FROM=${from}"
+          } >> "$GITHUB_ENV"
+
       - name: Check deploy settings
         run: |
           missing=0
@@ -479,6 +519,8 @@ jobs:
             echo "PAYSTACK_MODE=${PAYSTACK_MODE}"
             echo "PAYSTACK_SECRET_KEY=${PAYSTACK_SECRET_KEY}"
             echo "KGOSI_ADMIN_EMAILS='${KGOSI_ADMIN_EMAILS}'"
+            echo "RESEND_API_KEY=${RESEND_API_KEY:-}"
+            echo "EMAIL_FROM='${EMAIL_FROM:-}'"
             echo "COMPOSE_FILE=${COMPOSE_FILES}"
             # Single quotes keep the $ signs of the password hash literal.
             echo "SITE_PRIVATE=${SITE_PRIVATE}"
