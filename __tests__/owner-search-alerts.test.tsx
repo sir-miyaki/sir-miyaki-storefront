@@ -324,7 +324,8 @@ describe("Alerts (TH-overview-alerts)", () => {
     expect(markup.match(/aria-label="New"/g)?.length).toBe(5);
     expect(markup).toContain(`href="/dashboard/${store.slug}/orders/${waiting.reference}"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/products/${fruit.id}"`);
-    expect(markup).toContain(`href="/dashboard/${store.slug}/settings"`);
+    // "Payments aren’t linked yet" opens the Payments tab (FC-*), not the Settings front page.
+    expect(markup).toContain(`href="/dashboard/${store.slug}/settings/payments"`);
     expect(markup).toContain(`href="/dashboard/${store.slug}/settings/plan"`);
     // The bell: the current page, with its dot and count.
     expect(markup).toMatch(/aria-label="Alerts, 5 new" aria-current="page"/);

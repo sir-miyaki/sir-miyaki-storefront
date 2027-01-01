@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+
+## 2 Jan 2027: step 19, two links to their real pages (fix/step19-links)
+
+- The "Payments aren’t linked yet" alert now opens the Payments tab (/dashboard/<store>/settings/payments) instead of the Settings front page.
+- CT-list's "See it in your store" now opens the store's All aisles page (/<store>/aisles) on Grocery, or All categories (/<store>/categories) on the Categories kinds. Older store kinds have no such page and still open the store's home.
+- Both were rows in the build list's Temporary links table.
 ## 1 Jan 2027: refunds go back through the store's own PayFast or Paystack (feature/refunds-send)
 
 - Tshepo decided on 1 Jan 2027, answering "Should refunds go back through the owner's own PayFast or Paystack, or only be recorded for the owner to refund in their dashboard?": "Send it back".
