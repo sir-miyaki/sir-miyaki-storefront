@@ -477,3 +477,4 @@ lesson changes how work is done, also update the matching playbook file.
 
 - Step 17 (Helper P): the home demo chips and card lines were built from each store's kind, so Grocery showed its own chip. Check chip labels and counts against the drawing, not only the cards.
 - 1 Jan 2027: a test that cancels a plan sent a real request to PayFast, so it passed here (the network refuses at once) and timed out on CI when PayFast was slow. Any test that reaches code with a fetch (PayFast, Paystack, Resend) must pass its own fetcher or stub fetch, and check the address.
+- 1 Jan 2027 (step 18): the CRM changed its home heading and answered signed-out visitors with a 404, but the browser tests in e2e/ still expected the old screens, and only CI runs them. When a change alters a page's headings, redirects or status codes, search e2e/ for that path and update the browser tests in the same change.

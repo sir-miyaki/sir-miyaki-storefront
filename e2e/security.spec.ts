@@ -77,8 +77,10 @@ test("the old single-shop APIs stay closed", async ({ request }) => {
 test("the dashboard and CRM need a signed-in account", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard/);
-  await page.goto("/crm");
-  await expect(page).toHaveURL(/\/signin\?next=%2Fcrm/);
+  // The CRM answers a plain 404 to anyone signed out, so it doesn't say it exists.
+  const crm = await page.goto("/crm");
+  expect(crm?.status()).toBe(404);
+  await expect(page).not.toHaveURL(/\/signin/);
 });
 
 test("sign-in links can't send people to another site", async ({ page }) => {

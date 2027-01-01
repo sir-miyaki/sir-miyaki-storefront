@@ -4,6 +4,10 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+
+## 1 Jan 2027: end-to-end tests follow the new CRM (feature/crm-core)
+
+- The browser tests still expected the old CRM: "Stores" as the CRM home's heading, and a sign-in page for signed-out visitors. They now expect CO-overview's "Overview" after the staging admin claim (then Stores at /crm/stores), the plain 404 for anyone signed out, and staff making an account from /signin?next=/crm and landing back in the CRM.
 ## 1 Jan 2027: review fixes (feature/crm-core)
 
 - Billing, Failed charges: Store takes the width the dropped Next try column had, so the table keeps the drawn full width. A broken comment in lib/billing.ts is mended. The develop merge also mended a lost closing brace in prisma/schema.prisma.
