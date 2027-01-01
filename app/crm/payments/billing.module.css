@@ -102,3 +102,5 @@
 .w24 { width: 24%; }
 .w10 { width: 10%; }
 .w11 { width: 11%; }
+/* Store takes the 11% the dropped Next try column had (approved 1 Jan 2027). */
+.w35 { width: 35%; }

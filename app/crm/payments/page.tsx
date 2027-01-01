@@ -184,7 +184,7 @@ export default async function CrmPayments({ searchParams }: { searchParams: Prom
             <table className={`${c.t} ${b.failTable}`}>
               <thead>
                 <tr>
-                  <th scope="col" className={b.w24}>
+                  <th scope="col" className={b.w35}>
                     Store
                   </th>
                   <th scope="col" className={b.w10}>

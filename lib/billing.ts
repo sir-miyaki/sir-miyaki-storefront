@@ -30,9 +30,8 @@ import {
 
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
-/** Days after the trial ends that the CRM still counts a first charge as on time
- *  . It no longer closes a store:
- *  see PLAN_FAIL_HOLD_DAYS. */
+/** Days after the trial ends that the CRM still counts a first charge as on
+ *  time. It no longer closes a store: see PLAN_FAIL_HOLD_DAYS. */
 export const TRIAL_GRACE_DAYS = 3;
 /** A failed plan charge keeps the store open; this many days after the first
  *  failed try with no payment, the store goes on hold (OS-plan-failed and
