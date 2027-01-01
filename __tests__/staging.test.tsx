@@ -209,6 +209,8 @@ describe("deploy wiring", () => {
   it("compresses pages at the proxy, with the password still first on locked sites", () => {
     const locked = fs.readFileSync(path.join(root, "deploy/docker-compose.locked.yml"), "utf8");
     expect(compose).toContain("-compress.compress.encodings=br,gzip");
+    // Server-action and live-update replies stay uncompressed (the reason the app has compress: false).
+    expect(compose).toContain("-compress.compress.excludedcontenttypes=text/x-component,text/event-stream");
     expect(compose).toContain(".middlewares=${STACK_NAME:-sir-miyaki}-compress");
     expect(locked).toContain(".middlewares=${STACK_NAME}-auth,${STACK_NAME}-compress");
     const config = fs.readFileSync(path.join(root, "next.config.ts"), "utf8");
