@@ -4,9 +4,11 @@
 // Second canvas, phone and computer. Any other order goes back to its page.
 // The refund goes back through the store's own PayFast or Paystack first
 // (lib/shop/order-cancel.ts); ORDER_CANCEL=off shuts the page (404).
-// Undrawn: a refused refund (?failed=1). Stand-in: OR-refund-failed's drawn
-// line ("PayFast didn’t accept the refund, so no money has moved.") above
-// the same confirm step; nothing is cancelled.
+// Undrawn: a refused refund (?failed=1) and an unclear answer (the order's
+// own refundState "unknown", shown whatever the address says). Stand-ins in
+// lib/shop/refund-words.ts, with the store's own payment company, above the
+// same confirm step; nothing is cancelled. Pressing again asks the company
+// first (lib/shop/refund.ts).
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -18,7 +20,7 @@ import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { getOrder } from "@/lib/dashboard/orders";
 import { formatRand } from "@/lib/plans";
 import { lineRows, providerName, shortName } from "@/lib/shop/order-emails";
-import { failedLine } from "@/lib/shop/return-words";
+import { cancelRefusedLine, cancelUnknownLine } from "@/lib/shop/refund-words";
 import {
   backInStockDone,
   backInStockLine,
@@ -45,7 +47,7 @@ export default async function CancelOrderPage({
   const { slug, ref } = await params;
   const q = await searchParams;
   const done = q?.done === "1";
-  const failed = q?.failed === "1";
+  const askedFailed = q?.failed === "1";
   const orderPath = `/dashboard/${slug}/orders/${encodeURIComponent(ref)}`;
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `${orderPath}/cancel`);
   if (!orderCancelOpen()) notFound();
@@ -61,6 +63,9 @@ export default async function CancelOrderPage({
   const count = itemCount(order.lines);
   const provider = providerName(order.paymentProvider);
   const first = shopperFirst(order.name);
+  // The true state comes from the order itself, never only the address.
+  const unclear = order.refundState === "unknown";
+  const failed = askedFailed && !unclear && order.refundState === null;
   const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `${base}/orders`, "Orders", {
     role,
     newAlerts: await newAlertCount(store),
@@ -136,10 +141,10 @@ export default async function CancelOrderPage({
         <SMIcon name="arrow_back" />
         Order {order.reference}
       </a>
-      {failed ? (
+      {failed || unclear ? (
         <div className={s.status} role="alert">
           <SMIcon name="error" color="#8C2F23" />
-          <span>{failedLine(provider, null)}</span>
+          <span>{unclear ? cancelUnknownLine(provider) : cancelRefusedLine(provider)}</span>
         </div>
       ) : null}
       <div className={s.head}>

@@ -49,6 +49,9 @@ import {
   shopperFirst,
 } from "@/lib/shop/order-cancel";
 import CancelPage from "@/app/dashboard/[slug]/orders/[ref]/cancel/page";
+import { markSent } from "@/lib/dashboard/order-tracking";
+import { markCollected, markReady } from "@/lib/dashboard/collection";
+import { CANCEL_SENDING_LINE, cancelRefusedLine, cancelUnknownLine } from "@/lib/shop/refund-words";
 import { cancelOrderAction } from "@/app/dashboard/[slug]/orders/[ref]/cancel/actions";
 
 const SUFFIX = Math.random().toString(36).slice(2, 8);
@@ -381,8 +384,78 @@ describe("cancelOrder", () => {
     const html = renderToStaticMarkup(
       (await CancelPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({ failed: "1" }) })) as ReactElement,
     );
-    expect(html).toContain("PayFast didn’t accept the refund, so no money has moved.");
+    expect(html).toContain(cancelRefusedLine("PayFast"));
+    expect(html).toContain("PayFast didn’t accept the refund, so the order isn’t cancelled.");
+    expect(html).not.toContain("no money has moved");
     expect(html).toContain(`Cancel order ${order.reference}?`);
+  });
+
+  it("names the store's own payment company in the refused line (Paystack)", async () => {
+    const { store, shirt, socks } = await makeStore("refusedps", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paymentProvider: "paystack", payfastPaymentId: null, paystackTransactionId: "4099" });
+    signIn(owner);
+    const html = renderToStaticMarkup(
+      (await CancelPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({ failed: "1" }) })) as ReactElement,
+    );
+    expect(html).toContain("Paystack didn’t accept the refund, so the order isn’t cancelled.");
+    expect(html).not.toContain("PayFast didn’t");
+  });
+
+  it("an unclear answer (a timeout) cancels nothing, refunds nothing, keeps the order held and says neither", async () => {
+    const { store, shirt, socks } = await makeStore("unknown", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    const timeout = Object.assign(new Error("slow"), { name: "TimeoutError" });
+    vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(timeout)));
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toEqual({ ok: false, reason: "refund_unknown" });
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: "paid", refundState: "unknown", cancelledAt: null });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(0);
+    expect(await prisma.refundAttempt.findFirst({ where: { orderId: order.id }, select: { state: true, code: true } })).toEqual({ state: "unknown", code: "timeout" });
+    // Held: it can't be sent meanwhile.
+    expect(await markSent(store.id, order.reference, { courier: "The Courier Guy", tracking: "TCG1", email: false })).toEqual({ ok: false });
+    signIn(owner);
+    const target = `/dashboard/${store.slug}/orders/${order.reference}/cancel`;
+    // Pressing again: PayFast can't be asked, so nothing is sent.
+    const calls = vi.fn(async () => ({ status: 200, json: async () => ({ status: "success" }) }));
+    vi.stubGlobal("fetch", calls);
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe(`REDIRECT ${target}`);
+    expect(calls).not.toHaveBeenCalled();
+    for (const searchParams of [{}, { failed: "1" }]) {
+      const html = renderToStaticMarkup((await CancelPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve(searchParams) })) as ReactElement);
+      expect(html).toContain(cancelUnknownLine("PayFast"));
+      expect(html).not.toContain("no money has moved");
+      expect(html).not.toContain("didn’t accept");
+    }
+    const page = renderToStaticMarkup((await OrderPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({}) })) as ReactElement);
+    expect(page).toContain(cancelUnknownLine("PayFast"));
+    expect(page).not.toContain("Mark as sent");
+  });
+
+  it("a status change tried during the refund call can't land: the order ends cancelled and refunded together", async () => {
+    const { store, shirt, socks } = await makeStore("during", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    const collect = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", collect: true, paidAt: new Date() });
+    const tried: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        // Mid-call: the order is held, so sending it is refused.
+        tried.push(await markSent(store.id, order.reference, { courier: "The Courier Guy", tracking: "TCG1", email: false }));
+        expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).refundState).toBe("sending");
+        signIn(owner);
+        const page = renderToStaticMarkup((await OrderPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({}) })) as ReactElement);
+        tried.push(page.includes(CANCEL_SENDING_LINE));
+        return { status: 200, json: async () => ({ status: "success" }) };
+      }),
+    );
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toMatchObject({ ok: true });
+    expect(tried).toEqual([{ ok: false }, true]);
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: "cancelled", refundState: "sent", sentAt: null });
+    // A collect order held the same way can't be marked ready or collected.
+    await prisma.storeOrder.update({ where: { id: collect.id }, data: { refundState: "sending" } });
+    expect(await markReady(store.id, collect.reference)).toEqual({ ok: false });
+    await prisma.storeOrder.update({ where: { id: collect.id }, data: { readyAt: new Date() } });
+    expect(await markCollected(store.id, collect.reference)).toEqual({ ok: false });
   });
 
   it("stops a cancel while an earlier refund try is still in flight", async () => {

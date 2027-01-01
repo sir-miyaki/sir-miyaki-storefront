@@ -1010,7 +1010,9 @@ model RefundAttempt {
   provider  String
   /// The owner who pressed the button (a User id).
   byUserId  String
-  /// "sending" | "sent" | "failed".
+  /// "sending" | "sent" | "failed" | "unknown" (no clear answer: may have
+  /// gone; blocks new tries until the company answers) | "owner" (the owner
+  /// confirmed it in their own account).
   state     String       @default("sending")
   /// A short code from the answer, never a body.
   code      String?

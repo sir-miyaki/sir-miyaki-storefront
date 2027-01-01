@@ -16,8 +16,9 @@ import { firstName } from "@/lib/email/owner-emails";
 import { formatRand } from "@/lib/plans";
 import { providerName } from "@/lib/shop/order-emails";
 import { refundsOpen } from "@/lib/shop/refund";
+import { unknownLine, UNKNOWN_TAG, UNKNOWN_TITLE } from "@/lib/shop/refund-words";
 import { failedLine, lineLabel, REFUND_NOTE_MAX, restockLine } from "@/lib/shop/return-words";
-import { refundAmount, storeReturn, TOO_LONG } from "@/lib/shop/returns";
+import { refundAmount, storeReturn, TOO_LONG, UNKNOWN_CODE } from "@/lib/shop/returns";
 import { refundReturnAction, refundedByOwnerAction, retryRefundAction } from "../../actions";
 import { ownerReturnFrame, returnPath } from "../../owner-frame";
 import s from "../../Returns.module.css";
@@ -39,7 +40,9 @@ export default async function RefundPage({
   const r = await storeReturn(store.id, id);
   if (!r) notFound();
   const here = returnPath(store.slug, r.id);
-  if (r.status !== "approved") redirect(here);
+  // refunding with an unclear answer: neither refunded nor refused (below).
+  const unclear = r.status === "refunding" && r.refundError === UNKNOWN_CODE;
+  if (r.status !== "approved" && !unclear) redirect(here);
   const first = firstName(r.order.name, "the shopper").slice(0, 60);
   const provider = providerName(r.order.paymentProvider);
   const back = (
@@ -50,21 +53,21 @@ export default async function RefundPage({
   );
   const kick = <span className={s.kick}>Return · order {r.order.reference}</span>;
 
-  if (q.failed === "1" && r.refundFailedAt) {
+  if (unclear || (q.failed === "1" && r.refundFailedAt)) {
     return (
       <AppFrame {...frame}>
         {back}
         <div className={`${s.status} ${s.statusBad}`} role="status">
           <SMIcon name="error" color="#8C2F23" />
-          <span>{failedLine(provider, r.refundError)}</span>
+          <span>{unclear ? unknownLine(provider) : failedLine(provider, r.refundError)}</span>
         </div>
         <div className={s.head}>
           {kick}
-          <h1 className={s.title}>Refund not sent</h1>
+          <h1 className={s.title}>{unclear ? UNKNOWN_TITLE : "Refund not sent"}</h1>
           <div className={s.tags}>
             <span className={`${s.tag} ${s.tagBad}`}>
               <SMIcon name="error" size={14} />
-              Not refunded
+              {unclear ? UNKNOWN_TAG : "Not refunded"}
             </span>
           </div>
         </div>

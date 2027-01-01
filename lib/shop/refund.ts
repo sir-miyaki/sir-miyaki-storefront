@@ -25,8 +25,11 @@
 // against what was paid less what was already refunded or is in flight, and a
 // "sending" RefundAttempt (the history line: who, how much) is written in the
 // same transaction before the call. A second press at the same time finds the
-// try in flight and stops. A try left "sending" by a crash is never retried
-// by itself, and still counts against what can be refunded. The amount always
+// try in flight and stops. A timeout, no connection, a 5xx or an unclear body
+// is recorded "unknown", never "failed": the company may have sent it. An
+// unknown try (or one left "sending" by a crash) counts against what can be
+// refunded and blocks every new try until the company itself answers
+// (checkRefund); only that clear answer moves it to sent or failed. The amount always
 // comes from the server's own record; nothing here takes a payee or account.
 //
 // The steps are open by default; ORDER_CANCEL=off shuts refunds, cancels and
@@ -39,7 +42,9 @@ import { storeMerchant } from "@/lib/store-pay";
 import { storePaystack } from "@/lib/store-paystack";
 export { refundsOpen } from "./refunds-open";
 
-export type RefundAnswer = { ok: true; code: string } | { ok: false; reason: "refused" | "not_available"; code: string };
+/** "unknown": a timeout, no connection, a server error or an unclear body.
+ *  The company may have sent the money, so it is never treated as refused. */
+export type RefundAnswer = { ok: true; code: string } | { ok: false; reason: "refused" | "not_available" | "unknown"; code: string };
 
 /** What the refund call needs to see of a response. */
 export type RefundFetcher = (url: string, init: RequestInit) => Promise<{ status: number; json(): Promise<unknown> }>;
@@ -56,7 +61,8 @@ export const PAYSTACK_REFUND_URL = `${PAYSTACK_API}/refund`;
 const TIMEOUT_MS = 15_000;
 const MAX_CENTS = 100_000_000;
 
-const fail = (code: string, reason: "refused" | "not_available" = "refused"): RefundAnswer => ({ ok: false, reason, code });
+const fail = (code: string, reason: "refused" | "not_available" | "unknown" = "refused"): RefundAnswer => ({ ok: false, reason, code });
+const unknown = (code: string): RefundAnswer => ({ ok: false, reason: "unknown", code });
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const errCode = (err: unknown) => (err instanceof Error && err.name === "TimeoutError" ? "timeout" : "unreachable");
 
@@ -99,9 +105,11 @@ async function payfastRefund(order: RefundOrder, cents: number, fetcher: RefundF
     });
     const data = await readJson(res);
     if (res.status >= 200 && res.status < 300 && String(data.status ?? "").toLowerCase() === "success") return { ok: true, code: "accepted" };
-    return fail(`payfast_${res.status}`);
+    // Only a 4xx is a clear refusal; a 5xx or an unclear 2xx may have sent it.
+    if (res.status >= 400 && res.status < 500) return fail(`payfast_${res.status}`);
+    return unknown(`payfast_${res.status}`);
   } catch (err) {
-    return fail(errCode(err));
+    return unknown(errCode(err));
   }
 }
 
@@ -124,9 +132,11 @@ async function paystackRefund(order: RefundOrder, cents: number, fetcher: Refund
     const data = await readJson(res);
     const state = String(obj(data.data).status ?? "").toLowerCase();
     if (res.status >= 200 && res.status < 300 && data.status === true && ["pending", "processing", "processed"].includes(state)) return { ok: true, code: "accepted" };
-    return fail(`paystack_${res.status}`);
+    if (res.status >= 400 && res.status < 500) return fail(`paystack_${res.status}`);
+    if (res.status >= 200 && res.status < 300 && data.status === false) return fail(`paystack_${res.status}`);
+    return unknown(`paystack_${res.status}`);
   } catch (err) {
-    return fail(errCode(err));
+    return unknown(errCode(err));
   }
 }
 
@@ -137,6 +147,62 @@ export async function sendRefund(order: RefundOrder, cents: number, fetcher: Ref
   if (order.paymentProvider === "payfast") return payfastRefund(order, cents, fetcher);
   if (order.paymentProvider === "paystack") return paystackRefund(order, cents, fetcher);
   return fail("not_linked", "not_available");
+}
+
+// ------------------------------------------------------------ the check --
+
+export const PAYSTACK_REFUND_LIST_URL = `${PAYSTACK_API}/refund`;
+/** A try still "sending" this long after it began lost its answer (the call
+ *  itself gives up after 15 seconds): it is checked like an unknown one. */
+export const STALE_SENDING_MS = 120_000;
+
+export type CheckAnswer = "sent" | "not_sent" | "unclear";
+
+/** Asks the company itself whether an unclear refund went. Paystack: its
+ *  documented refund list for the transaction (GET /refund?transaction=…),
+ *  counting every refund that isn't failed or reversed, against what Kgosi
+ *  already knows was sent. More listed than known: this try went. The same:
+ *  it didn't. Anything else is unclear. PayFast documents no reliable way to
+ *  list a payment's refunds, so a PayFast try stays unclear until the owner
+ *  confirms it in their own PayFast account. */
+export async function checkRefund(
+  order: RefundOrder,
+  attemptCents: number,
+  knownSentCents: number,
+  fetcher: RefundFetcher = fetch as unknown as RefundFetcher,
+): Promise<CheckAnswer> {
+  if (order.paymentProvider !== "paystack" || paystackMode() === "off") return "unclear";
+  const store = await prisma.store.findUnique({ where: { id: order.storeId }, select: { paystackSecretKey: true, usePlatformSandbox: true } });
+  const creds = store ? storePaystack(store).creds : null;
+  const transaction = order.paystackTransactionId ?? "";
+  if (!creds || !/^[A-Za-z0-9_-]{1,100}$/.test(transaction)) return "unclear";
+  try {
+    const url = `${PAYSTACK_REFUND_LIST_URL}?${new URLSearchParams({ transaction, currency: "ZAR", perPage: "100" }).toString()}`;
+    const res = await fetcher(url, {
+      method: "GET",
+      headers: { authorization: `Bearer ${creds.secretKey}` },
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (res.status < 200 || res.status >= 300) return "unclear";
+    const data = await readJson(res);
+    if (data.status !== true || !Array.isArray(data.data)) return "unclear";
+    let listed = 0;
+    for (const item of data.data as unknown[]) {
+      const row = obj(item);
+      const state = String(row.status ?? "").toLowerCase();
+      if (state === "failed" || state === "reversed") continue;
+      const amount = Number(row.amount);
+      if (!Number.isSafeInteger(amount) || amount < 0) return "unclear";
+      listed += amount;
+    }
+    if (listed === knownSentCents) return "not_sent";
+    if (listed - knownSentCents === attemptCents) return "sent";
+    return "unclear";
+  } catch {
+    return "unclear";
+  }
 }
 
 // ------------------------------------------------------------ the guard --
@@ -156,11 +222,17 @@ export interface LockedOrder {
 export type RefundOrderResult =
   | { ok: true; attemptId: string }
   | { ok: false; reason: "not_found" | "busy" | "over" | "claim" }
-  | { ok: false; reason: "failed"; code: string; attemptId: string };
+  | { ok: false; reason: "failed" | "unknown"; code: string; attemptId: string };
+
+/** The tries whose answer is still open: "unknown", or "sending" long past the call. */
+const openWhere = (orderId: string, now: Date) => ({
+  orderId,
+  OR: [{ state: "unknown" }, { state: "sending", createdAt: { lt: new Date(now.getTime() - STALE_SENDING_MS) } }],
+});
 
 /** What was paid less what was refunded, marked refunded, or is in flight. */
 export async function refundableCents(tx: Tx, order: { id: string; totalCents: number }): Promise<number> {
-  const taken = await tx.refundAttempt.aggregate({ where: { orderId: order.id, state: { in: ["sending", "sent"] } }, _sum: { cents: true } });
+  const taken = await tx.refundAttempt.aggregate({ where: { orderId: order.id, state: { in: ["sending", "unknown", "sent"] } }, _sum: { cents: true } });
   // Refunds the owner sent from their own account and marked here.
   const marked = await tx.storeReturn.aggregate({ where: { orderId: order.id, status: "refunded", refundedByOwner: true }, _sum: { refundCents: true } });
   return Math.max(0, order.totalCents - (taken._sum.cents ?? 0) - (marked._sum.refundCents ?? 0));
@@ -180,6 +252,28 @@ export async function refundOrder(opts: {
   fetcher?: RefundFetcher;
   now?: Date;
 }): Promise<RefundOrderResult> {
+  const now = opts.now ?? new Date();
+  // An open try is settled by the company's own answer before any new try.
+  const open = await prisma.refundAttempt.findFirst({ where: openWhere(opts.orderId, now), orderBy: { createdAt: "asc" } });
+  if (open) {
+    // Only the caller that made it settles it; anyone else waits.
+    if (open.storeId !== opts.storeId || open.kind !== opts.kind || (open.returnId ?? null) !== (opts.returnId ?? null)) return { ok: false, reason: "busy" };
+    const order = await prisma.storeOrder.findFirst({
+      where: { id: opts.orderId, storeId: opts.storeId },
+      select: { storeId: true, paymentProvider: true, payfastPaymentId: true, paystackTransactionId: true },
+    });
+    if (!order) return { ok: false, reason: "not_found" };
+    const known = await prisma.refundAttempt.aggregate({ where: { orderId: opts.orderId, state: "sent" }, _sum: { cents: true } });
+    const check = await checkRefund(order, open.cents, known._sum.cents ?? 0, opts.fetcher);
+    if (check === "unclear") return { ok: false, reason: "unknown", code: open.code ?? "unknown", attemptId: open.id };
+    const moved = await prisma.refundAttempt.updateMany({
+      where: { id: open.id, state: open.state },
+      data: { state: check === "sent" ? "sent" : "failed", code: check === "sent" ? "checked_sent" : "checked_not_sent", doneAt: now },
+    });
+    if (moved.count !== 1) return { ok: false, reason: "busy" };
+    if (check === "sent") return { ok: true, attemptId: open.id };
+    // Clearly not sent: a new try may go below.
+  }
   const started = await prisma.$transaction(async (tx) => {
     const rows = await tx.$queryRaw<LockedOrder[]>`
       SELECT "id", "storeId", "status", "totalCents", "refundState", "paymentProvider", "payfastPaymentId", "paystackTransactionId"
@@ -187,7 +281,7 @@ export async function refundOrder(opts: {
       FOR UPDATE`;
     const order = rows[0];
     if (!order) return { ok: false as const, reason: "not_found" as const };
-    if ((await tx.refundAttempt.count({ where: { orderId: order.id, state: "sending" } })) > 0) return { ok: false as const, reason: "busy" as const };
+    if ((await tx.refundAttempt.count({ where: { orderId: order.id, state: { in: ["sending", "unknown"] } } })) > 0) return { ok: false as const, reason: "busy" as const };
     const left = await refundableCents(tx, order);
     const cents = opts.cents(order, left);
     if (!Number.isSafeInteger(cents) || cents <= 0 || cents > left) return { ok: false as const, reason: "over" as const };
@@ -203,11 +297,13 @@ export async function refundOrder(opts: {
   try {
     answer = await sendRefund(started.order, started.cents, opts.fetcher);
   } catch {
-    answer = fail("error");
+    answer = unknown("error");
   }
+  const state = answer.ok ? "sent" : answer.reason === "unknown" ? "unknown" : "failed";
   await prisma.refundAttempt.updateMany({
     where: { id: started.attemptId, state: "sending" },
-    data: { state: answer.ok ? "sent" : "failed", code: answer.code.slice(0, 40), doneAt: opts.now ?? new Date() },
+    data: { state, code: answer.code.slice(0, 40), doneAt: state === "unknown" ? null : now },
   });
-  return answer.ok ? { ok: true, attemptId: started.attemptId } : { ok: false, reason: "failed", code: answer.code, attemptId: started.attemptId };
+  if (answer.ok) return { ok: true, attemptId: started.attemptId };
+  return { ok: false, reason: state === "unknown" ? "unknown" : "failed", code: answer.code, attemptId: started.attemptId };
 }

@@ -44,6 +44,7 @@ import { prisma } from "@/lib/db";
 import { renderEmail } from "@/lib/email/frame";
 import { LIMITS, resetRateLimits } from "@/lib/rate-limit";
 import { refundsOpen } from "@/lib/shop/refund";
+import { unknownLine, UNKNOWN_TITLE } from "@/lib/shop/refund-words";
 import {
   approveReturn,
   cleanText,
@@ -751,13 +752,25 @@ describe("the owner (OR-returns to OR-declined)", () => {
     // Try again fails the same way, with the saved choices.
     expect(await outcome(() => retryRefundAction(store.slug, id))).toBe(`REDIRECT ${base}/refund?failed=1`);
     expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("approved");
-    // A throw from the money call is a failure too.
+    // A throw from the money call (no answer) is unknown, never a failure:
+    // PayFast may have sent it. It stays refunding, nothing refunded.
     refundCall.fn = async () => {
       refundCall.fn = null;
       throw new Error("boom");
     };
-    expect(await refundReturn(store.id, id, "saved", owner.id)).toEqual({ ok: false, reason: "failed" });
-    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).refundError).toBe("unreachable");
+    expect(await refundReturn(store.id, id, "saved", owner.id)).toEqual({ ok: false, reason: "unknown" });
+    expect(await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "refunding", refundError: "unknown", refundedAt: null });
+    expect(await prisma.refundAttempt.findFirst({ where: { returnId: id, state: "unknown" }, select: { code: true } })).toEqual({ code: "unreachable" });
+    const unclear = await html(RefundPage({ ...p, searchParams: Promise.resolve({}) }));
+    expect(unclear).toContain(unknownLine("PayFast"));
+    expect(unclear).toContain(UNKNOWN_TITLE);
+    expect(unclear).not.toContain("no money has moved");
+    expect(unclear).not.toContain("Not refunded");
+    // PayFast can't be asked: Try again sends nothing while it's unknown.
+    const before = sendRefund.mock.calls.length;
+    expect(await refundReturn(store.id, id, "saved", owner.id)).toEqual({ ok: false, reason: "unknown" });
+    expect(sendRefund.mock.calls.length).toBe(before);
+    expect(await refundReturn(store.id, id, { delivery: false, restock: false, note: "" }, owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect(await refundReturn(store.id, "BAD", "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect(await markRefundedByOwner(store.id, "BAD")).toEqual({ ok: false });
 
@@ -766,6 +779,8 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(await outcome(() => refundedByOwnerAction(store.slug, id))).toBe(`REDIRECT ${base}/refund?failed=1`);
     const done = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
     expect(done).toMatchObject({ status: "refunded", refundedByOwner: true, refundError: null });
+    // The owner's word settles the unclear try: it no longer blocks or counts twice.
+    expect(await prisma.refundAttempt.count({ where: { returnId: id, state: { in: ["unknown", "sending"] } } })).toBe(0);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: hat.id } })).stock).toBe(4);
     const refundedMails = await mails(store.id, RETURN_KINDS.refunded);
     expect(refundedMails).toHaveLength(1);

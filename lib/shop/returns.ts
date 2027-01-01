@@ -338,7 +338,10 @@ export interface RefundChoices {
   note: unknown;
 }
 
-export type RefundResult = { ok: true } | { ok: false; reason: "not_found" | "note" | "failed" };
+export type RefundResult = { ok: true } | { ok: false; reason: "not_found" | "note" | "failed" | "unknown" };
+
+/** refundError while the company's answer is unclear (the request stays refunding). */
+export const UNKNOWN_CODE = "unknown";
 
 /** The amount: the items asked back, with the order's delivery when ticked,
  *  never more than the order's total. */
@@ -397,8 +400,9 @@ export async function refundReturn(
   const clean = cleanId(id);
   if (!clean) return { ok: false, reason: "not_found" };
   const r = await prisma.storeReturn.findFirst({
-    where: { id: clean, storeId, status: "approved" },
-    select: { orderId: true, askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { deliveryCents: true, totalCents: true } } },
+    // refunding with an unclear answer: only Try again, which asks the company first.
+    where: { id: clean, storeId, OR: [{ status: "approved" }, ...(choices === "saved" ? [{ status: "refunding", refundError: UNKNOWN_CODE }] : [])] },
+    select: { status: true, orderId: true, askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { deliveryCents: true, totalCents: true } } },
   });
   if (!r) return { ok: false, reason: "not_found" };
   let data: { refundCents: number; refundDelivery: boolean; restock: boolean; refundNote: string | null };
@@ -420,7 +424,8 @@ export async function refundReturn(
     cents: () => data.refundCents,
     // One step, under the order's lock: approved -> refunding. A second press
     // at once finds the try in flight (or nothing to claim).
-    claim: async (tx) => (await tx.storeReturn.updateMany({ where: { id: clean, storeId, status: "approved" }, data: { ...data, status: "refunding" } })).count === 1,
+    claim: async (tx) =>
+      (await tx.storeReturn.updateMany({ where: { id: clean, storeId, status: r.status === "refunding" ? "refunding" : "approved" }, data: { ...data, status: "refunding", refundError: null } })).count === 1,
     fetcher,
     now,
   });
@@ -433,6 +438,15 @@ export async function refundReturn(
     await prisma.storeReturn.updateMany({ where: { id: clean, storeId, status: "refunding" }, data: { status: "sent" } });
     await finishRefund(storeId, clean, "sent", false, now).catch(() => false);
     return { ok: true };
+  }
+  if (sent.reason === "unknown" || (sent.reason === "busy" && r.status === "refunding")) {
+    // Neither refunded nor refused: it stays refunding (nothing refunded, no
+    // stock back, no email) and blocks new tries until the company answers.
+    await prisma.storeReturn.updateMany({
+      where: { id: clean, storeId, status: { in: ["approved", "refunding"] } },
+      data: { status: "refunding", refundFailedAt: now, refundError: UNKNOWN_CODE },
+    });
+    return { ok: false, reason: "unknown" };
   }
   if (sent.reason !== "failed") return { ok: false, reason: sent.reason === "over" ? "failed" : "not_found" };
   // Refused or unclear: back to approved, the failure noted, nothing refunded.
@@ -448,7 +462,11 @@ export async function refundReturn(
 export async function markRefundedByOwner(storeId: string, id: string, now = new Date()): Promise<StepResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false };
-  return (await finishRefund(storeId, clean, "owner", true, now)) ? { ok: true } : { ok: false };
+  if (!(await finishRefund(storeId, clean, "owner", true, now))) return { ok: false };
+  // The owner's word settles any unclear try: it no longer blocks or counts
+  // twice (the request itself now counts as refunded by the owner).
+  await prisma.refundAttempt.updateMany({ where: { storeId, returnId: clean, state: { in: ["unknown", "sending"] } }, data: { state: "owner", doneAt: now } });
+  return { ok: true };
 }
 
 export { isDone };

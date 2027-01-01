@@ -39,7 +39,8 @@ import { shortName } from "@/lib/dashboard/alerts";
 import { getOrder } from "@/lib/dashboard/orders";
 import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
 import { giftLines, giftRows } from "@/lib/shop/gift";
-import { CANCELLABLE_STATUS, orderCancelOpen } from "@/lib/shop/order-cancel";
+import { CANCELLABLE_STATUS, onCancelHold, orderCancelOpen } from "@/lib/shop/order-cancel";
+import { CANCEL_SENDING_LINE, cancelUnknownLine } from "@/lib/shop/refund-words";
 import { orderTag } from "@/lib/dashboard/order-list";
 import {
   clock,
@@ -126,7 +127,9 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
   const markCollected = markCollectedAction.bind(null, store.slug, order.reference);
   const markSent = markSentAction.bind(null, store.slug, order.reference);
   const markDelivered = markDeliveredAction.bind(null, store.slug, order.reference);
-  const canSend = owner && order.status === "paid" && !order.collect;
+  // Held by a cancel's refund (lib/shop/order-cancel.ts): nothing can send or collect it.
+  const held = onCancelHold(order.refundState);
+  const canSend = owner && order.status === "paid" && !order.collect && !held;
   const canDeliver = owner && order.status === "fulfilled" && !order.collect && order.sentAt !== null && order.deliveredAt === null;
   const sendErr = isTrackingError(sp.err) ? sp.err : null;
   const pickedCourier = (COURIERS as readonly string[]).includes(sp.courier ?? "") ? (sp.courier as string) : COURIERS[0];
@@ -196,6 +199,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           </ActionForm>
         </Alert>
       ) : null}
+      {held ? <Alert line={order.refundState === "unknown" ? cancelUnknownLine(provider) : CANCEL_SENDING_LINE} /> : null}
       {sp.email === "limit" ? <Alert line="Too many tries. Wait a minute, then try again." /> : null}
       {sp.fulfil === "refused" ? <Alert line="Only a paid order can be marked fulfilled." /> : null}
       {sp.ready && stage === "ready" ? (
@@ -221,7 +225,7 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
           provider={provider}
           where={store.collectionWhere}
           ordersHref={`/dashboard/${store.slug}/orders`}
-          mark={owner && stage === "order" ? markReady : owner && stage === "ready" ? markCollected : null}
+          mark={owner && !held && stage === "order" ? markReady : owner && !held && stage === "ready" ? markCollected : null}
           cancel={
             canCancel && stage !== "collected" ? (
               <a href={`${page}/cancel`} className={`${o.btn} ${o.btnQuiet} ${styles.cancelBtn}`}>

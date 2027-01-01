@@ -238,12 +238,13 @@ export type SendResult = { ok: true; mailId: string | null } | { ok: false };
 /** FE-send's Mark as sent: a paid delivery order of this store becomes sent
  *  (the Fulfilled tag), with its courier and tracking number. */
 export async function markSent(storeId: string, reference: string, input: SendInput, now = new Date()): Promise<SendResult> {
-  const order = await prisma.storeOrder.findFirst({ where: { storeId, reference, status: "paid", collect: false }, select: { id: true } });
+  const order = await prisma.storeOrder.findFirst({ where: { storeId, reference, status: "paid", collect: false, refundState: null }, select: { id: true } });
   if (!order) return { ok: false };
   // The update and its email go together: both happen or neither does.
   return prisma.$transaction(async (tx): Promise<SendResult> => {
     const res = await tx.storeOrder.updateMany({
-      where: { id: order.id, storeId, status: "paid", collect: false },
+      // refundState null: not held by a cancel's refund (lib/shop/order-cancel.ts).
+      where: { id: order.id, storeId, status: "paid", collect: false, refundState: null },
       data: { status: "fulfilled", sentAt: now, courier: input.courier, trackingNumber: input.tracking || null },
     });
     if (res.count === 0) return { ok: false };

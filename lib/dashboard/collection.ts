@@ -267,7 +267,7 @@ export type CollectResult = { ok: true; mailId: string | null } | { ok: false };
 /** OC-order's Mark ready to collect: a paid collect order of this store,
  *  not yet ready, becomes ready; EM-collect-ready is queued with it. */
 export async function markReady(storeId: string, reference: string, now = new Date()): Promise<CollectResult> {
-  const where = { storeId, reference, status: "paid", collect: true, paidAt: { not: null }, readyAt: null };
+  const where = { storeId, reference, status: "paid", collect: true, paidAt: { not: null }, readyAt: null, refundState: null };
   const order = await prisma.storeOrder.findFirst({ where, select: { id: true } });
   if (!order) return { ok: false };
   return prisma.$transaction(async (tx): Promise<CollectResult> => {
@@ -280,7 +280,7 @@ export async function markReady(storeId: string, reference: string, now = new Da
 /** OC-ready's Mark collected: a ready collect order of this store becomes
  *  done (the Fulfilled status, with the time); EM-collected is queued with it. */
 export async function markCollected(storeId: string, reference: string, now = new Date()): Promise<CollectResult> {
-  const where = { storeId, reference, status: "paid", collect: true, readyAt: { not: null }, collectedAt: null };
+  const where = { storeId, reference, status: "paid", collect: true, readyAt: { not: null }, collectedAt: null, refundState: null };
   const order = await prisma.storeOrder.findFirst({ where, select: { id: true } });
   if (!order) return { ok: false };
   return prisma.$transaction(async (tx): Promise<CollectResult> => {
