@@ -5,6 +5,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
+
+- Approved by Tshepo on 1 Jan 2027 ("Yes to all six"). The sentence now reads: "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products." The old one ("keeps no cookie", "store owners see only a daily total") stopped being true in step 14. The page's Last updated date is now 1 January 2027.
 
 ## 1 Jan 2027: review fixes (feature/demo-photos)
 
@@ -26,6 +29,14 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The Kgosi site (feature/kgosi-site)
+
+- Step 17, Helper P. The home page's How it works is now KW-home-grid: a centred heading, the 3D setup board (the store's name, a shelf of three demos, PayFast linked, the share buttons, layer by layer), the four steps as a grid (two up on phones, four up on computers) and a "See how it works" button. The steps use the drawing's words (Claim your name, Fill your shelves, Connect PayFast, Open your doors).
+- New page /how-it-works (KW-how-grid): centred heading and line, the board in its own space, the four steps, then "Try it free for 14 days" with Start free trial and See pricing. The header and footer How it works links go there; "how-it-works" can't be a store address. The page is on the speed budget's list.
+- The board is CSS only and moves only transform and opacity; it stands still for visitors who ask for less motion.
+- The home demo list shows Streetwear, Bakery, Beauty and Grocery, in that order, as the home drawing lists them. The five step 16 stores stay off: no approved drawing of the list shows them.
+- The home demo chips read All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card reads "Food · Fresh fruit, veg and pantry basics.", as drawn: the home shows the Grocery kind as Food. The store keeps its Grocery kind.
+- The store set-up film (StoreSetupFilm) stays on the home, unchanged: it used to sit inside the old How it works band, so it now has its own band straight after the new one, in the same frame (420px wide at most, 72px padding).
 ### The five new demo stores' photos served from the site (feature/demo-photos)
 - After the owner's yes (1 Jan 2027), the photos the approved HD, GF, PH, PT and
   TY drawings (canvas 2) show are WebP files in public/demo/<store>/ (32 files,

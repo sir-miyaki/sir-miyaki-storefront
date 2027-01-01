@@ -234,9 +234,9 @@ describe("privacy and abuse limits", () => {
 
   it("the privacy page says what the code does", async () => {
     const page = readFileSync("app/privacy/page.tsx", "utf8").replace(/\s+/g, " ");
-    expect(page).toContain("scrambled tag that is deleted every night");
-    expect(page).toContain("keeps no cookie and no IP address");
-    expect(page).toContain("store owners see only a daily total");
+    expect(page).toContain("We count visits only after you agree in the cookie box");
+    expect(page).toContain("a tag that changes every day and keeps no IP address");
+    expect(page).toContain("Store owners see totals, where visits came from and the most viewed products.");
     // Deleted every night: a tag from before today never survives a prune.
     const at = new Date("2038-06-06T21:00:00Z");
     await countVisit(storeId, "198.51.100.60", CHROME, at);

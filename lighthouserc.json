@@ -3,6 +3,7 @@
     "collect": {
       "url": [
         "http://127.0.0.1:3100/",
+        "http://127.0.0.1:3100/how-it-works",
         "http://127.0.0.1:3100/pricing",
         "http://127.0.0.1:3100/kgosi-demo-streetwear",
         "http://127.0.0.1:3100/kgosi-demo-streetwear/p/meridian-tee",
