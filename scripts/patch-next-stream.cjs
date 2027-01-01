@@ -57,21 +57,44 @@ function rendererFiles(root) {
   return files;
 }
 
-function main(root) {
+/** The patched default, in the minified and the plain form. */
+const PATCHED = /progressiveChunkSize=void 0===[A-Za-z_$][\w$]*\?1\/0:|\? Infinity : progressiveChunkSize/;
+
+/** Patches the renderers under root. Returns how many defaults it changed
+ *  and how many renderer files already carry the patch. */
+function run(root) {
   let total = 0;
+  let patched = 0;
   for (const file of rendererFiles(root)) {
     const before = fs.readFileSync(file, "utf8");
-    if (!before.includes("12800")) continue;
-    const { src, count } = patchSource(before);
+    const { src, count } = before.includes("12800") ? patchSource(before) : { src: before, count: 0 };
     if (count > 0) {
       fs.writeFileSync(file, src);
       total += count;
     }
+    if (PATCHED.test(src)) patched += 1;
   }
-  console.log(total > 0 ? `patch-next-stream: finished boundaries sent in place (${total} renderer defaults)` : "patch-next-stream: nothing to patch");
+  return { total, patched };
+}
+
+function main(root) {
+  const { total } = run(root);
+  console.log(total > 0 ? `patch-next-stream: finished boundaries sent in place (${total} renderer defaults)` : "patch-next-stream: already patched");
   return total;
 }
 
-if (require.main === module) main(process.cwd());
+/** For the build: stop it when an upgraded Next no longer has the default,
+ *  so the speed fix can't vanish without anyone seeing. */
+function mainForBuild(root) {
+  const { total, patched } = run(root);
+  if (patched === 0) {
+    console.error("patch-next-stream: no renderer has React's 12800-byte default or the patch. Next has changed: check progressiveChunkSize (Next 16 can pass it as an option) before building.");
+    process.exit(1);
+  }
+  console.log(total > 0 ? `patch-next-stream: finished boundaries sent in place (${total} renderer defaults)` : "patch-next-stream: already patched");
+  return total;
+}
 
-module.exports = { patchSource, rendererFiles, main };
+if (require.main === module) mainForBuild(process.cwd());
+
+module.exports = { patchSource, rendererFiles, main, run };

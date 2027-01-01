@@ -1,6 +1,7 @@
 // The build-time patch that keeps a finished page in one piece (scripts/patch-next-stream.cjs),
 // and the React behaviour behind it: a finished Suspense boundary past 12.8 KB
 // is sent hidden behind its loading outline and swapped in by a throttled script.
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -10,10 +11,11 @@ import { renderToReadableStream } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 const require = createRequire(import.meta.url);
-const { patchSource, rendererFiles, main } = require("../scripts/patch-next-stream.cjs") as {
+const { patchSource, rendererFiles, main, run } = require("../scripts/patch-next-stream.cjs") as {
   patchSource: (src: string) => { src: string; count: number };
   rendererFiles: (root: string) => string[];
   main: (root: string) => number;
+  run: (root: string) => { total: number; patched: number };
 };
 
 async function html(options?: { progressiveChunkSize?: number }) {
@@ -70,6 +72,20 @@ describe("patch-next-stream", () => {
     expect(readFileSync(join(dir, "other.js"), "utf8")).toContain("12800");
     expect(main(root)).toBe(0);
     expect(main(join(root, "missing"))).toBe(0);
+    expect(run(root)).toEqual({ total: 0, patched: 1 });
+    expect(run(join(root, "missing"))).toEqual({ total: 0, patched: 0 });
+  });
+
+  it("stops the build when Next no longer has the default or the patch", () => {
+    const root = mkdtempSync(join(tmpdir(), "patch-stream-none-"));
+    const dir = join(root, "node_modules/next/dist/compiled/next-server");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "app-page.runtime.prod.js"), "x.somethingElse=1");
+    const r = spawnSync(process.execPath, [join(process.cwd(), "scripts/patch-next-stream.cjs")], { cwd: root, encoding: "utf8" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("Next has changed");
+    const ok = spawnSync(process.execPath, [join(process.cwd(), "scripts/patch-next-stream.cjs")], { cwd: process.cwd(), encoding: "utf8" });
+    expect(ok.status).toBe(0);
   });
 
   it("the installed Next's page renderer has no chunk limit once patched", () => {

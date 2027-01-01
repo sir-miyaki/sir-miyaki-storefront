@@ -4,7 +4,7 @@
 // under it, in the original's mono small-print style, says what joining means.
 "use client";
 
-import { Suspense, useActionState, useState, type CSSProperties } from "react";
+import { useActionState, useState, type CSSProperties } from "react";
 import { Kicker } from "@/components/ui/Kicker";
 import { SMButton } from "@/components/ui/SMButton";
 import grocery from "./Grocery.module.css";
@@ -60,51 +60,6 @@ const HONEYPOT: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-const FORM_STYLE: CSSProperties = { display: "flex", gap: 8, maxWidth: 440, margin: "0 auto" };
-
-/** The list form's email box, hidden trap and Join button. */
-function ListFields({ g, email, setEmail, pending }: { g: boolean; email: string; setEmail: (v: string) => void; pending: boolean }) {
-  return (
-    <>
-      <input
-        name="email"
-        type="email"
-        required
-        maxLength={254}
-        autoComplete="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        placeholder="you@email.com"
-        aria-label="Email address"
-        aria-describedby="the-list-consent"
-        className={g ? grocery.listInput : undefined}
-        style={g ? undefined : {
-          flex: 1,
-          minWidth: 0,
-          height: 48,
-          padding: "0 16px",
-          background: "var(--bg-surface)",
-          border: "1px solid var(--border-strong)",
-          borderRadius: "var(--radius-sm)",
-          color: "var(--fg-heading)",
-          fontFamily: "var(--font-mono)",
-          fontSize: 13,
-          outline: "none",
-        }}
-      />
-      <div aria-hidden="true" style={HONEYPOT}>
-        <label>
-          Leave this empty
-          <input name="company" tabIndex={-1} autoComplete="off" defaultValue="" />
-        </label>
-      </div>
-      <SMButton variant="voltage" size="lg" type="submit" disabled={pending}>
-        Join
-      </SMButton>
-    </>
-  );
-}
-
 export function StoreNewsletter({ storeName, action, look = "original", words }: StoreNewsletterProps) {
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(action, { done: false });
@@ -143,23 +98,43 @@ export function StoreNewsletter({ storeName, action, look = "original", words }:
         </div>
       ) : (
         <>
-          {/* The form's server action is written into the page a moment after the
-              rest of the store (React encodes its saved state asynchronously),
-              which held the whole page behind the loading outline and cost the
-              phone's first paint of the hero (speed check, 1 Jan). The same
-              fields stand in for that moment, drawn exactly alike, so the page
-              goes out whole. */}
-          <Suspense
-            fallback={
-              <div className={g ? grocery.listForm : undefined} style={g ? undefined : FORM_STYLE}>
-                <ListFields g={g} email={email} setEmail={setEmail} pending={pending} />
-              </div>
-            }
-          >
-            <form action={formAction} className={g ? grocery.listForm : undefined} style={g ? undefined : FORM_STYLE}>
-              <ListFields g={g} email={email} setEmail={setEmail} pending={pending} />
-            </form>
-          </Suspense>
+          <form action={formAction} className={g ? grocery.listForm : undefined} style={g ? undefined : { display: "flex", gap: 8, maxWidth: 440, margin: "0 auto" }}>
+            <input
+              name="email"
+              type="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="you@email.com"
+              aria-label="Email address"
+              aria-describedby="the-list-consent"
+              className={g ? grocery.listInput : undefined}
+              style={g ? undefined : {
+                flex: 1,
+                minWidth: 0,
+                height: 48,
+                padding: "0 16px",
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: "var(--radius-sm)",
+                color: "var(--fg-heading)",
+                fontFamily: "var(--font-mono)",
+                fontSize: 13,
+                outline: "none",
+              }}
+            />
+            <div aria-hidden="true" style={HONEYPOT}>
+              <label>
+                Leave this empty
+                <input name="company" tabIndex={-1} autoComplete="off" defaultValue="" />
+              </label>
+            </div>
+            <SMButton variant="voltage" size="lg" type="submit" disabled={pending}>
+              Join
+            </SMButton>
+          </form>
           {state.error ? (
             <div role="alert" style={{ paddingTop: 16 }}>
               <Kicker color="var(--primary)">{state.error}</Kicker>
