@@ -163,7 +163,7 @@ describe("the demo store's rows", () => {
     expect(store.categories[2].subs.map((s) => s.name)).toEqual(["Chargers", "Cables", "Sets"]);
     for (const c of store.categories) expect(isGroupIcon(c.icon) && (ICON_NAMES as readonly string[]).includes(c.icon)).toBe(true);
     const products = await prisma.storeProduct.findMany({ where: { storeId: store.id } });
-    expect(products.every((x) => x.imageUrl === null && x.fits.every((f) => MODELS.includes(f)))).toBe(true);
+    expect(products.every((x) => (x.imageUrl === null || x.imageUrl.startsWith("/demo/phone-accessories/")) && x.fits.every((f) => MODELS.includes(f)))).toBe(true);
     expect(products.filter((x) => x.featured)).toHaveLength(6);
     const kase = products.find((x) => x.id === CASE)!;
     expect(kase.fitRows).toEqual(["Demo phone A2|Yes", "Demo phone A2 Plus|No, see the Plus case", "Demo phone B7|No"]);

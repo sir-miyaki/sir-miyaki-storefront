@@ -12,9 +12,6 @@ const MONTHS = ["January", "February", "March", "April", "May", "June", "July", 
 const DAY_MS = 86_400_000;
 const SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** PayFast tries a failed plan charge again 3 days after the first try. */
-export const PLAN_RETRY_DAYS = 3;
-
 /** "30 December": a South African day with no year (FP-empty). */
 export function dayMonth(d: Date): string {
   const t = new Date(d.getTime() + 2 * 3_600_000);
@@ -190,16 +187,14 @@ export function planFailed(sub: FailedSub, now = new Date()): PlanFailed | null 
   const first = firstFailedTry(sub, now);
   const hold = failHoldDay(sub, now);
   if (!first || !hold || hold.getTime() <= now.getTime()) return null;
-  const next = new Date(first.getTime() + PLAN_RETRY_DAYS * DAY_MS);
   const amount = formatRand(sub.amountCents);
   return {
     title: `Your ${amount} plan payment didn't go through`,
-    text: `PayFast tried your card on ${dayMonth(first)}. It tries again on ${dayMonth(next)}, and your store stays open until then. If your card has changed, update it on PayFast first.`,
+    text: `PayFast tried your card on ${dayMonth(first)}. If your card has changed, update it on PayFast first.`,
     heading: `${getPlan(sub.plan).name} plan`,
     rows: [
       { label: "Amount", value: `${amount} a month`, mono: true },
       { label: "Last try", value: `${dayShort(first)} · Didn’t go through` },
-      { label: "Next try", value: dayShort(next) },
       { label: "Card", value: "Kept by PayFast" },
     ],
     holdLine: `If the payment still fails on ${dayMonth(hold)}, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.`,

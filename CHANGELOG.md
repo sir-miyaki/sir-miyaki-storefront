@@ -16,6 +16,72 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The plan drawer test now reads the page on 20 December 2026, like its two neighbours; it began failing on 1 January. No app code changed.
 - docs/deploy/new-server.md lists what the owner sets on the new server and in GitHub (names only).
 
+## 1 Jan 2027: end-to-end tests follow the new CRM (feature/crm-core)
+
+- The browser tests still expected the old CRM: "Stores" as the CRM home's heading, and a sign-in page for signed-out visitors. They now expect CO-overview's "Overview" after the staging admin claim (then Stores at /crm/stores), the plain 404 for anyone signed out, and staff making an account from /signin?next=/crm and landing back in the CRM.
+- Making a store in the CRM failed in the browser tests: they run a production build at http://127.0.0.1, and the email frame refused that address for the claim email ("siteUrl must be an https address"), so the whole create rolled back. Email links may now use http on this machine in production only when BETTER_AUTH_URL itself is that loopback http address; a real site's https address still refuses any http link.
+- Signed-out visitors and members got the not-found page from /crm with status 200 and the CRM's title and outline streamed first, because loading.tsx makes Next stream before the page's notFound(). A new app/crm/layout.tsx checks staff (or the staging claim) outside the loading boundary, so /crm answers 404 with the plain not-found page. The browser test checks the not-found page, noindex, no CRM content and no sign-in redirect.
+- That layout's 404 was still Next's bare error document: no root layout (so no cookie pre-check, which failed the nonce browser test) and the CRM's title and outline in its flight data. A gate in middleware.ts (lib/crm/gate.ts, now running on Node) checks the session row for every /crm address and shows anyone who isn't Kgosi staff, or allowed the staging admin claim, the site's own 404 page inside the root layout. No session cookie means no lookup; a cookie alone never lets anyone in. The layout and each page keep their own checks; staff see the CRM as before.
+## 1 Jan 2027: review fixes (feature/crm-core)
+
+- Billing, Failed charges: Store takes the width the dropped Next try column had, so the table keeps the drawn full width. A broken comment in lib/billing.ts is mended. The develop merge also mended a lost closing brace in prisma/schema.prisma.
+## 31 Dec 2026: two plan tests read on a fixed day (fix/date-tests)
+
+- The Plan tab test "shows a free trial" and the plan change test "the Plan tab's Change plan goes to FG-plan" build a trial that ends on 30 December 2026, and began failing once that date passed. Each now reads the page on 20 December 2026 (only Date is faked, and the real clock comes back after the test). No app code changed.
+
+## Unreleased
+
+### Kgosi CRM, core half (feature/crm-core)
+
+- Design review fixes (31 Dec): Stores gets the drawn Tag picker ("Any tag", "VIP", "Needs setup call"), row checkboxes and the bar for selected rows ("2 selected", Add tag, Email owners, Export, Clear). Tags are stored per store (CrmStoreTag, migration 20261231001150_crm_store_tags) and the Profile shows them. Add tag and Email owners write one audit entry per store in the same transaction; Email owners goes through the outbox to those stores' owners only, rate limited; Export downloads only the ticked rows (formula-escaped, logged as "Selected stores"). The Add tag and Email owners dialogs are undrawn, plain stand-ins.
+- CF-done: after a credit for the whole month given since a failed charge, the Plan panel reads Status "Covered by credit", Next charge, Credit "R575, used on 18 Dec", with no Card added or Trial ended rows, and the buttons are Send payment reminder, Give credit, Refund a charge (no Change plan). Send payment reminder opens CF-remind and sends EM-plan-failed again (outbox, owners only, rate limited, audit "Sent a payment reminder"); the toast reads "Reminder sent to the owner". No credit email is drawn, so the credit toast stays "R575 credit given."
+- Crumbs: "Stores / Client profile" on the client profile and its dialogs, "Stores / Client profile / Plan payments" on Plan payments.
+- Needs you today: the drawn short lines from the data ("Plan charge failed on 15 Dec.", "Trial ends Saturday and no card has been added yet." / "Trial ends Saturday with no card added.", "The owner asked for help changing store colours."), and healthy stores with an open support question are listed. "PayFast will try again on …" is left out: Kgosi doesn't know PayFast's retry date.
+- History: "Store created." with a full stop.
+- Security review fixes: signed-out visitors to any /crm page or action now get the same plain 404 (requireAdmin no longer redirects to sign-in); Kgosi staff sign in at /signin first. Credits and refunds are rate limited per staff member (10 per 10 minutes), and a refund is refused when refunds already recorded against that charge would go over it (checked again inside the transaction). The failed-charge retry figure is one constant, PLAN_RETRY_DAYS in lib/plans.ts (was PAYFAST_RETRY_DAYS, FAILED_RETRY_DAYS and a third copy in plan-tab), described as Kgosi's own retry timing, not PayFast's. The refund decline step is not drawn on either canvas, so declineRefund stays unwired and EM-refund-declined can't be reached yet (not built).
+- Step 18, Helper N1: every CRM write and sensitive read writes one audit entry with recordAudit (lib/crm/audit.ts, from feature/crm-support) in the same transaction: store created, plan changed, trial extended, comp, hold and reopen, cancel by the team, claim link, the staging admin claim, notes, credits and refunds (recorded only), refund declined, owner emailed, receipt sent again; exports, PDFs and opened profiles are logged before anything is sent. A refused change writes none, and an entry that can't be written rolls the change back.
+- Staff only: every new page, action and route checks the Kgosi admin role on the server from the session (requireAdmin / requireStaff) and answers a plain 404 to anyone else.
+- Screens, as drawn at both widths on the shared frame (lib/crm/frame.ts): CO-overview at /crm, CO-search at /crm/search, CO-alerts at /crm/alerts ("Mark all as read" keeps its time in a cookie, so nothing in the database changes), Stores at /crm/stores, Profile and PhoneProfile at /crm/stores/<id>, CI-billing and CI-billing-resent at /crm/stores/<id>/billing (the invoice in place, its PDF at /crm/stores/<id>/plan/KGB-0042.pdf), CI-email, CI-emailed and CI-email-failed, CF-credit and CF-done.
+- Emails, through the outbox to the store's own owners only: EM-store-claim (with every new store and claim link), EM-plan-refunded, EM-refund-declined, and the CI-email message. Nothing moves money: a credit or refund is a record (CrmCredit), and the money goes back on PayFast's own site.
+- Data: CrmNote, CrmCredit and the refund request's decision (migration 20261231001100_crm_core). The older store page moved to /crm/stores/<id>/manage (Change plan opens it).
+- Billing at /crm/payments (Billing.dc.html): this month's tiles, collected and failed charges each month as drawn (6 or 12 months, or as a table), the failed charges with tries so far and the next try, refunds and credits recorded in the CRM, the add-ons and the plans with their store counts. Export CSV (/crm/payments/export) gives the last 12 months' plan payments, logged in the audit log before it is sent. The older list of PayFast notifications is gone.
+- CE-emails at /crm/emails (and CE-emails-p): every email with its store, status and time; its name opens the preview in place as drawn (sandboxed iframe, no script). Password reset, confirm and claim emails are never shown (the drawn "Preview not available"), and their full size page is a 404. CI-emailed's "View email" now opens the sent email in place over the profile.
+- Support questions show in the search (Support chip, "Support questions" panel, Waiting or Answered) and in the alerts ("New support question", Waiting while open).
+- CF-credit: the credit choice and the email box are drawn icons over real radio and checkbox inputs, so keyboards and screen readers still use them.
+- No PayFast retry date anywhere (approved by Tshepo on 1 Jan 2027: "Yes to all six" to "should I use 'they' in three drawn lines that say 'he' or 'she' about a shopper, and drop 'PayFast will try again on …'? Nothing in Kgosi retries a charge, and PayFast's date isn't known."). PLAN_RETRY_DAYS and every "next try" date are gone: Billing's "Next try" column, the Plan panel's "Next try" row, the owner's Plan tab "Next try" row and "It tries again on …, and your store stays open until then." (the hold line stays: its date is the real hold day, failHoldDay), CO-alerts' "PayFast tries again in a few days." (both widths; the row now reads store · day), and EM-plan-failed's "PayFast tries again on …" and "before then". Needs you today already left it out. The three shopper lines already say "they"/"their"/the shopper's name.
+- The Plan tab drawer test paid a fixed 1 December charge, so on 1 January its paid month had ended and the page showed the failed-charge panel; the test now keeps that month running whatever day it runs.
+- Not built yet: Import, Tasks' Add and ticks, Stage's Change and Support access (no step-18 screen draws them); the sample-data tag (CRM data is real); the Need-attention sparkline (no history of the count is kept, and canvas 2 removed it from the desktop Overview).
+- Review fixes: a refund now locks its plan charge's row (SELECT ... FOR UPDATE) before re-reading the refunds already recorded, so two refunds sent at once can't together go over the charge (tested with two at once; the test fails without the lock). Add tag and the Stores CSV export are rate limited per staff member, like Email owners (Export answers 429).
+
+### Kgosi CRM support, audit log and security (feature/crm-support)
+
+- Step 18, Helper N2. The audit log's data and lib come first: crm_audit_entry (migrations 20261231001200_crm_audit_log and 20261231001201_crm_audit_entry_number) and recordAudit(tx, entry) in lib/crm/audit.ts, which every CRM write calls with its own transaction client. Each entry keeps who (id, name and role then), the action from a fixed list and its category, the store and item, before and after, a note, the browser's description and the address with its last two parts hidden (never the full IP). A trigger refuses UPDATE, DELETE and TRUNCATE on the table, so nobody can change or remove an entry, from the app or straight in the database.
+- As drawn at both widths: CP-inbox, CP-inbox-loading, CP-inbox-empty, CP-inbox-sent and CP-inbox-error at /crm/support; CA-audit-full with its loading, opened, nothing-found and older-entries-didn't-load states at /crm/audit; CU-security-pw and CU-security-pwdone at /crm/security, in the CRM frame (lib/crm/frame.ts on the shared AppFrame). Emails EM-support-reply (to the owner who asked, only) and EM-support-access (lib/email/support-emails.ts; queueSupportAccess(tx, …) for the step that starts support access).
+- Safety: every page and action calls requireAdmin() (a 404 for anyone who isn't Kgosi staff); a reply, its email and its audit entry are written in one transaction; replies are capped at 4,000 characters, searches at 100, and replies are rate-limited per staff member (crmReply); password, backup-code and sign-out actions use the per-person security limit and write audit entries.
+- Data: SupportQuestion and SupportReply (migration 20261231001202_crm_support).
+- Tests: the CRM server-action guard test now lists security/ and support/ actions; every Your security action is checked to answer 404 to non-staff and write no audit entry.
+- Undrawn, plain stand-ins: a Support search or chip that finds nothing ("No questions match"); the empty-reply line; the nothing-found heading for chips other than Plan prices; the Date choices past "Last 7 days"; a Show button for Person and Date only when scripts are off; a staff member without two-step sign-in ("Off."); "Address unknown" and "Unknown device"; the device's area (no address is looked up, so the area is left out).
+
+## 1 Jan 2027: product and home pages draw their photo with the first paint (fix/streetwear-lcp)
+
+- The speed check's phone LCP on /kgosi-demo-streetwear/p/meridian-tee sat at 2978-3129 ms (budget 3000), with first paint 300-400 ms earlier. Cause: React 19.3 sends a finished Suspense boundary hidden when the page passes 12.8 KB, and swaps it in with a script that waits at least 300 ms after the loading outline paints. The product page's 17 KB behind loading.tsx always went that way, so the phone drew the outline first and the photo after the wait. `npm run build` now runs scripts/patch-next-stream.cjs, which removes that size limit in Next's bundled renderers: a page that is ready goes out in one piece; a page still waiting on data streams behind its outline as before.
+- The patch stops the build if an upgraded Next has neither React's default nor the patch, so the fix can't vanish unseen (review finding). The store home's list form is unchanged: a stand-in form lost what a visitor typed before the page was ready (review finding).
+- Tests: the React behaviour and the patch (__tests__/patch-next-stream.test.ts).
+
+## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
+
+- Approved by Tshepo on 1 Jan 2027 ("Yes to all six"). The sentence now reads: "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products." The old one ("keeps no cookie", "store owners see only a daily total") stopped being true in step 14. The page's Last updated date is now 1 January 2027.
+
+## 1 Jan 2027: review fixes (feature/demo-photos)
+
+- The gift page photo loads first (it sits at the top of the page), and an out-of-date comment in Gift.module.css now says the drawn photo is served.
+## 1 Jan 2027: sign-up cancel test no longer reaches PayFast (feature/grocery-photos)
+
+- The sign-up test that cancels before the first charge sent a real request to PayFast's sandbox, which has a 10 second wait, so a slow answer timed the test out on CI twice. It now answers that request itself and checks the address it was sent to.
+## 1 Jan 2027: Grocery photos after develop, and one more plan test on a fixed day (feature/grocery-photos)
+
+- The Grocery photos migration is renamed 20270101000000_grocery_demo_photos so it runs after every step's migrations.
+- The Plan tab test "opens a payment's invoice or receipt in the drawer" reads the page on 20 December 2026: its payment is for December, and once January came the page showed that month's missed payment instead. Test only.
 ## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
 
 - "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.
@@ -26,6 +92,39 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The Kgosi site (feature/kgosi-site)
+
+- Step 17, Helper P. The home page's How it works is now KW-home-grid: a centred heading, the 3D setup board (the store's name, a shelf of three demos, PayFast linked, the share buttons, layer by layer), the four steps as a grid (two up on phones, four up on computers) and a "See how it works" button. The steps use the drawing's words (Claim your name, Fill your shelves, Connect PayFast, Open your doors).
+- New page /how-it-works (KW-how-grid): centred heading and line, the board in its own space, the four steps, then "Try it free for 14 days" with Start free trial and See pricing. The header and footer How it works links go there; "how-it-works" can't be a store address. The page is on the speed budget's list.
+- The board is CSS only and moves only transform and opacity; it stands still for visitors who ask for less motion.
+- The home demo list shows Streetwear, Bakery, Beauty and Grocery, in that order, as the home drawing lists them. The five step 16 stores stay off: no approved drawing of the list shows them.
+- The home demo chips read All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card reads "Food · Fresh fruit, veg and pantry basics.", as drawn: the home shows the Grocery kind as Food. The store keeps its Grocery kind.
+- The store set-up film (StoreSetupFilm) stays on the home, unchanged: it used to sit inside the old How it works band, so it now has its own band straight after the new one, in the same frame (420px wide at most, 72px padding).
+### The five new demo stores' photos served from the site (feature/demo-photos)
+- After the owner's yes (1 Jan 2027), the photos the approved HD, GF, PH, PT and
+  TY drawings (canvas 2) show are WebP files in public/demo/<store>/ (32 files,
+  about 737 KB in all; none over 800 px): Home decor 8, Handmade gifts 7, Phone
+  accessories 6, Pet supplies 6, Kids' toys 5. No drawing files are committed.
+- New migration 20270101000100_demo_store_photos adds StoreSet.imageUrl and
+  points each store's hero, its drawn products and the reading corner set's
+  cover at those files (UPDATE only, on rows of those five stores). Pet supplies
+  and Kids' toys heroes reuse the product photo the drawing shows there.
+- The set band (HD-home) and set page cover (HD-set), the band tiles (GF-home,
+  TY-home: each tile shows its drawn product's photo) and GF-gift's photo (the
+  store's hero) draw the photo when there is one, else the plain raised card.
+- Still no photo, as no drawing shows one: Handmade gifts' beeswax candle,
+  bookmark, speckled mug, tea towel, wooden spoon; six Kids' toys; six Pet
+  supplies; Phone accessories' 2 m cable; Home decor's three plant/vase pieces.
+
+### Grocery demo photos served from the site (feature/grocery-photos)
+- The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved
+  GA-home, GA-aisle, GA-search, GA-product, GN-recipes and GN-recipe drawings
+  (canvas 2), are now WebP files in public/demo/grocery/ (about 304 KB in all):
+  the home hero and the seven drawn products. No drawing files are committed.
+- New migration 20261230120000_grocery_demo_photos points the store's hero,
+  its seven products and its three recipes at those files (UPDATE only, on rows
+  of kgosi-demo-grocery). Recipes reuse the photos the recipe drawings show.
+- safeImageSrc and the img-src policy already allow site paths; no change.
 ### The new demo stores (feature/demo-stores)
 
 - Step 16, Helper M, review fixes. A colour's own stock is taken when an order is paid (guarded, never below 0) and given back on a cancel; checkout adds one colour's quantities across sizes before checking its stock. Every demo store's bar now reads "Demo store · PayFast test mode, nothing is charged", as all demo drawings draw it (real stores keep the delivery line). Migration 20261231002800_demo_store_towns sets the Home decor (Johannesburg), Pet supplies (Midrand) and Phone accessories (Sandton) footer towns where unset. PT-home's chips count by category with a Food chip for what is sold by weight: All (6) | Dog (5) | Cat (1) | Food (3). Tests for tampered gift wraps, Send it ahead, phones and names.

@@ -149,8 +149,8 @@ describe("the page", () => {
   });
 
   it("opens a payment's invoice or receipt in the drawer, and never another store's", async () => {
-    // The payment below covers December 2026, so the page is read inside that
-    // month; from 1 January the plan shows as overdue and "Next payment" goes.
+    // The payment below is for December 2026, so the page is read inside that
+    // month; once January came the page showed the month's missed payment.
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-20T08:00:00Z") });
     onTestFinished(() => {
       vi.useRealTimers();
@@ -160,6 +160,8 @@ describe("the page", () => {
     const other = await makeStore("drawer-other", owner.id, {});
     await chargeSucceeded(s.id, new Date("2026-12-01T04:00:00Z"), { pfPaymentId: pfId(), plan: "middle", amountCents: 103500 });
     await chargeSucceeded(other.id, new Date("2026-12-01T04:00:00Z"), { pfPaymentId: pfId(), plan: "middle", amountCents: 103500 });
+    // The December charge is a fixed date; keep its paid month running whatever day the suite runs.
+    await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { paidUntil: new Date(Date.now() + 20 * 86_400_000) } });
     const mine = (await prisma.planPayment.findFirstOrThrow({ where: { storeId: s.id } })).number;
     const theirs = (await prisma.planPayment.findFirstOrThrow({ where: { storeId: other.id } })).number;
     const n = String(mine).padStart(4, "0");

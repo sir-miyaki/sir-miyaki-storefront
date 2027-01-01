@@ -447,7 +447,7 @@ describe("lib/platform: who is signed in", () => {
     const out = await nextError(requireViewer("/dashboard/x"));
     expect(out).toContain("NEXT_REDIRECT");
     expect(out).toContain("/signin?next=%2Fdashboard%2Fx");
-    expect(await nextError(requireAdmin())).toContain("/signin?next=%2Fcrm");
+    expect(await nextError(requireAdmin())).toMatch(/404/);
 
     signIn({ id: "u3", email: "m@example.test", name: "M", role: "member" });
     expect((await requireViewer("/x")).id).toBe("u3");

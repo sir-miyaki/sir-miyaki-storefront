@@ -2,6 +2,7 @@
 // store still shows, as cards, in the set's order. A set whose pieces are all
 // hidden is left out.
 import { prisma } from "@/lib/db";
+import { safeImageSrc } from "./theme";
 import type { GroceryItem } from "./grocery";
 import type { ShelfSet } from "./shelf-sets";
 
@@ -20,13 +21,15 @@ export async function storeSets(storeId: string, items: GroceryItem[]): Promise<
       description: true,
       deliveryTitle: true,
       deliveryText: true,
+      imageUrl: true,
       items: { orderBy: { sortOrder: "asc" }, select: { productId: true, detail: true } },
     },
   });
   const byId = new Map(items.map((i) => [i.id, i]));
   return rows
-    .map(({ items: pieces, ...set }) => ({
+    .map(({ items: pieces, imageUrl, ...set }) => ({
       ...set,
+      image: safeImageSrc(imageUrl),
       items: pieces.flatMap((p) => {
         const item = byId.get(p.productId);
         return item ? [{ item, detail: p.detail }] : [];

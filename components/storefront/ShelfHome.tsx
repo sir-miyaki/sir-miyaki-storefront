@@ -13,7 +13,7 @@ import { aisleCounts, aisleHref, aislesHref, itemCount, popularChips, popularIte
 import { shelfToHref, type ShelfLook } from "@/lib/shop/shelf-looks";
 import { ALL_AGES, SHOP_AGES } from "@/lib/shop/ages";
 import { seeSetLabel, setHref, setPieces, type ShelfSet } from "@/lib/shop/shelf-sets";
-import { splitAbout } from "@/lib/shop/view";
+import { PLACEHOLDER_IMAGE, splitAbout } from "@/lib/shop/view";
 import { SMIcon } from "@/components/ui/SMIcon";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 import { AisleTiles, ChipLinks, GroceryCards } from "./GroceryParts";
@@ -97,6 +97,12 @@ export function freeOverLine(cents: number): string {
   return `Free over ${formatRand(cents)}`;
 }
 
+/** A band tile's photo: the store's own product with that slug, if it has a photo. */
+export function tilePhoto(items: GroceryItem[], slug: string): string | null {
+  const image = items.find((i) => i.slug === slug)?.image;
+  return image && image !== PLACEHOLDER_IMAGE ? image : null;
+}
+
 export function ShelfHome(props: ShelfHomeProps) {
   const { slug, kind, name, tagline, about, heroImage, isDemo, look, aisles, items, joinAction, freeFromCents, deliveryNote, set, nextDelivery = null, phoneModels = [] } = props;
   const words = groupWords(kind);
@@ -139,8 +145,12 @@ export function ShelfHome(props: ShelfHomeProps) {
       <div className={shelf.bandGrid}>
         {gift.band.tiles.map((t) => (
           <Link key={t.title} href={shelfToHref(slug, t.to, aisles)} prefetch={false} className={shelf.bandTile}>
-            {/* No photo is served for these tiles yet: the plain raised tile. */}
-            <span className={shelf.bandArt} aria-hidden="true" />
+            <span className={shelf.bandArt} aria-hidden="true">
+              {tilePhoto(items, t.photo) ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the store's own product photo
+                <img src={tilePhoto(items, t.photo)!} alt="" loading="lazy" width={600} height={800} />
+              ) : null}
+            </span>
             <span className={shelf.bandFoot}>
               <span className={shelf.bandTitle}>{t.title}</span>
               <span className={shelf.bandNote}>{t.note}</span>
@@ -236,8 +246,13 @@ export function ShelfHome(props: ShelfHomeProps) {
       {set && set.items.length > 0 ? (
         <section className={shelf.setBand} aria-labelledby="goes-together">
           <div className={shelf.setGrid}>
-            {/* No photo is served for a set yet: the plain raised card. */}
-            <span className={shelf.setArt} aria-hidden="true" />
+            {/* The set's own photo, or the plain raised card without one. */}
+            <span className={shelf.setArt} aria-hidden="true">
+              {set.image ? (
+                // eslint-disable-next-line @next/next/no-img-element -- the store's own set photo
+                <img src={set.image} alt="" loading="lazy" width={600} height={800} />
+              ) : null}
+            </span>
             <div className={shelf.setText}>
               <span className={styles.kick}>Goes together</span>
               <h2 id="goes-together" className={shelf.setTitle}>

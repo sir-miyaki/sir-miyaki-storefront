@@ -397,7 +397,7 @@ export async function getStoreProfile(detail: StoreDetail, now = new Date()) {
   const add = (at: Date | null | undefined, text: string) => {
     if (at) items.push({ at, text, seq: items.length });
   };
-  add(store.createdAt, "Store created");
+  add(store.createdAt, "Store created.");
   if (sub) add(sub.createdAt, "Plan set up");
   for (const m of store.members) add(m.createdAt, m.role === "owner" ? "An owner joined the store" : "A staff member joined the store");
   for (const c of claims) add(c.createdAt, `Claim link made, valid until ${formatDate(c.expiresAt)}`);

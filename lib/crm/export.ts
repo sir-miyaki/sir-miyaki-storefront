@@ -5,6 +5,7 @@ import { getPlan } from "@/lib/plans";
 import { shownTrialEnd } from "@/lib/billing";
 import { subStatusLabel } from "@/lib/crm/ui";
 import type { StoreListRow } from "@/lib/crm/list";
+import { planDocNumbers } from "@/lib/plan-documents";
 
 const FORMULA_START = /^[\s ]*[=+\-@＝＋－＠]|^[\t\r\n]/;
 
@@ -70,4 +71,19 @@ export function storesCsv(rows: StoreListRow[], now = new Date()): string {
 
 export function csvFileName(now = new Date()): string {
   return `kgosi-stores-${csvDate(now)}.csv`;
+}
+
+export const PAYMENTS_CSV_HEADER = ["Invoice", "Store", "Plan", "Amount (R)", "Paid on", "Refund due"];
+
+/** Billing's Export CSV: the plan payments of the last 12 months. */
+export function planPaymentsCsv(rows: Array<{ number: number; store: string; plan: string; amountCents: number; paidAt: Date; refundDue: boolean }>): string {
+  const lines = [
+    csvLine(PAYMENTS_CSV_HEADER),
+    ...rows.map((r) => csvLine([planDocNumbers(r.number).invoice, r.store, r.plan, (r.amountCents / 100).toFixed(2), csvDate(r.paidAt), r.refundDue ? "Yes" : "No"])),
+  ];
+  return `\uFEFF${lines.join("\r\n")}\r\n`;
+}
+
+export function paymentsCsvFileName(now = new Date()): string {
+  return `kgosi-plan-payments-${csvDate(now)}.csv`;
 }

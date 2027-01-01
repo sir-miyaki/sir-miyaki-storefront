@@ -55,6 +55,11 @@ test("scripts run only with each page's own nonce", async ({ request }) => {
     );
     expect(scripts.length).toBeGreaterThan(0);
     for (const tag of scripts) expect(tag, `${path}: ${tag}`).toContain(`nonce="${nonce}"`);
+    // Signed out, /crm is the site's own 404 page, with no trace of the CRM.
+    if (path === "/crm") {
+      expect(res.status()).toBe(404);
+      expect(html).not.toContain("Kgosi CRM");
+    }
   }
   // A fresh nonce for every response.
   expect(seen.size).toBe(paths.length);
@@ -77,8 +82,14 @@ test("the old single-shop APIs stay closed", async ({ request }) => {
 test("the dashboard and CRM need a signed-in account", async ({ page }) => {
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/signin\?next=%2Fdashboard/);
-  await page.goto("/crm");
-  await expect(page).toHaveURL(/\/signin\?next=%2Fcrm/);
+  // The CRM answers the plain not-found page to anyone signed out, so it
+  // doesn't say it exists. Its loading outline makes Next stream the page, so
+  // the status can be 200 or 404; what matters is the not-found page with
+  // noindex, no CRM content and no sign-in redirect (expectNotFound).
+  await expectNotFound(page, "/crm");
+  await expect(page).not.toHaveURL(/\/signin/);
+  await expect(page.getByText("Kgosi CRM")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Overview" })).toHaveCount(0);
 });
 
 test("sign-in links can't send people to another site", async ({ page }) => {

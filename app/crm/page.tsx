@@ -1,23 +1,25 @@
-import Link from "next/link";
+// /crm: the Kgosi CRM home (CO-overview, CO-overview-p). Kgosi staff only:
+// anyone else gets a plain 404, except on the test site while nobody holds
+// the Kgosi admin role, where the first signed-in person may claim it.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AppShell, ui } from "@/components/platform/AppShell";
-import { adminClaimOpen, requireViewer } from "@/lib/platform";
-import { getPlan } from "@/lib/plans";
-import { shownTrialEnd } from "@/lib/billing";
-import { storeStats } from "@/lib/crm/queries";
-import { isFiltered, listStorePage, parseListParams } from "@/lib/crm/list";
-import { StoreListControls } from "@/components/platform/crm/StoreListControls";
-import { StoreListPager } from "@/components/platform/crm/StoreListPager";
-import { CRM_AREA, CRM_NAV, formatDate, subStatusLabel } from "@/lib/crm/ui";
+import { adminClaimOpen, getViewer } from "@/lib/platform";
+import { CRM_AREA } from "@/lib/crm/ui";
+import { storesWithHealth } from "@/lib/crm/health-all";
+import { crmRange, loadOverview } from "@/lib/crm/overview";
+import { crmNewAlerts } from "@/lib/crm/alerts";
+import { viewOf } from "@/lib/dashboard/figures";
+import { CrmOverview } from "./_overview/CrmOverview";
 import { claimAdminAction } from "./claim-action";
 import { ActionForm } from "@/components/platform/serverForm";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Stores · Kgosi CRM", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Overview · Kgosi CRM", robots: { index: false, follow: false } };
 
 export default async function CrmHome({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const viewer = await requireViewer("/crm");
+  const viewer = await getViewer();
+  if (!viewer) notFound();
 
   if (viewer.role !== "kgosi_admin") {
     if (!(await adminClaimOpen(viewer.email))) notFound();
@@ -43,107 +45,9 @@ export default async function CrmHome({ searchParams }: { searchParams: Promise<
     );
   }
 
-  const params = parseListParams(await searchParams);
-  const [stats, list] = await Promise.all([storeStats(), listStorePage(params)]);
-  const stores = list.rows;
-
-  const tiles: Array<[string, number]> = [
-    ["Stores", stats.stores],
-    ["On trial", stats.trialing],
-    ["Paying", stats.paying],
-    ["Cancelled", stats.cancelled],
-    ["On hold", stats.onHold],
-    ["Waiting for a card", stats.waitingForCard],
-  ];
-
-  return (
-    <AppShell area={CRM_AREA} nav={CRM_NAV} who={viewer.email}>
-      <div className={`${ui.row} ${ui.between} ${ui.section}`}>
-        <div>
-          <p className={ui.eyebrow}>Kgosi CRM</p>
-          <h1 className={ui.h1}>Stores</h1>
-        </div>
-        <Link href="/crm/stores/new" className={`${ui.btn} ${ui.btnPrimary}`}>
-          New store
-        </Link>
-      </div>
-
-      <section className={`${ui.grid} ${ui.grid3} ${ui.section}`} aria-label="Store numbers">
-        {tiles.map(([label, value]) => (
-          <div key={label} className={`${ui.card} ${ui.cardTight} ${ui.stat}`}>
-            <span className={ui.statValue}>{value}</span>
-            <span className={ui.statLabel}>{label}</span>
-          </div>
-        ))}
-      </section>
-
-      <StoreListControls params={params} />
-
-      {stores.length === 0 ? (
-        <p className={ui.muted}>{isFiltered(params) ? "No stores match that search." : "No stores yet."}</p>
-      ) : (
-        <div className={ui.tableWrap}>
-          <table className={ui.table}>
-            <thead>
-              <tr>
-                <th scope="col">Store</th>
-                <th scope="col">Address</th>
-                <th scope="col">Kind</th>
-                <th scope="col">Owner</th>
-                <th scope="col">Plan</th>
-                <th scope="col">Status</th>
-                <th scope="col">Trial ends</th>
-                <th scope="col">Products</th>
-                <th scope="col">Created</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stores.map((s) => {
-                const sub = s.subscription;
-                const badge = subStatusLabel(sub?.status, sub?.complimentary);
-                const owners = s.members.map((m) => m.user.email);
-                return (
-                  <tr key={s.id}>
-                    <td>
-                      <a href={`/crm/stores/${s.id}`}>{s.name || "Not named yet"}</a>
-                      {s.isDemo ? (
-                        <>
-                          {" "}
-                          <span className={`${ui.badge} ${ui.badgeMuted}`}>Demo</span>
-                        </>
-                      ) : null}
-                      {s.status === "on_hold" ? (
-                        <>
-                          {" "}
-                          <span className={`${ui.badge} ${ui.badgeDanger}`}>On hold</span>
-                        </>
-                      ) : null}
-                    </td>
-                    <td className={ui.mono}>kgosi.shop/{s.slug}</td>
-                    <td>{s.kind}</td>
-                    <td>
-                      {owners.length > 0
-                        ? owners.join(", ")
-                        : s.pendingOwnerEmail
-                          ? `Invite pending: ${s.pendingOwnerEmail}`
-                          : "—"}
-                    </td>
-                    <td>{sub ? getPlan(sub.plan).name : "—"}</td>
-                    <td>
-                      <span className={`${ui.badge} ${ui[badge.tone]}`}>{badge.text}</span>
-                    </td>
-                    <td>{sub && !sub.complimentary ? formatDate(shownTrialEnd(sub)) : "—"}</td>
-                    <td>{s._count.products}</td>
-                    <td>{formatDate(s.createdAt)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <StoreListPager params={params} list={list} />
-    </AppShell>
-  );
+  const sp = await searchParams;
+  const now = new Date();
+  const stores = await storesWithHealth(now);
+  const [data, newAlerts] = await Promise.all([loadOverview(stores, crmRange(sp.range), now), crmNewAlerts(stores, now)]);
+  return <CrmOverview viewer={viewer} figures={data.figures} income={data.income} incomePhone={data.incomePhone} needs={data.needs} view={viewOf(sp.view)} newAlerts={newAlerts} now={now} />;
 }

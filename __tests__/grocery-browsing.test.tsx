@@ -17,7 +17,8 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { DEMOS_NOT_ON_HOME, loadDemos } from "@/components/marketing/DemoStores";
+import { DEMOS_NOT_ON_HOME, HOME_DEMO_ORDER, homeKind, loadDemos } from "@/components/marketing/DemoStores";
+import { DemoStoreGrid } from "@/components/marketing/DemoStoreGrid";
 import StoreLayout from "@/app/[store]/layout";
 import StoreHomePage from "@/app/[store]/(home)/page";
 import StoreAislesPage, { metadata as aislesMetadata } from "@/app/[store]/aisles/page";
@@ -274,17 +275,30 @@ describe("Kgosi demo: Grocery (migration)", () => {
       ["Olive oil (500 ml)", 12900, null],
       ["Spanspek melon", 3900, null],
     ]);
-    // No photos: the drawings only embed theirs.
-    expect(products.every((x) => x.imageUrl === null)).toBe(true);
+    // Photos are served from the site (migration 20270101000000_grocery_demo_photos).
+    expect(products.every((x) => x.imageUrl?.startsWith("/demo/grocery/"))).toBe(true);
   });
 });
 
 describe("the Kgosi home page's demo list", () => {
-  it("leaves the Grocery demo off until the Kgosi site step lists it, and keeps the others", async () => {
-    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"]);
+  it("lists Streetwear, Bakery, Beauty and Grocery in the drawn order, and none of the step 16 stores", async () => {
+    expect(HOME_DEMO_ORDER).toEqual(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty", "kgosi-demo-grocery"]);
+    expect(DEMOS_NOT_ON_HOME).toEqual(["kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"]);
     const slugs = (await loadDemos()).map((d) => d.slug);
-    expect(slugs).not.toContain("kgosi-demo-grocery");
-    expect(slugs).toEqual(expect.arrayContaining(["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty"]));
+    expect(slugs).toEqual([...HOME_DEMO_ORDER]);
+    for (const off of DEMOS_NOT_ON_HOME) expect(slugs).not.toContain(off);
+  });
+
+  it("draws the chips All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card under Food", async () => {
+    const demos = await loadDemos();
+    render(<DemoStoreGrid demos={demos} />);
+    const section = document.getElementById("demo-stores") as HTMLElement;
+    expect(within(section).getAllByRole("tab").map((t) => t.textContent?.replace(/\s+/g, ""))).toEqual(["All(4)", "Beauty(1)", "Clothing(1)", "Food(2)"]);
+    expect(within(section).getByText("Food · Fresh fruit, veg and pantry basics.")).toBeInTheDocument();
+    expect(within(section).queryByText(/^Grocery/)).toBeNull();
+    // The store itself keeps its Grocery kind.
+    expect((await prisma.store.findUnique({ where: { slug: "kgosi-demo-grocery" }, select: { kind: true } }))?.kind).toBe("Grocery");
+    expect(homeKind("Clothing")).toBe("Clothing");
   });
 });
 
@@ -299,8 +313,11 @@ describe("GA-home", () => {
     expect(within(main).getByRole("link", { name: /Shop the collection/ }).getAttribute("href")).toBe(`/${DEMO}/aisles/demo_grocery_fruit-veg`);
     // GA-home's second hero button opens the recipes page.
     expect(within(main).getByRole("link", { name: "This week’s recipes" })).toHaveAttribute("href", `/${DEMO}/recipes`);
-    // No hero photo, no drop card, no film button.
-    expect(main.querySelector("section")!.querySelector(":scope > img")).toBeNull();
+    // The drawn hero photo at 42% opacity, no drop card, no film button.
+    const heroImg = main.querySelector("section")!.querySelector(":scope > img") as HTMLImageElement;
+    expect(heroImg.getAttribute("src")).toBe("/demo/grocery/hero.webp");
+    expect(heroImg.getAttribute("srcset")).toBeNull();
+    expect(heroImg.style.opacity).toBe("0.42");
     expect(within(main).queryByText("Watch the film")).toBeNull();
     // Shop by aisle: eight tiles with the drawn counts.
     expect(within(main).getByRole("heading", { name: "Shop by aisle" })).toBeInTheDocument();

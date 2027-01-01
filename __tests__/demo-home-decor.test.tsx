@@ -298,9 +298,9 @@ describe("the Home decor demo", () => {
       ["Snake plant in clay pot", 38000, null, "", ""],
       ["Tall glass vase", 26000, null, "", ""],
     ]);
-    // No photos: the drawings only embed theirs, so none are copied.
-    expect(products.every((x) => x.imageUrl === null && x.hoverImageUrl === null && x.galleryUrls.length === 0)).toBe(true);
-    expect(s.heroImageUrl).toBeNull();
+    // Drawn photos are served from the site (migration 20270101000100_demo_store_photos).
+    expect(products.every((x) => (x.imageUrl === null || x.imageUrl.startsWith("/demo/home-decor/")) && x.hoverImageUrl === null && x.galleryUrls.length === 0)).toBe(true);
+    expect(s.heroImageUrl).toBe("/demo/home-decor/hero.webp");
     const sets = await prisma.storeSet.findMany({ where: { storeId: s.id }, include: { items: { orderBy: { sortOrder: "asc" }, include: { product: true } } } });
     expect(sets.map((x) => [x.name, x.items.map((i) => i.product.name)])).toEqual([
       ["The reading corner", ["Rattan peacock chair", "Linen cushion covers, set of 3", "Dried palm leaves in vase", "Carved wooden elephant"]],
@@ -357,6 +357,9 @@ describe("HD-home", () => {
     expect(within(band).getByText("Goes together")).toBeInTheDocument();
     expect(within(band).getByText(/^Four pieces chosen to sit together/)).toBeInTheDocument();
     expect(within(band).getByText("4 pieces · R5,455")).toBeInTheDocument();
+    // The band's photo is the set's drawn cover, lazy below the fold.
+    const bandImg = band.querySelector("img")!;
+    expect([bandImg.getAttribute("src"), bandImg.getAttribute("loading"), bandImg.getAttribute("width"), bandImg.getAttribute("height")]).toEqual(["/demo/home-decor/rattan-peacock-chair.webp", "lazy", "600", "800"]);
     expect(within(band).getByRole("link", { name: /See the set/ }).getAttribute("href")).toBe(`/${DEMO}/sets/reading-corner`);
     expect(within(main).getByText("The list")).toBeInTheDocument();
     expect(within(main).getByRole("heading", { level: 2, name: "New pieces first" })).toBeInTheDocument();
@@ -500,6 +503,9 @@ describe("HD-set", () => {
     expect(main.textContent).toContain("Shop / Sets / The reading corner");
     expect(within(main).getByRole("link", { name: "Shop" }).getAttribute("href")).toBe(`/${DEMO}/categories/demo_home_decor_living-room`);
     expect(within(main).getByText("Goes together · 4 pieces")).toBeInTheDocument();
+    // HD-set's cover: the set's drawn photo, first on the page, so not lazy.
+    const cover = main.querySelector("img")!;
+    expect([cover.getAttribute("src"), cover.getAttribute("loading"), cover.getAttribute("width"), cover.getAttribute("height")]).toEqual(["/demo/home-decor/rattan-peacock-chair.webp", null, "600", "800"]);
     expect(within(main).getByRole("heading", { level: 1, name: "The reading corner" })).toBeInTheDocument();
     expect(within(main).getByText(/^A chair to sink into/)).toBeInTheDocument();
     for (const [name, line, price] of [

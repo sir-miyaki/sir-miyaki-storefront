@@ -3,7 +3,7 @@
 // the card step opens, naming it, what shoppers and the CRM see of it, the
 // terms tick, and each step's page, value by value. Every row made here
 // carries a random suffix and is removed in afterAll.
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createHash } from "node:crypto";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -31,6 +31,7 @@ import { auth } from "@/lib/kgosi-auth";
 import { cardAdded, cardForm } from "@/lib/billing";
 import { listViewerStores } from "@/lib/dashboard/stores";
 import { setStoreStatus } from "@/lib/crm/stores";
+import { TEST_WHO } from "./support/crm-who";
 import { storeCsvRow } from "@/lib/crm/export";
 import { loadStore } from "@/lib/shop/store";
 import {
@@ -301,7 +302,7 @@ describe("the draft store", () => {
     const u = await makeUser("crm");
     const d = await startDraft(u.id, getPlan("starter"));
     if (!d.ok) throw new Error("no draft");
-    expect(await setStoreStatus(d.store.id, "open")).toEqual({ ok: false, error: "Unknown store." });
+    expect(await setStoreStatus(d.store.id, "open", TEST_WHO)).toEqual({ ok: false, error: "Unknown store." });
     expect((await prisma.store.findUniqueOrThrow({ where: { id: d.store.id } })).status).toBe("setup");
   });
 
@@ -692,6 +693,10 @@ describe("the review's fixes", () => {
   });
 
   it("an owner whose card is on can find the unnamed store and cancel before the first charge", async () => {
+    // Cancelling asks PayFast to stop the subscription. Never reach the real
+    // PayFast from a test: a slow answer there timed this test out on CI.
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    onTestFinished(() => fetchSpy.mockRestore());
     const u = await makeUser("cancel");
     const d = await startDraft(u.id, getPlan("middle"));
     if (!d.ok) throw new Error("no draft");
@@ -713,6 +718,8 @@ describe("the review's fixes", () => {
     const f = form({ confirm: "on" });
     expect(await outcome(() => cancelPlanAction(d.store.slug, f))).toMatch(new RegExp(`^REDIRECT /dashboard/${d.store.slug}/billing\\?step=done`));
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId: d.store.id } })).status).toBe("cancelled");
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String(fetchSpy.mock.calls[0][0])).toBe("https://api.payfast.co.za/subscriptions/tok-cancel/cancel?testing=true");
     // Only the free trial is drawn (SU-stores-p): a cancelled one keeps the list's own badge, with no hourglass.
     const after = text(await html(DashboardPage()));
     expect(after).toContain("Not named yet Cancelled Middle plan ·");

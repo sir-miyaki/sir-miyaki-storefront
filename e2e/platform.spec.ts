@@ -274,14 +274,17 @@ test("the Kgosi admin makes a complimentary store in the CRM", async ({ page }) 
   if (!signedIn) await signUp(page, { ...admin, next: "/crm" });
 
   // The first time through, /crm offers to make this account the admin
-  // (staging only, while there is none); after that it shows the stores.
+  // (staging only, while there is none); after that it shows the CRM home
+  // (CO-overview).
   const claim = page.getByRole("button", { name: "Make me the Kgosi admin" });
-  const stores = page.getByRole("heading", { level: 1, name: "Stores" });
-  await expect(claim.or(stores)).toBeVisible({ timeout: 20_000 });
+  const overview = page.getByRole("heading", { level: 1, name: "Overview" });
+  await expect(claim.or(overview)).toBeVisible({ timeout: 20_000 });
   if (await claim.isVisible()) {
     await claim.click();
   }
-  await expect(stores).toBeVisible({ timeout: 20_000 });
+  await expect(overview).toBeVisible({ timeout: 20_000 });
+  await page.goto("/crm/stores");
+  await expect(page.getByRole("heading", { level: 1, name: "Stores" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Kgosi demo: Streetwear" }).first()).toBeVisible();
 
   const slug = uniqueSlug("crm");
@@ -296,10 +299,14 @@ test("the Kgosi admin makes a complimentary store in the CRM", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: "E2E CRM Store" })).toBeVisible();
 });
 
-test("a signed-out visitor to the CRM can make an account and lands back in the CRM", async ({ page }) => {
-  // The way Tshepo found the CRM on staging: no account yet.
-  await page.goto("/crm");
-  await page.waitForURL((url) => url.pathname === "/signin" && url.searchParams.get("next") === "/crm");
+test("a signed-out visitor gets a plain 404 from the CRM, and staff can make an account from sign-in and land back in it", async ({ page }) => {
+  // The CRM doesn't say it exists to anyone signed out (step 18 security
+  // review): the same plain 404 as any other address.
+  await expectNotFound(page, "/crm");
+  await expect(page).toHaveURL(/\/crm$/);
+
+  // Kgosi staff sign in first, with the way back to the CRM.
+  await page.goto("/signin?next=/crm");
   await expect(page.getByText("Sign in to the Kgosi CRM.", { exact: false })).toBeVisible();
 
   const create = page.getByRole("link", { name: "Create an account" });

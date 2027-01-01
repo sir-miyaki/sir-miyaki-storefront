@@ -1,52 +1,40 @@
-import Link from "next/link";
+// /crm/emails/<id>: "Open full size" from an email's preview (CE-emails).
+// Kgosi staff only (a plain 404 for anyone else), and a 404 for an email that
+// holds a private link. The drawing opens the email itself; this shows it in
+// the CRM frame, in an iframe with an empty sandbox (a stand-in, listed in
+// the step 18 report).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { AppShell, ui } from "@/components/platform/AppShell";
+import { AppFrame } from "@/components/platform/AppFrame";
+import { CrmHead } from "@/components/platform/crm/CrmPage";
 import { requireAdmin } from "@/lib/platform";
-import { getEmail } from "@/lib/crm/queries";
+import { crmFrame, CRM_LINKS } from "@/lib/crm/frame";
 import { storeIdSchema } from "@/lib/crm/stores";
-import { CRM_AREA, CRM_NAV, formatWhen } from "@/lib/crm/ui";
+import { crmEmail } from "@/lib/crm/emails-page";
+import e from "../emails.module.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Email · Kgosi CRM", robots: { index: false, follow: false } };
 
-export default async function CrmEmailPage({ params }: { params: Promise<{ id: string }> }) {
-  const viewer = await requireAdmin("/crm/emails");
+export default async function CrmEmailFull({ params }: { params: Promise<{ id: string }> }) {
+  const viewer = await requireAdmin(CRM_LINKS.emails);
   const { id } = await params;
-  const parsed = storeIdSchema.safeParse(id); // same id shape (cuid)
+  const parsed = storeIdSchema.safeParse(id); // the same id shape (cuid)
   if (!parsed.success) notFound();
-  const email = await getEmail(parsed.data);
-  if (!email) notFound();
+  const email = await crmEmail(parsed.data);
+  if (!email || email.preview.privateNote) notFound();
   return (
-    <AppShell area={CRM_AREA} nav={CRM_NAV} who={viewer.email}>
-      <p className={ui.eyebrow}>
-        <Link href="/crm/emails">Emails</Link> / {email.kind}
-      </p>
-      <h1 className={ui.h2}>{email.subject}</h1>
-      <p className={`${ui.notice} ${ui.section}`}>On the test site nothing is sent: emails wait here.</p>
-      <dl className={`${ui.card} ${ui.stack} ${ui.section}`} style={{ gap: 10 }}>
-        <div>
-          <dt className={ui.statLabel}>To</dt>
-          <dd style={{ margin: 0 }}>{email.to}</dd>
-        </div>
-        <div>
-          <dt className={ui.statLabel}>Store</dt>
-          <dd style={{ margin: 0 }}>
-            {email.store ? <a href={`/crm/stores/${email.store.id}`}>{email.store.name}</a> : "—"}
-          </dd>
-        </div>
-        <div>
-          <dt className={ui.statLabel}>Send after · sent</dt>
-          <dd style={{ margin: 0 }}>
-            {formatWhen(email.sendAfter)} · {email.sentAt ? formatWhen(email.sentAt) : "Not yet"}
-          </dd>
-        </div>
-      </dl>
-      <h2 className={ui.h3}>Body (plain text)</h2>
-      {/* Rendered as text, never as HTML. */}
-      <pre className={ui.code} style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", margin: 0 }}>
-        {email.body}
-      </pre>
-    </AppShell>
+    <AppFrame {...crmFrame(viewer, CRM_LINKS.emails, "Emails")}>
+      <div className={e.page}>
+        <CrmHead kick="Kgosi CRM · Emails" title={email.title} lead={email.preview.meta} titleClass={e.title} />
+        <section className={e.panel}>
+          {email.preview.html ? (
+            <iframe srcDoc={email.preview.html} sandbox="" title="The email as it was sent" className={e.full} />
+          ) : (
+            <p className={e.text}>{email.preview.text}</p>
+          )}
+        </section>
+      </div>
+    </AppFrame>
   );
 }
