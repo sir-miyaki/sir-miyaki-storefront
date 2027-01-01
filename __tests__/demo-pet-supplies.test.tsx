@@ -265,7 +265,7 @@ describe("the Pet supplies kind on the template", () => {
       expect((ICON_NAMES as readonly string[]).includes(c.icon)).toBe(true);
     }
     const products = await prisma.storeProduct.findMany({ where: { storeId: store.id }, include: { sizes: { orderBy: { sortOrder: "asc" } } } });
-    expect(products.every((x) => x.imageUrl === null && x.name.length > 0 && !/sir miyaki/i.test(x.name))).toBe(true);
+    expect(products.every((x) => (x.imageUrl === null || x.imageUrl.startsWith("/demo/pet-supplies/")) && x.name.length > 0 && !/sir miyaki/i.test(x.name))).toBe(true);
     expect(products.filter((x) => x.featured).map((x) => x.name).sort()).toEqual([
       "Adult dog food, chicken and rice, 7 kg", "Feather wand cat toy", "Padded dog bed, medium", "Small breed dog food, lamb, 3 kg", "Soft walking harness, medium", "Training treats, beef, 500 g",
     ]);

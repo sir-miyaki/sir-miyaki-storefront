@@ -6,6 +6,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+## 1 Jan 2027: review fixes (feature/demo-photos)
+
+- The gift page photo loads first (it sits at the top of the page), and an out-of-date comment in Gift.module.css now says the drawn photo is served.
 ## 1 Jan 2027: sign-up cancel test no longer reaches PayFast (feature/grocery-photos)
 
 - The sign-up test that cancels before the first charge sent a real request to PayFast's sandbox, which has a 10 second wait, so a slow answer timed the test out on CI twice. It now answers that request itself and checks the address it was sent to.
@@ -22,6 +25,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The dev server test (__tests__/dev-server.test.ts) now stops the whole `next dev` process group after it runs. It used to kill only `npx`, which left `next dev` and its server running after every test run; on 31 Dec about 16 of them held 7 GB and stopped builds.
 
 ## Unreleased
+
+### The five new demo stores' photos served from the site (feature/demo-photos)
+- After the owner's yes (1 Jan 2027), the photos the approved HD, GF, PH, PT and
+  TY drawings (canvas 2) show are WebP files in public/demo/<store>/ (32 files,
+  about 737 KB in all; none over 800 px): Home decor 8, Handmade gifts 7, Phone
+  accessories 6, Pet supplies 6, Kids' toys 5. No drawing files are committed.
+- New migration 20270101000100_demo_store_photos adds StoreSet.imageUrl and
+  points each store's hero, its drawn products and the reading corner set's
+  cover at those files (UPDATE only, on rows of those five stores). Pet supplies
+  and Kids' toys heroes reuse the product photo the drawing shows there.
+- The set band (HD-home) and set page cover (HD-set), the band tiles (GF-home,
+  TY-home: each tile shows its drawn product's photo) and GF-gift's photo (the
+  store's hero) draw the photo when there is one, else the plain raised card.
+- Still no photo, as no drawing shows one: Handmade gifts' beeswax candle,
+  bookmark, speckled mug, tea towel, wooden spoon; six Kids' toys; six Pet
+  supplies; Phone accessories' 2 m cable; Home decor's three plant/vase pieces.
 
 ### Grocery demo photos served from the site (feature/grocery-photos)
 - The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved

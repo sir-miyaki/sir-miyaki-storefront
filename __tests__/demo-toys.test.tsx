@@ -179,7 +179,7 @@ describe("the demo store from its migration", () => {
     });
     expect(s.giftWraps.map((w) => [w.name, w.priceCents])).toEqual([["Gift wrap and a card", 3000]]);
     const products = await prisma.storeProduct.findMany({ where: { storeId: s.id } });
-    expect(products.every((x) => x.imageUrl === null && x.galleryUrls.length === 0)).toBe(true);
+    expect(products.every((x) => (x.imageUrl === null || x.imageUrl.startsWith("/demo/kids-toys/")) && x.galleryUrls.length === 0)).toBe(true);
     expect(products.every((x) => x.id.length <= 40)).toBe(true);
   });
 });
@@ -212,6 +212,10 @@ describe("TY-home", () => {
       ["Toddlers1 to 3 years", `${FIRST}?age=1-3`],
       ["Little makers3 years and up", `${FIRST}?age=3-5`],
     ]);
+    // Each tile shows its drawn toy's photo, lazy.
+    expect([...band.querySelectorAll("img")].map((i) => [i.getAttribute("src"), i.getAttribute("loading")])).toEqual(
+      ["soft-colour-blocks-24-pieces", "safari-animals-and-blocks", "wooden-number-train"].map((f) => [`/demo/kids-toys/${f}.webp`, "lazy"]),
+    );
     const loved = screen.getByRole("heading", { name: "Loved this month" }).closest("section")!;
     expect(band.compareDocumentPosition(loved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(loved).getByText("Index · 6 items")).toBeInTheDocument();

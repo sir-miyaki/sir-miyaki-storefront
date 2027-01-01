@@ -74,9 +74,11 @@ export interface GiftLook {
   /** The hero's card in place of Delivery (GF-home's Making time, TY-home's birthday card). */
   heroCard: { icon: string; kicker: string; title: string; text: string; link: { label: string; to: ShelfTo } };
   /** The band of three tiles (GF-home's "Find the right gift" under the
-   *  collection; TY-home's "How old are they?" above it). No photos are
-   *  served for them yet: each shows the plain raised tile. */
-  band: { kicker: string; title: string; place: "before" | "after"; tiles: { title: string; note: string; to: ShelfTo }[] };
+   *  collection; TY-home's "How old are they?" above it). Each tile shows the
+   *  photo of the store's product with the slug in photo, as the drawing does;
+   *  a store without that product, or with no photo for it, shows the plain
+   *  raised tile. */
+  band: { kicker: string; title: string; place: "before" | "after"; tiles: { title: string; note: string; to: ShelfTo; photo: string }[] };
   /** The home grid's chips: by the first part of each card's line (GF), or
    *  the age chips (TY). */
   chips: "cardLine" | "age";
@@ -154,9 +156,9 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
         title: "Find the right gift",
         place: "after",
         tiles: [
-          { title: "Personalised", note: "Add a name", to: { category: "Personalised" } },
-          { title: "Ready to send", note: "Leaves in 2 days", to: { first: true } },
-          { title: "Gift boxes", note: "Wrapped for you", to: { path: "gift" } },
+          { title: "Personalised", note: "Add a name", to: { category: "Personalised" }, photo: "embroidered-hoop-with-a-name" },
+          { title: "Ready to send", note: "Leaves in 2 days", to: { first: true }, photo: "hand-poured-soy-candle" },
+          { title: "Gift boxes", note: "Wrapped for you", to: { path: "gift" }, photo: "gift-box-candle-salts-straw-stars" },
         ],
       },
       chips: "cardLine",
@@ -200,9 +202,9 @@ export const SHELF_LOOKS: Readonly<Record<string, ShelfLook>> = {
         title: "How old are they?",
         place: "before",
         tiles: [
-          { title: "Babies", note: "Up to 1 year", to: { first: true, age: "0-1" } },
-          { title: "Toddlers", note: "1 to 3 years", to: { first: true, age: "1-3" } },
-          { title: "Little makers", note: "3 years and up", to: { first: true, age: "3-5" } },
+          { title: "Babies", note: "Up to 1 year", to: { first: true, age: "0-1" }, photo: "soft-colour-blocks-24-pieces" },
+          { title: "Toddlers", note: "1 to 3 years", to: { first: true, age: "1-3" }, photo: "safari-animals-and-blocks" },
+          { title: "Little makers", note: "3 years and up", to: { first: true, age: "3-5" }, photo: "wooden-number-train" },
         ],
       },
       chips: "age",
