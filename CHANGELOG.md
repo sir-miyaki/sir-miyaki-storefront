@@ -4,6 +4,15 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+
+
+## 1 Jan 2027: sign-up cancel test no longer reaches PayFast (feature/grocery-photos)
+
+- The sign-up test that cancels before the first charge sent a real request to PayFast's sandbox, which has a 10 second wait, so a slow answer timed the test out on CI twice. It now answers that request itself and checks the address it was sent to.
+## 1 Jan 2027: Grocery photos after develop, and one more plan test on a fixed day (feature/grocery-photos)
+
+- The Grocery photos migration is renamed 20270101000000_grocery_demo_photos so it runs after every step's migrations.
+- The Plan tab test "opens a payment's invoice or receipt in the drawer" reads the page on 20 December 2026: its payment is for December, and once January came the page showed that month's missed payment instead. Test only.
 ## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
 
 - "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.
@@ -14,6 +23,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### Grocery demo photos served from the site (feature/grocery-photos)
+- The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved
+  GA-home, GA-aisle, GA-search, GA-product, GN-recipes and GN-recipe drawings
+  (canvas 2), are now WebP files in public/demo/grocery/ (about 304 KB in all):
+  the home hero and the seven drawn products. No drawing files are committed.
+- New migration 20261230120000_grocery_demo_photos points the store's hero,
+  its seven products and its three recipes at those files (UPDATE only, on rows
+  of kgosi-demo-grocery). Recipes reuse the photos the recipe drawings show.
+- safeImageSrc and the img-src policy already allow site paths; no change.
 ### The new demo stores (feature/demo-stores)
 
 - Step 16, Helper M, review fixes. A colour's own stock is taken when an order is paid (guarded, never below 0) and given back on a cancel; checkout adds one colour's quantities across sizes before checking its stock. Every demo store's bar now reads "Demo store · PayFast test mode, nothing is charged", as all demo drawings draw it (real stores keep the delivery line). Migration 20261231002800_demo_store_towns sets the Home decor (Johannesburg), Pet supplies (Midrand) and Phone accessories (Sandton) footer towns where unset. PT-home's chips count by category with a Food chip for what is sold by weight: All (6) | Dog (5) | Cat (1) | Food (3). Tests for tampered gift wraps, Send it ahead, phones and names.
