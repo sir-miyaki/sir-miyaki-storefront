@@ -31,6 +31,7 @@ import { auth } from "@/lib/kgosi-auth";
 import { cardAdded, cardForm } from "@/lib/billing";
 import { listViewerStores } from "@/lib/dashboard/stores";
 import { setStoreStatus } from "@/lib/crm/stores";
+import { TEST_WHO } from "./support/crm-who";
 import { storeCsvRow } from "@/lib/crm/export";
 import { loadStore } from "@/lib/shop/store";
 import {
@@ -301,7 +302,7 @@ describe("the draft store", () => {
     const u = await makeUser("crm");
     const d = await startDraft(u.id, getPlan("starter"));
     if (!d.ok) throw new Error("no draft");
-    expect(await setStoreStatus(d.store.id, "open")).toEqual({ ok: false, error: "Unknown store." });
+    expect(await setStoreStatus(d.store.id, "open", TEST_WHO)).toEqual({ ok: false, error: "Unknown store." });
     expect((await prisma.store.findUniqueOrThrow({ where: { id: d.store.id } })).status).toBe("setup");
   });
 

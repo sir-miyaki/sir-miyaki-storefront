@@ -1,0 +1,213 @@
+/* The Kgosi CRM's Support, Audit log and Your security pages (CP-inbox,
+   CA-audit-full, CU-security-pw and their states, -p for the phone). Every
+   value is copied from those designs. Phone first; from 800px, where the
+   frame shows its side menu, the computer design. */
+
+.head { display: flex; flex-direction: column; gap: 6px; }
+.kick { font: 500 11px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: #1F4D3A; }
+.title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
+.line { margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.solid { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; }
+.quiet { background: transparent; color: #1E2A24; border: 1px solid #CBBC9E; }
+.outline { background: transparent; color: #1F4D3A; border: 1px solid #1F4D3A; }
+.light { background: #F3EEE4; color: #1E2A24; border: 1px solid #F3EEE4; }
+
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; font: 500 12px var(--font-sans); white-space: nowrap; color: #1E2A24; }
+.tagOpen { background: #D4B97A; }
+.tagAnswered { background: #E5DCCB; }
+
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.bar { display: flex; flex-direction: column; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: #1E2A24; }
+.fieldSmall { font-size: 13px; }
+.input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  font: 15px var(--font-sans);
+  color: #1E2A24;
+  box-sizing: border-box;
+  width: 100%;
+}
+.chips { display: flex; gap: 8px; overflow-x: auto; }
+.chipsWrap { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 2px;
+  border: 1px solid #CBBC9E;
+  background: #F3EEE4;
+  color: #1E2A24;
+  font: 500 14px var(--font-sans);
+  cursor: pointer;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+.chipLight { font-weight: 400; }
+.chipOn { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+
+.rowLink { color: #1E2A24; text-decoration: underline; cursor: pointer; }
+.rowLink:hover { color: #1F4D3A; }
+
+/* The list: cards on a phone, a table on a computer. */
+.panel { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; }
+.tableWrap { display: none; }
+.scroll { overflow-x: auto; }
+.cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.card {
+  background: #F3EEE4;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cardTight { gap: 6px; }
+.cardTop { display: flex; justify-content: space-between; gap: 8px; }
+
+.t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th {
+  font: 500 11px var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #3A4740;
+  background: #E5DCCB;
+  padding: 12px 16px;
+  border-bottom: 1px solid #CBBC9E;
+}
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td { border-bottom: none; }
+
+/* The panel that opens over the page from the right (a full screen on a phone). */
+.overlay { position: fixed; inset: 0; z-index: 40; }
+.scrim { position: absolute; inset: 0; background: rgba(30, 42, 36, .55); cursor: pointer; }
+.drawer {
+  position: absolute;
+  inset: 0;
+  background: #F3EEE4;
+  display: flex;
+  flex-direction: column;
+  box-shadow: -16px 0 48px rgba(30, 42, 36, .3);
+}
+.drawerHead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #DDD2BE; }
+.drawerText { display: flex; flex-direction: column; gap: 4px; }
+.drawerTitle { font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.drawerSub { font-size: 13px; color: #3A4740; }
+.close { flex: none; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; color: #1E2A24; cursor: pointer; }
+.drawerBody { position: relative; flex: 1; min-height: 0; background: #ECE5D8; overflow-y: auto; }
+.thread { padding: 12px; }
+.drawerFoot { padding: 12px 16px; border-top: 1px solid #DDD2BE; display: flex; flex-wrap: wrap; gap: 8px; background: #F3EEE4; }
+
+/* The audit entry's details. */
+.detailBody { position: absolute; inset: 0; overflow: auto; padding: 16px; background: #F3EEE4; }
+
+.msg { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: 2px; }
+.msgOwner { background: #FFFDF8; border: 1px solid #DDD2BE; margin-right: 24px; }
+.msgStaff { background: #1F4D3A; color: #F3EEE4; margin-left: 24px; }
+.msgFrom { font-size: 13px; color: #3A4740; }
+.msgStaff .msgFrom { color: #D4B97A; }
+.msgText { margin: 0; font-size: 15px; line-height: 1.55; color: #1E2A24; white-space: pre-line; overflow-wrap: anywhere; }
+.msgStaff .msgText { color: inherit; }
+.textarea {
+  min-height: 110px;
+  padding: 10px 12px;
+  border: 1px solid #CBBC9E;
+  border-radius: 2px;
+  background: #F3EEE4;
+  font: 15px var(--font-sans);
+  color: #1E2A24;
+  resize: vertical;
+}
+.textareaWrong { border: 2px solid #8C2F23; }
+.small { margin: 0; font-size: 13px; }
+.fieldError { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8C2F23; font-weight: 500; }
+
+.empty {
+  background: #F3EEE4;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 48px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.emptyTitle { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.emptyLine { margin: 0; font-size: 15px; line-height: 1.5; max-width: 440px; }
+
+.alert { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #8C2F23; color: #F3EEE4; border-radius: 2px; }
+.alertText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.alertTitle { font-weight: 600; font-size: 15px; }
+.alertLine { font-size: 14px; line-height: 1.5; }
+
+.loading { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.skelRow { display: flex; gap: 16px; align-items: center; }
+.skel { display: block; height: 14px; background: #E5DCCB; border-radius: 2px; }
+
+/* The audit log. */
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.grow2 { flex: 2 1 260px; }
+.grow1 { flex: 1 1 180px; }
+.mono { white-space: nowrap; font-family: var(--font-mono); font-size: 12px; }
+.strong { color: #1E2A24; font-weight: 500; }
+.was { text-decoration: line-through; color: #6E746C; }
+.arrow { font-size: 16px; vertical-align: -3px; }
+.auditEmpty {
+  background: #F3EEE4;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.auditEmptyTitle { margin: 0; font: 400 28px/1.1 var(--font-display); color: #1E2A24; }
+.center { display: flex; justify-content: center; }
+.auditSkel { display: flex; flex-direction: column; gap: 18px; padding: 16px 0; }
+.auditSkel .skel { background: #DDD2BE; }
+.dl { margin: 0; }
+.dlRow { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; }
+.dlRow dt { color: #3A4740; }
+.dlRow dd { margin: 0; color: #1E2A24; overflow-wrap: anywhere; }
+.locked { margin: 16px 0 0; font-size: 13px; }
+
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; color: #1F4D3A; }
+.back:hover { color: #163A2B; }
+
+@media (min-width: 800px) {
+  .head { gap: 8px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .line { font-size: 15px; }
+
+  .tableWrap { display: block; }
+  .cards { display: none; }
+
+  .drawer { top: 0; right: 0; bottom: 0; left: auto; width: 640px; max-width: 100%; }
+  .drawerNarrow { width: 600px; }
+  .drawerHead { padding: 20px 24px; }
+  .drawerTitle { font: 400 28px/1.1 var(--font-display); }
+  .thread { padding: 24px; }
+  .detailBody { padding: 24px; }
+  .drawerFoot { padding: 16px 24px; }
+}

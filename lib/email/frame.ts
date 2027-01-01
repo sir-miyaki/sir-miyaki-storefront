@@ -13,7 +13,6 @@
 // is drawn with tables and inline styles, the seal and the attachment icon are
 // PNG files (scripts/render-email-images.mjs) and every font names the
 // site's fallbacks after the original three.
-
 export const EMAIL_COLOURS = {
   page: "#ECE5D8",
   card: "#F3EEE4",
@@ -83,18 +82,36 @@ export function escapeHtml(value: string): string {
 
 /**
  * Only https links go into an email, never with a user name or password in
- * them. Outside production, http on this machine is allowed for local runs.
+ * them. Outside production, or when the site itself runs only on this
+ * machine over http, http on this machine is allowed for local runs.
  */
 export function safeHref(href: string): string | null {
   try {
     const u = new URL(href);
     if (u.username || u.password) return null;
-    const local = process.env.NODE_ENV !== "production" && u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
+    const local = u.protocol === "http:" && isLoopback(u.hostname) && (process.env.NODE_ENV !== "production" || siteIsLoopback());
     if (u.protocol === "https:" || local) return u.toString();
   } catch {
     /* not an absolute address */
   }
   return null;
+}
+
+function isLoopback(host: string): boolean {
+  return host === "localhost" || host === "127.0.0.1";
+}
+
+/** A production build served only on this machine over http (the browser
+ *  tests): its own address is loopback, so its emails may link there too. A
+ *  real deployment's address is https, and then http is never allowed. */
+function siteIsLoopback(): boolean {
+  try {
+    // Only an address set on purpose counts, never the localhost fallback.
+    const u = new URL((process.env.BETTER_AUTH_URL ?? "").trim());
+    return u.protocol === "http:" && isLoopback(u.hostname);
+  } catch {
+    return false;
+  }
 }
 
 /** The site's own origin (no path), where /email/... pictures are served. */

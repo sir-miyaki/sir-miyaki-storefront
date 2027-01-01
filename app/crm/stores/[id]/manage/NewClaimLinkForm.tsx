@@ -2,8 +2,8 @@
 import ui from "@/components/platform/platform.module.css";
 import { useServerForm } from "@/components/platform/serverForm";
 import type { ClaimLinkState } from "@/lib/crm/forms";
-import { newClaimLinkAction } from "../../actions";
-import { ClaimLinkNotice } from "../ClaimLinkNotice";
+import { newClaimLinkAction } from "../../../actions";
+import { ClaimLinkNotice } from "../../ClaimLinkNotice";
 
 const initial: ClaimLinkState = { status: "idle" };
 

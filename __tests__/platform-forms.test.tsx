@@ -22,7 +22,7 @@ import { describedBy, FieldError, FormMessage, pick, SubmitButton } from "@/app/
 import { SettingsForm } from "@/app/dashboard/_components/SettingsForm";
 import type { SettingsView } from "@/lib/dashboard/settings";
 import { NewStoreForm } from "@/app/crm/stores/new/NewStoreForm";
-import { NewClaimLinkForm } from "@/app/crm/stores/[id]/NewClaimLinkForm";
+import { NewClaimLinkForm } from "@/app/crm/stores/[id]/manage/NewClaimLinkForm";
 import { ClaimLinkNotice } from "@/app/crm/stores/ClaimLinkNotice";
 import { AppShell } from "@/components/platform/AppShell";
 import { SignOutButton } from "@/components/platform/SignOutButton";

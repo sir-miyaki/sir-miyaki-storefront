@@ -32,7 +32,7 @@ import {
   type HealthInput,
   type HealthReason,
 } from "@/lib/crm/profile";
-import StorePage from "@/app/crm/stores/[id]/page";
+import StorePage from "@/app/crm/stores/[id]/manage/page";
 
 const SUF = Math.random().toString(36).slice(2, 8);
 const tag = (t: string) => `crmprof-${t}-${SUF}`;
@@ -687,9 +687,9 @@ beforeEach(() => signIn(admin));
 afterEach(() => cleanup());
 
 describe("who may open the client profile", () => {
-  it("a signed-out visitor is sent to sign in and comes back to the store", async () => {
+  it("a signed-out visitor gets a 404, not a sign-in page", async () => {
     signIn(null);
-    expect(await nextError(StorePage(props(healthy.id)))).toMatch(new RegExp(`NEXT_REDIRECT;.*/signin\\?next=%2Fcrm%2Fstores%2F${healthy.id};`));
+    expect(await nextError(StorePage(props(healthy.id)))).toMatch(/404/);
   });
 
   it("a signed-in member gets a 404, even as the store's owner", async () => {
@@ -843,7 +843,7 @@ describe("history on the page", () => {
       "Card added",
       "An owner joined the store",
       "Plan set up",
-      "Store created",
+      "Store created.",
     ]);
     const firstRow = within(section("History")).getAllByRole("row")[1];
     expect(firstRow).toHaveTextContent(formatWhen(T.held));
@@ -857,7 +857,7 @@ describe("history on the page", () => {
     expect(historyTexts()).toEqual(expect.arrayContaining(["A staff member joined the store", "An owner joined the store", "Plan charge received: R575"]));
     cleanup();
     render(await StorePage(props(pending.id)));
-    expect(historyTexts()).toEqual(["Card confirmed by PayFast", "Plan set up", "Store created"]);
+    expect(historyTexts()).toEqual(["Card confirmed by PayFast", "Plan set up", "Store created."]);
   });
 
   it("is cut at the newest 50, and every order newer than the cut is in it", async () => {
@@ -869,7 +869,7 @@ describe("history on the page", () => {
     expect(texts.filter((t) => t.startsWith("Order "))).toHaveLength(12);
     expect(texts.some((t) => t.startsWith(`Order KP-B0-${SUF.toUpperCase()} `))).toBe(true);
     expect(texts).toContain("Plan charge received");
-    expect(texts).not.toContain("Store created");
+    expect(texts).not.toContain("Store created.");
   });
 
   it("stops at the oldest row of a list that was cut, so nothing is skipped", async () => {
@@ -878,7 +878,7 @@ describe("history on the page", () => {
     expect(texts).toHaveLength(PLAN_PAYMENT_LIMIT);
     expect(new Set(texts)).toEqual(new Set(["Plan charge received"]));
     expect(texts).not.toContain(`Email queued: Old ${SUF}`);
-    expect(texts).not.toContain("Store created");
+    expect(texts).not.toContain("Store created.");
     expect(within(section("History")).getByText(`Showing the newest ${PLAN_PAYMENT_LIMIT}.`)).toBeInTheDocument();
   });
 
@@ -886,7 +886,7 @@ describe("history on the page", () => {
     render(await StorePage(props(fiveClaims.id)));
     const texts = historyTexts();
     expect(texts.filter((t) => t.startsWith("Claim link made"))).toHaveLength(CLAIM_LIMIT);
-    expect(texts).toContain("Store created");
+    expect(texts).toContain("Store created.");
     expect(within(section("History")).queryByText(/Showing the newest/)).not.toBeInTheDocument();
   });
 

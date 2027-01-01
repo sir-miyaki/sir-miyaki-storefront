@@ -140,7 +140,7 @@ describe("the words, as drawn", () => {
       "Kgosi · Plan payment",
       "Your plan payment didn’t go through, Amahle.",
       "PayFast couldn’t take R1,035 for your Middle plan on 30 January.",
-      "Your store is still open. PayFast tries again on 2 February. If your card has changed, update it on PayFast before then.",
+      "Your store is still open. If your card has changed, update it on PayFast.",
       "Update your card",
       "If it still fails on 9 February, your store goes on hold. Nothing is deleted, and it opens again as soon as you pay.",
     ]);
@@ -270,7 +270,8 @@ describe("when each email is queued", () => {
     await queuePlanFailed(s.id);
     const rows = await prisma.emailOutbox.findMany({ where: { storeId: s.id } });
     expect(rows.map((r) => r.to)).toEqual([o.email]);
-    expect(rows[0].body).toContain("PayFast tries again on 2 February");
+    expect(rows[0].body).toContain("Your store is still open. If your card has changed, update it on PayFast.");
+    expect(rows[0].body).not.toContain("tries again");
     expect(rows[0].body).toContain("If it still fails on 9 February");
     const none = await makeStore("failed-none", o.id, { status: "pending_card", cardAddedAt: null, chargeFailedAt: first });
     await queuePlanFailed(none.id);

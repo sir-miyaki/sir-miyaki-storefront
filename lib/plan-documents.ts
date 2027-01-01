@@ -255,7 +255,9 @@ interface Recipient {
   name: string;
 }
 
-async function queueReceipt(storeId: string, ctx: PlanDocContext, to: Recipient[], kind: string, once: boolean): Promise<void> {
+/** The outbox rows for a receipt email, one per recipient (the Kgosi CRM
+ *  writes them in its own transaction, with the audit entry). */
+export function planReceiptRows(storeId: string, ctx: PlanDocContext, to: Recipient[], kind: string, once: boolean) {
   const attachments: DocumentRef[] = [
     { kind: "plan-invoice", storeId, number: ctx.payment.number },
     { kind: "plan-receipt", storeId, number: ctx.payment.number },
@@ -274,6 +276,11 @@ async function queueReceipt(storeId: string, ctx: PlanDocContext, to: Recipient[
       dedupeKey: once ? `${kind}:${storeId}:${ctx.payment.number}:${r.email.toLowerCase()}` : null,
     };
   });
+  return data;
+}
+
+async function queueReceipt(storeId: string, ctx: PlanDocContext, to: Recipient[], kind: string, once: boolean): Promise<void> {
+  const data = planReceiptRows(storeId, ctx, to, kind, once);
   if (data.length > 0) await prisma.emailOutbox.createMany({ data, skipDuplicates: true });
 }
 

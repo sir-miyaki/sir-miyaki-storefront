@@ -6,6 +6,7 @@
 import { describe, it, expect } from "vitest";
 import { checkoutSchema } from "@/lib/shop/checkout";
 import { createStoreForOwner } from "@/lib/crm/stores";
+import { TEST_WHO } from "./support/crm-who";
 
 function cartMessage(lines: unknown, omit = false): string | undefined {
   const input: Record<string, unknown> = { name: "Mia", email: "mia@example.com", phone: "", address: "1 Main Rd" };
@@ -42,7 +43,7 @@ describe("store kind messages", () => {
       kind: "Cars",
       plan: "starter",
       ownerEmail: "owner@example.com",
-    });
+    }, TEST_WHO);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.kind).toBe("Pick what the store sells.");
   });

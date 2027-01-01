@@ -12,7 +12,7 @@
 //   never deleted. One cancelled before a card went on never opens, so
 //   cancelling can't buy a free trial. Refunds within 30 days are handled by
 //   the Kgosi team.
-import type { Store, StoreSubscription } from "@prisma/client";
+import type { Prisma, Store, StoreSubscription } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { formatRand, getPlan, isPlanId, REFUND_DAYS, TRIAL_DAYS, trialEndFrom } from "@/lib/plans";
 import { publicUrl } from "@/lib/secret";
@@ -30,9 +30,8 @@ import {
 
 const DAY = 86_400_000;
 export const REMINDER_DAYS_BEFORE = 7;
-/** Days after the trial ends that the CRM still counts a first charge as on time
- *  (PayFast retries a failed charge 3 days later). It no longer closes a store:
- *  see PLAN_FAIL_HOLD_DAYS. */
+/** Days after the trial ends that the CRM still counts a first charge as on
+ *  time. It no longer closes a store: see PLAN_FAIL_HOLD_DAYS. */
 export const TRIAL_GRACE_DAYS = 3;
 /** A failed plan charge keeps the store open; this many days after the first
  *  failed try with no payment, the store goes on hold (OS-plan-failed and
@@ -635,7 +634,12 @@ export type CancelResult = { ok: true; payfastCancelled: boolean | null } | { ok
 
 /** Stops future charges. The store stays open until the end of its trial or
  *  of the month it last paid for, then goes on hold (see holdEndedPlans). */
-export async function cancelPlan(storeId: string, by: string): Promise<CancelResult> {
+export async function cancelPlan(
+  storeId: string,
+  by: string,
+  /** Runs in the same transaction as the cancel: the Kgosi CRM's audit entry. */
+  alsoWrite?: (tx: Prisma.TransactionClient, before: StoreSubscription) => Promise<void>,
+): Promise<CancelResult> {
   const sub = await prisma.storeSubscription.findUnique({ where: { storeId } });
   if (!sub) return { ok: false, reason: "no_plan" };
   if (sub.status === "cancelled") return { ok: true, payfastCancelled: null };
@@ -645,12 +649,16 @@ export async function cancelPlan(storeId: string, by: string): Promise<CancelRes
     payfastCancelled = creds ? await payfastCancel(creds, sub.payfastToken) : false;
   }
   const cancelledAt = new Date();
-  const updated = await prisma.storeSubscription.update({
-    where: { storeId },
-    // PayFast didn't confirm the stop: FH-done-pending promises the email
-    // once it does, so it waits for PayFast's verified cancel notice. A cancel
-    // drops a waiting plan change.
-    data: { status: "cancelled", cancelledAt, cancelledBy: by, nextPlan: null, nextPlanFrom: null, payfastCancelPendingAt: payfastCancelled === false ? cancelledAt : null },
+  const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.storeSubscription.update({
+      where: { storeId },
+      // PayFast didn't confirm the stop: FH-done-pending promises the email
+      // once it does, so it waits for PayFast's verified cancel notice. A cancel
+      // drops a waiting plan change.
+      data: { status: "cancelled", cancelledAt, cancelledBy: by, nextPlan: null, nextPlanFrom: null, payfastCancelPendingAt: payfastCancelled === false ? cancelledAt : null },
+    });
+    if (alsoWrite) await alsoWrite(tx, sub);
+    return row;
   });
   // Drop the reminder that hasn't gone out: there's nothing left to remind about.
   await prisma.emailOutbox.deleteMany({ where: { storeId, kind: "trial_reminder", sentAt: null } });

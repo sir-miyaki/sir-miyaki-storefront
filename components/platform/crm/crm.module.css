@@ -1,0 +1,459 @@
+/* The Kgosi CRM's own parts, beside the owner dashboard's shared ones
+   (app/dashboard/[slug]/_overview/Figures.module.css and
+   components/owner/OwnerPage.module.css), which draw the same page head,
+   tiles, chart and lists. Every value is copied from the CRM designs
+   (CO-overview, CO-search, CO-alerts, Stores, Billing, Profile, PhoneProfile,
+   CI-*, CF-done, CE-emails). Phone first; from 800px the computer design. */
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font: 500 12px var(--font-sans);
+  white-space: nowrap;
+}
+.tagIcon { font-size: 14px; }
+.tagHealthy { background: #1F4D3A; color: #F3EEE4; }
+.tagRisk { background: #8C2F23; color: #F3EEE4; }
+.tagAttention { background: #D4B97A; color: #1E2A24; }
+.tagTrial { background: transparent; color: #1F4D3A; border: 1px solid #1F4D3A; }
+.tagHold { background: #CBBC9E; color: #1E2A24; }
+.tagQuiet { background: #E5DCCB; color: #1E2A24; }
+
+.deskOnly { display: none; }
+.phoneOnly { display: contents; }
+
+/* The page head (every CRM page). */
+.head { display: flex; flex-direction: column; gap: 6px; }
+.headText { display: contents; }
+.kick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #1F4D3A;
+}
+.title { margin: 0; font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 14px; line-height: 1.5; color: #3A4740; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Buttons. */
+.btn, a.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  background: transparent;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+}
+.btn:hover { color: #1E2A24; text-decoration: none; }
+.btnMain, a.btnMain { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; }
+.btnMain:hover { color: #F3EEE4; }
+.btnSelf { align-self: flex-start; }
+.btn form { margin: 0; }
+.inline { margin: 0; display: contents; }
+
+/* The Show chips (CO-search, CO-alerts). */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip, a.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 2px;
+  box-sizing: border-box;
+  background: transparent;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+  font: 500 13px var(--font-sans);
+  text-decoration: none;
+}
+.chip:hover { color: #1E2A24; text-decoration: none; }
+.chipOn, a.chipOn, a.chipOn:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+
+/* A panel of result rows (CO-search, CO-alerts). */
+.panel { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; }
+.panelHead { display: flex; align-items: center; justify-content: space-between; padding: 16px; }
+.h2 { margin: 0; font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.count { font: 500 13px var(--font-sans); color: #3A4740; }
+.list { list-style: none; margin: 0; padding: 0; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-top: 1px solid #DDD2BE; }
+.rowNew { background: #ECE5D8; }
+.newDot { width: 8px; height: 8px; border-radius: 50%; background: #1F4D3A; flex: none; }
+.rowIcon { color: #1F4D3A; font-size: 24px; display: inline-flex; }
+.rowText { flex: 1 1 180px; display: flex; flex-direction: column; gap: 4px; }
+.rowTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
+.rowBody { font-size: 13px; color: #3A4740; }
+
+/* The phone's own search box above the results (CO-search-p). */
+.pageSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px;
+  margin: 0;
+  background: #ECE5D8;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  color: #3A4740;
+}
+.pageSearch input { flex: 1; min-width: 0; border: none; background: transparent; font: 14px var(--font-sans); color: #1E2A24; outline: none; }
+.pageSearch:focus-within { outline: 2px solid #1F4D3A; outline-offset: 2px; }
+.clear, a.clear { display: flex; color: #3A4740; }
+
+/* The note at the bottom of the page after an action (CI-billing-resent,
+   CI-emailed, CF-done). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 88px;
+  transform: translateX(-50%);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  max-width: calc(100% - 32px);
+  box-sizing: border-box;
+  background: #1E2A24;
+  color: #F3EEE4;
+  border-radius: 2px;
+  font-size: 14px;
+  box-shadow: 0 8px 24px rgba(30,42,36,.25);
+}
+.toastIcon { color: #D4B97A; display: inline-flex; }
+
+@media (min-width: 800px) {
+  .deskOnly { display: contents; }
+  .phoneOnly { display: none; }
+  .head { flex-direction: row; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .headText { display: flex; flex-direction: column; gap: 8px; flex: 1 1 360px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .lead { font-size: 15px; }
+  .panelHead { padding: 20px; }
+  .h2 { font-size: 26px; }
+  .row { gap: 16px; padding: 16px 20px; }
+  .rowText { flex: 1 1 240px; }
+}
+
+/* Stores: the health chips with counts, the Plan picker and the table. */
+.filterBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.hchip, a.hchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 2px;
+  box-sizing: border-box;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  background: #F3EEE4;
+  color: #1E2A24;
+  border: 1px solid #CBBC9E;
+}
+.hchip:hover { color: #1E2A24; text-decoration: none; }
+.hchipOn, a.hchipOn, a.hchipOn:hover { background: #1F4D3A; color: #F3EEE4; border-color: #1F4D3A; }
+.hcount { font: 12px var(--font-mono); opacity: .85; }
+.pickForm { margin: 0 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.pick { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1E2A24; }
+.select { min-height: 40px; padding: 0 10px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; font: 14px var(--font-sans); color: #1E2A24; }
+
+.tableCard { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; overflow-x: auto; }
+.t { width: 100%; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th {
+  font: 500 11px var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  text-align: left;
+  color: #3A4740;
+  background: #E5DCCB;
+  padding: 12px 16px;
+  border-bottom: 1px solid #CBBC9E;
+}
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td, .t tbody tr:last-child th { border-bottom: none; }
+.storesTable { min-width: 1000px; }
+.rowHead { text-align: left; font-weight: 400; padding: 14px 16px; border-bottom: 1px solid #DDD2BE; }
+.storeCell { display: flex; align-items: center; gap: 12px; }
+.initial {
+  width: 36px;
+  height: 36px;
+  border-radius: 2px;
+  background: #E5DCCB;
+  color: #1F4D3A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font: 400 20px var(--font-display);
+  flex-shrink: 0;
+}
+.storeText { display: flex; flex-direction: column; gap: 2px; }
+.storeLink, a.storeLink { color: #1E2A24; font-weight: 500; text-decoration: none; }
+.storeLink:hover { color: #1E2A24; text-decoration: none; }
+.address { font: 12px var(--font-mono); color: #3A4740; }
+.money { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+.right { text-align: right; }
+.rowSpark { display: block; overflow: visible; }
+.sparkLineOk { fill: none; stroke: #1F4D3A; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sparkLineRisk { fill: none; stroke: #8C2F23; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sparkTopOk { stop-color: #1F4D3A; stop-opacity: .2; }
+.sparkTopRisk { stop-color: #8C2F23; stop-opacity: .2; }
+.sparkEndOk { stop-color: #1F4D3A; stop-opacity: 0; }
+.sparkEndRisk { stop-color: #8C2F23; stop-opacity: 0; }
+.dotOk { fill: #1F4D3A; }
+.dotRisk { fill: #8C2F23; }
+.emptyCell { padding: 20px 16px; font-size: 14px; }
+
+.pager { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; font-size: 14px; }
+.pagerLinks { margin-left: auto; display: flex; gap: 8px; }
+.pageOn, a.pageOn, a.pageOn:hover { background: #1F4D3A; color: #F3EEE4; border: 1px solid #1F4D3A; padding: 0 16px; }
+
+/* The client profile (Profile at 1440, PhoneProfile at 390). */
+.crumb { font-size: 14px; }
+.back, a.back { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; min-height: 32px; color: #1F4D3A; }
+.pHead { display: flex; flex-direction: column; gap: 8px; }
+.pMark { display: none; }
+.pHeadText { display: contents; }
+.pTitleRow { display: contents; }
+.pTitle { margin: 0; font: 400 34px/1.05 var(--font-display); color: #1E2A24; }
+.pFacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pAddress { font: 12px var(--font-mono); }
+.pFactsDesk { display: none; }
+.pActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pActions .btn, .pActions a.btn { justify-content: center; }
+
+.health { background: #1E2A24; color: #F3EEE4; border-radius: 2px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.healthKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #D4B97A; }
+.healthWord, .healthLead { display: none; }
+.healthList { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.healthItem { display: flex; gap: 10px; font-size: 14px; line-height: 1.45; }
+.healthIcon { color: #D4B97A; display: inline-flex; }
+.healthMore { display: none; }
+
+.totals { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.total { padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+.total + .total { border-left: 1px solid #DDD2BE; }
+.totalMore { display: none; }
+.totalKick { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.totalValue { font: 400 28px/1 var(--font-display); color: #1E2A24; }
+
+.cols, .col { display: contents; }
+.deskPanel { display: none; }
+.card { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.cardHead { display: flex; align-items: center; justify-content: space-between; }
+.cardH2 { margin: 0; font: 400 24px/1.1 var(--font-display); color: #1E2A24; }
+.dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.dlItem { display: flex; flex-direction: column; }
+.dlHideP { display: none; }
+.dt { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.dd { margin: 4px 0 0; color: #1E2A24; font-size: 14px; }
+.planBtns { display: none; }
+.allLink, a.allLink { font-size: 14px; color: #1F4D3A; }
+
+.history { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; }
+.historyHead { padding-bottom: 6px; }
+.historyKick { display: none; }
+.hList { list-style: none; margin: 0; padding: 0; }
+.hItem { padding: 12px 0; border-top: 1px solid #DDD2BE; display: flex; flex-direction: column; gap: 2px; }
+.hIcon { display: none; }
+.hText { display: contents; }
+.hWhat { font-size: 14px; color: #1E2A24; line-height: 1.4; }
+.hWhen { font: 12px var(--font-mono); }
+.hDeskOnly { display: none; }
+
+.stageRow { display: flex; gap: 8px; }
+.stage { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.stageBar { height: 4px; border-radius: 2px; background: #DDD2BE; }
+.stageBarOn { background: #1F4D3A; }
+.stageWord { font-size: 13px; color: #3A4740; font-weight: 400; }
+.stageWordOn { color: #1E2A24; font-weight: 500; }
+
+.noteLabel { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.noteBox { padding: 10px 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: #ECE5D8; font: 14px var(--font-sans); color: #1E2A24; resize: vertical; }
+.note { padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; line-height: 1.5; color: #1E2A24; white-space: pre-line; }
+.noteBy { font: 12px var(--font-mono); color: #3A4740; margin-top: 4px; white-space: normal; }
+.empty { margin: 0; font-size: 14px; padding: 10px 0; border-top: 1px solid #DDD2BE; }
+.fieldError { margin: 0; font-size: 13px; color: #8C2F23; }
+
+.chartCard { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.chartTop { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.chartText { display: flex; flex-direction: column; gap: 6px; }
+.chartKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.chartSub { font-size: 14px; }
+.salesRow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; }
+.salesValue { font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.barSvg { display: block; overflow: visible; }
+.barGrid { stroke: #DDD2BE; stroke-width: 1; stroke-dasharray: 2 4; }
+.barBase { stroke: #DDD2BE; stroke-width: 1; }
+.barAxis { font-family: var(--font-mono); font-size: 11px; fill: #3A4740; }
+.bar { fill: #1F4D3A; }
+.barG:hover .bar { fill-opacity: .82; }
+.barHit { fill: transparent; cursor: crosshair; }
+
+@media (min-width: 800px) {
+  .pHead { flex-direction: row; flex-wrap: wrap; gap: 20px; align-items: center; }
+  .pMark {
+    display: flex;
+    width: 72px;
+    height: 72px;
+    border-radius: 2px;
+    background: #1F4D3A;
+    color: #F3EEE4;
+    align-items: center;
+    justify-content: center;
+    font: 400 40px var(--font-display);
+  }
+  .pHeadText { display: flex; flex: 1 1 320px; flex-direction: column; gap: 8px; }
+  .pTitleRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pTitle { font: 400 44px/1 var(--font-display); }
+  .pFacts { display: none; }
+  .pFactsDesk { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; }
+  .pAddressDesk { font-family: var(--font-mono); }
+  .pActions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  .health { padding: 24px; flex-direction: row; flex-wrap: wrap; gap: 24px; }
+  .healthSide { flex: 1 1 240px; display: flex; flex-direction: column; gap: 10px; }
+  .healthKickP { display: none; }
+  .healthWord { display: block; font: 400 36px/1.05 var(--font-display); }
+  .healthLead { display: block; font-size: 14px; line-height: 1.5; color: #E5DCCB; }
+  .healthList { flex: 2 1 420px; }
+  .healthItem { gap: 12px; align-items: flex-start; font-size: 15px; }
+  .healthMore { display: flex; }
+
+  .totals { display: flex; flex-wrap: wrap; }
+  .total { flex: 1 1 140px; padding: 16px 20px; border-left: 1px solid #DDD2BE; }
+  .totalMore { display: flex; }
+  .totalKick { font-size: 11px; }
+  .totalValue { font: 400 34px/1 var(--font-display); }
+
+  .deskPanel { display: flex; }
+  .charts { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+  .salesCard { flex: 3 1 520px; }
+  .weeksCard { flex: 2 1 340px; }
+  .cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .colWide { flex: 3 1 520px; }
+  .colNarrow { flex: 2 1 340px; }
+  .card { padding: 20px; gap: 16px; }
+  .cardPlan { gap: 20px; }
+  .cardStage { gap: 14px; }
+  .cardTasks { gap: 8px; }
+  .cardH2 { font-size: 26px; }
+  .dl { gap: 16px 24px; }
+  .dlItem { gap: 4px; }
+  .dlHideP { display: flex; }
+  .dt { font-size: 11px; }
+  .dd { margin: 0; font-size: 15px; }
+  .planBtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; border-top: 1px solid #DDD2BE; }
+
+  .history { padding: 20px; }
+  .historyHead { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; }
+  .historyKick { display: inline; font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+  .hItem { flex-direction: row; gap: 14px; padding: 14px 0; }
+  .hIcon { display: inline-flex; color: #1F4D3A; }
+  .hText { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .hWhat { line-height: 1.45; }
+  .hWhen { color: #3A4740; }
+  .hDeskOnly { display: flex; }
+}
+
+/* The dialogs over a profile (CI-email, CI-email-failed, CF-credit) and the
+   document view over Plan payments (CI-billing). */
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(30,42,36,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.dialog {
+  background: #F3EEE4;
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  width: 560px;
+  max-width: 100%;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  padding: 24px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-shadow: 0 16px 48px rgba(30,42,36,.3);
+}
+.dialogForm { display: contents; }
+.dialogHead { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dialogH2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.close, a.close { color: #1E2A24; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24; min-width: 0; }
+.fieldPlain { font-weight: 400; }
+.input { min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%; }
+.textarea { padding: 10px 12px; min-height: 120px; resize: vertical; }
+.fieldHint { font-size: 13px; font-weight: 400; color: #3A4740; }
+.dialogNote { margin: 0; font-size: 14px; }
+.dialogBtns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.alert { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #8C2F23; color: #F3EEE4; border-radius: 2px; }
+.alertText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.alertTitle { font-weight: 600; font-size: 15px; }
+.alertBody { font-size: 14px; line-height: 1.5; }
+.dialogNarrow { width: 520px; }
+.choice { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 16px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; cursor: pointer; }
+.choice:has(input:checked) { border: 2px solid #1F4D3A; }
+.choice:has(input:disabled) { cursor: not-allowed; opacity: .6; }
+.choice:has(input:focus-visible), .check:has(input:focus-visible) { outline: 3px solid #B8954F; outline-offset: 2px; }
+/* The real radio or checkbox stays for keyboards and screen readers; the
+   drawn icon beside it shows its state. */
+.hiddenInput { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; opacity: 0; }
+.choiceText { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.choiceTitle { font-weight: 500; color: #1E2A24; font-size: 15px; }
+.amount { font-family: var(--font-mono); font-size: 14px; }
+.hintSmall { font-size: 12px; font-weight: 400; color: #3A4740; }
+.reason { padding: 10px 12px; min-height: 96px; resize: vertical; line-height: 1.5; }
+.choiceBody { font-size: 13px; line-height: 1.45; color: #3A4740; }
+.check { position: relative; display: flex; align-items: flex-start; gap: 12px; font-size: 14px; color: #1E2A24; min-height: 44px; cursor: pointer; }
+.toastLink, a.toastLink { cursor: pointer; margin-left: 8px; min-height: 44px; display: inline-flex; align-items: center; color: #D4B97A; font-weight: 600; text-decoration: underline; }
+
+/* The range switch on the profile's sales chart and on Billing. */
+.ranges { display: inline-flex; border: 1px solid #CBBC9E; border-radius: 2px; overflow: hidden; }
+.range, a.range { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: none; background: transparent; color: #1E2A24; font: 500 13px var(--font-sans); text-decoration: none; }
+.range + .range { border-left: 1px solid #CBBC9E; }
+.range:hover { color: #1E2A24; text-decoration: none; }
+.rangeOn, a.rangeOn, a.rangeOn:hover { background: #1F4D3A; color: #F3EEE4; }
+.arrowUp { color: #1F4D3A; display: inline-flex; }
+.arrowDown { color: #8C2F23; display: inline-flex; }
+
+/* Plan payments (CI-billing). */
+.paymentsTable { min-width: 640px; }
+.docLink, a.docLink { color: #1E2A24; text-decoration: underline; }
+.docLink:hover { color: #1F4D3A; }
+
+/* Stores: the Tag picker, row checkboxes and the bar for selected rows. */
+.tagPick { margin-left: 0; }
+.bulkBar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 16px; background: #1E2A24; color: #F3EEE4; border-radius: 2px; font-size: 14px; }
+.btn.bulkBtn { min-height: 36px; padding: 0 12px; background: transparent; color: #F3EEE4; border: 1px solid #3A4740; }
+.btn.bulkBtn:hover { color: #F3EEE4; }
+.btn.bulkClear { margin-left: auto; min-height: 36px; padding: 0 12px; background: transparent; color: #D4B97A; border: none; }
+.btn.bulkClear:hover { color: #D4B97A; }
+.selCell { display: flex; align-items: center; justify-content: center; }
+.rowCheck { width: 18px; height: 18px; accent-color: #1F4D3A; margin: 0; }
+.bulkForm { display: contents; }
+.visuallyHidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* CF-done: the Plan panel's buttons show at both widths. */
+.planBtns.planBtnsAll { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid #DDD2BE; }
+/* CF-done's Plan panel, the same at both widths. */
+.card.cardPlanCf { padding: 20px; gap: 18px; }
+.cardPlanCf .cardH2 { font-size: 26px; }
+.cardPlanCf .dl { gap: 14px 20px; }
+.cardPlanCf .dlItem { gap: 4px; }
+.cardPlanCf .dt { font-size: 11px; }
+.cardPlanCf .dd { margin: 0; font-size: 15px; }
+/* CF-remind: the email the reminder sends, shown before it goes. */
+.remindBox { border: 1px solid #DDD2BE; border-radius: 2px; padding: 16px; background: #ECE5D8; font-size: 14px; line-height: 1.6; color: #1E2A24; }
+.remindMeta { font: 12px var(--font-mono); color: #3A4740; margin-bottom: 8px; }
+.remindPara { margin: 0; }
+.remindPara + .remindPara { margin-top: 1.6em; }

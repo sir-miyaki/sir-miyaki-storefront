@@ -174,6 +174,25 @@ describe("escapeHtml and safeHref", () => {
     }
   });
 
+  it("allows http on this machine in production only when the site itself runs there over http", () => {
+    const was = { env: process.env.NODE_ENV, url: process.env.BETTER_AUTH_URL };
+    const env = process.env as Record<string, string | undefined>;
+    try {
+      env.NODE_ENV = "production";
+      env.BETTER_AUTH_URL = "http://127.0.0.1:3100";
+      expect(safeHref("http://127.0.0.1:3100/dashboard/claim?t=x")).toBe("http://127.0.0.1:3100/dashboard/claim?t=x");
+      expect(safeHref("http://evil.example/")).toBeNull();
+      env.BETTER_AUTH_URL = "https://kgosi.shop";
+      expect(safeHref("http://127.0.0.1:3100/")).toBeNull();
+      env.BETTER_AUTH_URL = "http://evil.example";
+      expect(safeHref("http://localhost/")).toBeNull();
+    } finally {
+      env.NODE_ENV = was.env;
+      if (was.url === undefined) delete env.BETTER_AUTH_URL;
+      else env.BETTER_AUTH_URL = was.url;
+    }
+  });
+
   it("accepts https anywhere and http only on this machine", () => {
     expect(safeHref("https://kgosi.shop/x")).toBe("https://kgosi.shop/x");
     expect(safeHref("http://127.0.0.1:3000/")).toBe("http://127.0.0.1:3000/");

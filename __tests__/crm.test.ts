@@ -15,6 +15,7 @@ vi.mock("@/lib/platform", async (importOriginal) => {
   return {
     ...actual,
     requireViewer: vi.fn(async () => viewer()),
+    getViewer: vi.fn(async () => viewer()),
     requireAdmin: vi.fn(async () => {
       if (guard.role !== "kgosi_admin") throw new Error("NEXT_NOT_FOUND");
       return viewer();
@@ -24,6 +25,7 @@ vi.mock("@/lib/platform", async (importOriginal) => {
   };
 });
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "user-agent": "crm-test" }), cookies: async () => ({ get: () => undefined, set: () => undefined }) }));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
@@ -47,6 +49,7 @@ import {
   setStoreStatus,
 } from "@/lib/crm/stores";
 import { payloadSummary } from "@/lib/crm/queries";
+import { TEST_WHO } from "./support/crm-who";
 import { getPlan } from "@/lib/plans";
 
 // Server-rendered elements hold component references (functions, and for
@@ -76,7 +79,7 @@ function input(over: Record<string, unknown> = {}) {
 }
 
 async function makeStore(over: Record<string, unknown> = {}) {
-  const res = await createStoreForOwner(input(over));
+  const res = await createStoreForOwner(input(over), TEST_WHO);
   if (!res.ok) throw new Error(JSON.stringify(res.errors));
   created.push(res.storeId);
   return res;
@@ -96,20 +99,38 @@ beforeEach(() => {
 
 describe("createStoreForOwner", () => {
   it("rejects a reserved address", async () => {
-    const res = await createStoreForOwner(input({ slug: "crm" }));
+    const res = await createStoreForOwner(input({ slug: "crm" }), TEST_WHO);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.slug).toMatch(/Kgosi page/);
   });
 
   it("rejects a badly formed address", async () => {
-    const res = await createStoreForOwner(input({ slug: "Bad Slug!" }));
+    const res = await createStoreForOwner(input({ slug: "Bad Slug!" }), TEST_WHO);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.slug).toBeTruthy();
   });
 
+  it("makes a complimentary store on a production build served over http on this machine (the browser tests)", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const was = { env: env.NODE_ENV, url: env.BETTER_AUTH_URL };
+    try {
+      env.NODE_ENV = "production";
+      env.BETTER_AUTH_URL = "http://127.0.0.1:3100";
+      const res = await makeStore({ complimentary: true, kind: "Other" });
+      expect(res.link.startsWith("http://127.0.0.1:3100/dashboard/claim?t=")).toBe(true);
+      const sub = await prisma.storeSubscription.findFirst({ where: { storeId: res.storeId } });
+      expect(sub?.complimentary).toBe(true);
+      expect(sub?.status).toBe("active");
+    } finally {
+      env.NODE_ENV = was.env;
+      if (was.url === undefined) delete env.BETTER_AUTH_URL;
+      else env.BETTER_AUTH_URL = was.url;
+    }
+  });
+
   it("rejects an address another store uses", async () => {
     const first = await makeStore();
-    const res = await createStoreForOwner(input({ slug: first.slug }));
+    const res = await createStoreForOwner(input({ slug: first.slug }), TEST_WHO);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.errors.slug).toMatch(/already uses/);
     expect(await prisma.store.count({ where: { slug: first.slug } })).toBe(1);
@@ -117,7 +138,7 @@ describe("createStoreForOwner", () => {
 
   it("rejects a bad email and an unknown plan or kind", async () => {
     const s = slug();
-    const res = await createStoreForOwner(input({ slug: s, ownerEmail: "not-an-email", plan: "gold", kind: "Weapons" }));
+    const res = await createStoreForOwner(input({ slug: s, ownerEmail: "not-an-email", plan: "gold", kind: "Weapons" }), TEST_WHO);
     expect(res.ok).toBe(false);
     if (!res.ok) {
       expect(res.errors.ownerEmail).toBeTruthy();
@@ -158,12 +179,12 @@ describe("createStoreForOwner", () => {
 describe("plan and store changes", () => {
   it("changePlan updates the plan and the monthly amount", async () => {
     const { storeId } = await makeStore();
-    expect(await changePlan(storeId, "middle")).toEqual({ ok: true });
+    expect(await changePlan(storeId, "middle", TEST_WHO)).toEqual({ ok: true });
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     expect(sub.plan).toBe("middle");
     expect(sub.amountCents).toBe(103500);
-    expect((await changePlan(storeId, "platinum")).ok).toBe(false);
-    expect((await changePlan("no-such-store", "middle")).ok).toBe(false);
+    expect((await changePlan(storeId, "platinum", TEST_WHO)).ok).toBe(false);
+    expect((await changePlan("no-such-store", "middle", TEST_WHO)).ok).toBe(false);
   });
 
   it("won't change the plan or trial once PayFast holds the card", async () => {
@@ -173,8 +194,8 @@ describe("plan and store changes", () => {
       data: { payfastToken: "test-token-0000-0000-000000000003", cardAddedAt: new Date(), status: "trialing" },
     });
     const before = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
-    expect((await changePlan(storeId, "middle")).ok).toBe(false);
-    expect((await extendTrial(storeId)).ok).toBe(false);
+    expect((await changePlan(storeId, "middle", TEST_WHO)).ok).toBe(false);
+    expect((await extendTrial(storeId, TEST_WHO)).ok).toBe(false);
     const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     expect(after.plan).toBe(before.plan);
     expect(after.trialEndsAt?.getTime()).toBe(before.trialEndsAt?.getTime());
@@ -183,7 +204,7 @@ describe("plan and store changes", () => {
   it("extendTrial adds 7 days", async () => {
     const { storeId } = await makeStore();
     const before = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
-    const res = await extendTrial(storeId);
+    const res = await extendTrial(storeId, TEST_WHO);
     expect(res.ok).toBe(true);
     const after = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     // The store waits for its card, so the 7 days go on top of a full trial
@@ -197,32 +218,32 @@ describe("plan and store changes", () => {
     const { storeId } = await makeStore();
     await prisma.storeSubscription.update({ where: { storeId }, data: { trialEndsAt: new Date(Date.now() - 3 * 86_400_000) } });
     const now = new Date();
-    const res = await extendTrial(storeId, now);
+    const res = await extendTrial(storeId, TEST_WHO, now);
     expect(res.trialEndsAt).toEqual(new Date(now.getTime() + 21 * 86_400_000));
   });
 
   it("puts a store on hold and reopens it", async () => {
     const { storeId } = await makeStore();
-    expect(await setStoreStatus(storeId, "on_hold")).toEqual({ ok: true });
+    expect(await setStoreStatus(storeId, "on_hold", TEST_WHO)).toEqual({ ok: true });
     expect((await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).status).toBe("on_hold");
-    expect(await setStoreStatus(storeId, "open")).toEqual({ ok: true });
+    expect(await setStoreStatus(storeId, "open", TEST_WHO)).toEqual({ ok: true });
     expect((await prisma.store.findUniqueOrThrow({ where: { id: storeId } })).status).toBe("open");
-    expect((await setStoreStatus(storeId, "deleted" as never)).ok).toBe(false);
+    expect((await setStoreStatus(storeId, "deleted" as never, TEST_WHO)).ok).toBe(false);
   });
 
   it("toggles complimentary", async () => {
     const { storeId } = await makeStore();
-    await setComplimentary(storeId, true);
+    await setComplimentary(storeId, true, TEST_WHO);
     let sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     expect([sub.complimentary, sub.status]).toEqual([true, "active"]);
-    await setComplimentary(storeId, false);
+    await setComplimentary(storeId, false, TEST_WHO);
     sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     expect([sub.complimentary, sub.status]).toEqual([false, "pending_card"]);
   });
 
   it("cancels the plan on behalf of the Kgosi team", async () => {
     const { storeId } = await makeStore();
-    const res = await cancelStorePlan(storeId, "admin-1");
+    const res = await cancelStorePlan(storeId, { ...TEST_WHO, actor: { ...TEST_WHO.actor, id: "admin-1" } });
     expect(res.ok).toBe(true);
     const sub = await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } });
     expect(sub.status).toBe("cancelled");
@@ -232,8 +253,8 @@ describe("plan and store changes", () => {
 
   it("makes a new claim link only while the store has no owner", async () => {
     const { storeId } = await makeStore();
-    expect((await newOwnerClaimLink(storeId, "nope")).ok).toBe(false);
-    const res = await newOwnerClaimLink(storeId, `New-${RUN}@Example.test`);
+    expect((await newOwnerClaimLink(storeId, "nope", TEST_WHO)).ok).toBe(false);
+    const res = await newOwnerClaimLink(storeId, `New-${RUN}@Example.test`, TEST_WHO);
     expect(res.ok).toBe(true);
     const store = await prisma.store.findUniqueOrThrow({ where: { id: storeId } });
     expect(store.pendingOwnerEmail).toBe(`new-${RUN}@example.test`);
@@ -242,7 +263,7 @@ describe("plan and store changes", () => {
       data: { id: `crm-${RUN}-u1`, email: `crm-${RUN}-owner@example.test`, name: "Owner" },
     });
     await prisma.storeMember.create({ data: { storeId, userId: user.id, role: "owner" } });
-    const again = await newOwnerClaimLink(storeId, `new-${RUN}@example.test`);
+    const again = await newOwnerClaimLink(storeId, `new-${RUN}@example.test`, TEST_WHO);
     expect(again).toEqual({ ok: false, error: "This store already has an owner." });
   });
 
@@ -274,7 +295,8 @@ describe("server actions", () => {
       }
     };
     walk(root);
-    expect(files.sort()).toEqual(["actions.ts", "claim-action.ts"]);
+    // security/ and support/ actions are covered in __tests__/crm-support.test.tsx, stores/bulk/ in __tests__/crm-tags.test.tsx.
+    expect(files.sort()).toEqual(["actions.ts", "alerts/actions.ts", "claim-action.ts", "security/actions.ts", "stores/[id]/actions.ts", "stores/bulk/actions.ts", "support/actions.ts"]);
   });
 
   it("every exported action refuses a non-admin before touching the database", async () => {
@@ -308,7 +330,7 @@ describe("server actions", () => {
   it("an admin's action goes through and redirects back to the store", async () => {
     const { storeId } = await makeStore();
     guard.role = "kgosi_admin";
-    await expect(actions.changePlanAction(fd({ storeId, plan: "middle" }))).rejects.toThrow(`NEXT_REDIRECT:/crm/stores/${storeId}?done=plan`);
+    await expect(actions.changePlanAction(fd({ storeId, plan: "middle" }))).rejects.toThrow(`NEXT_REDIRECT:/crm/stores/${storeId}/manage?done=plan`);
     expect((await prisma.storeSubscription.findUniqueOrThrow({ where: { storeId } })).plan).toBe("middle");
     await expect(actions.extendTrialAction(fd({ storeId: "../../etc" }))).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(actions.cancelPlanAction(fd({ storeId }))).rejects.toThrow(`?error=confirm`);
@@ -348,7 +370,7 @@ describe("pages", () => {
     const pages = await Promise.all([
       import("@/app/crm/page"),
       import("@/app/crm/stores/new/page"),
-      import("@/app/crm/stores/[id]/page"),
+      import("@/app/crm/stores/[id]/manage/page"),
       import("@/app/crm/emails/page"),
       import("@/app/crm/emails/[id]/page"),
       import("@/app/crm/payments/page"),
@@ -371,11 +393,11 @@ describe("pages", () => {
   it("an admin sees the stores page", async () => {
     guard.role = "kgosi_admin";
     const { storeId } = await makeStore();
-    const { default: CrmHome } = await import("@/app/crm/page");
-    const el = await CrmHome({ searchParams: Promise.resolve({ q: `crm-${RUN}` }) });
+    const { default: CrmStores } = await import("@/app/crm/stores/page");
+    const el = await CrmStores({ searchParams: Promise.resolve({}) });
     const json = toJson(el);
     expect(json).toContain(`/crm/stores/${storeId}`);
-    expect(json).toContain(`Invite pending: owner-${RUN}@example.test`);
+    expect(json).toContain("Invite sent");
   });
 });
 
@@ -388,7 +410,7 @@ describe("store detail page", () => {
       data: { kind: "subscription", refId: `s_${storeId}`, valid: true, payload: { payment_status: "COMPLETE", amount_gross: "575.00", token: `tok-${RUN}` } },
     });
     try {
-      const { default: Page } = await import("@/app/crm/stores/[id]/page");
+      const { default: Page } = await import("@/app/crm/stores/[id]/manage/page");
       const el = await Page({ params: Promise.resolve({ id: storeId }), searchParams: Promise.resolve({ done: "<script>" }) });
       const json = toJson(el);
       expect(json).toContain(`Hello ${RUN}`);
