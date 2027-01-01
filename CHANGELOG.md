@@ -9,6 +9,9 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## 1 Jan 2027: review fixes (feature/demo-photos)
 
 - The gift page photo loads first (it sits at the top of the page), and an out-of-date comment in Gift.module.css now says the drawn photo is served.
+## 1 Jan 2027: sign-up cancel test no longer reaches PayFast (feature/grocery-photos)
+
+- The sign-up test that cancels before the first charge sent a real request to PayFast's sandbox, which has a 10 second wait, so a slow answer timed the test out on CI twice. It now answers that request itself and checks the address it was sent to.
 ## 1 Jan 2027: Grocery photos after develop, and one more plan test on a fixed day (feature/grocery-photos)
 
 - The Grocery photos migration is renamed 20270101000000_grocery_demo_photos so it runs after every step's migrations.
