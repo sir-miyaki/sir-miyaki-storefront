@@ -5,6 +5,12 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+## 1 Jan 2027: product and home pages draw their photo with the first paint (fix/streetwear-lcp)
+
+- The speed check's phone LCP on /kgosi-demo-streetwear/p/meridian-tee sat at 2978-3129 ms (budget 3000), with first paint 300-400 ms earlier. Cause: React 19.3 sends a finished Suspense boundary hidden when the page passes 12.8 KB, and swaps it in with a script that waits at least 300 ms after the loading outline paints. The product page's 17 KB behind loading.tsx always went that way, so the phone drew the outline first and the photo after the wait. `npm run build` now runs scripts/patch-next-stream.cjs, which removes that size limit in Next's bundled renderers: a page that is ready goes out in one piece; a page still waiting on data streams behind its outline as before.
+- The store home's mailing-list form is written a moment later than the rest of the page (React encodes the form's saved state asynchronously), which held the whole home page behind its outline. The form now sits in its own Suspense with the same fields, drawn alike, standing in for that moment. Nothing a visitor sees changes.
+- Tests: the React behaviour and the patch (__tests__/patch-next-stream.test.ts).
+
 ## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
 
 - Approved by Tshepo on 1 Jan 2027 ("Yes to all six"). The sentence now reads: "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products." The old one ("keeps no cookie", "store owners see only a daily total") stopped being true in step 14. The page's Last updated date is now 1 January 2027.
