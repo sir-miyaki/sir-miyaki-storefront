@@ -4,6 +4,11 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+
+## 1 Jan 2027: Grocery photos after develop, and one more plan test on a fixed day (feature/grocery-photos)
+
+- The Grocery photos migration is renamed 20270101000000_grocery_demo_photos so it runs after every step's migrations.
+- The Plan tab test "opens a payment's invoice or receipt in the drawer" reads the page on 20 December 2026: its payment is for December, and once January came the page showed that month's missed payment instead. Test only.
 ## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
 
 - "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.

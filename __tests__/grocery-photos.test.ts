@@ -1,5 +1,5 @@
 // The Grocery demo store's photos, taken from the approved GA and GN drawings
-// and served from public/demo/grocery/ (migration 20261230120000_grocery_demo_photos).
+// and served from public/demo/grocery/ (migration 20270101000000_grocery_demo_photos).
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -47,8 +47,8 @@ describe("Grocery demo photo files", () => {
   });
 });
 
-describe("migration 20261230120000_grocery_demo_photos", () => {
-  const sql = readFileSync("prisma/migrations/20261230120000_grocery_demo_photos/migration.sql", "utf8");
+describe("migration 20270101000000_grocery_demo_photos", () => {
+  const sql = readFileSync("prisma/migrations/20270101000000_grocery_demo_photos/migration.sql", "utf8");
 
   it("only updates rows of the Grocery demo store", () => {
     const stmts = sql.split(";").map((s) => s.replace(/--.*$/gm, "").trim()).filter(Boolean);

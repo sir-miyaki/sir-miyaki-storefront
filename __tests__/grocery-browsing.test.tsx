@@ -274,7 +274,7 @@ describe("Kgosi demo: Grocery (migration)", () => {
       ["Olive oil (500 ml)", 12900, null],
       ["Spanspek melon", 3900, null],
     ]);
-    // Photos are served from the site (migration 20261230120000_grocery_demo_photos).
+    // Photos are served from the site (migration 20270101000000_grocery_demo_photos).
     expect(products.every((x) => x.imageUrl?.startsWith("/demo/grocery/"))).toBe(true);
   });
 });
