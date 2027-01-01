@@ -18,7 +18,7 @@ import { providerName } from "@/lib/shop/order-emails";
 import { refundsOpen } from "@/lib/shop/refund";
 import { unknownLine, UNKNOWN_TAG, UNKNOWN_TITLE } from "@/lib/shop/refund-words";
 import { failedLine, lineLabel, REFUND_NOTE_MAX, restockLine } from "@/lib/shop/return-words";
-import { refundAmount, storeReturn, TOO_LONG, UNKNOWN_CODE } from "@/lib/shop/returns";
+import { canMarkUnclear, openReturnAttempt, refundAmount, returnUnclear, storeReturn, TOO_LONG } from "@/lib/shop/returns";
 import { refundReturnAction, refundedByOwnerAction, retryRefundAction } from "../../actions";
 import { ownerReturnFrame, returnPath } from "../../owner-frame";
 import s from "../../Returns.module.css";
@@ -41,7 +41,10 @@ export default async function RefundPage({
   if (!r) notFound();
   const here = returnPath(store.slug, r.id);
   // refunding with an unclear answer: neither refunded nor refused (below).
-  const unclear = r.status === "refunding" && r.refundError === UNKNOWN_CODE;
+  const now = new Date();
+  const unclear = await returnUnclear(store.id, r, now);
+  // Paystack's button only once a check came back unclear.
+  const canMark = !unclear || canMarkUnclear(r.order.paymentProvider, await openReturnAttempt(store.id, r.id, now));
   if (r.status !== "approved" && !unclear) redirect(here);
   const first = firstName(r.order.name, "the shopper").slice(0, 60);
   const provider = providerName(r.order.paymentProvider);
@@ -88,11 +91,13 @@ export default async function RefundPage({
                   Try again
                 </button>
               </ActionForm>
-              <ActionForm action={refundedByOwnerAction.bind(null, store.slug, r.id)}>
-                <button type="submit" className={`${s.btn} ${s.quiet}`}>
-                  I refunded in {provider}
-                </button>
-              </ActionForm>
+              {canMark ? (
+                <ActionForm action={refundedByOwnerAction.bind(null, store.slug, r.id)}>
+                  <button type="submit" className={`${s.btn} ${s.quiet}`}>
+                    I refunded in {provider}
+                  </button>
+                </ActionForm>
+              ) : null}
             </div>
           </div>
         </section>

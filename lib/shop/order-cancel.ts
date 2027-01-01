@@ -19,7 +19,7 @@
 // an unclear answer keeps it ("unknown": still paid, not cancelled, nothing
 // marked refunded) until the company itself answers on the next press. ORDER_CANCEL=off shuts the steps (refundsOpen()).
 import { prisma } from "@/lib/db";
-import { refundOrder, type RefundFetcher } from "./refund";
+import { CHECKED_UNCLEAR, isOpenAttempt, refundOrder, STALE_SENDING_MS, type RefundFetcher } from "./refund";
 import { refundsOpen } from "./refunds-open";
 import { queueOrderCancelled } from "./order-emails";
 
@@ -52,6 +52,28 @@ export type CancelResult = { ok: true; orderId: string } | { ok: false; reason: 
 export const CANCEL_HOLD = ["sending", "unknown"] as const;
 export const onCancelHold = (refundState: string | null | undefined) => refundState === "sending" || refundState === "unknown";
 
+type Db = Pick<Tx, "refundAttempt">;
+
+/** The cancel's own open try (no clear answer): "unknown", or "sending"
+ *  past the safe time (STALE_SENDING_MS), which a crash can leave. */
+export async function openCancelAttempt(db: Db, storeId: string, orderId: string, now: Date = new Date()) {
+  const a = await db.refundAttempt.findFirst({
+    where: { orderId, storeId, kind: "cancel", OR: [{ state: "unknown" }, { state: "sending", createdAt: { lt: new Date(now.getTime() - STALE_SENDING_MS) } }] },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, state: true, cents: true, reason: true, code: true, provider: true, createdAt: true },
+  });
+  return a && isOpenAttempt(a, now) ? a : null;
+}
+
+/** Held by a cancel whose answer is unclear: "unknown", or "sending" whose
+ *  try is past the safe time. Treated the same everywhere: re-checked on the
+ *  next press, confirmable by the owner, and worded as unclear. */
+export async function cancelUnclear(db: Db, storeId: string, order: { id: string; refundState: string | null }, now: Date = new Date()): Promise<boolean> {
+  if (order.refundState === "unknown") return true;
+  if (order.refundState !== "sending") return false;
+  return (await openCancelAttempt(db, storeId, order.id, now)) !== null;
+}
+
 /** Cancels one paid order of this store: the refund first, then (only once
  *  the payment company accepted it) the cancel, in one locked transaction. */
 export async function cancelOrder(
@@ -65,7 +87,8 @@ export async function cancelOrder(
   if (!/^[A-Za-z0-9-]{1,40}$/.test(reference)) return { ok: false, reason: "not_found" };
   const found = await prisma.storeOrder.findFirst({ where: { reference, storeId }, select: { id: true, status: true, refundState: true } });
   if (!found) return { ok: false, reason: "not_found" };
-  if (found.status !== CANCELLABLE_STATUS || (found.refundState !== null && found.refundState !== "unknown")) return { ok: false, reason: "not_cancellable" };
+  const wasUnclear = await cancelUnclear(prisma, storeId, found, now);
+  if (found.status !== CANCELLABLE_STATUS || (found.refundState !== null && !wasUnclear)) return { ok: false, reason: "not_cancellable" };
   const refund = await refundOrder({
     storeId,
     orderId: found.id,
@@ -76,7 +99,7 @@ export async function cancelOrder(
     cents: (order) => order.totalCents,
     claim: async (tx, order, cents) => {
       // Paid and not held (or held by this cancel's own unclear try, now clearly not sent).
-      if (order.status !== CANCELLABLE_STATUS || (order.refundState !== null && order.refundState !== "unknown")) return false;
+      if (order.status !== CANCELLABLE_STATUS || (order.refundState !== null && !(await cancelUnclear(tx, storeId, order, now)))) return false;
       await tx.storeOrder.update({ where: { id: order.id }, data: { refundState: "sending", refundCents: cents } });
       return true;
     },
@@ -84,7 +107,7 @@ export async function cancelOrder(
     now,
   });
   if (!refund.ok) {
-    if (refund.reason === "unknown" || (refund.reason === "busy" && found.refundState === "unknown")) {
+    if (refund.reason === "unknown" || (refund.reason === "busy" && wasUnclear)) {
       // Neither refunded nor refused: the order stays held (still paid, not
       // cancelled, nothing marked refunded) until the company answers.
       await prisma.storeOrder.updateMany({ where: { id: found.id, refundState: { in: ["sending", "unknown"] } }, data: { refundState: "unknown" } });
@@ -172,15 +195,11 @@ export async function confirmCancelRefund(storeId: string, reference: string, by
       WHERE "reference" = ${reference} AND "storeId" = ${storeId}
       FOR UPDATE`;
     const row = locked[0];
-    if (!row || row.status !== CANCELLABLE_STATUS || row.refundState !== "unknown" || row.paymentProvider !== "payfast") return { ok: false };
-    const attempt = await tx.refundAttempt.findFirst({
-      where: { orderId: row.id, storeId, kind: "cancel", state: "unknown", provider: "payfast" },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, cents: true, reason: true },
-    });
-    if (!attempt) return { ok: false };
+    if (!row || row.status !== CANCELLABLE_STATUS || !onCancelHold(row.refundState)) return { ok: false };
+    const attempt = await openCancelAttempt(tx, storeId, row.id, now);
+    if (!attempt || !canConfirmCancelRefund(row, attempt, now)) return { ok: false };
     const moved = await tx.refundAttempt.updateMany({
-      where: { id: attempt.id, state: "unknown" },
+      where: { id: attempt.id, state: attempt.state },
       data: { state: "owner", code: "owner_confirmed", confirmedByUserId: byUserId, doneAt: now },
     });
     if (moved.count !== 1) return { ok: false };
@@ -197,10 +216,20 @@ export async function confirmCancelRefund(storeId: string, reference: string, by
   return res;
 }
 
-/** The cancel page shows "I refunded in PayFast" only for this: a PayFast
- *  order held by a cancel whose refund answer is unclear. */
-export const canConfirmCancelRefund = (o: { status: string; refundState: string | null; paymentProvider: string }) =>
-  o.status === CANCELLABLE_STATUS && o.refundState === "unknown" && o.paymentProvider === "payfast";
+/** The cancel page shows "I refunded in {provider}" only for this: an order
+ *  held by its cancel's open try (unknown, or sending past the safe time).
+ *  PayFast gives no way to check, so at once; Paystack only after a check of
+ *  its refund list came back unclear. */
+export const canConfirmCancelRefund = (
+  o: { status: string; refundState: string | null; paymentProvider: string },
+  attempt: { state: string; code: string | null; provider: string; createdAt: Date } | null,
+  now: Date = new Date(),
+) => {
+  if (o.status !== CANCELLABLE_STATUS || !onCancelHold(o.refundState) || !attempt || !isOpenAttempt(attempt, now)) return false;
+  if (attempt.provider !== o.paymentProvider) return false;
+  if (o.paymentProvider === "payfast") return true;
+  return o.paymentProvider === "paystack" && attempt.state === "unknown" && attempt.code === CHECKED_UNCLEAR;
+};
 
 /** "Thabo" from "Thabo Pule". */
 export function shopperFirst(name: string): string {

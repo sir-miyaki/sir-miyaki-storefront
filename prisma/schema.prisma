@@ -1030,6 +1030,9 @@ model RefundAttempt {
   /// The owner who confirmed an unclear PayFast refund in their own account
   /// ("I refunded in PayFast"): the history line's who.
   confirmedByUserId String?
+  /// Paystack's own refund id, when its first answer carried one (a check
+  /// then matches exactly that refund).
+  providerRefId String?
   createdAt DateTime     @default(now())
   doneAt    DateTime?
 

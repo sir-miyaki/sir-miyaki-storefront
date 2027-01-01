@@ -24,7 +24,7 @@
 import { prisma } from "@/lib/db";
 import { storeOwners } from "@/lib/email/owner-emails";
 import { publicUrl } from "@/lib/secret";
-import { refundOrder, type RefundFetcher } from "./refund";
+import { CHECKED_UNCLEAR, isOpenAttempt, refundOrder, STALE_SENDING_MS, type RefundFetcher } from "./refund";
 import {
   ownerReturnEmail,
   refundedEmail,
@@ -343,6 +343,33 @@ export type RefundResult = { ok: true } | { ok: false; reason: "not_found" | "no
 /** refundError while the company's answer is unclear (the request stays refunding). */
 export const UNKNOWN_CODE = "unknown";
 
+/** A return's own open try: "unknown", or "sending" past the safe time
+ *  (STALE_SENDING_MS), which a crash can leave. */
+export async function openReturnAttempt(storeId: string, returnId: string, now: Date = new Date()) {
+  const a = await prisma.refundAttempt.findFirst({
+    where: { storeId, returnId, kind: "return", OR: [{ state: "unknown" }, { state: "sending", createdAt: { lt: new Date(now.getTime() - STALE_SENDING_MS) } }] },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, state: true, code: true, provider: true, createdAt: true },
+  });
+  return a && isOpenAttempt(a, now) ? a : null;
+}
+
+/** Refunding with no clear answer: the answer was unclear, or the try was
+ *  left "sending" past the safe time. Both are worded and handled the same. */
+export async function returnUnclear(storeId: string, r: { id: string; status: string; refundError: string | null }, now: Date = new Date()): Promise<boolean> {
+  if (r.status !== "refunding") return false;
+  if (r.refundError === UNKNOWN_CODE) return true;
+  return (await openReturnAttempt(storeId, r.id, now)) !== null;
+}
+
+/** OR-refund-failed's "I refunded in {provider}" while the answer is
+ *  unclear: PayFast at once (it can't be checked); Paystack only once a check
+ *  of its refund list came back unclear. A clear refusal always shows it. */
+export function canMarkUnclear(provider: string, attempt: { state: string; code: string | null } | null): boolean {
+  if (provider !== "paystack") return true;
+  return attempt !== null && attempt.state === "unknown" && attempt.code === CHECKED_UNCLEAR;
+}
+
 /** The amount: the items asked back, with the order's delivery when ticked,
  *  never more than the order's total. */
 export function refundAmount(askedCents: number, deliveryCents: number, delivery: boolean, totalCents: number): number {
@@ -399,9 +426,11 @@ export async function refundReturn(
 ): Promise<RefundResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false, reason: "not_found" };
+  // refunding with an unclear answer (or left sending past the safe time):
+  // only Try again, which asks the company first.
+  const stale = choices === "saved" && (await openReturnAttempt(storeId, clean, now)) !== null;
   const r = await prisma.storeReturn.findFirst({
-    // refunding with an unclear answer: only Try again, which asks the company first.
-    where: { id: clean, storeId, OR: [{ status: "approved" }, ...(choices === "saved" ? [{ status: "refunding", refundError: UNKNOWN_CODE }] : [])] },
+    where: { id: clean, storeId, OR: [{ status: "approved" }, ...(choices === "saved" ? [{ status: "refunding", refundError: UNKNOWN_CODE }] : []), ...(stale ? [{ status: "refunding" }] : [])] },
     select: { status: true, orderId: true, askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { deliveryCents: true, totalCents: true } } },
   });
   if (!r) return { ok: false, reason: "not_found" };
@@ -462,6 +491,16 @@ export async function refundReturn(
 export async function markRefundedByOwner(storeId: string, id: string, now = new Date()): Promise<StepResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false };
+  // While the answer is unclear, an unclear Paystack try needs a check that
+  // came back unclear first (Paystack can be asked; PayFast can't).
+  const r = await prisma.storeReturn.findFirst({ where: { id: clean, storeId }, select: { id: true, status: true, refundError: true, order: { select: { paymentProvider: true } } } });
+  if (!r) return { ok: false };
+  if (await returnUnclear(storeId, r, now)) {
+    if (!canMarkUnclear(r.order.paymentProvider, await openReturnAttempt(storeId, clean, now))) return { ok: false };
+  } else if (r.status === "refunding" && (await prisma.refundAttempt.count({ where: { storeId, returnId: clean, state: "sending" } })) > 0) {
+    // A try still in flight (inside the safe time): wait for its answer.
+    return { ok: false };
+  }
   if (!(await finishRefund(storeId, clean, "owner", true, now))) return { ok: false };
   // The owner's word settles any unclear try: it no longer blocks or counts
   // twice (the request itself now counts as refunded by the owner).

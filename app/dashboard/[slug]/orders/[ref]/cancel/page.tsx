@@ -19,6 +19,7 @@ import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
+import { prisma } from "@/lib/db";
 import { getOrder } from "@/lib/dashboard/orders";
 import { formatRand } from "@/lib/plans";
 import { lineRows, providerName, shortName } from "@/lib/shop/order-emails";
@@ -28,6 +29,7 @@ import {
   backInStockLine,
   CANCELLABLE_STATUS,
   canConfirmCancelRefund,
+  openCancelAttempt,
   itemCount,
   ORDER_CANCEL_REASONS,
   orderCancelOpen,
@@ -67,7 +69,10 @@ export default async function CancelOrderPage({
   const provider = providerName(order.paymentProvider);
   const first = shopperFirst(order.name);
   // The true state comes from the order itself, never only the address.
-  const unclear = order.refundState === "unknown";
+  // "unknown", or "sending" left past the safe time (a crash): the same.
+  const now = new Date();
+  const openTry = order.refundState === "unknown" || order.refundState === "sending" ? await openCancelAttempt(prisma, store.id, order.id, now) : null;
+  const unclear = order.refundState === "unknown" || (order.refundState === "sending" && openTry !== null);
   const failed = askedFailed && !unclear && order.refundState === null;
   const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `${base}/orders`, "Orders", {
     role,
@@ -204,7 +209,7 @@ export default async function CancelOrderPage({
           </a>
         </div>
       </ActionForm>
-      {unclear && canConfirmCancelRefund(order) ? (
+      {unclear && canConfirmCancelRefund(order, openTry, now) ? (
         <ActionForm action={confirmCancelRefundAction.bind(null, store.slug, order.reference)} className={s.buttons}>
           <button type="submit" className={`${s.btn} ${s.quiet}`}>
             I refunded in {provider}

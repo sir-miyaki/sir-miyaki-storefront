@@ -43,7 +43,7 @@ vi.mock("@/lib/shop/shopper-auth", async (orig) => ({
 import { prisma } from "@/lib/db";
 import { renderEmail } from "@/lib/email/frame";
 import { LIMITS, resetRateLimits } from "@/lib/rate-limit";
-import { refundsOpen } from "@/lib/shop/refund";
+import { CHECKED_UNCLEAR, refundsOpen, STALE_SENDING_MS } from "@/lib/shop/refund";
 import { unknownLine, UNKNOWN_TITLE } from "@/lib/shop/refund-words";
 import {
   approveReturn,
@@ -51,6 +51,8 @@ import {
   createReturn,
   declineReturn,
   markRefundedByOwner,
+  canMarkUnclear,
+  returnUnclear,
   refundAmount,
   refundReturn,
   RETURN_ERRORS,
@@ -903,6 +905,33 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(await refundReturn(b.store.id, b.id, "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect(await markRefundedByOwner(b.store.id, b.id)).toEqual({ ok: true });
     expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("refunded");
+  });
+
+  it("a return try left sending past the safe time reads as unclear; Paystack's owner button waits for an unclear check", async () => {
+    const { store, order, id } = await asked("stalert");
+    await approveReturn(store.id, id, "now");
+    await prisma.storeReturn.update({ where: { id }, data: { status: "refunding", refundCents: 24000 } });
+    const attempt = await prisma.refundAttempt.create({ data: { storeId: store.id, orderId: order.id, kind: "return", returnId: id, cents: 24000, provider: "paystack", byUserId: owner.id, createdAt: new Date() } });
+    // Fresh: in flight, not unclear, the owner's word waits.
+    expect(await returnUnclear(store.id, { id, status: "refunding", refundError: null })).toBe(false);
+    expect(await markRefundedByOwner(store.id, id)).toEqual({ ok: false });
+    // Past the safe time: unclear, as "unknown" is.
+    await prisma.refundAttempt.update({ where: { id: attempt.id }, data: { createdAt: new Date(Date.now() - STALE_SENDING_MS - 5000) } });
+    expect(await returnUnclear(store.id, { id, status: "refunding", refundError: null })).toBe(true);
+    await prisma.storeOrder.update({ where: { id: order.id }, data: { paymentProvider: "paystack", paystackTransactionId: "4099" } });
+    signIn(owner);
+    let html = renderToStaticMarkup((await RefundPage({ params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) })) as ReactElement);
+    expect(html).toContain(UNKNOWN_TITLE);
+    expect(html).not.toContain("I refunded in");
+    expect(await markRefundedByOwner(store.id, id)).toEqual({ ok: false });
+    // A check came back unclear: the drawn button shows with Paystack's name, and works.
+    await prisma.refundAttempt.update({ where: { id: attempt.id }, data: { state: "unknown", code: CHECKED_UNCLEAR } });
+    html = renderToStaticMarkup((await RefundPage({ params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) })) as ReactElement);
+    expect(html).toContain("I refunded in Paystack");
+    expect(await markRefundedByOwner(store.id, id)).toEqual({ ok: true });
+    expect(await prisma.refundAttempt.findUniqueOrThrow({ where: { id: attempt.id } })).toMatchObject({ state: "owner" });
+    expect(canMarkUnclear("payfast", null)).toBe(true);
+    expect(canMarkUnclear("paystack", null)).toBe(false);
   });
 
   it("escapes the shopper's message on the pages and in the emails", async () => {

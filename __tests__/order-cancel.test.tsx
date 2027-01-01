@@ -51,6 +51,9 @@ import {
   shopperFirst,
 } from "@/lib/shop/order-cancel";
 import CancelPage from "@/app/dashboard/[slug]/orders/[ref]/cancel/page";
+import { CHECKED_UNCLEAR, STALE_SENDING_MS } from "@/lib/shop/refund";
+import { encryptSecret } from "@/lib/crypto";
+import { fakeKey } from "./support/fake-keys";
 import { markSent } from "@/lib/dashboard/order-tracking";
 import { markCollected, markReady } from "@/lib/dashboard/collection";
 import { CANCEL_SENDING_LINE, cancelRefusedLine, cancelUnknownLine } from "@/lib/shop/refund-words";
@@ -468,6 +471,84 @@ describe("cancelOrder", () => {
   });
 });
 
+describe("a cancel left \"sending\" by a crash", () => {
+  const old = () => new Date(Date.now() - STALE_SENDING_MS - 5000);
+  async function crashed(tag: string, provider: "payfast" | "paystack", createdAt: Date) {
+    const { store, shirt, socks } = await makeStore(tag, owner.id);
+    const extra = provider === "paystack" ? { paymentProvider: "paystack", payfastPaymentId: null, paystackTransactionId: "4099" } : {};
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", refundState: "sending", refundCents: 56000, ...extra });
+    await prisma.refundAttempt.create({ data: { storeId: store.id, orderId: order.id, kind: "cancel", reason: "asked", cents: 56000, provider, byUserId: owner.id, createdAt } });
+    return { store, order, socks };
+  }
+
+  it("past the safe time it is re-checked on the next press (Paystack's list), and finishes when the list shows it went", async () => {
+    process.env.DATA_ENCRYPTION_KEY = "k".repeat(40);
+    process.env.PAYSTACK_MODE = "live";
+    const { store, order, socks } = await crashed("stale", "paystack", old());
+    await prisma.store.update({ where: { id: store.id }, data: { paystackSecretKey: encryptSecret(fakeKey("sk", "live", "stalecancel")) } });
+    const listed = new Date(Date.now() - STALE_SENDING_MS).toISOString();
+    const fetcher = vi.fn(async (_url: string, init: RequestInit) => ({
+      status: 200,
+      json: async () => (init.method === "GET" ? { status: true, data: [{ amount: 56000, status: "processed", createdAt: listed }] } : { status: true, data: { status: "pending" } }),
+    }));
+    expect(await cancelOrder(store.id, order.reference, "asked", owner.id, new Date(), fetcher)).toEqual({ ok: true, orderId: order.id });
+    expect(fetcher.mock.calls.filter(([, i]) => i.method === "POST")).toHaveLength(0);
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: "cancelled", refundState: "sent" });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
+    expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "sent", code: "checked_sent" });
+    delete process.env.PAYSTACK_MODE;
+  });
+
+  it("past the safe time it reads as unclear and the owner can confirm it (PayFast)", async () => {
+    const { store, order, socks } = await crashed("stalepf", "payfast", old());
+    signIn(owner);
+    const html = renderToStaticMarkup(await page(store.slug, order.reference));
+    expect(html).toContain(cancelUnknownLine("PayFast"));
+    expect(html).toContain("I refunded in PayFast");
+    const orderHtml = renderToStaticMarkup((await OrderPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({}) })) as ReactElement);
+    expect(orderHtml).toContain("gave no clear answer");
+    expect(orderHtml).not.toContain("refund is being sent");
+    expect(await confirmCancelRefund(store.id, order.reference, owner.id)).toEqual({ ok: true, orderId: order.id });
+    expect(refundCalls).toHaveLength(0);
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
+    expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "owner", confirmedByUserId: owner.id });
+  });
+
+  it("a fresh sending try is still in flight: no cancel, no confirm, no unclear words", async () => {
+    const { store, order } = await crashed("fresh", "payfast", new Date(Date.now() - 10_000));
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toEqual({ ok: false, reason: "not_cancellable" });
+    expect(await confirmCancelRefund(store.id, order.reference, owner.id)).toEqual({ ok: false });
+    expect(refundCalls).toHaveLength(0);
+    signIn(owner);
+    const html = renderToStaticMarkup(await page(store.slug, order.reference));
+    expect(html).not.toContain("I refunded in");
+    expect(html).not.toContain("gave no clear answer");
+    expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
+  });
+
+  it("Paystack: the owner's button shows only after a check came back unclear, then confirms with no refund call", async () => {
+    process.env.DATA_ENCRYPTION_KEY = "k".repeat(40);
+    process.env.PAYSTACK_MODE = "live";
+    const { store, order } = await crashed("psconf", "paystack", old());
+    await prisma.store.update({ where: { id: store.id }, data: { paystackSecretKey: encryptSecret(fakeKey("sk", "live", "psconfirm")) } });
+    signIn(owner);
+    // Not yet checked: no button, and no confirm.
+    expect(renderToStaticMarkup(await page(store.slug, order.reference))).not.toContain("I refunded in");
+    expect(await confirmCancelRefund(store.id, order.reference, owner.id)).toEqual({ ok: false });
+    // A check whose list can't be matched (a dashboard refund Kgosi doesn't know).
+    const fetcher = vi.fn(async () => ({ status: 200, json: async () => ({ status: true, data: [{ amount: 1000, status: "processed", createdAt: new Date().toISOString() }] }) }));
+    expect(await cancelOrder(store.id, order.reference, "asked", owner.id, new Date(), fetcher)).toEqual({ ok: false, reason: "refund_unknown" });
+    expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "unknown", code: CHECKED_UNCLEAR });
+    const html = renderToStaticMarkup(await page(store.slug, order.reference));
+    expect(html).toMatch(/<button type="submit" class="[^"]*btn[^"]* [^"]*quiet[^"]*">I refunded in Paystack<\/button>/);
+    refundCalls.length = 0;
+    expect(await confirmCancelRefund(store.id, order.reference, owner.id)).toEqual({ ok: true, orderId: order.id });
+    expect(refundCalls).toHaveLength(0);
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: "cancelled", refundState: "sent", refundCents: 56000 });
+    delete process.env.PAYSTACK_MODE;
+  });
+});
+
 describe("the order page's Cancel order button (FI-order)", () => {
   const orderPage = async (slug: string, ref: string) =>
     renderToStaticMarkup((await OrderPage({ params: Promise.resolve({ slug, ref }), searchParams: Promise.resolve({}) })) as ReactElement);
@@ -618,8 +699,18 @@ describe("OR-cancel's \"I refunded in PayFast\" for an unclear PayFast cancel", 
     expect(renderToStaticMarkup(await page(s2.slug, plain.reference))).not.toContain("I refunded in");
     const ps = await makeOrder(s2.id, shirt.id, socks.id, { status: "paid", refundState: "unknown", paymentProvider: "paystack", payfastPaymentId: null, paystackTransactionId: "77" });
     expect(renderToStaticMarkup(await page(s2.slug, ps.reference))).not.toContain("I refunded in");
-    expect(canConfirmCancelRefund({ status: "paid", refundState: "unknown", paymentProvider: "payfast" })).toBe(true);
-    expect(canConfirmCancelRefund({ status: "paid", refundState: null, paymentProvider: "payfast" })).toBe(false);
+    const tryOf = (state: string, code: string | null, provider = "payfast", createdAt = new Date()) => ({ state, code, provider, createdAt });
+    expect(canConfirmCancelRefund({ status: "paid", refundState: "unknown", paymentProvider: "payfast" }, tryOf("unknown", "timeout"))).toBe(true);
+    expect(canConfirmCancelRefund({ status: "paid", refundState: null, paymentProvider: "payfast" }, tryOf("unknown", "timeout"))).toBe(false);
+    expect(canConfirmCancelRefund({ status: "paid", refundState: "unknown", paymentProvider: "payfast" }, null)).toBe(false);
+    // A fresh "sending" try is still in flight; a stale one is unclear.
+    expect(canConfirmCancelRefund({ status: "paid", refundState: "sending", paymentProvider: "payfast" }, tryOf("sending", null))).toBe(false);
+    expect(canConfirmCancelRefund({ status: "paid", refundState: "sending", paymentProvider: "payfast" }, tryOf("sending", null, "payfast", new Date(Date.now() - STALE_SENDING_MS - 1000)))).toBe(true);
+    // Paystack: only once a check came back unclear; never across providers.
+    const psOrd = { status: "paid", refundState: "unknown", paymentProvider: "paystack" };
+    expect(canConfirmCancelRefund(psOrd, tryOf("unknown", "timeout", "paystack"))).toBe(false);
+    expect(canConfirmCancelRefund(psOrd, tryOf("unknown", CHECKED_UNCLEAR, "paystack"))).toBe(true);
+    expect(canConfirmCancelRefund(psOrd, tryOf("unknown", CHECKED_UNCLEAR, "payfast"))).toBe(false);
   });
 
   it("finishes the cancel as an accepted refund would, never calls PayFast, and names who confirmed", async () => {

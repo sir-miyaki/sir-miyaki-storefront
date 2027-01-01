@@ -263,8 +263,11 @@ describe("an unknown answer (timeout, no connection, 5xx)", () => {
   function paystack(post: () => Promise<{ status: number; json(): Promise<unknown> }>, list: () => Promise<{ status: number; json(): Promise<unknown> }>) {
     return stub(async ({ init }) => (init.method === "GET" ? list() : post()));
   }
-  const go = (storeId: string, orderId: string, fetcher: RefundFetcher, cents = 20000) =>
-    refundOrder({ storeId, orderId, kind: "return", returnId: undefined, byUserId: "u-1", cents: () => cents, claim: async () => true, fetcher });
+  const go = (storeId: string, orderId: string, fetcher: RefundFetcher, cents = 20000, now?: Date) =>
+    refundOrder({ storeId, orderId, kind: "return", returnId: undefined, byUserId: "u-1", cents: () => cents, claim: async () => true, fetcher, now });
+  /** Past the safe time after a try began now. */
+  const later = () => new Date(Date.now() + STALE_SENDING_MS + 5000);
+  const iso = (ms = 0) => new Date(Date.now() + ms).toISOString();
   const posts = (calls: Call[]) => calls.filter((c) => c.init.method === "POST");
   const gets = (calls: Call[]) => calls.filter((c) => c.init.method === "GET");
 
@@ -279,7 +282,7 @@ describe("an unknown answer (timeout, no connection, 5xx)", () => {
     expect(await prisma.$transaction((tx) => refundableCents(tx, { id: order.id, totalCents: 50000 }))).toBe(30000);
     // Paystack's answer is unclear (a 5xx on the list): still blocked, no second refund call.
     const unclear = paystack(reply(200, { status: true, data: { status: "pending" } }), reply(503, {}));
-    expect(await go(store.id, order.id, unclear.fetcher)).toMatchObject({ ok: false, reason: "unknown" });
+    expect(await go(store.id, order.id, unclear.fetcher, 20000, later())).toMatchObject({ ok: false, reason: "unknown" });
     expect(posts(unclear.calls)).toHaveLength(0);
     expect(gets(unclear.calls)).toHaveLength(1);
     const listUrl = new URL(gets(unclear.calls)[0].url);
@@ -289,7 +292,7 @@ describe("an unknown answer (timeout, no connection, 5xx)", () => {
     expect(String((gets(unclear.calls)[0].init.headers as Record<string, string>).authorization)).toMatch(/^Bearer /);
     // The list says nothing was refunded: not sent, so now the new try goes, once.
     const retry = paystack(reply(200, { status: true, data: { status: "pending" } }), reply(200, { status: true, data: [] }));
-    expect((await go(store.id, order.id, retry.fetcher)).ok).toBe(true);
+    expect((await go(store.id, order.id, retry.fetcher, 20000, later())).ok).toBe(true);
     expect(gets(retry.calls)).toHaveLength(1);
     expect(posts(retry.calls)).toHaveLength(1);
     const rows = await prisma.refundAttempt.findMany({ where: { orderId: order.id }, orderBy: { createdAt: "asc" } });
@@ -304,8 +307,8 @@ describe("an unknown answer (timeout, no connection, 5xx)", () => {
     const order = await psOrder(store.id);
     const first = paystack(reply(502, {}), reply(200, { status: true, data: [] }));
     expect(await go(store.id, order.id, first.fetcher)).toMatchObject({ ok: false, reason: "unknown", code: "paystack_502" });
-    const check = paystack(reply(200, { status: true, data: { status: "pending" } }), reply(200, { status: true, data: [{ amount: 20000, status: "processed" }, { amount: 999, status: "failed" }] }));
-    expect(await go(store.id, order.id, check.fetcher)).toMatchObject({ ok: true });
+    const check = paystack(reply(200, { status: true, data: { status: "pending" } }), reply(200, { status: true, data: [{ id: 91, amount: 20000, status: "processed", createdAt: iso(1000) }, { amount: 999, status: "failed" }] }));
+    expect(await go(store.id, order.id, check.fetcher, 20000, later())).toMatchObject({ ok: true });
     expect(posts(check.calls)).toHaveLength(0);
     expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "sent", code: "checked_sent" });
     expect(await prisma.$transaction((tx) => refundableCents(tx, { id: order.id, totalCents: 50000 }))).toBe(30000);
@@ -315,22 +318,85 @@ describe("an unknown answer (timeout, no connection, 5xx)", () => {
     const store = await psStore();
     const order = { storeId: store.id, paymentProvider: "paystack", payfastPaymentId: null, paystackTransactionId: "4099260516" };
     const list = (body: unknown, status = 200) => stub(reply(status, body)).fetcher;
-    expect(await checkRefund(order, 100, 0, list({ status: true, data: [] }))).toBe("not_sent");
-    expect(await checkRefund(order, 100, 500, list({ status: true, data: [{ amount: 500, status: "processed" }] }))).toBe("not_sent");
-    expect(await checkRefund(order, 100, 500, list({ status: true, data: [{ amount: 500, status: "processed" }, { amount: 100, status: "pending" }] }))).toBe("sent");
-    expect(await checkRefund(order, 100, 0, list({ status: true, data: [{ amount: 50, status: "pending" }] }))).toBe("unclear");
-    expect(await checkRefund(order, 100, 0, list({ status: true, data: [{ amount: "x", status: "pending" }] }))).toBe("unclear");
-    expect(await checkRefund(order, 100, 0, list({ status: false }))).toBe("unclear");
-    expect(await checkRefund(order, 100, 0, list({}, 500))).toBe("unclear");
-    expect(await checkRefund(order, 100, 0, stub(async () => Promise.reject(timeout)).fetcher)).toBe("unclear");
-    expect(await checkRefund({ ...order, paystackTransactionId: "bad ref" }, 100, 0, list({ status: true, data: [] }))).toBe("unclear");
-    expect(await checkRefund({ ...order, storeId: "missing" }, 100, 0, list({ status: true, data: [] }))).toBe("unclear");
+    const at = new Date(Date.now() - STALE_SENDING_MS - 1000);
+    const t = new Date(at.getTime() + 2000).toISOString();
+    const a = { cents: 100, createdAt: at };
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [] }))).toBe("not_sent");
+    expect(await checkRefund(order, a, 500, list({ status: true, data: [{ amount: 500, status: "processed", createdAt: t }] }))).toBe("not_sent");
+    expect(await checkRefund(order, a, 500, list({ status: true, data: [{ amount: 500, status: "processed" }, { amount: 100, status: "pending", createdAt: t }] }))).toBe("sent");
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [{ amount: 50, status: "pending" }] }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [{ amount: "x", status: "pending" }] }))).toBe("unclear");
+    // A same-amount refund with no time can't be placed; two in the window can't be told apart.
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [{ amount: 100, status: "pending" }] }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [{ amount: 100, status: "pending", createdAt: t }, { amount: 100, status: "pending", createdAt: t }] }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({ status: true, data: Array.from({ length: 100 }, () => ({ amount: 1, status: "failed" })) }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({ status: false }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({}, 500))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, stub(async () => Promise.reject(timeout)).fetcher)).toBe("unclear");
+    expect(await checkRefund({ ...order, paystackTransactionId: "bad ref" }, a, 0, list({ status: true, data: [] }))).toBe("unclear");
+    expect(await checkRefund({ ...order, storeId: "missing" }, a, 0, list({ status: true, data: [] }))).toBe("unclear");
+    // Paystack's own refund id, when the first answer gave one, decides alone.
+    const withRef = { ...a, providerRefId: "555" };
+    expect(await checkRefund(order, withRef, 0, list({ status: true, data: [{ id: 555, amount: 100, status: "processed", createdAt: t }] }))).toBe("sent");
+    expect(await checkRefund(order, withRef, 0, list({ status: true, data: [{ id: 555, amount: 100, status: "failed" }] }))).toBe("not_sent");
+    expect(await checkRefund(order, withRef, 0, list({ status: true, data: [{ id: 9, amount: 100, status: "processed", createdAt: t }] }))).toBe("unclear");
     // PayFast documents no refund list for a payment: always unclear.
     const pf = stub(reply(200, { status: true, data: [] }));
-    expect(await checkRefund({ ...order, paymentProvider: "payfast", payfastPaymentId: "1234567" }, 100, 0, pf.fetcher)).toBe("unclear");
+    expect(await checkRefund({ ...order, paymentProvider: "payfast", payfastPaymentId: "1234567" }, a, 0, pf.fetcher)).toBe("unclear");
     expect(pf.calls).toHaveLength(0);
     env.PAYSTACK_MODE = "off";
-    expect(await checkRefund(order, 100, 0, list({ status: true, data: [] }))).toBe("unclear");
+    expect(await checkRefund(order, a, 0, list({ status: true, data: [] }))).toBe("unclear");
+  });
+
+  it("never reads Paystack's list sooner than the safe time after the try began", async () => {
+    const store = await psStore();
+    const order = await psOrder(store.id);
+    const first = paystack(async () => Promise.reject(timeout), reply(200, { status: true, data: [] }));
+    expect(await go(store.id, order.id, first.fetcher)).toMatchObject({ ok: false, reason: "unknown" });
+    const early = paystack(reply(200, { status: true, data: { status: "pending" } }), reply(200, { status: true, data: [] }));
+    expect(await go(store.id, order.id, early.fetcher, 20000, new Date(Date.now() + 30_000))).toMatchObject({ ok: false, reason: "unknown", code: "timeout" });
+    expect(early.calls).toHaveLength(0);
+    // Still unknown and not marked checked: the owner's button stays hidden.
+    expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "unknown", code: "timeout" });
+    expect(await checkRefund(order, { cents: 20000, createdAt: new Date() }, 0, early.fetcher)).toBe("too_soon");
+  });
+
+  it("counts a refund the owner made in their Paystack dashboard (and marked here) beside the unknown one", async () => {
+    const store = await psStore();
+    const order = await psOrder(store.id);
+    // The owner refunded a R100 return in their own dashboard and marked it here.
+    await prisma.storeReturn.create({
+      data: { storeId: store.id, orderId: order.id, status: "refunded", reason: "damaged", askedCents: 10000, refundCents: 10000, refundedByOwner: true, refundedAt: new Date() },
+    });
+    const first = paystack(reply(502, { status: true, data: { id: 777 } }), reply(200, { status: true, data: [] }));
+    expect(await go(store.id, order.id, first.fetcher)).toMatchObject({ ok: false, reason: "unknown" });
+    expect((await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).providerRefId).toBe("777");
+    const dash = { id: 12, amount: 10000, status: "processed", createdAt: iso(-86_400_000) };
+    // Both listed: the owner's is known, ours matches by its id.
+    const both = paystack(reply(200, {}), reply(200, { status: true, data: [dash, { id: 777, amount: 20000, status: "processed", createdAt: iso(1000) }] }));
+    expect(await go(store.id, order.id, both.fetcher, 20000, later())).toMatchObject({ ok: true });
+    expect(posts(both.calls)).toHaveLength(0);
+    // Without an id: only the owner's listed, matching what Kgosi knows: not sent.
+    const order2 = await psOrder(store.id);
+    await prisma.storeReturn.create({ data: { storeId: store.id, orderId: order2.id, status: "refunded", reason: "damaged", askedCents: 10000, refundCents: 10000, refundedByOwner: true, refundedAt: new Date() } });
+    await go(store.id, order2.id, paystack(async () => Promise.reject(timeout), reply(200, {})).fetcher);
+    const only = paystack(reply(200, {}), reply(200, { status: true, data: [dash] }));
+    const attempt2 = await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order2.id } });
+    expect(await checkRefund(order2, { cents: 20000, createdAt: attempt2.createdAt }, 10000, only.fetcher, later())).toBe("not_sent");
+    // And with ours in its window too: sent.
+    const plus = stub(reply(200, { status: true, data: [dash, { amount: 20000, status: "pending", createdAt: iso(2000) }] }));
+    expect(await checkRefund(order2, { cents: 20000, createdAt: attempt2.createdAt }, 10000, plus.fetcher, later())).toBe("sent");
+  });
+
+  it("never takes a chance same-amount refund outside the try's window as ours", async () => {
+    const store = await psStore();
+    const order = await psOrder(store.id);
+    await go(store.id, order.id, paystack(async () => Promise.reject(timeout), reply(200, {})).fetcher);
+    // A R200 refund made in the dashboard a day before, not marked in Kgosi.
+    const chance = paystack(reply(200, {}), reply(200, { status: true, data: [{ id: 3, amount: 20000, status: "processed", createdAt: iso(-86_400_000) }] }));
+    expect(await go(store.id, order.id, chance.fetcher, 20000, later())).toMatchObject({ ok: false, reason: "unknown", code: "checked_unclear" });
+    expect(posts(chance.calls)).toHaveLength(0);
+    expect(await prisma.refundAttempt.findFirstOrThrow({ where: { orderId: order.id } })).toMatchObject({ state: "unknown", code: "checked_unclear" });
   });
 
   it("a try left sending past the call is checked like an unknown one; another caller's open try blocks", async () => {
