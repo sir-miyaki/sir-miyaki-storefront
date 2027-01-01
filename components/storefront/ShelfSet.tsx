@@ -53,8 +53,13 @@ export function ShelfSet({ slug, set, more, shopHref }: ShelfSetProps) {
         </span>
       </section>
       <section className={shelf.setMain}>
-        {/* No photo is served for a set yet: the plain raised card. */}
-        <div className={shelf.setCover} aria-hidden="true" />
+        {/* The set's own photo, or the plain raised card without one. */}
+        <div className={shelf.setCover} aria-hidden="true">
+          {set.image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- the store's own set photo
+            <img src={set.image} alt="" width={600} height={800} fetchPriority="high" />
+          ) : null}
+        </div>
         <div className={shelf.setInfo}>
           <span className={styles.kick}>Goes together · {pieceCount(set.items.length)}</span>
           <h1 className={shelf.setH1}>{set.name}</h1>

@@ -19,7 +19,7 @@ import { POPIA_ANCHOR, TERMS_HREF } from "@/lib/legal";
 
 export const metadata: Metadata = { title: "Privacy notice · Kgosi" };
 
-const PRIVACY_UPDATED = "17 December 2026";
+const PRIVACY_UPDATED = "1 January 2027";
 
 /** The Information Regulator's own site, where POPIA complaints are lodged. */
 const REGULATOR_URL = "https://inforegulator.org.za";
@@ -134,9 +134,9 @@ export default function PrivacyPage() {
                     advertising cookies.
                   </li>
                   <li>
-                    We count how many people open each store with a scrambled tag that is deleted
-                    every night. It keeps no cookie and no IP address, and store owners see only a
-                    daily total.
+                    We count visits only after you agree in the cookie box, with a tag that
+                    changes every day and keeps no IP address. Store owners see totals, where
+                    visits came from and the most viewed products.
                   </li>
                 </ul>
               ),

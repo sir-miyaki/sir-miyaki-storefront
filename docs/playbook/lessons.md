@@ -473,4 +473,7 @@ lesson changes how work is done, also update the matching playbook file.
 - 1 Jan (feature/crm-core): the Plan tab drawer test charged a fixed 1 December date and broke on 1 January when that paid month ended. Rule: a test that pays a fixed date must also fix the paid-until date (or use dates relative to now).
 - 1 Jan (feature/crm-core, merging develop): joining both sides of a conflict dropped the one closing brace they shared, so the Prisma schema stopped parsing. Rule: run `prisma validate` and `tsc` straight after resolving any conflict in the schema or code.
 
+- 31 Dec, step 17: a redrawn band doesn't remove what sat inside the old one. The How it works redraw dropped the store set-up film though no drawing removed it ("No look should change"; the owner wanted the animation and the 3D steps together). Keep every piece the drawing doesn't take out, and move it next to the new band if its old home is gone.
+
+- Step 17 (Helper P): the home demo chips and card lines were built from each store's kind, so Grocery showed its own chip. Check chip labels and counts against the drawing, not only the cards.
 - 1 Jan 2027: a test that cancels a plan sent a real request to PayFast, so it passed here (the network refuses at once) and timed out on CI when PayFast was slow. Any test that reaches code with a fetch (PayFast, Paystack, Resend) must pass its own fetcher or stub fetch, and check the address.

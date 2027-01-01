@@ -38,7 +38,7 @@ export function isLegacyApi(path: string): boolean {
 /** Store addresses that can never be a store slug (they are Kgosi pages). */
 export const RESERVED_SLUGS = new Set<string>([
   ...LEGACY_PAGE_PREFIXES.map((p) => p.slice(1)),
-  "api", "about", "pricing", "refunds", "terms", "privacy", "signin", "signup", "signout",
+  "api", "about", "how-it-works", "pricing", "refunds", "terms", "privacy", "signin", "signup", "signout",
   "dashboard", "crm", "admin", "kgosi", "help", "support", "blog", "login", "logout",
   "register", "store", "stores", "new", "www", "mail", "static", "assets", "images",
   "favicon.ico", "robots.txt", "sitemap.xml", "_next", "demo", "demos", "staff", "claim",

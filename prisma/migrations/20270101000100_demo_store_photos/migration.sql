@@ -1,0 +1,41 @@
+-- The five new demo stores' photos, taken from the approved HD, GF, PH, PT and TY
+-- drawings (canvas 2) and served from /demo/<store>/. StoreSet gets a photo column
+-- for the set's cover. Apart from the new column, only rows of these five demo stores change.
+ALTER TABLE "StoreSet" ADD COLUMN "imageUrl" TEXT;
+UPDATE "Store" SET "heroImageUrl" = '/demo/home-decor/hero.webp' WHERE "slug" = 'kgosi-demo-home-decor';
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/textured-stoneware-vase.webp' WHERE "slug" = 'textured-stoneware-vase' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/ring-vase.webp' WHERE "slug" = 'ring-vase' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/rattan-peacock-chair.webp' WHERE "slug" = 'rattan-peacock-chair' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/dried-palm-leaves-in-vase.webp' WHERE "slug" = 'dried-palm-leaves-in-vase' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/ceramic-shapes-set-of-5.webp' WHERE "slug" = 'ceramic-shapes-set-of-5' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/carved-wooden-elephant.webp' WHERE "slug" = 'carved-wooden-elephant' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/home-decor/linen-cushion-covers-set-of-3.webp' WHERE "slug" = 'linen-cushion-covers-set-of-3' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');
+UPDATE "Store" SET "heroImageUrl" = '/demo/handmade-gifts/hero.webp' WHERE "slug" = 'kgosi-demo-handmade-gifts';
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/hand-built-animal-mug.webp' WHERE "slug" = 'hand-built-animal-mug' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/hand-poured-soy-candle.webp' WHERE "slug" = 'hand-poured-soy-candle' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/embroidered-hoop-with-a-name.webp' WHERE "slug" = 'embroidered-hoop-with-a-name' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/lavender-sachets.webp' WHERE "slug" = 'lavender-sachets-set-of-3' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/lavender-sachets.webp' WHERE "slug" = 'lavender-sachets-set-of-6' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/gift-box-candle-salts-straw-stars.webp' WHERE "slug" = 'gift-box-candle-salts-straw-stars' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/handmade-gifts/carved-wooden-elephant.webp' WHERE "slug" = 'carved-wooden-elephant' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-handmade-gifts');
+UPDATE "Store" SET "heroImageUrl" = '/demo/phone-accessories/hero.webp' WHERE "slug" = 'kgosi-demo-phone-accessories';
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/soft-silicone-case.webp' WHERE "slug" = 'soft-silicone-case' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/slim-matte-case.webp' WHERE "slug" = 'slim-matte-case' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/braided-usb-c-cable-1-m.webp' WHERE "slug" = 'braided-usb-c-cable-1-m' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/20-w-usb-c-wall-charger.webp' WHERE "slug" = '20-w-usb-c-wall-charger' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/wireless-earbuds-with-case.webp' WHERE "slug" = 'wireless-earbuds-with-case' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/phone-accessories/hero.webp' WHERE "slug" = 'charger-and-two-cables-set' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-phone-accessories');
+UPDATE "Store" SET "heroImageUrl" = '/demo/pet-supplies/small-breed-dog-food-lamb-3-kg.webp' WHERE "slug" = 'kgosi-demo-pet-supplies';
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/adult-dog-food-chicken-and-rice.webp' WHERE "slug" = 'adult-dog-food-chicken-and-rice' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/small-breed-dog-food-lamb-3-kg.webp' WHERE "slug" = 'small-breed-dog-food-lamb-3-kg' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/training-treats-beef-500-g.webp' WHERE "slug" = 'training-treats-beef-500-g' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/padded-dog-bed-medium.webp' WHERE "slug" = 'padded-dog-bed-medium' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/soft-walking-harness-medium.webp' WHERE "slug" = 'soft-walking-harness-medium' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/pet-supplies/feather-wand-cat-toy.webp' WHERE "slug" = 'feather-wand-cat-toy' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-pet-supplies');
+UPDATE "Store" SET "heroImageUrl" = '/demo/kids-toys/wooden-forest-and-animals.webp' WHERE "slug" = 'kgosi-demo-kids-toys';
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/kids-toys/wooden-number-train.webp' WHERE "slug" = 'wooden-number-train' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-kids-toys');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/kids-toys/wooden-dinosaurs-set-of-3.webp' WHERE "slug" = 'wooden-dinosaurs-set-of-3' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-kids-toys');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/kids-toys/soft-colour-blocks-24-pieces.webp' WHERE "slug" = 'soft-colour-blocks-24-pieces' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-kids-toys');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/kids-toys/wooden-forest-and-animals.webp' WHERE "slug" = 'wooden-forest-and-animals' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-kids-toys');
+UPDATE "StoreProduct" SET "imageUrl" = '/demo/kids-toys/safari-animals-and-blocks.webp' WHERE "slug" = 'safari-animals-and-blocks' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-kids-toys');
+UPDATE "StoreSet" SET "imageUrl" = '/demo/home-decor/rattan-peacock-chair.webp' WHERE "slug" = 'reading-corner' AND "storeId" = (SELECT "id" FROM "Store" WHERE "slug" = 'kgosi-demo-home-decor');

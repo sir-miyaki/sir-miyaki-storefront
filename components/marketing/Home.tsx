@@ -1,6 +1,6 @@
 // Kgosi home page (route /), laid out as the original shop's home page with
 // Kgosi's words: photo hero with the glass card, the manifesto band, the
-// "In motion" band (how it works, with a film of a store being set up), the collection grid (demo stores), the
+// How it works (centred heading, the setup board and the four steps as a grid), the film of a store being set up, the collection grid (demo stores), the
 // about page's pillars (values, what's made for here), plans, and the
 // newsletter band as a call to action. Every price and limit comes from
 // lib/plans.ts. The route passes in the demo stores to show.
@@ -8,22 +8,21 @@ import type { ReactNode } from "react";
 import { Hero } from "@/app/(home)/Hero";
 import { Manifesto } from "@/app/(home)/Manifesto";
 import { SMButton } from "@/components/ui";
-import { PLANS, TRIAL_DAYS, formatRand, type Plan } from "@/lib/plans";
+import { PLANS, TRIAL_DAYS, formatRand } from "@/lib/plans";
 import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
 import { MarketingShell } from "./MarketingShell";
 import { PlanTiles } from "./PlanTiles";
+import { HowItWorksHome } from "./HowItWorks";
+import styles from "./marketing.module.css";
 import { StoreSetupFilm } from "./StoreSetupFilm";
 import {
   BODY_STYLE,
   CtaBand,
   HeroCard,
   Pillars,
-  PolicyRows,
   SECTION_STYLE,
   SectionHead,
-  SplitBand,
   type Pillar,
-  type Row,
 } from "./Sections";
 
 export type { MarketingDemo };
@@ -61,41 +60,6 @@ export const VALUES: (Pillar & { body: string })[] = [
 ];
 
 const starter = PLANS[0];
-
-/** The "Add your products" line, with the plan's product limit if it has one. */
-export function productsLine(plan: Plan): string {
-  return plan.productLimit === null
-    ? "Photos, prices in rand, sizes and stock."
-    : `Photos, prices in rand, sizes and stock. Up to ${plan.productLimit} on ${plan.name}.`;
-}
-
-const STEPS: Row[] = [
-  {
-    title: "Pick a name.",
-    body: <p>Your store lives at kgosi.shop/yourname.</p>,
-  },
-  {
-    title: "Add your products.",
-    body: <p>{productsLine(starter)}</p>,
-  },
-  {
-    title: "Link your PayFast account.",
-    body: <p>Money from every sale goes straight to you. Kgosi never holds it.</p>,
-  },
-  {
-    title: "Share it.",
-    body: (
-      <p>
-        Send your store or one product to Instagram, Facebook or WhatsApp in one tap. Kgosi
-        doesn&apos;t run marketing for you, so the share buttons are there to make it quick to do
-        yourself.
-      </p>
-    ),
-  },
-].map((row, i) => ({
-  ...row,
-  kicker: `Step ${String(i + 1).padStart(2, "0")}`,
-}));
 
 const MADE_HERE: Pillar[] = [
   {
@@ -153,15 +117,15 @@ export function MarketingHome({ demos = [], demoSlot }: MarketingHomeProps) {
 
       <Manifesto kicker="Our vision">{VISION}</Manifesto>
 
-      <SplitBand
-        id="how-it-works"
-        media={<StoreSetupFilm />}
-        kicker="How it works"
-        title="From your phone to a proper store."
-        titleId="how-title"
-      >
-        <PolicyRows rows={STEPS} />
-      </SplitBand>
+      <HowItWorksHome />
+
+      {/* The store set-up film, unchanged, in its own band straight after How
+          it works (it used to sit inside the old How it works band). */}
+      <section className={styles.filmBand} aria-label="A store being set up on Kgosi">
+        <div className={styles.splitMedia}>
+          <StoreSetupFilm />
+        </div>
+      </section>
 
       {demoSlot ?? <DemoStoreGrid demos={demos} />}
 

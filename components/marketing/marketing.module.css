@@ -67,6 +67,15 @@
   justify-self: center;
 }
 
+/* The store set-up film on its own, in the same frame and spacing it had
+   inside the split band. */
+.filmBand {
+  display: grid;
+  padding: 72px var(--gutter);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
 @media (min-width: 720px) {
   .split {
     grid-template-columns: minmax(0, 420px) minmax(0, 1fr);

@@ -45,7 +45,13 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - Undrawn, plain stand-ins: a Support search or chip that finds nothing ("No questions match"); the empty-reply line; the nothing-found heading for chips other than Plan prices; the Date choices past "Last 7 days"; a Show button for Person and Date only when scripts are off; a staff member without two-step sign-in ("Off."); "Address unknown" and "Unknown device"; the device's area (no address is looked up, so the area is left out).
 
 
+## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
 
+- Approved by Tshepo on 1 Jan 2027 ("Yes to all six"). The sentence now reads: "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products." The old one ("keeps no cookie", "store owners see only a daily total") stopped being true in step 14. The page's Last updated date is now 1 January 2027.
+
+## 1 Jan 2027: review fixes (feature/demo-photos)
+
+- The gift page photo loads first (it sits at the top of the page), and an out-of-date comment in Gift.module.css now says the drawn photo is served.
 ## 1 Jan 2027: sign-up cancel test no longer reaches PayFast (feature/grocery-photos)
 
 - The sign-up test that cancels before the first charge sent a real request to PayFast's sandbox, which has a 10 second wait, so a slow answer timed the test out on CI twice. It now answers that request itself and checks the address it was sent to.
@@ -62,6 +68,30 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 - The dev server test (__tests__/dev-server.test.ts) now stops the whole `next dev` process group after it runs. It used to kill only `npx`, which left `next dev` and its server running after every test run; on 31 Dec about 16 of them held 7 GB and stopped builds.
 
 ## Unreleased
+
+### The Kgosi site (feature/kgosi-site)
+
+- Step 17, Helper P. The home page's How it works is now KW-home-grid: a centred heading, the 3D setup board (the store's name, a shelf of three demos, PayFast linked, the share buttons, layer by layer), the four steps as a grid (two up on phones, four up on computers) and a "See how it works" button. The steps use the drawing's words (Claim your name, Fill your shelves, Connect PayFast, Open your doors).
+- New page /how-it-works (KW-how-grid): centred heading and line, the board in its own space, the four steps, then "Try it free for 14 days" with Start free trial and See pricing. The header and footer How it works links go there; "how-it-works" can't be a store address. The page is on the speed budget's list.
+- The board is CSS only and moves only transform and opacity; it stands still for visitors who ask for less motion.
+- The home demo list shows Streetwear, Bakery, Beauty and Grocery, in that order, as the home drawing lists them. The five step 16 stores stay off: no approved drawing of the list shows them.
+- The home demo chips read All (4) · Beauty (1) · Clothing (1) · Food (2), and the Grocery card reads "Food · Fresh fruit, veg and pantry basics.", as drawn: the home shows the Grocery kind as Food. The store keeps its Grocery kind.
+- The store set-up film (StoreSetupFilm) stays on the home, unchanged: it used to sit inside the old How it works band, so it now has its own band straight after the new one, in the same frame (420px wide at most, 72px padding).
+### The five new demo stores' photos served from the site (feature/demo-photos)
+- After the owner's yes (1 Jan 2027), the photos the approved HD, GF, PH, PT and
+  TY drawings (canvas 2) show are WebP files in public/demo/<store>/ (32 files,
+  about 737 KB in all; none over 800 px): Home decor 8, Handmade gifts 7, Phone
+  accessories 6, Pet supplies 6, Kids' toys 5. No drawing files are committed.
+- New migration 20270101000100_demo_store_photos adds StoreSet.imageUrl and
+  points each store's hero, its drawn products and the reading corner set's
+  cover at those files (UPDATE only, on rows of those five stores). Pet supplies
+  and Kids' toys heroes reuse the product photo the drawing shows there.
+- The set band (HD-home) and set page cover (HD-set), the band tiles (GF-home,
+  TY-home: each tile shows its drawn product's photo) and GF-gift's photo (the
+  store's hero) draw the photo when there is one, else the plain raised card.
+- Still no photo, as no drawing shows one: Handmade gifts' beeswax candle,
+  bookmark, speckled mug, tea towel, wooden spoon; six Kids' toys; six Pet
+  supplies; Phone accessories' 2 m cable; Home decor's three plant/vase pieces.
 
 ### Grocery demo photos served from the site (feature/grocery-photos)
 - The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved

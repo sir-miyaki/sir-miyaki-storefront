@@ -12,8 +12,6 @@ import HomePage from "@/app/page";
 import { DemoStores } from "@/components/marketing/DemoStores";
 import { DemoStoreGridSkeleton } from "@/components/marketing/Skeletons";
 import { HeroCard, Pillars } from "@/components/marketing/Sections";
-import { productsLine } from "@/components/marketing/Home";
-import { PLANS } from "@/lib/plans";
 
 afterEach(() => {
   cleanup();
@@ -46,16 +44,6 @@ describe("HeroCard", () => {
     expect(screen.getByText("Free for 14 days")).toBeInTheDocument();
     expect(screen.getByText("R575 a month")).toBeInTheDocument();
     expect(container.querySelectorAll("span")).toHaveLength(2);
-  });
-});
-
-describe("productsLine", () => {
-  it("names the product limit when the plan has one", () => {
-    expect(productsLine(PLANS[0])).toBe("Photos, prices in rand, sizes and stock. Up to 150 on Starter.");
-  });
-
-  it("leaves the limit out for a plan without one", () => {
-    expect(productsLine({ ...PLANS[0], productLimit: null })).toBe("Photos, prices in rand, sizes and stock.");
   });
 });
 
@@ -98,7 +86,7 @@ describe("Home route", () => {
     ]);
     render(await DemoStores());
     const args = findMany.mock.calls[0][0];
-    expect(args.where).toEqual({ isDemo: true, status: "open", slug: { notIn: ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] } });
+    expect(args.where).toEqual({ isDemo: true, status: "open", slug: { in: ["kgosi-demo-streetwear", "kgosi-demo-bakery", "kgosi-demo-beauty", "kgosi-demo-grocery"] } });
     expect(args.select.products.take).toBe(2);
     expect((screen.getByAltText("Kgosi demo: Streetwear") as HTMLImageElement).src).toBe("https://example.test/a.jpg");
     // No product photos yet: the store's logo stands in.
