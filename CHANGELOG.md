@@ -19,6 +19,22 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 ## Unreleased
 
+### The five new demo stores' photos served from the site (feature/demo-photos)
+- After the owner's yes (1 Jan 2027), the photos the approved HD, GF, PH, PT and
+  TY drawings (canvas 2) show are WebP files in public/demo/<store>/ (32 files,
+  about 737 KB in all; none over 800 px): Home decor 8, Handmade gifts 7, Phone
+  accessories 6, Pet supplies 6, Kids' toys 5. No drawing files are committed.
+- New migration 20270101000100_demo_store_photos adds StoreSet.imageUrl and
+  points each store's hero, its drawn products and the reading corner set's
+  cover at those files (UPDATE only, on rows of those five stores). Pet supplies
+  and Kids' toys heroes reuse the product photo the drawing shows there.
+- The set band (HD-home) and set page cover (HD-set), the band tiles (GF-home,
+  TY-home: each tile shows its drawn product's photo) and GF-gift's photo (the
+  store's hero) draw the photo when there is one, else the plain raised card.
+- Still no photo, as no drawing shows one: Handmade gifts' beeswax candle,
+  bookmark, speckled mug, tea towel, wooden spoon; six Kids' toys; six Pet
+  supplies; Phone accessories' 2 m cable; Home decor's three plant/vase pieces.
+
 ### Grocery demo photos served from the site (feature/grocery-photos)
 - The "Kgosi demo: Grocery" store's 8 photos, taken out of the approved
   GA-home, GA-aisle, GA-search, GA-product, GN-recipes and GN-recipe drawings

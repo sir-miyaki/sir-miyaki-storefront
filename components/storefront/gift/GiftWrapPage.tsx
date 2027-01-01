@@ -22,9 +22,11 @@ export interface GiftWrapPageProps {
   messageMax: number;
   messageWords: string;
   note: string;
+  /** The wrapped gift's photo (GF-gift draws the store's hero photo), or null for the plain tile. */
+  photo?: string | null;
 }
 
-export function GiftWrapPage({ slug, wraps, messageMax, messageWords, note }: GiftWrapPageProps) {
+export function GiftWrapPage({ slug, wraps, messageMax, messageWords, note, photo = null }: GiftWrapPageProps) {
   const router = useRouter();
   const [stored, ready] = useGift(slug);
   const [wrapId, setWrapId] = useState("");
@@ -107,8 +109,13 @@ export function GiftWrapPage({ slug, wraps, messageMax, messageWords, note }: Gi
           </Link>
         </div>
         <div className={styles.side}>
-          {/* No photo is served for the wrapped gift yet: the plain raised tile. */}
-          <div className={styles.art} aria-hidden="true" />
+          {/* The store's photo, or the plain raised tile without one. */}
+          <div className={styles.art} aria-hidden="true">
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the store's own photo
+              <img src={photo} alt="" loading="lazy" width={600} height={800} />
+            ) : null}
+          </div>
           {message.trim() ? (
             <div className={styles.card}>
               <span className={styles.cardK}>The card in the box</span>
