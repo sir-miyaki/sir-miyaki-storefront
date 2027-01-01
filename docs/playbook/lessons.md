@@ -464,3 +464,4 @@ lesson changes how work is done, also update the matching playbook file.
 - 31 Dec, step 17: a redrawn band doesn't remove what sat inside the old one. The How it works redraw dropped the store set-up film though no drawing removed it ("No look should change"; the owner wanted the animation and the 3D steps together). Keep every piece the drawing doesn't take out, and move it next to the new band if its old home is gone.
 
 - Step 17 (Helper P): the home demo chips and card lines were built from each store's kind, so Grocery showed its own chip. Check chip labels and counts against the drawing, not only the cards.
+- 1 Jan 2027: a test that cancels a plan sent a real request to PayFast, so it passed here (the network refuses at once) and timed out on CI when PayFast was slow. Any test that reaches code with a fetch (PayFast, Paystack, Resend) must pass its own fetcher or stub fetch, and check the address.
