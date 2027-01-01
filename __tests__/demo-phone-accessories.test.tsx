@@ -405,7 +405,17 @@ describe("PH-bag and checkout", () => {
     });
     expect(await markOrderPaid(more, {})).toBe(true);
     expect((await colours()).Red).toBe(0);
-    expect(await cancelOrder(shop.id, placed.reference, "stock")).toMatchObject({ ok: true });
+    // The cancel's refund goes back through the store's PayFast first (stubbed, never reached;
+    // PayFast's sandbox has no refunds, so live mode for this one call).
+    await prisma.storeOrder.update({ where: { reference: placed.reference }, data: { payfastPaymentId: "pf-1" } });
+    process.env.PAYFAST_MODE = "live";
+    vi.stubGlobal("fetch", vi.fn(async () => ({ status: 200, json: async () => ({ status: "success" }) })));
+    try {
+      expect(await cancelOrder(shop.id, placed.reference, "stock", "u-owner")).toMatchObject({ ok: true });
+    } finally {
+      vi.unstubAllGlobals();
+      process.env.PAYFAST_MODE = "sandbox";
+    }
     expect(await colours()).toEqual({ Red: 3, Grey: null });
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: tone.id } })).stock).toBe(18);
   });

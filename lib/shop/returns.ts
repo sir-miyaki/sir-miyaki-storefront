@@ -12,16 +12,19 @@
 // when the refund is refused; once sent it never goes back), scoped to the store, and queues its email in the same
 // transaction (a dedupeKey keeps each to once).
 //
-// Money: refundReturn asks lib/shop/refund.ts sendRefund, which today always
-// answers "not available" and never calls PayFast or Paystack. That answer is
-// handled exactly as a refused refund: the request goes back to approved with
-// the failure noted (OR-refund-failed), nothing is marked refunded, no stock
-// goes back and no refund email is queued. The refund steps are shut anyway
-// (refundsOpen()).
+// Money: refundReturn goes through lib/shop/refund.ts refundOrder, which
+// locks the order's row, checks the amount against what was paid less what
+// was already refunded, moves the request approved -> refunding and writes a
+// "sending" history line in the same transaction, then asks the store's own
+// PayFast or Paystack (Tshepo, 1 Jan 2027: "Send it back"). Only an accepted
+// refund goes on to sent -> refunded (EM-refunded). A refused or unclear
+// answer goes back to approved with the failure noted (OR-refund-failed):
+// nothing is marked refunded, no stock goes back, no refund email is queued.
+// ORDER_CANCEL=off shuts the steps (refundsOpen()).
 import { prisma } from "@/lib/db";
 import { storeOwners } from "@/lib/email/owner-emails";
 import { publicUrl } from "@/lib/secret";
-import { sendRefund } from "./refund";
+import { CHECKED_UNCLEAR, isOpenAttempt, refundOrder, STALE_SENDING_MS, type RefundFetcher } from "./refund";
 import {
   ownerReturnEmail,
   refundedEmail,
@@ -335,7 +338,37 @@ export interface RefundChoices {
   note: unknown;
 }
 
-export type RefundResult = { ok: true } | { ok: false; reason: "not_found" | "note" | "failed" };
+export type RefundResult = { ok: true } | { ok: false; reason: "not_found" | "note" | "failed" | "unknown" };
+
+/** refundError while the company's answer is unclear (the request stays refunding). */
+export const UNKNOWN_CODE = "unknown";
+
+/** A return's own open try: "unknown", or "sending" past the safe time
+ *  (STALE_SENDING_MS), which a crash can leave. */
+export async function openReturnAttempt(storeId: string, returnId: string, now: Date = new Date()) {
+  const a = await prisma.refundAttempt.findFirst({
+    where: { storeId, returnId, kind: "return", OR: [{ state: "unknown" }, { state: "sending", createdAt: { lt: new Date(now.getTime() - STALE_SENDING_MS) } }] },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, state: true, code: true, provider: true, createdAt: true },
+  });
+  return a && isOpenAttempt(a, now) ? a : null;
+}
+
+/** Refunding with no clear answer: the answer was unclear, or the try was
+ *  left "sending" past the safe time. Both are worded and handled the same. */
+export async function returnUnclear(storeId: string, r: { id: string; status: string; refundError: string | null }, now: Date = new Date()): Promise<boolean> {
+  if (r.status !== "refunding") return false;
+  if (r.refundError === UNKNOWN_CODE) return true;
+  return (await openReturnAttempt(storeId, r.id, now)) !== null;
+}
+
+/** OR-refund-failed's "I refunded in {provider}" while the answer is
+ *  unclear: PayFast at once (it can't be checked); Paystack only once a check
+ *  of its refund list came back unclear. A clear refusal always shows it. */
+export function canMarkUnclear(provider: string, attempt: { state: string; code: string | null } | null): boolean {
+  if (provider !== "paystack") return true;
+  return attempt !== null && attempt.state === "unknown" && attempt.code === CHECKED_UNCLEAR;
+}
 
 /** The amount: the items asked back, with the order's delivery when ticked,
  *  never more than the order's total. */
@@ -381,13 +414,24 @@ async function finishRefund(storeId: string, id: string, from: "sent" | "owner",
 }
 
 /** OR-refund's "Refund R240 through PayFast" (and OR-refund-failed's Try
- *  again, with saved = true: the choices kept from the first try). */
-export async function refundReturn(storeId: string, id: string, choices: RefundChoices | "saved", now = new Date()): Promise<RefundResult> {
+ *  again, with saved = true: the choices kept from the first try). `byUserId`
+ *  is the owner who pressed it (the refund's history line). */
+export async function refundReturn(
+  storeId: string,
+  id: string,
+  choices: RefundChoices | "saved",
+  byUserId: string,
+  now = new Date(),
+  fetcher?: RefundFetcher,
+): Promise<RefundResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false, reason: "not_found" };
+  // refunding with an unclear answer (or left sending past the safe time):
+  // only Try again, which asks the company first.
+  const stale = choices === "saved" && (await openReturnAttempt(storeId, clean, now)) !== null;
   const r = await prisma.storeReturn.findFirst({
-    where: { id: clean, storeId, status: "approved" },
-    select: { askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { reference: true, paymentProvider: true, deliveryCents: true, totalCents: true } } },
+    where: { id: clean, storeId, OR: [{ status: "approved" }, ...(choices === "saved" ? [{ status: "refunding", refundError: UNKNOWN_CODE }] : []), ...(stale ? [{ status: "refunding" }] : [])] },
+    select: { status: true, orderId: true, askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { deliveryCents: true, totalCents: true } } },
   });
   if (!r) return { ok: false, reason: "not_found" };
   let data: { refundCents: number; refundDelivery: boolean; restock: boolean; refundNote: string | null };
@@ -400,16 +444,21 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
     const delivery = choices.delivery && r.order.deliveryCents > 0;
     data = { refundCents: refundAmount(r.askedCents, r.order.deliveryCents, delivery, r.order.totalCents), refundDelivery: delivery, restock: choices.restock, refundNote: note || null };
   }
-  // One step: approved -> refunding. A second press at once finds nothing to claim.
-  const claimed = await prisma.storeReturn.updateMany({ where: { id: clean, storeId, status: "approved" }, data: { ...data, status: "refunding" } });
-  if (claimed.count === 0) return { ok: false, reason: "not_found" };
-  let answer: Awaited<ReturnType<typeof sendRefund>>;
-  try {
-    answer = await sendRefund(r.order, data.refundCents);
-  } catch {
-    answer = { ok: false, reason: "refused", code: "error" };
-  }
-  if (answer.ok) {
+  const sent = await refundOrder({
+    storeId,
+    orderId: r.orderId,
+    kind: "return",
+    returnId: clean,
+    byUserId,
+    cents: () => data.refundCents,
+    // One step, under the order's lock: approved -> refunding. A second press
+    // at once finds the try in flight (or nothing to claim).
+    claim: async (tx) =>
+      (await tx.storeReturn.updateMany({ where: { id: clean, storeId, status: r.status === "refunding" ? "refunding" : "approved" }, data: { ...data, status: "refunding", refundError: null } })).count === 1,
+    fetcher,
+    now,
+  });
+  if (sent.ok) {
     // The money went: record that first (refunding -> sent). From here the
     // request never goes back to approved and Try again never shows, so a
     // refund can't be sent twice. If finishing fails (or the server stops),
@@ -419,10 +468,20 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
     await finishRefund(storeId, clean, "sent", false, now).catch(() => false);
     return { ok: true };
   }
-  // Refused or not available: back to approved, the failure noted, nothing refunded.
+  if (sent.reason === "unknown" || (sent.reason === "busy" && r.status === "refunding")) {
+    // Neither refunded nor refused: it stays refunding (nothing refunded, no
+    // stock back, no email) and blocks new tries until the company answers.
+    await prisma.storeReturn.updateMany({
+      where: { id: clean, storeId, status: { in: ["approved", "refunding"] } },
+      data: { status: "refunding", refundFailedAt: now, refundError: UNKNOWN_CODE },
+    });
+    return { ok: false, reason: "unknown" };
+  }
+  if (sent.reason !== "failed") return { ok: false, reason: sent.reason === "over" ? "failed" : "not_found" };
+  // Refused or unclear: back to approved, the failure noted, nothing refunded.
   await prisma.storeReturn.updateMany({
     where: { id: clean, storeId, status: "refunding" },
-    data: { status: "approved", refundFailedAt: now, refundError: answer.code.slice(0, 40) },
+    data: { status: "approved", refundFailedAt: now, refundError: sent.code.slice(0, 40) },
   });
   return { ok: false, reason: "failed" };
 }
@@ -432,7 +491,21 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
 export async function markRefundedByOwner(storeId: string, id: string, now = new Date()): Promise<StepResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false };
-  return (await finishRefund(storeId, clean, "owner", true, now)) ? { ok: true } : { ok: false };
+  // While the answer is unclear, an unclear Paystack try needs a check that
+  // came back unclear first (Paystack can be asked; PayFast can't).
+  const r = await prisma.storeReturn.findFirst({ where: { id: clean, storeId }, select: { id: true, status: true, refundError: true, order: { select: { paymentProvider: true } } } });
+  if (!r) return { ok: false };
+  if (await returnUnclear(storeId, r, now)) {
+    if (!canMarkUnclear(r.order.paymentProvider, await openReturnAttempt(storeId, clean, now))) return { ok: false };
+  } else if (r.status === "refunding" && (await prisma.refundAttempt.count({ where: { storeId, returnId: clean, state: "sending" } })) > 0) {
+    // A try still in flight (inside the safe time): wait for its answer.
+    return { ok: false };
+  }
+  if (!(await finishRefund(storeId, clean, "owner", true, now))) return { ok: false };
+  // The owner's word settles any unclear try: it no longer blocks or counts
+  // twice (the request itself now counts as refunded by the owner).
+  await prisma.refundAttempt.updateMany({ where: { storeId, returnId: clean, state: { in: ["unknown", "sending"] } }, data: { state: "owner", doneAt: now } });
+  return { ok: true };
 }
 
 export { isDone };

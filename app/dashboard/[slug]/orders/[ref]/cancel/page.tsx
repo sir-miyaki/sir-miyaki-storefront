@@ -2,8 +2,15 @@
 // confirm step for a paid order that hasn't been sent, and OR-cancelled, the
 // same order once cancelled (with the success line straight after, ?done=1).
 // Second canvas, phone and computer. Any other order goes back to its page.
-// Shut until a refund that really sends money back exists (orderCancelOpen in
-// lib/shop/order-cancel.ts): the drawn words say the money went back.
+// The refund goes back through the store's own PayFast or Paystack first
+// (lib/shop/order-cancel.ts); ORDER_CANCEL=off shuts the page (404).
+// Undrawn: a refused refund (?failed=1) and an unclear answer (the order's
+// own refundState "unknown", shown whatever the address says). Stand-ins in
+// lib/shop/refund-words.ts, with the store's own payment company, above the
+// same confirm step; nothing is cancelled. Pressing again asks the company
+// first (lib/shop/refund.ts). PayFast can't be asked, so an unclear PayFast
+// cancel also shows OR-refund-failed's drawn "I refunded in PayFast" (Tshepo,
+// 1 Jan 2027: "Yes"), which finishes the cancel on the owner's word.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -12,20 +19,24 @@ import { SMIcon } from "@/components/ui/SMIcon";
 import { requireStoreAccess } from "@/lib/platform";
 import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
+import { prisma } from "@/lib/db";
 import { getOrder } from "@/lib/dashboard/orders";
 import { formatRand } from "@/lib/plans";
 import { lineRows, providerName, shortName } from "@/lib/shop/order-emails";
+import { cancelRefusedLine, cancelUnknownLine } from "@/lib/shop/refund-words";
 import {
   backInStockDone,
   backInStockLine,
   CANCELLABLE_STATUS,
+  canConfirmCancelRefund,
+  openCancelAttempt,
   itemCount,
   ORDER_CANCEL_REASONS,
   orderCancelOpen,
   orderKicker,
   shopperFirst,
 } from "@/lib/shop/order-cancel";
-import { cancelOrderAction } from "./actions";
+import { cancelOrderAction, confirmCancelRefundAction } from "./actions";
 import s from "./Cancel.module.css";
 
 export const metadata: Metadata = { title: "Cancel order · Kgosi", robots: { index: false, follow: false } };
@@ -39,7 +50,9 @@ export default async function CancelOrderPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug, ref } = await params;
-  const done = (await searchParams)?.done === "1";
+  const q = await searchParams;
+  const done = q?.done === "1";
+  const askedFailed = q?.failed === "1";
   const orderPath = `/dashboard/${slug}/orders/${encodeURIComponent(ref)}`;
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `${orderPath}/cancel`);
   if (!orderCancelOpen()) notFound();
@@ -55,6 +68,12 @@ export default async function CancelOrderPage({
   const count = itemCount(order.lines);
   const provider = providerName(order.paymentProvider);
   const first = shopperFirst(order.name);
+  // The true state comes from the order itself, never only the address.
+  // "unknown", or "sending" left past the safe time (a crash): the same.
+  const now = new Date();
+  const openTry = order.refundState === "unknown" || order.refundState === "sending" ? await openCancelAttempt(prisma, store.id, order.id, now) : null;
+  const unclear = order.refundState === "unknown" || (order.refundState === "sending" && openTry !== null);
+  const failed = askedFailed && !unclear && order.refundState === null;
   const frame = storeFrame(store, { name: viewer.name || viewer.email, role: ownerRole(store.subscription?.plan) }, `${base}/orders`, "Orders", {
     role,
     newAlerts: await newAlertCount(store),
@@ -130,6 +149,12 @@ export default async function CancelOrderPage({
         <SMIcon name="arrow_back" />
         Order {order.reference}
       </a>
+      {failed || unclear ? (
+        <div className={s.status} role="alert">
+          <SMIcon name="error" color="#8C2F23" />
+          <span>{unclear ? cancelUnknownLine(provider) : cancelRefusedLine(provider)}</span>
+        </div>
+      ) : null}
       <div className={s.head}>
         <span className={s.kick}>{orderKicker(order.createdAt)}</span>
         <h1 className={s.title}>Cancel order {order.reference}?</h1>
@@ -184,6 +209,13 @@ export default async function CancelOrderPage({
           </a>
         </div>
       </ActionForm>
+      {unclear && canConfirmCancelRefund(order, openTry, now) ? (
+        <ActionForm action={confirmCancelRefundAction.bind(null, store.slug, order.reference)} className={s.buttons}>
+          <button type="submit" className={`${s.btn} ${s.quiet}`}>
+            I refunded in {provider}
+          </button>
+        </ActionForm>
+      ) : null}
     </AppFrame>
   );
 }
