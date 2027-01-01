@@ -1016,6 +1016,12 @@ model RefundAttempt {
   state     String       @default("sending")
   /// A short code from the answer, never a body.
   code      String?
+  /// A cancel's reason (OR-cancel's answer), kept so an owner's
+  /// confirmation can finish the cancel as the press would have.
+  reason    String?
+  /// The owner who confirmed an unclear PayFast refund in their own account
+  /// ("I refunded in PayFast"): the history line's who.
+  confirmedByUserId String?
   createdAt DateTime     @default(now())
   doneAt    DateTime?
 

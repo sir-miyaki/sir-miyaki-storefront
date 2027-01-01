@@ -115,3 +115,4 @@ a.quiet, a.quiet:hover { color: #1E2A24; border: 1px solid #CBBC9E; }
 @media (min-width: 800px) {
   .title { font: 400 48px/1 var(--font-display); }
 }
+button.quiet, button.quiet:hover { color: #1E2A24; border: 1px solid #CBBC9E; }

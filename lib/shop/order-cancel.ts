@@ -71,6 +71,7 @@ export async function cancelOrder(
     orderId: found.id,
     kind: "cancel",
     byUserId,
+    reason,
     // The whole order back, from the server's own record.
     cents: (order) => order.totalCents,
     claim: async (tx, order, cents) => {
@@ -108,29 +109,7 @@ export async function cancelOrder(
       await tx.storeOrder.update({ where: { id: row.id }, data: { refundState: "sent" } });
       return { ok: false, reason: "not_cancellable" };
     }
-    await tx.storeOrder.update({
-      where: { id: row.id },
-      data: { status: "cancelled", cancelledAt: now, cancelReason: reason, refundState: "sent" },
-    });
-    const lines = await tx.storeOrderLine.findMany({ where: { orderId: row.id }, select: { productId: true, size: true, colour: true, qty: true } });
-    for (const line of lines) {
-      if (!line.productId || line.qty <= 0) continue;
-      // The size bought, then the product's own total, as markOrderPaid took them.
-      if (line.size) {
-        await tx.storeProductSize.updateMany({
-          where: { productId: line.productId, label: line.size, product: { storeId } },
-          data: { stock: { increment: line.qty } },
-        });
-      }
-      // The colour's own stock, where it keeps one (null: no limit, nothing to give back).
-      if (line.colour) {
-        await tx.storeProductColour.updateMany({
-          where: { productId: line.productId, name: line.colour, stock: { not: null }, product: { storeId } },
-          data: { stock: { increment: line.qty } },
-        });
-      }
-      await tx.storeProduct.updateMany({ where: { id: line.productId, storeId }, data: { stock: { increment: line.qty } } });
-    }
+    await finishCancel(tx, storeId, row.id, reason, now);
     return { ok: true, orderId: row.id };
   });
   if (res.ok) {
@@ -143,6 +122,85 @@ export async function cancelOrder(
   }
   return res;
 }
+
+type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/** Under the order's lock: cancelled, refunded and its stock put back once. */
+async function finishCancel(tx: Tx, storeId: string, orderId: string, reason: OrderCancelReason, now: Date, refundCents?: number): Promise<void> {
+  const row = { id: orderId };
+  await tx.storeOrder.update({
+    where: { id: row.id },
+    data: { status: "cancelled", cancelledAt: now, cancelReason: reason, refundState: "sent", ...(refundCents === undefined ? {} : { refundCents }) },
+  });
+  const lines = await tx.storeOrderLine.findMany({ where: { orderId: row.id }, select: { productId: true, size: true, colour: true, qty: true } });
+  for (const line of lines) {
+    if (!line.productId || line.qty <= 0) continue;
+    // The size bought, then the product's own total, as markOrderPaid took them.
+    if (line.size) {
+      await tx.storeProductSize.updateMany({
+        where: { productId: line.productId, label: line.size, product: { storeId } },
+        data: { stock: { increment: line.qty } },
+      });
+    }
+    // The colour's own stock, where it keeps one (null: no limit, nothing to give back).
+    if (line.colour) {
+      await tx.storeProductColour.updateMany({
+        where: { productId: line.productId, name: line.colour, stock: { not: null }, product: { storeId } },
+        data: { stock: { increment: line.qty } },
+      });
+    }
+    await tx.storeProduct.updateMany({ where: { id: line.productId, storeId }, data: { stock: { increment: line.qty } } });
+  }
+}
+
+export type ConfirmResult = { ok: true; orderId: string } | { ok: false };
+
+/** OR-cancel's "I refunded in PayFast" (Tshepo, 1 Jan 2027: "Yes"): a
+ *  PayFast cancel whose refund answer is unclear, and which PayFast gives no
+ *  way to check, is finished on the owner's word that they refunded it in
+ *  their own PayFast account. No refund call is ever made here. Under the
+ *  order's lock: the order must be this store's, paid, held "unknown" and
+ *  PayFast's; its open cancel try must be "unknown". That try becomes
+ *  "owner" (naming who confirmed, for the same amount), and the cancel
+ *  finishes exactly as an accepted refund would. A second press finds no
+ *  unknown try and stops. */
+export async function confirmCancelRefund(storeId: string, reference: string, byUserId: string, now = new Date()): Promise<ConfirmResult> {
+  if (!/^[A-Za-z0-9-]{1,40}$/.test(reference)) return { ok: false };
+  const res = await prisma.$transaction(async (tx): Promise<ConfirmResult> => {
+    const locked = await tx.$queryRaw<Array<{ id: string; status: string; refundState: string | null; paymentProvider: string }>>`
+      SELECT "id", "status", "refundState", "paymentProvider" FROM "StoreOrder"
+      WHERE "reference" = ${reference} AND "storeId" = ${storeId}
+      FOR UPDATE`;
+    const row = locked[0];
+    if (!row || row.status !== CANCELLABLE_STATUS || row.refundState !== "unknown" || row.paymentProvider !== "payfast") return { ok: false };
+    const attempt = await tx.refundAttempt.findFirst({
+      where: { orderId: row.id, storeId, kind: "cancel", state: "unknown", provider: "payfast" },
+      orderBy: { createdAt: "desc" },
+      select: { id: true, cents: true, reason: true },
+    });
+    if (!attempt) return { ok: false };
+    const moved = await tx.refundAttempt.updateMany({
+      where: { id: attempt.id, state: "unknown" },
+      data: { state: "owner", code: "owner_confirmed", confirmedByUserId: byUserId, doneAt: now },
+    });
+    if (moved.count !== 1) return { ok: false };
+    await finishCancel(tx, storeId, row.id, cleanOrderCancelReason(attempt.reason) ?? "other", now, attempt.cents);
+    return { ok: true, orderId: row.id };
+  });
+  if (res.ok) {
+    try {
+      await queueOrderCancelled(res.orderId);
+    } catch (err) {
+      console.error("order cancelled email not queued", err instanceof Error ? err.message : "unknown");
+    }
+  }
+  return res;
+}
+
+/** The cancel page shows "I refunded in PayFast" only for this: a PayFast
+ *  order held by a cancel whose refund answer is unclear. */
+export const canConfirmCancelRefund = (o: { status: string; refundState: string | null; paymentProvider: string }) =>
+  o.status === CANCELLABLE_STATUS && o.refundState === "unknown" && o.paymentProvider === "payfast";
 
 /** "Thabo" from "Thabo Pule". */
 export function shopperFirst(name: string): string {

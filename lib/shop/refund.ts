@@ -232,7 +232,12 @@ const openWhere = (orderId: string, now: Date) => ({
 
 /** What was paid less what was refunded, marked refunded, or is in flight. */
 export async function refundableCents(tx: Tx, order: { id: string; totalCents: number }): Promise<number> {
-  const taken = await tx.refundAttempt.aggregate({ where: { orderId: order.id, state: { in: ["sending", "unknown", "sent"] } }, _sum: { cents: true } });
+  // A cancel's try the owner confirmed in PayFast counts as sent (a return's
+  // counts through its request, below).
+  const taken = await tx.refundAttempt.aggregate({
+    where: { orderId: order.id, OR: [{ state: { in: ["sending", "unknown", "sent"] } }, { state: "owner", kind: "cancel" }] },
+    _sum: { cents: true },
+  });
   // Refunds the owner sent from their own account and marked here.
   const marked = await tx.storeReturn.aggregate({ where: { orderId: order.id, status: "refunded", refundedByOwner: true }, _sum: { refundCents: true } });
   return Math.max(0, order.totalCents - (taken._sum.cents ?? 0) - (marked._sum.refundCents ?? 0));
@@ -247,6 +252,8 @@ export async function refundOrder(opts: {
   kind: "return" | "cancel";
   returnId?: string;
   byUserId: string;
+  /** A cancel's reason, kept on the try (see confirmCancelRefund). */
+  reason?: string;
   cents: (order: LockedOrder, left: number) => number;
   claim: (tx: Tx, order: LockedOrder, cents: number) => Promise<boolean>;
   fetcher?: RefundFetcher;
@@ -287,7 +294,7 @@ export async function refundOrder(opts: {
     if (!Number.isSafeInteger(cents) || cents <= 0 || cents > left) return { ok: false as const, reason: "over" as const };
     if (!(await opts.claim(tx, order, cents))) return { ok: false as const, reason: "claim" as const };
     const attempt = await tx.refundAttempt.create({
-      data: { storeId: order.storeId, orderId: order.id, kind: opts.kind, returnId: opts.returnId ?? null, cents, provider: order.paymentProvider, byUserId: opts.byUserId },
+      data: { storeId: order.storeId, orderId: order.id, kind: opts.kind, returnId: opts.returnId ?? null, reason: opts.reason ?? null, cents, provider: order.paymentProvider, byUserId: opts.byUserId },
       select: { id: true },
     });
     return { ok: true as const, order, cents, attemptId: attempt.id };

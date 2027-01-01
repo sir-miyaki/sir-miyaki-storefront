@@ -8,7 +8,9 @@
 // own refundState "unknown", shown whatever the address says). Stand-ins in
 // lib/shop/refund-words.ts, with the store's own payment company, above the
 // same confirm step; nothing is cancelled. Pressing again asks the company
-// first (lib/shop/refund.ts).
+// first (lib/shop/refund.ts). PayFast can't be asked, so an unclear PayFast
+// cancel also shows OR-refund-failed's drawn "I refunded in PayFast" (Tshepo,
+// 1 Jan 2027: "Yes"), which finishes the cancel on the owner's word.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -25,13 +27,14 @@ import {
   backInStockDone,
   backInStockLine,
   CANCELLABLE_STATUS,
+  canConfirmCancelRefund,
   itemCount,
   ORDER_CANCEL_REASONS,
   orderCancelOpen,
   orderKicker,
   shopperFirst,
 } from "@/lib/shop/order-cancel";
-import { cancelOrderAction } from "./actions";
+import { cancelOrderAction, confirmCancelRefundAction } from "./actions";
 import s from "./Cancel.module.css";
 
 export const metadata: Metadata = { title: "Cancel order · Kgosi", robots: { index: false, follow: false } };
@@ -201,6 +204,13 @@ export default async function CancelOrderPage({
           </a>
         </div>
       </ActionForm>
+      {unclear && canConfirmCancelRefund(order) ? (
+        <ActionForm action={confirmCancelRefundAction.bind(null, store.slug, order.reference)} className={s.buttons}>
+          <button type="submit" className={`${s.btn} ${s.quiet}`}>
+            I refunded in {provider}
+          </button>
+        </ActionForm>
+      ) : null}
     </AppFrame>
   );
 }
