@@ -5,6 +5,15 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+## 1 Jan 2027: refunds go back through the store's own PayFast or Paystack (feature/refunds-send)
+
+- Tshepo decided on 1 Jan 2027, answering "Should refunds go back through the owner's own PayFast or Paystack, or only be recorded for the owner to refund in their dashboard?": "Send it back".
+- lib/shop/refund.ts sendRefund now asks the company that took the payment, with the store's own linked account: PayFast's POST https://api.payfast.co.za/refunds/<payment id> (signed headers, amount in cents; ok only on 2xx with status "success"; PayFast's sandbox has no refunds, so a sandbox account is never called and answers OR-refund-failed) and Paystack's POST https://api.paystack.co/refund (transaction and amount in cents; ok only on 2xx, status true and a refund pending, processing or processed). 15 second limit; only a short code is kept, never a key or a body.
+- Money safety: refundOrder locks the order's row (SELECT ... FOR UPDATE), checks the amount again against what was paid less what was refunded, marked refunded or is in flight, moves the caller's own row one step and writes a "sending" history line (new RefundAttempt table: who, how much, the answer) in the same transaction, then calls. One try in flight per order; a try left sending is never retried by itself. The amount comes from the server's record, never the form.
+- The cancel steps send the refund first and cancel (stock back, EM-order-cancelled) only once it was accepted; a refused refund cancels nothing (undrawn state: OR-refund-failed's line above the confirm step).
+- refundsOpen() is on by default; ORDER_CANCEL=off shuts refunds, cancels and returns together. The owner's return steps no longer ignore the switch when rate limits are on.
+- Tests: __tests__/refund-send.test.ts (both companies with fetch stubbed: address, headers, body, refusal, timeout, sandbox, over-refund, two at once) and the cancel and returns tests updated.
+
 ## 1 Jan 2027: product and home pages draw their photo with the first paint (fix/streetwear-lcp)
 
 - The speed check's phone LCP on /kgosi-demo-streetwear/p/meridian-tee sat at 2978-3129 ms (budget 3000), with first paint 300-400 ms earlier. Cause: React 19.3 sends a finished Suspense boundary hidden when the page passes 12.8 KB, and swaps it in with a script that waits at least 300 ms after the loading outline paints. The product page's 17 KB behind loading.tsx always went that way, so the phone drew the outline first and the photo after the wait. `npm run build` now runs scripts/patch-next-stream.cjs, which removes that size limit in Next's bundled renderers: a page that is ready goes out in one piece; a page still waiting on data streams behind its outline as before.

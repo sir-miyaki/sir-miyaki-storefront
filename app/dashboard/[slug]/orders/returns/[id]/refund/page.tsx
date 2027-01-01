@@ -1,12 +1,12 @@
 // /dashboard/<slug>/orders/returns/<id>/refund (owner only): OR-refund, the
 // refund's choices, and OR-refund-failed (?failed=1, once a try was refused).
-// Second canvas, phone and computer. SHUT while refunds are (refundsOpen()):
-// the page answers 404. No money moves through Kgosi today: sendRefund
-// (lib/shop/refund.ts) always answers "not available", which shows here as
-// OR-refund-failed with nothing marked refunded.
+// Second canvas, phone and computer. The refund goes back through the
+// store's own PayFast or Paystack (lib/shop/refund.ts); any answer but an
+// accepted refund shows here as OR-refund-failed with nothing marked
+// refunded. ORDER_CANCEL=off shuts it (refundsOpen()): the page answers 404.
 // Undrawn, left out: OR-refund's "Hat received 21 Dec" tag (no step records
-// when an item comes back). The failure line for "not available" is a plain
-// stand-in (the drawn one quotes PayFast's own reason).
+// when an item comes back). The failure line for answers other than "too old"
+// is the drawn first sentence alone (the drawn one quotes PayFast's reason).
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";

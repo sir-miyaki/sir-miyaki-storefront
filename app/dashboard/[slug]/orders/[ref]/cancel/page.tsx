@@ -2,8 +2,11 @@
 // confirm step for a paid order that hasn't been sent, and OR-cancelled, the
 // same order once cancelled (with the success line straight after, ?done=1).
 // Second canvas, phone and computer. Any other order goes back to its page.
-// Shut until a refund that really sends money back exists (orderCancelOpen in
-// lib/shop/order-cancel.ts): the drawn words say the money went back.
+// The refund goes back through the store's own PayFast or Paystack first
+// (lib/shop/order-cancel.ts); ORDER_CANCEL=off shuts the page (404).
+// Undrawn: a refused refund (?failed=1). Stand-in: OR-refund-failed's drawn
+// line ("PayFast didn’t accept the refund, so no money has moved.") above
+// the same confirm step; nothing is cancelled.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -15,6 +18,7 @@ import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { getOrder } from "@/lib/dashboard/orders";
 import { formatRand } from "@/lib/plans";
 import { lineRows, providerName, shortName } from "@/lib/shop/order-emails";
+import { failedLine } from "@/lib/shop/return-words";
 import {
   backInStockDone,
   backInStockLine,
@@ -39,7 +43,9 @@ export default async function CancelOrderPage({
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug, ref } = await params;
-  const done = (await searchParams)?.done === "1";
+  const q = await searchParams;
+  const done = q?.done === "1";
+  const failed = q?.failed === "1";
   const orderPath = `/dashboard/${slug}/orders/${encodeURIComponent(ref)}`;
   const { viewer, role, store } = await requireStoreAccess(slug, ["owner"], `${orderPath}/cancel`);
   if (!orderCancelOpen()) notFound();
@@ -130,6 +136,12 @@ export default async function CancelOrderPage({
         <SMIcon name="arrow_back" />
         Order {order.reference}
       </a>
+      {failed ? (
+        <div className={s.status} role="alert">
+          <SMIcon name="error" color="#8C2F23" />
+          <span>{failedLine(provider, null)}</span>
+        </div>
+      ) : null}
       <div className={s.head}>
         <span className={s.kick}>{orderKicker(order.createdAt)}</span>
         <h1 className={s.title}>Cancel order {order.reference}?</h1>

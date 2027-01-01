@@ -1,9 +1,9 @@
 // Step 9, helper E: EM-owner-new-order (queued once when an order turns
 // paid), OR-cancel and OR-cancelled (the owner cancels a paid order, the row
 // locked so two cancels can't both run, stock back once, the refund only
-// recorded) and EM-order-cancelled, against the test database. Every row made
+// sent back first through the store's own PayFast, fetch stubbed) and EM-order-cancelled, against the test database. Every row made
 // here carries a random suffix and is removed in afterAll.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -73,6 +73,8 @@ async function makeStore(tag: string, owner: string, staff?: string) {
       name: `Oc ${tag}`,
       status: "open",
       contactEmail: "hello@example.test",
+      payfastMerchantId: "10000100",
+      payfastMerchantKey: "test-merchant-key",
       members: { create: [{ userId: owner, role: "owner" }, ...(staff ? [{ userId: staff, role: "staff" }] : [])] },
       subscription: { create: { plan: "middle", status: "active", amountCents: 103500, trialEndsAt: null } },
     },
@@ -96,6 +98,7 @@ async function makeOrder(storeId: string, shirtId: string, socksId: string, extr
       subtotalCents: 56000,
       totalCents: 56000,
       createdAt: new Date("2026-12-19T06:20:00Z"),
+      payfastPaymentId: "pf-1",
       lines: {
         create: [
           { productId: shirtId, name: "Linen shirt", size: "M", unitCents: 42000, qty: 1 },
@@ -131,8 +134,23 @@ beforeAll(async () => {
   owner = await makeUser("owner");
   staff = await makeUser("staff", "Sipho");
 });
+// PayFast accepts every refund unless a test says otherwise (never reached).
+const refundCalls: string[] = [];
+beforeEach(() => {
+  process.env.PAYFAST_MODE = "live";
+  refundCalls.length = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      refundCalls.push(url);
+      return { status: 200, json: async () => ({ status: "success" }) };
+    }),
+  );
+});
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  delete process.env.PAYFAST_MODE;
   delete process.env.ORDER_CANCEL;
   delete process.env.RATE_LIMIT;
   resetRateLimits();
@@ -164,8 +182,8 @@ describe("words", () => {
     expect(orderKicker(new Date("2026-12-19T06:20:00Z"))).toBe("Order · 19 Dec, 08:20");
     expect(cleanOrderCancelReason("asked")).toBe("asked");
     expect(cleanOrderCancelReason("refund-everything")).toBeNull();
-    expect(orderCancelOpen({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(orderCancelOpen({ ORDER_CANCEL: "on" } as unknown as NodeJS.ProcessEnv)).toBe(true);
+    expect(orderCancelOpen({} as NodeJS.ProcessEnv)).toBe(true);
+    expect(orderCancelOpen({ ORDER_CANCEL: "off" } as unknown as NodeJS.ProcessEnv)).toBe(false);
   });
 
   it("EM-owner-new-order reads as drawn", () => {
@@ -286,14 +304,18 @@ describe("cancelOrder", () => {
     const { store, shirt, socks } = await makeStore("cancel", owner.id);
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paidAt: new Date() });
     const now = new Date("2026-12-19T10:00:00Z");
-    expect(await cancelOrder(store.id, order.reference, "stock", now)).toEqual({ ok: true, orderId: order.id });
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id, now)).toEqual({ ok: true, orderId: order.id });
     const after = await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } });
-    expect(after).toMatchObject({ status: "cancelled", cancelledAt: now, cancelReason: "stock", refundCents: 56000, refundState: "owed" });
+    expect(after).toMatchObject({ status: "cancelled", cancelledAt: now, cancelReason: "stock", refundCents: 56000, refundState: "sent" });
+    expect(refundCalls).toEqual(["https://api.payfast.co.za/refunds/pf-1"]);
+    expect(await prisma.refundAttempt.findMany({ where: { orderId: order.id }, select: { kind: true, cents: true, state: true, byUserId: true } })).toEqual([
+      { kind: "cancel", cents: 56000, state: "sent", byUserId: owner.id },
+    ]);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(6);
     expect((await prisma.storeProductSize.findFirstOrThrow({ where: { productId: shirt.id, label: "M" } })).stock).toBe(3);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
     // Again: refused, and stock stays where it is.
-    expect(await cancelOrder(store.id, order.reference, "stock")).toEqual({ ok: false, reason: "not_cancellable" });
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toEqual({ ok: false, reason: "not_cancellable" });
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
     expect(await queueOrderCancelled(order.id)).toBe(0);
     const mail = await prisma.emailOutbox.findMany({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } });
@@ -304,9 +326,11 @@ describe("cancelOrder", () => {
   it("lets only one of two cancels at the same moment run", async () => {
     const { store, shirt, socks } = await makeStore("race", owner.id);
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", paidAt: new Date() });
-    const results = await Promise.all([cancelOrder(store.id, order.reference, "stock"), cancelOrder(store.id, order.reference, "asked")]);
+    const results = await Promise.all([cancelOrder(store.id, order.reference, "stock", owner.id), cancelOrder(store.id, order.reference, "asked", owner.id)]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok)).toEqual([{ ok: false, reason: "not_cancellable" }]);
+    // One refund only.
+    expect(refundCalls).toHaveLength(1);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(5);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(6);
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(1);
@@ -317,11 +341,11 @@ describe("cancelOrder", () => {
     const other = await makeStore("refuse2", owner.id);
     for (const status of ["pending_payment", "failed", "fulfilled", "cancelled"]) {
       const o = await makeOrder(store.id, shirt.id, socks.id, { status });
-      expect(await cancelOrder(store.id, o.reference, "other")).toEqual({ ok: false, reason: "not_cancellable" });
+      expect(await cancelOrder(store.id, o.reference, "other", owner.id)).toEqual({ ok: false, reason: "not_cancellable" });
     }
     const paid = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
-    expect(await cancelOrder(other.store.id, paid.reference, "other")).toEqual({ ok: false, reason: "not_found" });
-    expect(await cancelOrder(store.id, "bad ref'", "other")).toEqual({ ok: false, reason: "not_found" });
+    expect(await cancelOrder(other.store.id, paid.reference, "other", owner.id)).toEqual({ ok: false, reason: "not_found" });
+    expect(await cancelOrder(store.id, "bad ref'", "other", owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: paid.id } })).status).toBe("paid");
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
   });
@@ -330,16 +354,42 @@ describe("cancelOrder", () => {
     const { store, shirt, socks } = await makeStore("orphan", owner.id);
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", email: "not-an-email" });
     await prisma.storeOrderLine.updateMany({ where: { orderId: order.id, productId: socks.id }, data: { productId: null } });
-    expect((await cancelOrder(store.id, order.reference, "asked")).ok).toBe(true);
+    expect((await cancelOrder(store.id, order.reference, "asked", owner.id)).ok).toBe(true);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
     // A bad address queues nothing.
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(0);
     const second = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
     vi.spyOn(prisma.emailOutbox, "createMany").mockRejectedValue(new Error("db down"));
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    expect((await cancelOrder(store.id, second.reference, "asked")).ok).toBe(true);
+    expect((await cancelOrder(store.id, second.reference, "asked", owner.id)).ok).toBe(true);
     expect(err).toHaveBeenCalledWith("order cancelled email not queued", "db down");
     expect(await queueOrderCancelled("missing")).toBe(0);
+  });
+
+  it("cancels nothing when PayFast refuses the refund, and shows the failure line", async () => {
+    const { store, shirt, socks } = await makeStore("refused", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
+    vi.stubGlobal("fetch", vi.fn(async () => ({ status: 400, json: async () => ({ status: "failed" }) })));
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toEqual({ ok: false, reason: "refund_failed" });
+    expect(await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).toMatchObject({ status: "paid", refundState: null, refundCents: null });
+    expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(4);
+    expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: ORDER_CANCELLED_KIND } })).toBe(0);
+    expect(await prisma.refundAttempt.findFirst({ where: { orderId: order.id }, select: { state: true, code: true } })).toEqual({ state: "failed", code: "payfast_400" });
+    signIn(owner);
+    const target = `/dashboard/${store.slug}/orders/${order.reference}/cancel`;
+    expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe(`REDIRECT ${target}?failed=1`);
+    const html = renderToStaticMarkup(
+      (await CancelPage({ params: Promise.resolve({ slug: store.slug, ref: order.reference }), searchParams: Promise.resolve({ failed: "1" }) })) as ReactElement,
+    );
+    expect(html).toContain("PayFast didn’t accept the refund, so no money has moved.");
+    expect(html).toContain(`Cancel order ${order.reference}?`);
+  });
+
+  it("stops a cancel while an earlier refund try is still in flight", async () => {
+    const { store, shirt, socks } = await makeStore("inflight", owner.id);
+    const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid", refundState: "sending", refundCents: 56000 });
+    expect(await cancelOrder(store.id, order.reference, "stock", owner.id)).toEqual({ ok: false, reason: "not_cancellable" });
+    expect(refundCalls).toHaveLength(0);
   });
 });
 
@@ -351,11 +401,12 @@ describe("the order page's Cancel order button (FI-order)", () => {
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
     const href = `href="/dashboard/${store.slug}/orders/${order.reference}/cancel"`;
     signIn(owner);
-    // Shut: nothing new is visible.
+    // Shut (ORDER_CANCEL=off): nothing new is visible.
+    process.env.ORDER_CANCEL = "off";
     let html = await orderPage(store.slug, order.reference);
     expect(html).not.toContain("Cancel order");
     expect(html).not.toContain(href);
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     html = await orderPage(store.slug, order.reference);
     expect(html).toContain(href);
     expect(html).toMatch(/cancel<\/span>Cancel order<\/a>/);
@@ -375,9 +426,10 @@ describe("OR-cancel and OR-cancelled pages", () => {
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "paid" });
     expect(await outcome(() => page(store.slug, order.reference))).toMatch(/^REDIRECT \/signin/);
     signIn(owner);
-    // Shut by default: the drawn refund words aren't true until refunds exist.
+    // Shut with ORDER_CANCEL=off.
+    process.env.ORDER_CANCEL = "off";
     expect(await outcome(() => page(store.slug, order.reference))).toBe("NOT_FOUND");
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     signIn(staff);
     expect(await outcome(() => page(store.slug, order.reference))).toBe("NOT_FOUND");
     signIn(owner);
@@ -412,12 +464,13 @@ describe("OR-cancel and OR-cancelled pages", () => {
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe("NOT_FOUND");
     signIn(owner);
     // Shut: back to the order, nothing changes.
+    process.env.ORDER_CANCEL = "off";
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "stock" })))).toBe(`REDIRECT ${target}`);
     expect((await prisma.storeOrder.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("paid");
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: shirt.id } })).stock).toBe(shirt.stock);
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: socks.id } })).stock).toBe(socks.stock);
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id } })).toBe(0);
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     // The success address on a paid order goes back to the order's page.
     expect(await outcome(() => page(store.slug, order.reference, true))).toBe(`REDIRECT ${target}`);
     expect(await outcome(() => cancelOrderAction(store.slug, order.reference, formOf({ reason: "whatever" })))).toBe(`REDIRECT ${target}/cancel`);
@@ -446,7 +499,7 @@ describe("OR-cancel and OR-cancelled pages", () => {
     const { store, shirt, socks } = await makeStore("limit", owner.id);
     const order = await makeOrder(store.id, shirt.id, socks.id, { status: "cancelled", refundCents: 51000, cancelledAt: new Date(), discountCode: "SAVE", discountCents: 5000 });
     signIn(owner);
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     expect(renderToStaticMarkup(await page(store.slug, order.reference))).toContain("Discount · SAVE");
     process.env.RATE_LIMIT = "on";
     const target = `/dashboard/${store.slug}/orders/${order.reference}/cancel`;

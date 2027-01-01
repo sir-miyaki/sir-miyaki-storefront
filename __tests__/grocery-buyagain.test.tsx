@@ -301,8 +301,8 @@ describe("GN-buyagain page", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Buy again");
     expect(screen.queryByText(/Member since/)).toBeNull();
     const menu = screen.getByRole("navigation", { name: "Account" });
-    // Returns stays out of the menu while refunds are shut (refundsOpen()).
-    expect([...menu.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Buy again", "Addresses", "Details", "Sign out"]);
+    // Returns shows with refunds open (refundsOpen(), the default).
+    expect([...menu.querySelectorAll("a,button")].map((n) => n.textContent)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details", "Sign out"]);
     expect(screen.getByRole("link", { name: "Buy again" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByText("Search what you’ve bought")).toBeTruthy();
     expect(screen.getByPlaceholderText("Eggs, rice, onions…")).toBeTruthy();

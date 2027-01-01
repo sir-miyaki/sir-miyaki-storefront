@@ -8,13 +8,16 @@
 // the order no longer paid, so stock goes back once.
 //
 // The refund: the drawings promise it ("Cancel order and refund R560",
-// "R560 sent back through PayFast", "They refunded the full R560"). No refund
-// call exists yet (PayFast's refund support is unchecked, an open item before
-// step 12), and no code here moves money: the refund owed is only recorded
-// (refundCents, refundState "owed"). Because the drawn words would tell the
-// owner and the shopper that money went back when it didn't, the steps stay
-// shut (orderCancelOpen) until a real refund is built.
+// "R560 sent back through PayFast", "They refunded the full R560"), and since
+// 1 Jan 2027 it is real (Tshepo: "Send it back"). The refund goes first,
+// through lib/shop/refund.ts refundOrder (the order's row locked, the amount
+// from the order's own total, a "sending" history line before the call): the
+// order is cancelled, and its stock put back, only once the payment company
+// accepted the refund. A refused or unclear answer cancels nothing and marks
+// nothing refunded. A try left "sending" blocks another cancel until the
+// owner checks it. ORDER_CANCEL=off shuts the steps (refundsOpen()).
 import { prisma } from "@/lib/db";
+import { refundOrder, type RefundFetcher } from "./refund";
 import { refundsOpen } from "./refunds-open";
 import { queueOrderCancelled } from "./order-emails";
 
@@ -33,28 +36,61 @@ export function cleanOrderCancelReason(value: unknown): OrderCancelReason | null
 /** Only a paid order that hasn't been sent can be cancelled ("Paid, not sent yet"). */
 export const CANCELLABLE_STATUS = "paid";
 
-/** The cancel steps are shut until a refund that really sends money back
- *  exists: ORDER_CANCEL=on opens them (tests; never on a live store before then). */
+/** The cancel steps are open unless ORDER_CANCEL=off (refundsOpen()). */
 export function orderCancelOpen(env: NodeJS.ProcessEnv = process.env): boolean {
   return refundsOpen(env);
 }
 
-export type CancelResult = { ok: true; orderId: string } | { ok: false; reason: "not_found" | "not_cancellable" };
+export type CancelResult = { ok: true; orderId: string } | { ok: false; reason: "not_found" | "not_cancellable" | "refund_failed" };
 
-/** Cancels one paid order of this store, in one locked transaction. */
-export async function cancelOrder(storeId: string, reference: string, reason: OrderCancelReason, now = new Date()): Promise<CancelResult> {
+/** Cancels one paid order of this store: the refund first, then (only once
+ *  the payment company accepted it) the cancel, in one locked transaction. */
+export async function cancelOrder(
+  storeId: string,
+  reference: string,
+  reason: OrderCancelReason,
+  byUserId: string,
+  now = new Date(),
+  fetcher?: RefundFetcher,
+): Promise<CancelResult> {
   if (!/^[A-Za-z0-9-]{1,40}$/.test(reference)) return { ok: false, reason: "not_found" };
+  const found = await prisma.storeOrder.findFirst({ where: { reference, storeId }, select: { id: true, status: true } });
+  if (!found) return { ok: false, reason: "not_found" };
+  if (found.status !== CANCELLABLE_STATUS) return { ok: false, reason: "not_cancellable" };
+  const refund = await refundOrder({
+    storeId,
+    orderId: found.id,
+    kind: "cancel",
+    byUserId,
+    // The whole order back, from the server's own record.
+    cents: (order) => order.totalCents,
+    claim: async (tx, order, cents) => {
+      if (order.status !== CANCELLABLE_STATUS || order.refundState !== null) return false;
+      await tx.storeOrder.update({ where: { id: order.id }, data: { refundState: "sending", refundCents: cents } });
+      return true;
+    },
+    fetcher,
+    now,
+  });
+  if (!refund.ok) {
+    if (refund.reason !== "failed") return { ok: false, reason: "not_cancellable" };
+    // Refused or unclear: nothing cancelled, nothing marked refunded.
+    await prisma.storeOrder.updateMany({ where: { id: found.id, refundState: "sending" }, data: { refundState: null, refundCents: null } });
+    return { ok: false, reason: "refund_failed" };
+  }
   const res = await prisma.$transaction(async (tx): Promise<CancelResult> => {
-    const locked = await tx.$queryRaw<Array<{ id: string; status: string; totalCents: number }>>`
-      SELECT "id", "status", "totalCents" FROM "StoreOrder"
-      WHERE "reference" = ${reference} AND "storeId" = ${storeId}
+    const locked = await tx.$queryRaw<Array<{ id: string; status: string }>>`
+      SELECT "id", "status" FROM "StoreOrder"
+      WHERE "id" = ${found.id} AND "storeId" = ${storeId}
       FOR UPDATE`;
     const row = locked[0];
     if (!row) return { ok: false, reason: "not_found" };
+    // The money went: that is recorded whatever else happened meanwhile.
+    await tx.storeOrder.update({ where: { id: row.id }, data: { refundState: "sent" } });
     if (row.status !== CANCELLABLE_STATUS) return { ok: false, reason: "not_cancellable" };
     await tx.storeOrder.update({
       where: { id: row.id },
-      data: { status: "cancelled", cancelledAt: now, cancelReason: reason, refundCents: row.totalCents, refundState: "owed" },
+      data: { status: "cancelled", cancelledAt: now, cancelReason: reason },
     });
     const lines = await tx.storeOrderLine.findMany({ where: { orderId: row.id }, select: { productId: true, size: true, colour: true, qty: true } });
     for (const line of lines) {

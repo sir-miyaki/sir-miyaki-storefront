@@ -1,7 +1,8 @@
 "use server";
 // OR-cancel's "Cancel order and refund": the store's owner only, and only
 // for a paid order that hasn't been sent (lib/shop/order-cancel.ts locks the
-// order, checks it again and puts the stock back once). No money moves here.
+// order, sends the refund through the store's own PayFast or Paystack, and
+// only once it was accepted cancels and puts the stock back once).
 import { revalidatePath } from "next/cache";
 import { goTo, type ActionTarget } from "@/lib/dashboard/go-to";
 import { requireStoreAccess } from "@/lib/platform";
@@ -26,8 +27,8 @@ export async function cancelOrderAction(slugArg: string, refArg: string, form: F
   }
   const reason = cleanOrderCancelReason(form.get("reason"));
   if (!reason) return goTo(page);
-  const res = await cancelOrder(store.id, ref, reason);
+  const res = await cancelOrder(store.id, ref, reason, viewer.id);
   revalidatePath(`/dashboard/${slug}/orders`, "layout");
   revalidatePath(`/${slug}`, "layout");
-  return goTo(res.ok ? `${page}?done=1` : page);
+  return goTo(res.ok ? `${page}?done=1` : res.reason === "refund_failed" ? `${page}?failed=1` : page);
 }

@@ -724,18 +724,18 @@ model StoreProduct {
   /// worked out from it on the server), the page's own kicker and crumb
   /// words, the paw line, and a reorder reminder's weeks (null: none). No
   /// owner screen sets them yet (undrawn); the Pet supplies demo is seeded.
-  packGrams       Int?
-  pageKicker      String                  @default("")
-  crumbName       String                  @default("")
-  suits           String                  @default("")
-  remindWeeks     Int?
+  packGrams          Int?
+  pageKicker         String                  @default("")
+  crumbName          String                  @default("")
+  suits              String                  @default("")
+  remindWeeks        Int?
   /// PH-product (step 16): the phones it is made for (none: it fits any
   /// phone, as fitNote says, "Fits all USB-C phones") and the "Phones it
   /// fits" rows ("Demo phone A2 Plus|No, see the Plus case"). No owner
   /// screen sets them yet (undrawn); the Phone accessories demo is seeded.
-  fits            String[]                @default([])
-  fitNote         String                  @default("")
-  fitRows         String[]                @default([])
+  fits               String[]                @default([])
+  fitNote            String                  @default("")
+  fitRows            String[]                @default([])
   sections           StoreProductSection[]
   restockRequests    StoreRestockRequest[]
   viewDays           StoreProductViewDay[]
@@ -903,9 +903,10 @@ model StoreOrder {
   /// "asked" | "other").
   cancelledAt           DateTime?
   cancelReason          String?
-  /// The refund the cancel owes the shopper, in cents (the order's total).
-  /// Only recorded: no money moves from Kgosi. refundState is "owed" until a
-  /// refund through the store's payment company is built (before step 12).
+  /// The cancel's refund, in cents (the order's total), sent back through the
+  /// store's own PayFast or Paystack (lib/shop/refund.ts). refundState is
+  /// "sending" while the company is asked, then "sent" ("owed" on orders
+  /// cancelled before 1 Jan 2027, when no refund call existed).
   refundCents           Int?
   refundState           String?
   /// The shopper who placed it, when they were signed in to this store at
@@ -930,6 +931,7 @@ model StoreOrder {
   lines                 StoreOrderLine[]
   paystackAttempts      PaystackAttempt[]
   returnRequest         StoreReturn?
+  refundAttempts        RefundAttempt[]
 
   @@index([storeId, createdAt])
   @@index([storeId, slotDate])
@@ -940,8 +942,9 @@ model StoreOrder {
 /// OR-declined). One per order. status moves one step at a time:
 /// "waiting" -> "approved" | "declined"; "approved" -> "refunding" (while the
 /// refund is asked for) -> "refunded", or back to "approved" when the payment
-/// company refuses it (refundFailedAt, refundError). No money moves through
-/// Kgosi today: lib/shop/refund.ts sendRefund always answers "not available".
+/// company refuses it (refundFailedAt, refundError). The money goes back
+/// through the store's own PayFast or Paystack (lib/shop/refund.ts); each try
+/// is a RefundAttempt.
 model StoreReturn {
   id              String            @id @default(cuid())
   storeId         String
@@ -980,9 +983,42 @@ model StoreReturn {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
   lines           StoreReturnLine[]
+  refundAttempts  RefundAttempt[]
 
   @@index([storeId, status, createdAt])
   @@index([shopperId, createdAt])
+}
+
+/// One try at sending money back for an order (lib/shop/refund.ts), kept as
+/// the refund's history: who asked, how much, and what the payment company
+/// answered. "sending" is written, with the order's row locked, before the
+/// call; "sent" once the company accepted it; "failed" when it refused or
+/// gave no clear answer. A try left "sending" (the server stopped mid-call)
+/// is never retried by itself: it still counts against what can be refunded.
+model RefundAttempt {
+  id        String       @id @default(cuid())
+  storeId   String
+  orderId   String
+  order     StoreOrder   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// "return" (OR-refund) or "cancel" (OR-cancel).
+  kind      String
+  returnId  String?
+  request   StoreReturn? @relation(fields: [returnId], references: [id], onDelete: SetNull)
+  /// The amount asked back, in cents, from the server's own record.
+  cents     Int
+  /// "payfast" | "paystack".
+  provider  String
+  /// The owner who pressed the button (a User id).
+  byUserId  String
+  /// "sending" | "sent" | "failed".
+  state     String       @default("sending")
+  /// A short code from the answer, never a body.
+  code      String?
+  createdAt DateTime     @default(now())
+  doneAt    DateTime?
+
+  @@index([orderId, state])
+  @@index([storeId, createdAt])
 }
 
 /// One order line a return asks back (the whole line's quantity).

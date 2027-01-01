@@ -1,9 +1,10 @@
 // Step 12, returns and refunds: the shopper's GR-return-new (their own paid
 // order only, one request per order, EM-owner-return and EM-return-copy
 // queued once), the owner's OR-returns to OR-declined (one step at a time,
-// owner only, scoped to the store), and the refund, which is SHUT
-// (refundsOpen()) and whose money call (sendRefund) always answers "not
-// available": that shows OR-refund-failed and nothing is marked refunded.
+// owner only, scoped to the store), and the refund, sent back through the
+// store's own PayFast (fetch stubbed, never reached): anything but an
+// accepted refund shows OR-refund-failed and nothing is marked refunded.
+// ORDER_CANCEL=off shuts it all (refundsOpen()).
 // Runs against this branch's own test DB; every row made here carries a
 // random suffix and is removed in afterAll.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,10 +28,9 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
 }));
 const refundCall = vi.hoisted(() => ({ fn: null as null | ((...a: unknown[]) => Promise<unknown>) }));
-vi.mock("@/lib/shop/refund", async (orig) => {
-  const real = await orig<typeof import("@/lib/shop/refund")>();
-  return { ...real, sendRefund: vi.fn((...a: Parameters<typeof real.sendRefund>) => (refundCall.fn ? refundCall.fn(...a) : real.sendRefund(...a))) };
-});
+// The payment company, stubbed: PayFast refuses unless a test answers (never reached).
+const sendRefund = vi.fn(async (...a: unknown[]) => (refundCall.fn ? refundCall.fn(...a) : { status: 400, json: async () => ({ status: "failed" }) }));
+const ACCEPTED = async () => ({ status: 200, json: async () => ({ status: "success" }) });
 vi.mock("@/lib/shop/shopper-auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/shop/shopper-auth")>()),
   getShopper: vi.fn(async () => shopperNow.current),
@@ -43,7 +43,7 @@ vi.mock("@/lib/shop/shopper-auth", async (orig) => ({
 import { prisma } from "@/lib/db";
 import { renderEmail } from "@/lib/email/frame";
 import { LIMITS, resetRateLimits } from "@/lib/rate-limit";
-import { refundsOpen, sendRefund } from "@/lib/shop/refund";
+import { refundsOpen } from "@/lib/shop/refund";
 import {
   approveReturn,
   cleanText,
@@ -120,6 +120,8 @@ async function makeStore(tag: string, ownerId: string, staffId?: string) {
       kind: "Grocery",
       status: "open",
       contactEmail: "hello@example.test",
+      payfastMerchantId: "10000100",
+      payfastMerchantKey: "test-merchant-key",
       returnsAddress: "Rt, Returns, 8 Example Road, Johannesburg, 2001",
       members: { create: [{ userId: ownerId, role: "owner" }, ...(staffId ? [{ userId: staffId, role: "staff" }] : [])] },
       subscription: { create: { plan: "middle", status: "active", amountCents: 103500, trialEndsAt: null } },
@@ -155,6 +157,7 @@ async function makeOrder(storeId: string, hatId: string, teeId: string, shopperI
       status: "paid",
       paidAt: new Date("2026-12-17T08:00:00Z"),
       createdAt: new Date("2026-12-17T07:50:00Z"),
+      payfastPaymentId: "pf-1",
       lines: {
         create: [
           { productId: hatId, name: "Bucket hat", size: "", unitCents: 24000, qty: 1 },
@@ -192,12 +195,17 @@ beforeAll(async () => {
   staff = await makeUser("staff", "Sipho");
   other = await makeUser("other", "Naledi");
 });
-// Returns open with refunds (refundsOpen()); the tests of the shut flow turn it off.
+// Returns open with refunds (refundsOpen()); the tests of the shut flow set ORDER_CANCEL=off.
 beforeEach(() => {
-  process.env.ORDER_CANCEL = "on";
+  delete process.env.ORDER_CANCEL;
+  process.env.PAYFAST_MODE = "live";
+  sendRefund.mockClear();
+  vi.stubGlobal("fetch", sendRefund);
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  delete process.env.PAYFAST_MODE;
   refundCall.fn = null;
   delete process.env.ORDER_CANCEL;
   delete process.env.RATE_LIMIT;
@@ -265,17 +273,14 @@ describe("words", () => {
   it("opens Returns in the account and on the order", () => {
     expect(ACCOUNT_SHOWN.menuReturns).toBe(true);
     expect(ACCOUNT_SHOWN.orderReturn).toBe(true);
-    expect(accountShown({ ORDER_CANCEL: "on" } as unknown as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: true, orderReturn: true });
-    expect(accountShown({} as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: false, orderReturn: false, menuOrders: true });
+    expect(accountShown({} as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: true, orderReturn: true });
+    expect(accountShown({ ORDER_CANCEL: "off" } as unknown as NodeJS.ProcessEnv)).toMatchObject({ menuReturns: false, orderReturn: false, menuOrders: true });
   });
 
-  it("keeps refunds shut, and the money call never moves money", async () => {
-    expect(refundsOpen({} as NodeJS.ProcessEnv)).toBe(false);
+  it("opens refunds by default; ORDER_CANCEL=off shuts them", () => {
+    expect(refundsOpen({} as NodeJS.ProcessEnv)).toBe(true);
+    expect(refundsOpen({ ORDER_CANCEL: " OFF " } as unknown as NodeJS.ProcessEnv)).toBe(false);
     expect(refundsOpen({ ORDER_CANCEL: "on" } as unknown as NodeJS.ProcessEnv)).toBe(true);
-    const spy = vi.spyOn(globalThis, "fetch");
-    const real = await vi.importActual<typeof import("@/lib/shop/refund")>("@/lib/shop/refund");
-    expect(await real.sendRefund({ reference: "KS-1", paymentProvider: "paystack" }, 100)).toEqual({ ok: false, reason: "not_available", code: "not_available" });
-    expect(spy).not.toHaveBeenCalled();
   });
 
   it("caps the shopper's return asks and the owner's steps", () => {
@@ -660,10 +665,10 @@ describe("the owner (OR-returns to OR-declined)", () => {
     const { store, id } = await asked("shut");
     signIn(owner);
     await approveReturn(store.id, id, "back");
-    delete process.env.ORDER_CANCEL;
+    process.env.ORDER_CANCEL = "off";
     const p = { params: Promise.resolve({ slug: store.slug, id }), searchParams: Promise.resolve({}) };
     expect(await outcome(() => RefundPage(p))).toBe("NOT_FOUND");
-    const spy = vi.mocked(sendRefund);
+    const spy = sendRefund;
     spy.mockClear();
     const base = `REDIRECT /dashboard/${store.slug}/orders/returns/${id}`;
     expect(await outcome(() => refundReturnAction(store.slug, id, formOf({ restock: "on" })))).toBe(base);
@@ -673,8 +678,26 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("approved");
   });
 
+  it("the switch holds with rate limits on: approve does nothing while shut", async () => {
+    const { store, id } = await asked("shutlimit");
+    signIn(owner);
+    process.env.ORDER_CANCEL = "off";
+    process.env.RATE_LIMIT = "on";
+    await outcome(() => approveReturnAction(store.slug, id, formOf({})));
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("waiting");
+  });
+
+  it("a shop's staff can't send a refund: 404 and no call", async () => {
+    const { store, id } = await asked("staffrefund");
+    await approveReturn(store.id, id, "now");
+    signIn(staff);
+    expect(await outcome(() => refundReturnAction(store.slug, id, formOf({})))).toBe("NOT_FOUND");
+    expect(sendRefund).not.toHaveBeenCalled();
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).status).toBe("approved");
+  });
+
   it("Done when: a refund failure shows OR-refund-failed and nothing is marked refunded", async () => {
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     const { store, hat, id, order } = await asked("fail");
     signIn(owner);
     const base = `/dashboard/${store.slug}/orders/returns/${id}`;
@@ -709,7 +732,7 @@ describe("the owner (OR-returns to OR-declined)", () => {
     expect(await outcome(() => refundReturnAction(store.slug, id, formOf({ delivery: "on", restock: "on", note: "Sorry about the mix-up." })))).toBe(`REDIRECT ${base}/refund?failed=1`);
 
     const row = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
-    expect(row).toMatchObject({ status: "approved", refundCents: 40000, refundDelivery: true, restock: true, refundNote: "Sorry about the mix-up.", refundError: "not_available", refundedAt: null, restockedAt: null });
+    expect(row).toMatchObject({ status: "approved", refundCents: 40000, refundDelivery: true, restock: true, refundNote: "Sorry about the mix-up.", refundError: "payfast_400", refundedAt: null, restockedAt: null });
     expect(row.refundFailedAt).not.toBeNull();
     expect((await prisma.storeProduct.findUniqueOrThrow({ where: { id: hat.id } })).stock).toBe(3);
     expect(await prisma.emailOutbox.count({ where: { storeId: store.id, kind: RETURN_KINDS.refunded } })).toBe(0);
@@ -733,9 +756,9 @@ describe("the owner (OR-returns to OR-declined)", () => {
       refundCall.fn = null;
       throw new Error("boom");
     };
-    expect(await refundReturn(store.id, id, "saved")).toEqual({ ok: false, reason: "failed" });
-    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).refundError).toBe("error");
-    expect(await refundReturn(store.id, "BAD", "saved")).toEqual({ ok: false, reason: "not_found" });
+    expect(await refundReturn(store.id, id, "saved", owner.id)).toEqual({ ok: false, reason: "failed" });
+    expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id } })).refundError).toBe("unreachable");
+    expect(await refundReturn(store.id, "BAD", "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect(await markRefundedByOwner(store.id, "BAD")).toEqual({ ok: false });
 
     // "I refunded in PayFast": recorded, stock back once, EM-refunded once.
@@ -762,19 +785,19 @@ describe("the owner (OR-returns to OR-declined)", () => {
   });
 
   it("a refund the payment company sends is finished once; a refund without restock leaves stock alone", async () => {
-    process.env.ORDER_CANCEL = "on";
+    delete process.env.ORDER_CANCEL;
     const { store, tee, me, hat } = await asked("ok");
     const order = await makeOrder(store.id, hat.id, tee.id, me.id);
     const res = await createReturn(store.id, me.id, order.reference, { lineIds: [order.lines[1].id], reason: "small", message: "" });
     if (!res.ok) throw new Error("no request");
     await approveReturn(store.id, res.id, "now");
-    expect(await refundReturn(store.id, res.id, "saved")).toEqual({ ok: false, reason: "not_found" });
-    const spy = vi.mocked(sendRefund);
+    expect(await refundReturn(store.id, res.id, "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
+    const spy = sendRefund;
     spy.mockClear();
-    refundCall.fn = async () => ({ ok: true });
+    refundCall.fn = ACCEPTED;
     const [a, b] = await Promise.all([
-      refundReturn(store.id, res.id, { delivery: false, restock: true, note: "" }),
-      refundReturn(store.id, res.id, { delivery: false, restock: true, note: "" }),
+      refundReturn(store.id, res.id, { delivery: false, restock: true, note: "" }, owner.id),
+      refundReturn(store.id, res.id, { delivery: false, restock: true, note: "" }, owner.id),
     ]);
     expect([a.ok, b.ok].filter(Boolean)).toHaveLength(1);
     expect(spy).toHaveBeenCalledTimes(1);
@@ -796,7 +819,7 @@ describe("the owner (OR-returns to OR-declined)", () => {
   });
   it("while refunds are shut the whole returns flow is shut: 404s, no links, the actions do nothing", async () => {
     const { store, id, me, order, hat, tee } = await asked("allshut");
-    delete process.env.ORDER_CANCEL;
+    process.env.ORDER_CANCEL = "off";
     // The shopper: no Returns in the menu, every page a 404, Send does nothing.
     expect(accountMenu(store.slug).map((i) => i.label)).not.toContain("Returns");
     shopperNow.current = me;
@@ -825,8 +848,8 @@ describe("the owner (OR-returns to OR-declined)", () => {
     const shop = { id: "s", slug: "grocery", name: "G", deliveryTime: "", contactEmail: null, collectionWhere: "", collectionWhen: "", kind: "Grocery" };
     expect(deliveredEmail(mail, shop, "https://kgosi.example").text).toContain("Report a problem: https://kgosi.example/grocery/track/KG-1");
     expect(collectedEmail(mail, shop, "https://kgosi.example").text).toContain("Report a problem: https://kgosi.example/grocery/track/KG-1");
-    // With the switch on, the same steps work.
-    process.env.ORDER_CANCEL = "on";
+    // With the switch back on, the same steps work.
+    delete process.env.ORDER_CANCEL;
     expect(accountMenu(store.slug).map((i) => i.label)).toContain("Returns");
     expect(await html(ReturnPage(p))).toContain("wants to return");
   });
@@ -834,17 +857,19 @@ describe("the owner (OR-returns to OR-declined)", () => {
   it("once the payment company says sent, it never rolls back or tries again; the owner's word finishes it", async () => {
     const { store, id } = await asked("sent");
     await approveReturn(store.id, id, "now");
-    refundCall.fn = async () => ({ ok: true });
-    const spy = vi.mocked(sendRefund);
+    refundCall.fn = ACCEPTED;
+    const spy = sendRefund;
     spy.mockClear();
     // Finishing fails after the money went.
-    vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("db down"));
-    expect(await refundReturn(store.id, id, { delivery: false, restock: false, note: "" })).toEqual({ ok: true });
+    // (the first transaction is the refund's own locked start).
+    const realTx = prisma.$transaction.bind(prisma);
+    vi.spyOn(prisma, "$transaction").mockImplementationOnce(realTx as never).mockRejectedValueOnce(new Error("db down"));
+    expect(await refundReturn(store.id, id, { delivery: false, restock: false, note: "" }, owner.id)).toEqual({ ok: true });
     let row = await prisma.storeReturn.findUniqueOrThrow({ where: { id } });
     expect(row.status).toBe("sent");
     expect(row.refundFailedAt).toBeNull();
     // No Try again, no second refund.
-    expect(await refundReturn(store.id, id, "saved")).toEqual({ ok: false, reason: "not_found" });
+    expect(await refundReturn(store.id, id, "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
     signIn(owner);
     await outcome(() => retryRefundAction(store.slug, id));
     expect(spy).toHaveBeenCalledTimes(1);
@@ -860,7 +885,7 @@ describe("the owner (OR-returns to OR-declined)", () => {
     const b = await asked("stuck");
     await approveReturn(b.store.id, b.id, "now");
     await prisma.storeReturn.update({ where: { id: b.id }, data: { status: "refunding", refundCents: 24000 } });
-    expect(await refundReturn(b.store.id, b.id, "saved")).toEqual({ ok: false, reason: "not_found" });
+    expect(await refundReturn(b.store.id, b.id, "saved", owner.id)).toEqual({ ok: false, reason: "not_found" });
     expect(await markRefundedByOwner(b.store.id, b.id)).toEqual({ ok: true });
     expect((await prisma.storeReturn.findUniqueOrThrow({ where: { id: b.id } })).status).toBe("refunded");
   });

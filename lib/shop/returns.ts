@@ -12,16 +12,19 @@
 // when the refund is refused; once sent it never goes back), scoped to the store, and queues its email in the same
 // transaction (a dedupeKey keeps each to once).
 //
-// Money: refundReturn asks lib/shop/refund.ts sendRefund, which today always
-// answers "not available" and never calls PayFast or Paystack. That answer is
-// handled exactly as a refused refund: the request goes back to approved with
-// the failure noted (OR-refund-failed), nothing is marked refunded, no stock
-// goes back and no refund email is queued. The refund steps are shut anyway
-// (refundsOpen()).
+// Money: refundReturn goes through lib/shop/refund.ts refundOrder, which
+// locks the order's row, checks the amount against what was paid less what
+// was already refunded, moves the request approved -> refunding and writes a
+// "sending" history line in the same transaction, then asks the store's own
+// PayFast or Paystack (Tshepo, 1 Jan 2027: "Send it back"). Only an accepted
+// refund goes on to sent -> refunded (EM-refunded). A refused or unclear
+// answer goes back to approved with the failure noted (OR-refund-failed):
+// nothing is marked refunded, no stock goes back, no refund email is queued.
+// ORDER_CANCEL=off shuts the steps (refundsOpen()).
 import { prisma } from "@/lib/db";
 import { storeOwners } from "@/lib/email/owner-emails";
 import { publicUrl } from "@/lib/secret";
-import { sendRefund } from "./refund";
+import { refundOrder, type RefundFetcher } from "./refund";
 import {
   ownerReturnEmail,
   refundedEmail,
@@ -381,13 +384,21 @@ async function finishRefund(storeId: string, id: string, from: "sent" | "owner",
 }
 
 /** OR-refund's "Refund R240 through PayFast" (and OR-refund-failed's Try
- *  again, with saved = true: the choices kept from the first try). */
-export async function refundReturn(storeId: string, id: string, choices: RefundChoices | "saved", now = new Date()): Promise<RefundResult> {
+ *  again, with saved = true: the choices kept from the first try). `byUserId`
+ *  is the owner who pressed it (the refund's history line). */
+export async function refundReturn(
+  storeId: string,
+  id: string,
+  choices: RefundChoices | "saved",
+  byUserId: string,
+  now = new Date(),
+  fetcher?: RefundFetcher,
+): Promise<RefundResult> {
   const clean = cleanId(id);
   if (!clean) return { ok: false, reason: "not_found" };
   const r = await prisma.storeReturn.findFirst({
     where: { id: clean, storeId, status: "approved" },
-    select: { askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { reference: true, paymentProvider: true, deliveryCents: true, totalCents: true } } },
+    select: { orderId: true, askedCents: true, refundCents: true, refundDelivery: true, restock: true, refundNote: true, order: { select: { deliveryCents: true, totalCents: true } } },
   });
   if (!r) return { ok: false, reason: "not_found" };
   let data: { refundCents: number; refundDelivery: boolean; restock: boolean; refundNote: string | null };
@@ -400,16 +411,20 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
     const delivery = choices.delivery && r.order.deliveryCents > 0;
     data = { refundCents: refundAmount(r.askedCents, r.order.deliveryCents, delivery, r.order.totalCents), refundDelivery: delivery, restock: choices.restock, refundNote: note || null };
   }
-  // One step: approved -> refunding. A second press at once finds nothing to claim.
-  const claimed = await prisma.storeReturn.updateMany({ where: { id: clean, storeId, status: "approved" }, data: { ...data, status: "refunding" } });
-  if (claimed.count === 0) return { ok: false, reason: "not_found" };
-  let answer: Awaited<ReturnType<typeof sendRefund>>;
-  try {
-    answer = await sendRefund(r.order, data.refundCents);
-  } catch {
-    answer = { ok: false, reason: "refused", code: "error" };
-  }
-  if (answer.ok) {
+  const sent = await refundOrder({
+    storeId,
+    orderId: r.orderId,
+    kind: "return",
+    returnId: clean,
+    byUserId,
+    cents: () => data.refundCents,
+    // One step, under the order's lock: approved -> refunding. A second press
+    // at once finds the try in flight (or nothing to claim).
+    claim: async (tx) => (await tx.storeReturn.updateMany({ where: { id: clean, storeId, status: "approved" }, data: { ...data, status: "refunding" } })).count === 1,
+    fetcher,
+    now,
+  });
+  if (sent.ok) {
     // The money went: record that first (refunding -> sent). From here the
     // request never goes back to approved and Try again never shows, so a
     // refund can't be sent twice. If finishing fails (or the server stops),
@@ -419,10 +434,11 @@ export async function refundReturn(storeId: string, id: string, choices: RefundC
     await finishRefund(storeId, clean, "sent", false, now).catch(() => false);
     return { ok: true };
   }
-  // Refused or not available: back to approved, the failure noted, nothing refunded.
+  if (sent.reason !== "failed") return { ok: false, reason: sent.reason === "over" ? "failed" : "not_found" };
+  // Refused or unclear: back to approved, the failure noted, nothing refunded.
   await prisma.storeReturn.updateMany({
     where: { id: clean, storeId, status: "refunding" },
-    data: { status: "approved", refundFailedAt: now, refundError: answer.code.slice(0, 40) },
+    data: { status: "approved", refundFailedAt: now, refundError: sent.code.slice(0, 40) },
   });
   return { ok: false, reason: "failed" };
 }
