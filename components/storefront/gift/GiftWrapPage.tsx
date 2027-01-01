@@ -113,7 +113,7 @@ export function GiftWrapPage({ slug, wraps, messageMax, messageWords, note, phot
           <div className={styles.art} aria-hidden="true">
             {photo ? (
               // eslint-disable-next-line @next/next/no-img-element -- the store's own photo
-              <img src={photo} alt="" loading="lazy" width={600} height={800} />
+              <img src={photo} alt="" fetchPriority="high" width={600} height={800} />
             ) : null}
           </div>
           {message.trim() ? (

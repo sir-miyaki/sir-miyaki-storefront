@@ -54,7 +54,7 @@
 .ghostFull { composes: b; width: 100%; background: transparent; color: var(--fg-body); }
 .voltStart { composes: volt; align-self: flex-start; }
 
-/* The photo over the card: none is served yet, so the plain raised tile. */
+/* The photo over the card: the raised tile holds the drawn photo (served from public/demo). */
 .art { position: relative; aspect-ratio: 4 / 3; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
 .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 
