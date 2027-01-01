@@ -64,3 +64,13 @@ export const deletePath = (slug: string) => `/${slug}/account/delete`;
 export const addressesPath = (slug: string) => `/${slug}/account/addresses`;
 export const addressNewPath = (slug: string) => `/${slug}/account/addresses/new`;
 export const addressSavedPath = (slug: string, id: string) => `/${slug}/account/addresses?added=${encodeURIComponent(id)}`;
+
+// Step 13: GR-review-write and GR-review-sent, for one product of one order.
+//   /<store>/account/orders/<ref>/review/<product>        GR-review-write
+//   /<store>/account/orders/<ref>/review/<product>/sent   GR-review-sent
+export const reviewPath = (slug: string, reference: string, product: string) => `/${slug}/account/orders/${encodeURIComponent(reference)}/review/${encodeURIComponent(product)}`;
+export const reviewSentPath = (slug: string, reference: string, product: string) => `${reviewPath(slug, reference, product)}/sent`;
+/** GR-returns, GR-return-new (?order=) and GR-return-sent (?order=), step 12. */
+export const returnsPath = (slug: string) => `/${slug}/account/returns`;
+export const returnNewPath = (slug: string, reference: string) => `/${slug}/account/returns/new?order=${encodeURIComponent(reference)}`;
+export const returnSentPath = (slug: string, reference: string) => `/${slug}/account/returns/sent?order=${encodeURIComponent(reference)}`;

@@ -157,3 +157,65 @@ export function shopRegisteredEmail(p: { storeName: string; email: string; signi
     siteUrl: site,
   });
 }
+
+/** EM-payment-failed (design file 3, approved 28 Dec): a Grocery shopper's
+ *  PayFast payment failed and they left without trying again. Words as drawn;
+ *  a discount line shows only when the order has one (undrawn). */
+export function paymentFailedEmail(
+  p: {
+    storeName: string;
+    firstName: string;
+    reference: string;
+    subtotal: string;
+    delivery: string;
+    discount: { code: string; amount: string } | null;
+    total: string;
+    payUrl: string;
+  },
+  site: string,
+): RenderedEmail {
+  const rows = [
+    { label: "Subtotal", value: p.subtotal },
+    ...(p.discount ? [{ label: `Discount · ${p.discount.code}`, value: `−${p.discount.amount}` }] : []),
+    { label: "Delivery", value: p.delivery },
+    { label: "Total", value: p.total },
+  ];
+  const name = p.firstName.trim();
+  return renderEmail({
+    subject: `Your payment for order ${p.reference} didn’t go through`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: `Order ${p.reference} · Not paid`,
+    heading: name ? `Your payment didn’t go through, ${name}.` : "Your payment didn’t go through.",
+    parts: [
+      { type: "paragraph", text: "PayFast couldn’t take the payment, so no money left your account and your order isn’t placed. Your bag is saved." },
+      { type: "rows", rows },
+      { type: "button", label: "Try again on PayFast", href: p.payUrl },
+    ],
+    footer: `Questions about your order? Reply to this email and it goes to ${p.storeName}. You get this email because you bought from this store. Store runs on Kgosi.`,
+    siteUrl: site,
+  });
+}
+
+/** EM-data-copy (design file 3, approved 28 Dec): the shopper's copy of the
+ *  POPIA request they sent (GR-data). Words as drawn. */
+export function dataCopyEmail(p: { storeName: string; reference: string; asked: string; at: Date }, site: string): RenderedEmail {
+  return renderEmail({
+    subject: `Your POPIA request ${p.reference}`,
+    brand: { kind: "store", name: p.storeName },
+    kicker: `Your data · ${p.reference}`,
+    heading: "We’ve got your request.",
+    parts: [
+      { type: "paragraph", size: 15, text: `You asked ${p.storeName} ${p.asked} you, on ${dayMonthSast(p.at)}.` },
+      { type: "paragraph", size: 15, text: `${p.storeName} replies by email once it has checked that the request is yours.` },
+    ],
+    footer: `You get this email because you sent a POPIA request to ${p.storeName}. Store runs on Kgosi.`,
+    siteUrl: site,
+  });
+}
+
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "18 December", in South African time. */
+export function dayMonthSast(d: Date): string {
+  const t = new Date(d.getTime() + 2 * 3_600_000);
+  return `${t.getUTCDate()} ${MONTH_NAMES[t.getUTCMonth()]}`;
+}

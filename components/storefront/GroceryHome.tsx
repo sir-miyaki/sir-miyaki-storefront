@@ -20,6 +20,7 @@ import { splitAbout } from "@/lib/shop/view";
 import { GROCERY_SHOWN } from "@/lib/shop/grocery-shown";
 import { StoreNewsletter, type ListAction } from "./StoreNewsletter";
 import { AisleTiles, ChipLinks, GroceryCards } from "./GroceryParts";
+import { SMIcon } from "@/components/ui/SMIcon";
 import styles from "./Grocery.module.css";
 
 export interface GroceryHomeProps {
@@ -32,12 +33,31 @@ export interface GroceryHomeProps {
   aisles: GroceryAisle[];
   items: GroceryItem[];
   joinAction: ListAction;
+  /** GA-home's "Next delivery" card, when the store has delivery times. */
+  nextDelivery?: { line: string; note: string; href: string } | null;
 }
 
 /** The hero's kicker on a Grocery store, as drawn. */
 export const GROCERY_KICKER = "Food";
 
-export function GroceryHome({ slug, name, tagline, about, heroImage, isDemo, aisles, items, joinAction }: GroceryHomeProps) {
+/** GA-home's glass card: the first delivery time that can still be booked. */
+export function NextDeliveryCard({ line, note, href, linkLabel = "See all delivery times", noteClassName }: { line: string; note: string; href: string; linkLabel?: string; noteClassName?: string }) {
+  return (
+    <div className={styles.nextCard}>
+      <div className={styles.nextHead}>
+        <SMIcon name="local_shipping" size={16} />
+        <span className={styles.nextKick}>Next delivery</span>
+      </div>
+      <span className={styles.nextLine}>{line}</span>
+      <span className={noteClassName ?? styles.nextNote}>{note}</span>
+      <a href={href} className={styles.nextLink}>
+        {linkLabel}
+      </a>
+    </div>
+  );
+}
+
+export function GroceryHome({ slug, name, tagline, about, heroImage, isDemo, aisles, items, joinAction, nextDelivery = null }: GroceryHomeProps) {
   const words = groupWords("Grocery");
   const { lead, rest } = splitAbout(about);
   const popular = popularItems(items);
@@ -54,10 +74,10 @@ export function GroceryHome({ slug, name, tagline, about, heroImage, isDemo, ais
           title={tagline || "The collection"}
           text={lead}
           primary={{ label: "Shop the collection", href: first ? aisleHref(slug, first.id) : aislesHref(slug) }}
-          // "This week's recipes" and the "Next delivery" card wait for their
-          // pages (GROCERY_SHOWN.heroRecipes, .nextDelivery).
+          // "This week's recipes" (GROCERY_SHOWN.heroRecipes) and the "Next
+          // delivery" card (GROCERY_SHOWN.nextDelivery, with delivery times).
           secondary={GROCERY_SHOWN.heroRecipes ? { label: "This week’s recipes", href: `/${slug}/recipes` } : null}
-          aside={null}
+          aside={GROCERY_SHOWN.nextDelivery && nextDelivery ? <NextDeliveryCard {...nextDelivery} /> : null}
         />
       </div>
       {rest ? (

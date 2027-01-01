@@ -13,6 +13,8 @@
 // - Logs carry only the row id and a status: never addresses, bodies or the key.
 import { prisma } from "@/lib/db";
 import type { DocumentRef } from "@/lib/plan-documents";
+import type { OrderDocumentRef } from "@/lib/dashboard/order-documents";
+import { isShopDocRef } from "@/lib/shop/doc-ref";
 
 export const RESEND_URL = "https://api.resend.com/emails";
 export const BATCH_SIZE = 10;
@@ -53,19 +55,46 @@ function isRef(x: unknown): x is DocumentRef {
   );
 }
 
-/** The PDFs an email carries, made fresh from their references. */
+function isOrderRef(x: unknown): x is OrderDocumentRef {
+  if (!x || typeof x !== "object") return false;
+  const r = x as Record<string, unknown>;
+  return (r.kind === "order-invoice" || r.kind === "order-receipt") && typeof r.storeId === "string" && typeof r.orderId === "string";
+}
+
+/** The PDFs an email carries, made fresh from their references: a plan's
+ *  (lib/plan-documents.ts) or a store order's (lib/dashboard/order-documents.ts). */
 export async function buildAttachments(refs: unknown): Promise<Attachment[]> {
   if (!Array.isArray(refs) || refs.length === 0) return [];
-  const { loadPlanDocument, planInvoiceSpec, planReceiptSpec } = await import("@/lib/plan-documents");
   const { renderDocumentPdf } = await import("@/lib/documents/pdf");
   const out: Attachment[] = [];
   for (const ref of refs) {
-    if (!isRef(ref)) throw new SendError("bad_attachment", false);
-    const ctx = await loadPlanDocument(ref.storeId, ref.number);
-    if (!ctx) throw new SendError("attachment_missing", false);
-    const spec = ref.kind === "plan-invoice" ? planInvoiceSpec(ctx) : planReceiptSpec(ctx);
-    const pdf = await renderDocumentPdf(spec, { createdAt: ctx.payment.paidAt });
-    out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
+    if (isRef(ref)) {
+      const { loadPlanDocument, planInvoiceSpec, planReceiptSpec } = await import("@/lib/plan-documents");
+      const ctx = await loadPlanDocument(ref.storeId, ref.number);
+      if (!ctx) throw new SendError("attachment_missing", false);
+      const spec = ref.kind === "plan-invoice" ? planInvoiceSpec(ctx) : planReceiptSpec(ctx);
+      const pdf = await renderDocumentPdf(spec, { createdAt: ctx.payment.paidAt });
+      out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
+    } else if (isOrderRef(ref)) {
+      const { loadOrderDocument, orderInvoiceSpec, orderReceiptSpec } = await import("@/lib/dashboard/order-documents");
+      // Only a paid order of that store is found, so a cancelled order's email can't carry them.
+      const ctx = await loadOrderDocument(ref.storeId, ref.orderId);
+      if (!ctx) throw new SendError("attachment_missing", false);
+      const spec = ref.kind === "order-invoice" ? orderInvoiceSpec(ctx) : orderReceiptSpec(ctx);
+      const pdf = await renderDocumentPdf(spec, { createdAt: ctx.order.paidAt });
+      out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
+    } else if (isShopDocRef(ref)) {
+      const { loadOrderDocument } = await import("@/lib/dashboard/order-documents");
+      const { shopInvoiceSpec, shopReceiptSpec } = await import("@/lib/shop/receipts");
+      // The shopper's own copies (DOC-shop-invoice, DOC-shop-receipt): only a paid order of that store.
+      const ctx = await loadOrderDocument(ref.storeId, ref.orderId);
+      if (!ctx) throw new SendError("attachment_missing", false);
+      const spec = ref.kind === "shop-invoice" ? shopInvoiceSpec(ctx) : shopReceiptSpec(ctx);
+      const pdf = await renderDocumentPdf(spec, { createdAt: ctx.order.paidAt });
+      out.push({ filename: `${spec.number}.pdf`, content: pdf.toString("base64") });
+    } else {
+      throw new SendError("bad_attachment", false);
+    }
   }
   return out;
 }
@@ -142,6 +171,8 @@ export async function sendDueEmails(
   now: () => Date = () => new Date(),
   /** Only rows of this kind (tests keep to their own rows). */
   kind?: string,
+  /** Only these rows (a send-now for one queued email). */
+  ids?: string[],
 ): Promise<RunResult> {
   const result: RunResult = { sent: 0, retried: 0, failed: 0 };
   const start = now();
@@ -151,6 +182,7 @@ export async function sendDueEmails(
       failedAt: null,
       sendAfter: { lte: start },
       ...(kind ? { kind } : {}),
+      ...(ids ? { id: { in: ids } } : {}),
       OR: [{ sendingUntil: null }, { sendingUntil: { lt: start } }],
     },
     orderBy: [{ sendAfter: "asc" }, { createdAt: "asc" }],

@@ -1,0 +1,117 @@
+/* OR-cancel and OR-cancelled (second canvas), phone (390px) and computer
+   (1440px). Every value is copied from those drawings. Colours drawn in
+   Kgosi's Forest and Bone follow the store, as the frame passes them in
+   (--frame-primary, --frame-text); the others are the drawings' own. Phone
+   first; from 800px, where the frame shows its side menu, the computer one. */
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  min-height: 44px;
+  color: var(--frame-primary);
+  align-self: flex-start;
+}
+.head { display: flex; flex-direction: column; gap: 8px; }
+.kick {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--frame-primary);
+}
+.title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
+.tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font: 500 12px var(--font-sans);
+  white-space: nowrap;
+  background: #E5DCCB;
+  color: #3A4740;
+}
+.tagSolid { background: var(--frame-primary); color: var(--frame-text); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+.panel {
+  background: var(--frame-text);
+  border: 1px solid #DDD2BE;
+  border-radius: 2px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  margin: 0;
+}
+.panelHead { display: flex; flex-direction: column; gap: 6px; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; padding: 0; }
+.steps { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; color: #1E2A24; }
+
+.choices { display: flex; flex-direction: column; gap: 0; }
+.choice { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 10px 0; cursor: pointer; box-sizing: border-box; }
+.choice input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ring {
+  flex: none;
+  margin-top: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  border: 1px solid #CBBC9E;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFDF8;
+  box-sizing: border-box;
+}
+.choice input:checked + .ring { border-color: var(--frame-primary); }
+.choice input:checked + .ring::after { content: ""; width: 10px; height: 10px; border-radius: 5px; background: var(--frame-primary); }
+.choice input:focus-visible + .ring { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+.choiceText { font-size: 14px; color: #1E2A24; }
+
+.form { display: contents; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 2px;
+  font: 500 14px var(--font-sans);
+  text-decoration: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  background: transparent;
+}
+.btn:hover { text-decoration: none; }
+.danger, .danger:hover { color: #8C2F23; border: 1px solid #8C2F23; }
+a.quiet, a.quiet:hover { color: #1E2A24; border: 1px solid #CBBC9E; }
+
+.status {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  background: var(--frame-text);
+  border: 1px solid var(--frame-primary);
+  border-left: 4px solid var(--frame-primary);
+  border-radius: 2px;
+  color: #1E2A24;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.items { list-style: none; margin: 0; padding: 0; }
+.item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; color: #1E2A24; }
+.money { font-family: var(--font-mono); color: #1E2A24; }
+.itemTotal { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #CBBC9E; font-weight: 600; color: #1E2A24; }
+.note { margin: 0; font-size: 14px; line-height: 1.6; color: #3A4740; }
+
+@media (min-width: 800px) {
+  .title { font: 400 48px/1 var(--font-display); }
+}

@@ -1,0 +1,21 @@
+/* GR-returns, GR-return-new and GR-return-sent (canvas 2, 1440 and 390):
+   the parts the other account pages don't have. Values as drawn. */
+.row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--border-default);
+}
+.mt24 { margin-top: 24px; }
+.mt20 { margin-top: 20px; }
+.items { border: 0; padding: 0; margin: 0; }
+.legend { margin-bottom: 8px; font-size: 10px; }
+.k10 { display: block; font-size: 10px; }
+.after { font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
+.agree { border: 1px solid var(--border-default); border-radius: 2px; padding: 16px; background: var(--bg-surface); }
+.agreeIn { display: flex; flex-direction: column; gap: 6px; }
+.agreeLine { font-size: 14px; }
+.sentLine { font-size: 14px; }
+.tagStart { align-self: flex-start; }

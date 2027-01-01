@@ -107,24 +107,40 @@ export function fileProblems(file, text) {
 
 /** Files allowed to pick an icon with an expression; their names must still be listed. */
 export const ICON_EXPRESSION_FILES = new Set([
+  "components/storefront/GroceryAisle.tsx",
+  "components/storefront/ShelfHome.tsx",
+  "components/storefront/gift/GiftTick.tsx",
   "components/ui/SMButton.tsx",
+  "components/storefront/help/HelpPages.tsx",
+  "app/dashboard/[slug]/orders/[ref]/CollectOrder.tsx",
   "components/storefront/OrderPanel.tsx",
+  "components/storefront/grocery-checkout/GroceryPayPanels.tsx",
   "components/marketing/Sections.tsx",
   "app/contact/page.tsx",
   "app/about/LegacyAbout.tsx",
   "components/platform/AppFrame.tsx",
   "app/dashboard/[slug]/more/MoreList.tsx",
   "app/dashboard/[slug]/_overview/FirstVisit.tsx",
+  "app/dashboard/[slug]/customers/ui.tsx",
   // The device icons (smartphone, tablet, laptop) come from lib/dashboard/security-text.ts.
   "app/dashboard/[slug]/settings/security/ui.tsx",
   "app/dashboard/[slug]/settings/payments/page.tsx",
   "components/owner/ResultList.tsx",
+  // payments, local_shipping, schedule, block, error (orderTag in lib/dashboard/order-list.ts).
+  "app/dashboard/[slug]/orders/TagChip.tsx",
+  // description, receipt_long (the invoice and receipt rows).
+  "app/dashboard/[slug]/orders/[ref]/page.tsx",
   // check_box, block, check_box_outline_blank (ICONS in the file).
   "components/storefront/recipes/RecipeDetail.tsx",
+  // The aisle's own icon (the owner's pick on CT-edit) where a product has no photo.
+  "components/storefront/account/BuyAgain.tsx",
+  "components/storefront/GroceryBag.tsx",
   "app/dashboard/[slug]/_overview/FiguresOverview.tsx",
   // Aisle and category icons come from lib/dashboard/aisle-words.ts (GROUP_ICONS).
   "app/dashboard/[slug]/products/aisles/AisleList.tsx",
   "app/dashboard/[slug]/products/aisles/AisleForm.tsx",
+  // The note box's icon (pets, autorenew, filter_alt), from lib/shop/shelf-looks.ts and its callers.
+  "components/storefront/ShelfBox.tsx",
 ]);
 
 /** The icon names listed in app/fonts.ts (ICON_NAMES). */

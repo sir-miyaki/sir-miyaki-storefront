@@ -55,6 +55,12 @@ export const LIMITS = {
   planCancel: { limit: 10, windowMs: 10 * 60_000 },
   /** Refund requests on Billing (FH-refund's Send request), per person. */
   refundRequest: { limit: 5, windowMs: 10 * 60_000 },
+  /** Order cancels (OR-cancel), per person and per store: each one emails a shopper. */
+  orderCancel: { limit: 10, windowMs: 10 * 60_000 },
+  /** Return requests (GR-return-new), per shopper: each one emails the store's owners. */
+  returnAsk: { limit: 5, windowMs: 10 * 60_000 },
+  /** The owner's return steps (approve, decline, refund), per person and per store: each emails a shopper. */
+  returnStep: { limit: 20, windowMs: 10 * 60_000 },
   /** Plan changes (Settings, Plan), per person and per store: each one asks
    *  PayFast to change the subscription. */
   planChange: { limit: 5, windowMs: 10 * 60_000 },

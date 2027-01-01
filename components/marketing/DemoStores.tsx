@@ -7,9 +7,10 @@ import { DemoStoreGrid, type MarketingDemo } from "./DemoStoreGrid";
 /**
  * Demo stores the Kgosi home page doesn't list yet. The Grocery demo (step 6)
  * isn't on the approved Kgosi home drawing; it joins the list when the Kgosi
- * site's step puts it there (build list, Temporary links).
+ * site's step puts it there (build list, Temporary links). The new demo
+ * stores (step 16) stay off it too until step 17.
  */
-export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery"] as const;
+export const DEMOS_NOT_ON_HOME = ["kgosi-demo-grocery", "kgosi-demo-home-decor", "kgosi-demo-handmade-gifts", "kgosi-demo-kids-toys", "kgosi-demo-pet-supplies", "kgosi-demo-phone-accessories"] as const;
 
 export async function loadDemos(): Promise<MarketingDemo[]> {
   try {

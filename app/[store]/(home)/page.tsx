@@ -6,7 +6,12 @@ import { storeCategories, toSMProduct } from "@/lib/shop/view";
 import { StoreHome } from "@/components/storefront/StoreHome";
 import { GroceryHome } from "@/components/storefront/GroceryHome";
 import { isGroceryKind } from "@/lib/shop/grocery";
+import { shelfLook } from "@/lib/shop/shelf-looks";
+import { storeSets } from "@/lib/shop/shelf-sets-data";
+import { ShelfHome, orderByLine } from "@/components/storefront/ShelfHome";
 import { groceryShelf } from "@/lib/shop/grocery-data";
+import { clock, slotLine } from "@/lib/shop/slots";
+import { nextSlot, storeSlots } from "@/lib/shop/slots-data";
 import { joinListAction } from "../list-actions";
 
 export default async function StoreHomePage({ params }: { params: Promise<{ store: string }> }) {
@@ -18,6 +23,18 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
   if (isGroceryKind(store.kind)) {
     // A Grocery store's home (design GA-home).
     const { aisles, items } = await groceryShelf(store.id);
+    // GA-home's Next delivery card: the first time that can still be booked.
+    const slots = await storeSlots(store);
+    const now = new Date();
+    const next = slots ? await nextSlot(store.id, slots, now) : null;
+    const nextDelivery =
+      slots && next
+        ? {
+            line: slotLine(next.date, next.slot.startMinute, next.slot.endMinute, now),
+            note: `Order by ${clock(slots.rules.cutoffMinute)} for same-day delivery${store.slotArea.trim() ? ` in ${store.slotArea.trim()}` : ""}.`,
+            href: `/${store.slug}/checkout/slot`,
+          }
+        : null;
     return (
       <GroceryHome
         slug={store.slug}
@@ -29,6 +46,39 @@ export default async function StoreHomePage({ params }: { params: Promise<{ stor
         aisles={aisles}
         items={items}
         joinAction={joinListAction.bind(null, store.slug)}
+        nextDelivery={nextDelivery}
+      />
+    );
+  }
+  const look = shelfLook(store.kind);
+  if (look) {
+    // A Categories store on the Grocery template (step 16, HD-home).
+    const { aisles, items } = await groceryShelf(store.id);
+    const [set] = await storeSets(store.id, items);
+    // PT-home's Next delivery card: the first time that can still be booked.
+    const slots = look.heroCard?.kind === "slot" ? await storeSlots(store) : null;
+    const now = new Date();
+    const next = slots ? await nextSlot(store.id, slots, now) : null;
+    const nextDelivery =
+      slots && next ? { line: slotLine(next.date, next.slot.startMinute, next.slot.endMinute, now), note: orderByLine(clock(slots.rules.cutoffMinute), store.freeDeliveryFromCents) } : null;
+    return (
+      <ShelfHome
+        slug={store.slug}
+        kind={store.kind}
+        name={store.name}
+        tagline={store.tagline}
+        about={store.about}
+        heroImage={safeImageSrc(store.heroImageUrl)}
+        isDemo={store.isDemo}
+        look={look}
+        aisles={aisles}
+        items={items}
+        joinAction={joinListAction.bind(null, store.slug)}
+        freeFromCents={store.freeDeliveryFromCents}
+        deliveryNote={store.deliveryNote}
+        set={set ?? null}
+        nextDelivery={nextDelivery}
+        phoneModels={store.phoneModels}
       />
     );
   }

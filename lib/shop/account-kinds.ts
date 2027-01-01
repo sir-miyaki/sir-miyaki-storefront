@@ -3,7 +3,7 @@
 // stores have ST-account on the CRM redesign canvas, but no sign-up screen,
 // so they stay off until ACCOUNT_SHOWN.streetwear turns on.
 import { ACCOUNT_SHOWN, type AccountShown } from "./account-shown";
-import { isGroceryKind } from "./grocery";
+import { isShelfKind } from "./grocery";
 
 /** The store kinds ST-account is for: the 7 sign-up kinds' Streetwear and the
  *  older Clothing (the streetwear demo store's kind). */
@@ -15,5 +15,5 @@ export function isStreetwearKind(kind: string | null | undefined): boolean {
 
 /** True when this kind of store's shoppers can make and use accounts. */
 export function isAccountKind(kind: string | null | undefined, shown: AccountShown = ACCOUNT_SHOWN): boolean {
-  return isGroceryKind(kind) || (shown.streetwear && isStreetwearKind(kind));
+  return isShelfKind(kind) || (shown.streetwear && isStreetwearKind(kind));
 }

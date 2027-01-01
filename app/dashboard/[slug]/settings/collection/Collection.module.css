@@ -1,0 +1,41 @@
+/* OC-settings and OC-settings-saved (second canvas), phone and computer.
+   Every value is copied from those drawings. Phone first; from 800px, where
+   the frame shows its side menu, the computer design. */
+
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; }
+.head { display: flex; flex-direction: column; gap: 8px; }
+.kick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--frame-primary); }
+.title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 15px; line-height: 1.5; color: #3A4740; }
+
+.form { display: contents; }
+.panel { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.panelHead { display: flex; flex-direction: column; gap: 6px; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.panelLead { margin: 0; font-size: 14px; line-height: 1.5; }
+.fields { display: flex; flex-direction: column; gap: 8px; }
+
+.check { position: relative; display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 10px 0; box-sizing: border-box; font-size: 14px; color: #1E2A24; cursor: pointer; }
+.checkInput { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.box { flex: none; width: 20px; height: 20px; border: 1px solid #CBBC9E; border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: #F3EEE4; }
+.box > * { visibility: hidden; }
+.checkInput:checked + .box { background: var(--frame-primary); border-color: var(--frame-primary); color: var(--frame-text); }
+.checkInput:checked + .box > * { visibility: visible; }
+.checkInput:focus-visible + .box { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.label { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.input { display: flex; align-items: center; min-height: 44px; padding: 0 12px; background: #FFFDF8; border: 1px solid #CBBC9E; border-radius: 2px; font: 14px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%; }
+.bad { border-color: #8C2F23; border-width: 2px; }
+.hint { font-size: 13px; color: #3A4740; }
+/* Not drawn: the line under a field that wasn't saved. */
+.error { font-size: 13px; color: #8C2F23; font-weight: 500; }
+
+.done { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; background: #F3EEE4; border: 1px solid var(--frame-primary); border-left: 4px solid var(--frame-primary); border-radius: 2px; color: #1E2A24; font-size: 14px; line-height: 1.5; }
+.doneIcon { display: flex; color: var(--frame-primary); }
+
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+@media (min-width: 800px) {
+  .title { font: 400 48px/1 var(--font-display); }
+}

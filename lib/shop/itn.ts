@@ -9,8 +9,11 @@ import { amountToCents, platformMerchant, verifyItn, type Fetcher } from "@/lib/
 import { getPlan, isPlanId } from "@/lib/plans";
 import { storeMerchant } from "@/lib/store-pay";
 import { orderProvider } from "@/lib/store-payments";
-import { markOrderFailed, markOrderPaid } from "./paid";
+import { codeOverLimit } from "./discount";
+import { markOrderFailed, markOrderPaid, notePayment } from "./paid";
 import { isReference } from "./reference";
+import { holdPaymentFailed, queuePaymentFailed } from "./payment-failed";
+import { slotStillFits } from "./slots-data";
 
 export type ItnKind = "order" | "subscription" | "unknown";
 
@@ -122,10 +125,33 @@ async function handleOrder(
   if (status === "COMPLETE") {
     const pfPaymentId = get("pf_payment_id").trim().slice(0, 64) || null;
     const paid = await markOrderPaid(order, { payfastPaymentId: pfPaymentId });
-    return { ...base, valid: true, reason: "ok", applied: paid ? "order_paid" : "none" };
+    if (!paid) {
+      // A verified payment for an order the owner cancelled: the order isn't
+      // reopened; it is kept on the order and in the payment log (the CRM
+      // lists it) so the owner can refund it.
+      const now = await prisma.storeOrder.findUnique({ where: { id: order.id }, select: { status: true } });
+      if (now && now.status !== "paid" && now.status !== "fulfilled") {
+        await notePayment(order.id, "paid_after_cancel");
+        console.warn(`payfast itn: verified payment for ${now.status} order ${order.reference}`);
+        return { ...base, valid: true, reason: "ok", applied: "paid_after_cancel" };
+      }
+      return { ...base, valid: true, reason: "ok", applied: "none" };
+    }
+    await safely(() => holdPaymentFailed(order.id));
+    // The delivery time and the discount code are checked again now. The
+    // money is taken, so the order stays paid; a time that filled up or a
+    // one-use code another paid order used first is kept on the order and in
+    // the payment log for the owner (the owner screen for it is undrawn).
+    const notes: string[] = [];
+    if (!(await slotStillFits(order))) notes.push("slot_full");
+    if (await codeOverLimit(order)) notes.push("code_over_limit");
+    for (const note of notes) await notePayment(order.id, note);
+    if (notes.length) console.warn(`payfast itn: order ${order.reference} paid with ${notes.join(", ")}`);
+    return { ...base, valid: true, reason: "ok", applied: ["order_paid", ...notes].join("_") };
   }
   if (status === "FAILED") {
     const failed = await markOrderFailed(order);
+    if (failed) await safely(() => queuePaymentFailed(order.id));
     return { ...base, valid: true, reason: "ok", applied: failed ? "order_failed" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };
@@ -224,6 +250,15 @@ async function handleSubscription(
     return { ...base, valid: true, reason: "ok", applied: cancelled.count ? "subscription_cancelled" : "none" };
   }
   return { ...base, valid: true, reason: "ok", applied: "none" };
+}
+
+/** A mail problem never undoes a payment notice. */
+async function safely(work: () => Promise<void>): Promise<void> {
+  try {
+    await work();
+  } catch {
+    console.error("itn: couldn't update the payment-failed email");
+  }
 }
 
 /** Reads a request body as text, giving up past maxBytes. */

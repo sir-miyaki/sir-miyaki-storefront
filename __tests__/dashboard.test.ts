@@ -26,14 +26,15 @@ import {
   sizesToText,
   updateProduct,
 } from "@/lib/dashboard/products";
-import { fulfilOrder, getOrder, storeCounts } from "@/lib/dashboard/orders";
+import { getOrder, storeCounts } from "@/lib/dashboard/orders";
+import { markReadyAction } from "@/app/dashboard/[slug]/orders/actions";
+import { markCollected, markReady } from "@/lib/dashboard/collection";
 import { parseSettings, settingsView, updateSettings } from "@/lib/dashboard/settings";
 import { claimStore, CLAIM_MESSAGES } from "@/lib/dashboard/claim";
 import { shareLinks } from "@/lib/dashboard/share";
 import { storeNav } from "@/lib/dashboard/nav";
 import {
   cancelPlanAction,
-  fulfilOrderAction,
   saveProductAction,
   saveSettingsAction,
 } from "@/app/dashboard/actions";
@@ -329,19 +330,26 @@ describe("orders", () => {
     const base = { email: "shopper@example.test", name: "Shopper", subtotalCents: 1000, totalCents: 1000 };
     await prisma.storeOrder.createMany({
       data: [
-        { ...base, reference: ref("P"), storeId: mineId, status: "paid", payfastPaymentId: "123" },
+        { ...base, reference: ref("P"), storeId: mineId, status: "paid", payfastPaymentId: "123", collect: true },
+        // A delivery order is marked sent through FE-send (order-tracking), never in one step.
+        { ...base, reference: ref("D"), storeId: mineId, status: "paid" },
         { ...base, reference: ref("U"), storeId: mineId, status: "pending_payment" },
         { ...base, reference: ref("T"), storeId: theirsId, status: "paid" },
       ],
     });
   });
 
-  it("fulfils only paid orders of its own store", async () => {
-    expect(await fulfilOrder(mineId, ref("U"))).toBe(false);
-    expect(await fulfilOrder(mineId, ref("T"))).toBe(false);
+  it("collects only paid collect orders of its own store, one step at a time", async () => {
+    await prisma.storeOrder.update({ where: { reference: ref("P") }, data: { paidAt: new Date() } });
+    expect((await markReady(mineId, ref("U"))).ok).toBe(false);
+    expect((await markReady(mineId, ref("D"))).ok).toBe(false);
+    expect((await markReady(mineId, ref("T"))).ok).toBe(false);
     expect((await prisma.storeOrder.findUnique({ where: { reference: ref("T") } }))?.status).toBe("paid");
-    expect(await fulfilOrder(mineId, ref("P"))).toBe(true);
-    expect(await fulfilOrder(mineId, ref("P"))).toBe(false);
+    expect((await markCollected(mineId, ref("P"))).ok).toBe(false);
+    expect((await markReady(mineId, ref("P"))).ok).toBe(true);
+    expect((await markReady(mineId, ref("P"))).ok).toBe(false);
+    expect((await markCollected(mineId, ref("P"))).ok).toBe(true);
+    expect((await markCollected(mineId, ref("P"))).ok).toBe(false);
     expect((await getOrder(mineId, ref("P")))?.status).toBe("fulfilled");
   });
 
@@ -349,13 +357,13 @@ describe("orders", () => {
     expect(await getOrder(mineId, ref("T"))).toBeNull();
     expect(await getOrder(mineId, "bad ref'")).toBeNull();
     const counts = await storeCounts(mineId);
-    expect(counts.paidOrders).toBe(1);
+    expect(counts.paidOrders).toBe(2);
   });
 
-  it("refuses the fulfil action from another store's owner", async () => {
+  it("refuses the collect actions from another store's owner", async () => {
     signIn(owner);
     // Owner of "first" names the other store's slug: 404, nothing changes.
-    expect(await nextError(fulfilOrderAction(slug("theirs"), ref("T")))).toMatch(/404/);
+    expect(await nextError(markReadyAction(slug("theirs"), ref("T")))).toMatch(/404|NOT_FOUND/);
     expect((await prisma.storeOrder.findUnique({ where: { reference: ref("T") } }))?.status).toBe("paid");
   });
 });

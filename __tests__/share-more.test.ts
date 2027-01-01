@@ -305,6 +305,7 @@ describe("More (OS-more)", () => {
       [
         "Your store",
         [
+          ["Customers", "/dashboard/streetwear/customers", "group"],
           ["View store", "/streetwear", "open_in_new"],
           ["Share store", "/dashboard/streetwear/share", "share"],
         ],
@@ -329,7 +330,7 @@ describe("More (OS-more)", () => {
     signIn(u);
     const markup = await html(MorePage(params(store.slug)));
     expect(text(markup)).toContain(
-      "Your store More Everything that isn't on the tabs below. Your store open_in_new View store chevron_right share Share store chevron_right Settings storefront Store details chevron_right",
+      "Your store More Everything that isn't on the tabs below. Your store group Customers chevron_right open_in_new View store chevron_right share Share store chevron_right Settings storefront Store details chevron_right",
     );
     expect(markup).toMatch(new RegExp(`href="/dashboard/${store.slug}/more" class="[^"]*" aria-current="page"`));
   });

@@ -1,0 +1,35 @@
+/* FE-send ("Mark KS-1052 as sent?") and FE-sent (CRM redesign canvas), phone
+   and computer: the dialog, its fields and the green "Marked as sent" note.
+   Every value is copied from those drawings. */
+
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(30,42,36,.55); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.dialog { background: #F3EEE4; border: 1px solid #DDD2BE; border-radius: 2px; width: 520px; max-width: 100%; max-height: calc(100% - 32px); overflow: auto; padding: 24px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 16px 48px rgba(30,42,36,.3); margin: 0; }
+.head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.close, a.close { color: #1E2A24; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.close:hover { color: #1E2A24; }
+
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #1E2A24; min-width: 0; }
+.input { min-height: 44px; padding: 0 12px; border: 1px solid #CBBC9E; border-radius: 2px; background: #F3EEE4; font: 15px var(--font-sans); color: #1E2A24; box-sizing: border-box; width: 100%; }
+.mono { font-family: var(--font-mono); font-size: 14px; }
+.bad { border-color: #8C2F23; border-width: 2px; }
+.selectWrap { position: relative; display: flex; }
+.select { appearance: none; cursor: pointer; padding-right: 40px; }
+.selectIcon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; display: flex; color: #1E2A24; }
+.error { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8C2F23; font-weight: 500; }
+
+.check { position: relative; display: flex; gap: 12px; align-items: flex-start; font-size: 14px; color: #1E2A24; cursor: pointer; min-height: 44px; }
+.checkInput { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; cursor: pointer; }
+.checkOn, .checkOff { display: flex; color: var(--frame-primary); }
+.checkOff { display: none; color: #3A4740; }
+.checkInput:not(:checked) ~ .checkOn { display: none; }
+.checkInput:not(:checked) ~ .checkOff { display: flex; }
+.checkInput:focus-visible ~ .checkOn, .checkInput:focus-visible ~ .checkOff { outline: 2px solid var(--frame-primary); outline-offset: 2px; }
+
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* FE-sent */
+.done { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: var(--frame-primary); color: var(--frame-text); border-radius: 2px; }
+.doneText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.doneTitle { font-weight: 600; font-size: 15px; }
+.doneLine { font-size: 14px; line-height: 1.5; }

@@ -28,6 +28,8 @@ export interface CartState {
   lines: CartLine[];
   subtotal: number;
   shipping: number;
+  /** A Kgosi Categories store's big-item fee (step 16); missing for none. */
+  bigItem?: number;
   total: number;
 }
 

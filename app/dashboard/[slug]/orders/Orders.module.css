@@ -1,0 +1,109 @@
+/* The owner's Orders screens: OwnerOrders and FE-none (CRM redesign canvas),
+   FI-order, FI-unpaid, FI-emailed and FI-email-failed (second canvas), phone
+   and computer. Every value is copied from those designs. The page head,
+   panels and buttons are the shared owner parts (components/owner); the
+   colours that follow the store come from the frame (--frame-primary,
+   --frame-text, --frame-accent). Phone first; from 800px the computer design. */
+
+.back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; min-height: 44px; align-self: flex-start; }
+
+.tags { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; font: 500 12px var(--font-sans); white-space: nowrap; }
+.tagPaid { background: var(--frame-primary); color: var(--frame-text); }
+.tagSent { background: #CBBC9E; color: #1E2A24; }
+.tagWaiting { background: var(--frame-accent); color: #1E2A24; }
+.tagCancelled { background: transparent; color: #3A4740; border: 1px solid #CBBC9E; }
+.tagDanger { background: #8C2F23; color: #F3EEE4; }
+
+/* FI-email-failed */
+.alert { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; padding: 16px; background: #8C2F23; color: #F3EEE4; border-radius: 2px; }
+.alertText { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
+.alertTitle { font-weight: 600; font-size: 15px; }
+.alertLine { font-size: 14px; line-height: 1.5; }
+.alertBtn, a.alertBtn { background: var(--frame-primary); color: var(--frame-text); border: 1px solid var(--frame-primary); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+
+.items { list-style: none; margin: 0; padding: 0; }
+.item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #DDD2BE; font-size: 14px; }
+.itemName { color: #1E2A24; }
+.amount { font-family: var(--font-mono); color: #1E2A24; }
+.total { display: flex; justify-content: space-between; padding: 12px 0; border-top: 1px solid #CBBC9E; font-weight: 600; color: #1E2A24; }
+
+.address { margin: 0; font-size: 14px; line-height: 1.6; color: #1E2A24; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.form { display: contents; }
+/* On a phone the main buttons run the whole width (FI-order-p). */
+.wide { justify-content: center; width: 100%; }
+.row a.cancelBtn, .row a.cancelBtn:hover { color: #8C2F23; }
+
+.doc { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid #DDD2BE; }
+.docName { display: flex; gap: 12px; align-items: center; }
+.docIcon { color: var(--frame-primary); }
+.docText { display: flex; flex-direction: column; gap: 2px; }
+.docTitle { color: #1E2A24; font-weight: 600; }
+.docSub { font-size: 13px; }
+.line { margin: 0; font-size: 14px; }
+
+/* FI-unpaid: "Not made yet" inside the panel */
+.waiting { padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.waitIcon { color: #A8874A; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.waitLine { margin: 0; font-size: 15px; line-height: 1.5; max-width: 440px; }
+
+/* FI-emailed: the toast's View email */
+.toastLink, a.toastLink { margin-left: 8px; min-height: 44px; display: inline-flex; align-items: center; color: var(--frame-accent); font-weight: 600; text-decoration: underline; cursor: pointer; }
+.toastLink:hover { color: var(--frame-accent); }
+
+.mail { display: block; width: 100%; height: 640px; border: 0; background: #ECE5D8; }
+
+/* FE-none */
+.empty { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+
+/* OwnerOrders: the chart */
+.chart { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+.chartHead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; }
+.chartText { display: flex; flex-direction: column; gap: 6px; }
+.chartKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.chartFig { display: flex; align-items: baseline; gap: 10px; }
+.chartCount { font: 400 36px/1 var(--font-display); color: #1E2A24; }
+.chartSales { font-size: 13px; }
+.chartTools { display: flex; gap: 8px; }
+.ranges { display: inline-flex; border: 1px solid #CBBC9E; border-radius: 2px; overflow: hidden; }
+.range, a.range { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: none; background: transparent; color: #1E2A24; font: 500 13px var(--font-sans); cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.range + .range { border-left: 1px solid #CBBC9E; }
+.rangeOn, a.rangeOn, a.rangeOn:hover { background: var(--frame-primary); color: var(--frame-text); }
+.range:hover { color: #1E2A24; text-decoration: none; }
+.tableBtn, a.tableBtn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid #CBBC9E; border-radius: 2px; background: transparent; color: #1E2A24; font: 500 13px var(--font-sans); cursor: pointer; text-decoration: none; box-sizing: border-box; }
+.tableBtn:hover { color: #1E2A24; text-decoration: none; }
+.tableBtnOn, a.tableBtnOn, a.tableBtnOn:hover { border-color: var(--frame-primary); background: var(--frame-primary); color: var(--frame-text); }
+.svg { display: block; overflow: visible; }
+.bar .barMark { fill: var(--frame-primary); }
+.bar:hover .barMark { fill-opacity: .82; }
+.hit { fill: transparent; cursor: crosshair; }
+.grid line { stroke: #DDD2BE; stroke-width: 1; }
+.axis { font-family: var(--font-mono); font-size: 11px; fill: #3A4740; }
+
+/* OwnerOrders: the filters */
+.filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter, a.filter { min-height: 40px; padding: 0 14px; background: var(--frame-text); color: #1E2A24; border: 1px solid #CBBC9E; }
+.filterOn, a.filterOn, a.filterOn:hover { background: var(--frame-primary); color: var(--frame-text); border: 1px solid var(--frame-primary); }
+
+/* OwnerOrders: the table (the design's .t) */
+.tableCard { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; overflow-x: auto; }
+.t { width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th { font: 500 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; text-align: left; color: #3A4740; background: #E5DCCB; padding: 12px 16px; border-bottom: 1px solid #CBBC9E; }
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td, .t tbody tr:last-child th { border-bottom: none; }
+.t .ref { text-align: left; padding: 14px 16px; border-bottom: 1px solid #DDD2BE; font: 500 14px var(--font-mono); color: #1E2A24; }
+.refLink, a.refLink, a.refLink:hover { color: #1E2A24; }
+.t .num { text-align: right; }
+.money { text-align: right; font-family: var(--font-mono); color: #1E2A24; }
+.next { display: flex; justify-content: flex-end; }
+.small, a.small { min-height: 36px; padding: 0 12px; }
+.note { margin: 0; font-size: 13px; }
+.tableRows th, .tableRows td { font-family: var(--font-mono); }
+
+@media (min-width: 800px) {
+  .wide { width: auto; justify-content: flex-start; }
+}

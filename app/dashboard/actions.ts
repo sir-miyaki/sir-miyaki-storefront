@@ -11,7 +11,6 @@ import { cancelPlan } from "@/lib/billing";
 import { cleanNote, cleanReason, requestRefund, saveCancelReason } from "@/lib/dashboard/cancel-refund";
 import { requireStoreAccess, requireViewer } from "@/lib/platform";
 import { formToRaw, type FormState } from "@/lib/dashboard/forms";
-import { fulfilOrder } from "@/lib/dashboard/orders";
 import { deleteProduct, getProduct, setProductActive } from "@/lib/dashboard/products";
 import { saveDrawnProduct } from "@/lib/dashboard/product-form";
 import { updateSettings } from "@/lib/dashboard/settings";
@@ -70,15 +69,6 @@ export async function deleteProductAction(slugArg: string, idArg: string, form: 
   revalidatePath(`/dashboard/${slug}/products`);
   revalidatePath(`/${slug}`);
   return goTo(`/dashboard/${slug}/products`);
-}
-
-export async function fulfilOrderAction(slugArg: string, refArg: string): Promise<ActionTarget> {
-  const slug = cleanSlug(slugArg);
-  const ref = cleanId(refArg);
-  const { store } = await requireStoreAccess(slug, ["owner", "staff"]);
-  const ok = await fulfilOrder(store.id, ref);
-  revalidatePath(`/dashboard/${slug}/orders`);
-  return goTo(`/dashboard/${slug}/orders/${ref}?${ok ? "fulfilled=1" : "fulfil=refused"}`);
 }
 
 export async function saveSettingsAction(slugArg: string, _prev: FormState, form: FormData): Promise<FormState> {

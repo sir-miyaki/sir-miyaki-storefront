@@ -19,17 +19,6 @@ export function getOrder(storeId: string, reference: string) {
   });
 }
 
-/** Marks a paid order of this store as sent to the customer. Only "paid"
- *  orders move; anything else (unpaid, already fulfilled, another store's)
- *  is refused. */
-export async function fulfilOrder(storeId: string, reference: string): Promise<boolean> {
-  const res = await prisma.storeOrder.updateMany({
-    where: { reference, storeId, status: "paid" },
-    data: { status: "fulfilled" },
-  });
-  return res.count > 0;
-}
-
 export async function storeCounts(storeId: string): Promise<{ products: number; activeProducts: number; paidOrders: number }> {
   const [products, activeProducts, paidOrders] = await Promise.all([
     prisma.storeProduct.count({ where: { storeId } }),

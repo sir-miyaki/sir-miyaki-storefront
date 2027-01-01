@@ -1,0 +1,152 @@
+/* The parts a Categories store adds to the Grocery template (step 16, the new
+   demo stores HD-*, approved on canvas 2, 1440 and 390 wide). Values copied
+   from the drawings' own CSS; "phone" is below the repo's 720px breakpoint,
+   as the drawings' .ph class. Everything else comes from Grocery.module.css. */
+
+/* The hero card's line under its figure (HD-home: max-width 300px). */
+.cardNote { font-size: 13px; color: var(--fg-muted); max-width: 300px; }
+
+/* HD-home's "Goes together" band and its top rule ("sec line"). */
+.setBand { padding: 64px var(--gutter); border-top: 1px solid var(--border-default); }
+.setGrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.setArt { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+.setText { display: flex; flex-direction: column; gap: 16px; justify-content: center; }
+.setTitle {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--fg-heading);
+  margin: 0;
+  font-size: 48px;
+  line-height: 1;
+}
+.setPrice { font: 500 18px var(--font-mono); color: var(--fg-heading); letter-spacing: -0.01em; }
+
+/* "b solid lg" and "b out lg". */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 13px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--fg-heading);
+  border-radius: 2px;
+  height: 52px;
+  padding: 0 28px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  cursor: pointer;
+  background: var(--fg-heading);
+  color: var(--bg-page);
+  text-decoration: none;
+}
+.btn:hover { background: transparent; color: var(--fg-heading); text-decoration: none; }
+.btnOut { composes: btn; background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.btnOut:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+
+/* The shop page's toolbar on a Categories store (HD-shop): the boxes don't
+   shrink or wrap their words, and the note sits at the right. */
+.toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+.toolbarNote { margin-left: auto; font-size: 13px; color: var(--fg-muted); }
+.controlFixed { flex: none; white-space: nowrap; }
+
+@media (max-width: 719px) {
+  .setGrid { grid-template-columns: 1fr; }
+  .demoWords { display: none; }
+  .setTitle { font-size: 32px; }
+}
+
+/* Category tiles keep a 16px gap on a phone (HD-home-p, HD-categories-p). */
+.tiles { composes: tiles from "./Grocery.module.css"; }
+@media (max-width: 719px) {
+  .tiles { gap: 16px; }
+}
+
+/* A category page's heading keeps 32px above it on a phone (HD-shop-p). */
+.groupHead { composes: aisleHead from "./Grocery.module.css"; }
+@media (max-width: 719px) {
+  .groupHead { padding: 32px var(--gutter) 24px; }
+}
+
+/* A set of pieces that go together (HD-set). */
+.setMain { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; padding: 24px var(--gutter) 48px; align-items: start; }
+.setCover { position: relative; aspect-ratio: 4 / 5; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+.setInfo { display: flex; flex-direction: column; gap: 18px; }
+.setH1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  color: var(--fg-heading);
+  margin: 0;
+  font-size: 56px;
+  line-height: 1;
+}
+.piece { display: flex; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--border-default); }
+.pieceArt { position: relative; width: 72px; aspect-ratio: 3 / 4; border-radius: 2px; overflow: hidden; background: var(--bg-raised); flex-shrink: 0; display: block; }
+.pieceArt img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.pieceText { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pieceName { font-size: 14px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; text-decoration: none; }
+.pieceDetail { font-size: 12px; color: var(--fg-muted); }
+.pieceSide { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.price { font: 500 13px var(--font-mono); color: var(--fg-heading); letter-spacing: -0.01em; }
+/* "b out sm". */
+.btnSm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 11px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  height: 36px;
+  padding: 0 14px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  color: var(--fg-heading);
+}
+.btnSm:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+.btnSm:disabled, .btnFull:disabled { opacity: 0.5; cursor: not-allowed; }
+.setTotalRow { display: flex; justify-content: space-between; align-items: baseline; padding-top: 6px; }
+.setTotalName { font-size: 15px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.btnFull { composes: btn; width: 100%; }
+.infoBox { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: 2px; background: var(--bg-surface); }
+.infoText { display: flex; flex-direction: column; gap: 3px; }
+.infoTitle { font-size: 14px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.infoLine { font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
+
+@media (max-width: 719px) {
+  .setMain { grid-template-columns: 1fr; gap: 28px; }
+  .setH1 { font-size: 36px; }
+}
+
+/* The gift stores' box under a category's chips (step 16, GF-shop, TY-shop),
+   with TY-shop's Age chips over it. */
+.noteSec { padding: 16px var(--gutter) 0; display: flex; flex-direction: column; gap: 12px; }
+.ageRow { composes: chips from "./Grocery.module.css"; align-items: center; }
+.ageK { composes: kick from "./Grocery.module.css"; }
+
+/* The gift stores' band of three tiles (step 16, GF-home's "Find the right
+   gift", TY-home's "How old are they?"): no photos are served for them yet,
+   so each shows the plain raised tile. */
+.bandGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.bandTile { display: flex; flex-direction: column; gap: 12px; text-decoration: none; color: inherit; }
+.bandArt { position: relative; display: block; aspect-ratio: 4 / 3; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+.bandFoot { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bandTitle { composes: disp from "./Grocery.module.css"; font-size: 26px; }
+.bandNote { composes: kick10 from "./Grocery.module.css"; }
+@media (max-width: 719px) {
+  .bandGrid { grid-template-columns: 1fr; }
+}
+/* A note box with an icon (PT-shop's "Tell us about your pet once",
+   PT-buyagain's reorder reminder): 14px 16px, the surface colour, a light
+   border; a 14px title and a 13px muted line at line height 1.5. */
+.boxWrap { padding: 16px var(--gutter) 0; }
+.box { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--border-default); border-radius: 2px; background: var(--bg-surface); }
+.boxText { display: flex; flex-direction: column; gap: 3px; }
+.boxTitle { font-size: 14px; font-weight: 600; color: var(--fg-heading); letter-spacing: 0.01em; }
+.boxLine { font-size: 13px; color: var(--fg-muted); line-height: 1.5; }
+.boxLine a { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }

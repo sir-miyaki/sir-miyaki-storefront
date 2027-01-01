@@ -1,6 +1,7 @@
 // The shopper's cart, kept in the browser only: product ids, sizes and
 // quantities, never prices (the server prices every order from its own catalogue).
 // Safe to import from client components.
+import { VARIANT_RE } from "./variant";
 
 export interface CartLine {
   productId: string;
@@ -18,8 +19,9 @@ export function cartKey(slug: string): string {
 }
 
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
-/** A size label: letters, digits, spaces and . / + - only, up to 12 characters. */
-export const SIZE_RE = /^[A-Za-z0-9 ./+-]{0,12}$/;
+/** A size label (letters, digits, spaces and . / + -, up to 12 characters),
+ *  with a colour after "|" for a product sold in colours (lib/shop/variant.ts). */
+export const SIZE_RE = VARIANT_RE;
 
 /** One key per product and size, so the same product in two sizes is two lines. */
 export function lineKey(productId: string, size: string): string {

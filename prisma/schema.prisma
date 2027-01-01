@@ -382,6 +382,15 @@ model Store {
   heroImageUrl          String?
   contactEmail          String?
   whatsapp              String?
+  /// GR-contact's Phone, Hours and Studio rows; each row shows only when set.
+  /// No owner screen sets these yet (undrawn); the Grocery demo is seeded.
+  contactPhone          String                @default("")
+  contactHours          String                @default("")
+  contactAddress        String                @default("")
+  /// GR-shipping's "Delivery area" ("Johannesburg and Pretoria"); empty hides the row.
+  deliveryArea          String                @default("")
+  /// GR-shipping and GR-faq: a shopper reports food that isn't fresh within this many hours.
+  returnsWindowHours    Int                   @default(24)
   instagram             String?
   facebook              String?
   deliveryCents         Int                   @default(0)
@@ -389,12 +398,58 @@ model Store {
   freeDeliveryFromCents Int?
   /// "2 to 4 working days": shown beside the fee (Settings > Delivery).
   deliveryTime          String                @default("")
+  /// The line under a Categories store's hero Delivery card (step 16,
+  /// HD-home: "Gauteng in 2 to 4 working days. ..."); empty leaves the card
+  /// out. No owner screen sets it yet (undrawn); the demos are seeded.
+  deliveryNote          String                @default("")
+  /// Big items (step 16, HD-bag): what two people bringing one inside costs,
+  /// added once to an order that holds any big item (null: no such fee); and
+  /// the delivery times the bag gives small and big items ("2 to 4 working
+  /// days"). No owner screen sets them yet (undrawn); the demo is seeded.
+  bigItemFeeCents       Int?
+  smallItemDays         String                @default("")
+  bigItemDays           String                @default("")
+  /// Steps 16, GF-* and TY-* (gift stores): the town in the footer's
+  /// copyright line ("Pretoria"; "" says Johannesburg); the gift message's
+  /// most letters (0: the store takes no gift message), the line under the
+  /// bag's gift wrap box and the counter's note; the "Send it ahead" fee for
+  /// a bag holding ready and made-to-order pieces (null: not offered); and
+  /// the most working days delivery takes, for the bag's arrival line. No
+  /// owner screen sets these yet (undrawn); the demos are seeded.
+  town                  String                @default("")
+  giftMessageMax        Int                   @default(0)
+  giftLine              String                @default("")
+  giftNote              String                @default("")
+  splitShipCents        Int?
+  deliveryMaxDays       Int?
+  giftWraps             StoreGiftWrap[]
   /// Shoppers may collect for free (Settings > Delivery, Collection).
   collectionOn          Boolean               @default(false)
   /// Where shoppers collect; shown to them only after they pay.
   collectionWhere       String                @default("")
   /// When shoppers can collect ("Saturdays, 09:00 to 12:00").
   collectionWhen        String                @default("")
+  /// "About 2 hours": how soon an order is usually ready to collect (OC-settings).
+  collectionReadyIn     String                @default("")
+  /// Returns (step 12): where shoppers send returns (EM-return-approved's
+  /// "Send it to") and the returns time OR-decline names ("past your 14-day
+  /// returns time"). No owner screen sets these yet (undrawn); the demos are seeded.
+  returnsAddress        String                @default("")
+  returnsDays           Int                   @default(14)
+  /// Delivery times (GN-slot): the same-day cut-off in minutes after midnight
+  /// in South Africa (660 = 11:00); null means the store offers no delivery
+  /// times. No owner screen sets these yet (undrawn); the demo is seeded.
+  slotCutoffMinute      Int?
+  /// Days with no delivery times, as weekday numbers (0 = Sunday), e.g. "0".
+  slotClosedDays        String                @default("")
+  /// Where same-day delivery goes, for GA-home's Next delivery card ("Johannesburg").
+  slotArea              String                @default("")
+  /// The phones the store sells for, by name (step 16, PH-phones' list). No
+  /// owner screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  phoneModels           String[]              @default([])
+  deliverySlots         DeliverySlot[]
+  sets                  StoreSet[]
+  discountCodes         DiscountCode[]
   payfastMerchantId     String?
   payfastMerchantKey    String?
   /// Encrypted with lib/crypto (never stored or shown in plain text).
@@ -429,13 +484,18 @@ model Store {
   orders                StoreOrder[]
   subscribers           StoreSubscriber[]
   restockRequests       StoreRestockRequest[]
+  reviews               StoreReview[]
+  popiaRequests         StorePopiaRequest[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
+  returns               StoreReturn[]
   logo                  StoreLogo?
   productPhotos         StoreProductPhoto[]
   visitDays             StoreVisitDay[]
   visitTags             StoreVisitTag[]
+  visitSources          StoreVisitSource[]
+  productViewDays       StoreProductViewDay[]
 
   @@index([pendingOwnerEmail])
 }
@@ -569,47 +629,119 @@ model PlanRefundRequest {
 }
 
 model StoreProduct {
-  id              String                  @id @default(cuid())
-  storeId         String
-  store           Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  slug            String
-  name            String
-  description     String                  @default("")
-  category        String                  @default("")
+  id                 String                  @id @default(cuid())
+  storeId            String
+  store              Store                   @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug               String
+  name               String
+  description        String                  @default("")
+  category           String                  @default("")
   /// The aisle (Grocery) or category (every other store) it sits in; category
   /// above keeps that group's name so the storefront reads it as before.
-  categoryId      String?
-  categoryRef     StoreCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  subCategoryId   String?
-  subCategory     StoreSubCategory?       @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
+  categoryId         String?
+  categoryRef        StoreCategory?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  subCategoryId      String?
+  subCategory        StoreSubCategory?       @relation(fields: [subCategoryId], references: [id], onDelete: SetNull)
   /// "Sold by" (CT-product): "each", "kilo" or "litre" (approved 28 Dec).
-  soldBy          String                  @default("each")
+  soldBy             String                  @default("each")
   /// How much one buys (step 6, the price per kilo line on Grocery cards):
   /// grams when sold by the kilo, millilitres by the litre, how many in the
   /// pack when sold each. Null when not set; no owner screen draws it yet.
-  unitAmount      Int?
+  unitAmount         Int?
   /// True when unitAmount is a rough weight ("about 3 kg").
-  unitApprox      Boolean                 @default(false)
+  unitApprox         Boolean                 @default(false)
   /// "Show it on the home page under Popular this week" (CT-product).
-  featured        Boolean                 @default(false)
-  priceCents      Int
-  compareAtCents  Int?
-  imageUrl        String?
+  featured           Boolean                 @default(false)
+  priceCents         Int
+  compareAtCents     Int?
+  imageUrl           String?
   /// Second photo shown when a shopper points at the product card.
-  hoverImageUrl   String?
+  hoverImageUrl      String?
   /// More photos for the product page gallery, after imageUrl.
-  galleryUrls     String[]                @default([])
+  galleryUrls        String[]                @default([])
   /// Short label on the card and product page, like New or Limited.
-  tag             String                  @default("")
+  tag                String                  @default("")
+  /// The line under the name on a Categories store's card (step 16, HD-home:
+  /// "Living room · H 32 cm · Stoneware"); empty shows the group alone. No
+  /// owner screen sets it yet (undrawn); the demos are seeded.
+  cardLine           String                  @default("")
+  /// A second, light label on the card beside tag (HD-home's "Big item").
+  /// No owner screen sets it yet (undrawn); the demos are seeded.
+  badge              String                  @default("")
+  /// A Categories store's product page (step 16, HD-product): the Size and
+  /// weight rows ("Height|32 cm"), the Made of and Care lines, the delivery
+  /// box's second line and the drawing beside the rows ("vase", or "" for
+  /// none). No owner screen sets them yet (undrawn); the demos are seeded.
+  specs              String[]                @default([])
+  madeOf             String                  @default("")
+  care               String                  @default("")
+  deliveryLine       String                  @default("")
+  sizeDrawing        String                  @default("")
+  /// The products under "Goes with", by slug, in order; empty shows the
+  /// store's other products, same category first.
+  goesWith           String[]                @default([])
   /// Total in stock. For a product with sizes this is the sum of its sizes' stock.
-  stock           Int                     @default(0)
-  active          Boolean                 @default(true)
-  sortOrder       Int                     @default(0)
-  createdAt       DateTime                @default(now())
-  updatedAt       DateTime                @updatedAt
-  sizes           StoreProductSize[]
-  restockRequests StoreRestockRequest[]
-  recipeUses      StoreRecipeIngredient[]
+  stock              Int                     @default(0)
+  active             Boolean                 @default(true)
+  sortOrder          Int                     @default(0)
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  sizes              StoreProductSize[]
+  colours            StoreProductColour[]
+  /// A big item (step 16, HD-bag): two people bring it inside, for the
+  /// store's bigItemFeeCents, and it arrives in the store's bigItemDays.
+  bigItem            Boolean                 @default(false)
+  /// The short name HD-bag's summary uses ("Rattan chair arrives"); "" uses the name.
+  shortName          String                  @default("")
+  /// The line under the name in the bag (HD-bag: "Bone, oat and sage · 50 ×
+  /// 50 cm"); "" uses cardLine. A product with sizes or colours shows those.
+  bagLine            String                  @default("")
+  /// Steps 16, GF-product and TY-product: the line over the name ("" uses
+  /// the category), the picker's heading ("Animal"; "" says Size), a name
+  /// the shopper adds (its field's label, most letters, note and the drawing
+  /// beside the preview; 0 letters: no name), the days it takes to make (null:
+  /// ready to send), the labels under the text ("Age 3+", "6 pieces"), a
+  /// warning box, small parts (the No small parts filter), the bag's line
+  /// under the name, a similar product to swap for when it sells out, what
+  /// it suits in the gift finder, and the youngest age it is for. No owner
+  /// screen sets these yet (undrawn); the demos are seeded.
+  pdpKicker          String                  @default("")
+  optionLabel        String                  @default("")
+  personaliseLabel   String                  @default("")
+  personaliseMax     Int                     @default(0)
+  personaliseNote    String                  @default("")
+  personaliseDrawing String                  @default("")
+  makeDays           Int?
+  pdpTags            String[]                @default([])
+  warningTitle       String                  @default("")
+  warningText        String                  @default("")
+  smallParts         Boolean                 @default(false)
+  bagNote            String                  @default("")
+  similarSlug        String                  @default("")
+  likes              String[]                @default([])
+  ageMin             Int?
+  /// PT-product (step 16): one pack's weight in grams (the price per kg is
+  /// worked out from it on the server), the page's own kicker and crumb
+  /// words, the paw line, and a reorder reminder's weeks (null: none). No
+  /// owner screen sets them yet (undrawn); the Pet supplies demo is seeded.
+  packGrams       Int?
+  pageKicker      String                  @default("")
+  crumbName       String                  @default("")
+  suits           String                  @default("")
+  remindWeeks     Int?
+  /// PH-product (step 16): the phones it is made for (none: it fits any
+  /// phone, as fitNote says, "Fits all USB-C phones") and the "Phones it
+  /// fits" rows ("Demo phone A2 Plus|No, see the Plus case"). No owner
+  /// screen sets them yet (undrawn); the Phone accessories demo is seeded.
+  fits            String[]                @default([])
+  fitNote         String                  @default("")
+  fitRows         String[]                @default([])
+  sections           StoreProductSection[]
+  restockRequests    StoreRestockRequest[]
+  viewDays           StoreProductViewDay[]
+  recipeUses         StoreRecipeIngredient[]
+  setUses            StoreSetItem[]
+  reviews            StoreReview[]
 
   @@unique([storeId, slug])
   @@index([storeId, active])
@@ -654,14 +786,41 @@ model StoreSubCategory {
 
 /// One size of a store product (S, M, 42, 500 ml…) with its own stock.
 model StoreProductSize {
+  id         String       @id @default(cuid())
+  productId  String
+  product    StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label      String
+  stock      Int          @default(0)
+  /// This size's own price (step 16, HD-product's "Small · H 22 cm, R320");
+  /// null uses the product's price. The bag, its server check, checkout and
+  /// the PayFast amount all read it on the server.
+  priceCents Int?
+  /// The line after the label on the size button ("H 22 cm"); "" for none.
+  detail     String       @default("")
+  /// This bag size's weight in grams (step 16, PT-bag's price per kg).
+  grams      Int?
+  sortOrder  Int          @default(0)
+
+  @@unique([productId, label])
+  @@index([productId])
+}
+
+/// One colour a store product comes in (step 16, HD-product's swatches:
+/// "Colour: Blush clay"). Stock is per size, not per colour. No owner screen
+/// sets colours yet (undrawn); the Home decor demo is seeded.
+model StoreProductColour {
   id        String       @id @default(cuid())
   productId String
   product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  label     String
-  stock     Int          @default(0)
+  name      String
+  /// The swatch's fill, "#D9B8A6".
+  hex       String
+  /// PH-bag (step 16): this colour's own stock, under the size's or the
+  /// product's; null: no limit of its own. No owner screen sets it yet.
+  stock     Int?
   sortOrder Int          @default(0)
 
-  @@unique([productId, label])
+  @@unique([productId, name])
   @@index([productId])
 }
 
@@ -697,6 +856,21 @@ model StoreOrder {
   address               String            @default("")
   subtotalCents         Int
   deliveryCents         Int               @default(0)
+  /// The big-item fee (step 16, HD-bag's "Big item delivery, two people"),
+  /// worked out on the server; part of totalCents.
+  bigItemCents          Int               @default(0)
+  /// Gift stores (step 16, GF-gift, GF-bag, TY-gift): the wrap picked and
+  /// its price, the card's message (plain text, capped by the store), hide
+  /// prices on the packing slip, send to another address, the product the
+  /// gift is for ("" for the whole order) and the "Send it ahead" fee. All
+  /// worked out on the server; the prices are part of totalCents.
+  giftWrapName          String            @default("")
+  giftWrapCents         Int               @default(0)
+  giftMessage           String            @default("")
+  giftHidePrices        Boolean           @default(false)
+  giftOtherAddress      Boolean           @default(false)
+  giftFor               String            @default("")
+  splitShipCents        Int               @default(0)
   totalCents            Int
   /// The payment company the order is paid through, fixed when it is placed:
   /// "payfast" | "paystack".
@@ -709,12 +883,153 @@ model StoreOrder {
   /// this order; others wait for it instead of starting a second trip.
   paystackStartUntil    DateTime?
   paidAt                DateTime?
+  /// Grocery delivery time (GN-slot): the day ("2026-12-19", South African
+  /// date) and the slot's times, copied when the order is placed.
+  slotDate              String?
+  slotId                String?
+  slotStartMinute       Int?
+  slotEndMinute         Int?
+  /// The shopper chose to collect from the store (no delivery fee, no slot).
+  collect               Boolean           @default(false)
+  /// The discount code applied (GR-checkout-code), upper-cased, and what it took off.
+  discountCode          String?
+  discountCents         Int               @default(0)
+  /// Payment problems kept for the owner, comma-separated: "slot_full" (paid
+  /// into a full delivery time), "code_over_limit" (another order with the
+  /// same one-use code was paid first), "paid_after_cancel" (a verified
+  /// payment for an order that was cancelled). The money was taken each time.
+  paymentNote           String?
+  /// OR-cancel: when the owner cancelled a paid order, and why ("stock" |
+  /// "asked" | "other").
+  cancelledAt           DateTime?
+  cancelReason          String?
+  /// The refund the cancel owes the shopper, in cents (the order's total).
+  /// Only recorded: no money moves from Kgosi. refundState is "owed" until a
+  /// refund through the store's payment company is built (before step 12).
+  refundCents           Int?
+  refundState           String?
+  /// The shopper who placed it, when they were signed in to this store at
+  /// checkout (set on the server from the session, never from the form). Their
+  /// paid orders make up GN-buyagain. Unlinked, not deleted, with the account.
+  shopperId             String?
+  shopper               Shopper?          @relation(fields: [shopperId], references: [id], onDelete: SetNull)
+  /// Tracking (step 10): when the owner marked it sent (FE-send), with which
+  /// courier ("The Courier Guy", or "Own delivery" for the store's own
+  /// driver) and its tracking number, and when they marked it delivered.
+  /// Owner only; the shopper's track page and EM-shipped/EM-delivered read them.
+  sentAt                DateTime?
+  courier               String?
+  trackingNumber        String?
+  deliveredAt           DateTime?
+  /// Collection (step 11, OC-ready and OC-collected): when the owner marked a
+  /// collect order ready, and when they marked it collected. Owner only.
+  readyAt               DateTime?
+  collectedAt           DateTime?
   createdAt             DateTime          @default(now())
   updatedAt             DateTime          @updatedAt
   lines                 StoreOrderLine[]
   paystackAttempts      PaystackAttempt[]
+  returnRequest         StoreReturn?
 
   @@index([storeId, createdAt])
+  @@index([storeId, slotDate])
+  @@index([shopperId, createdAt])
+}
+
+/// A shopper's return request (step 12: GR-return-new, OR-returns to
+/// OR-declined). One per order. status moves one step at a time:
+/// "waiting" -> "approved" | "declined"; "approved" -> "refunding" (while the
+/// refund is asked for) -> "refunded", or back to "approved" when the payment
+/// company refuses it (refundFailedAt, refundError). No money moves through
+/// Kgosi today: lib/shop/refund.ts sendRefund always answers "not available".
+model StoreReturn {
+  id              String            @id @default(cuid())
+  storeId         String
+  store           Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderId         String            @unique
+  order           StoreOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  /// The signed-in shopper who asked (from the session, never the form).
+  shopperId       String?
+  shopper         Shopper?          @relation(fields: [shopperId], references: [id], onDelete: SetNull)
+  status          String            @default("waiting")
+  /// What happened (lib/shop/return-words.ts RETURN_REASONS) and their words.
+  reason          String
+  message         String            @default("")
+  /// The items' total the shopper asked back, in cents (delivery not included).
+  askedCents      Int
+  /// OR-return's choice: "back" (refund when it comes back) or "now".
+  refundWhen      String?
+  approvedAt      DateTime?
+  /// OR-decline: the reason picked ("late" | "used" | "other") and the message.
+  declineReason   String?
+  declineMessage  String?
+  declinedAt      DateTime?
+  /// OR-refund's choices, kept from the first try (Try again and "I refunded
+  /// in PayFast" use them): the amount, with delivery or not, restock, note.
+  refundCents     Int?
+  refundDelivery  Boolean           @default(false)
+  restock         Boolean           @default(false)
+  refundNote      String?
+  refundFailedAt  DateTime?
+  /// A short code from the payment company's answer, never a body.
+  refundError     String?
+  refundedAt      DateTime?
+  /// The owner marked it refunded in their own payment account.
+  refundedByOwner Boolean           @default(false)
+  restockedAt     DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  lines           StoreReturnLine[]
+
+  @@index([storeId, status, createdAt])
+  @@index([shopperId, createdAt])
+}
+
+/// One order line a return asks back (the whole line's quantity).
+model StoreReturnLine {
+  id          String      @id @default(cuid())
+  returnId    String
+  request     StoreReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  orderLineId String
+  productId   String?
+  name        String
+  size        String      @default("")
+  unitCents   Int
+  qty         Int
+
+  @@index([returnId])
+}
+
+/// One Grocery delivery time a store offers every delivery day (GN-slot), e.g.
+/// 14:00 to 16:00 for up to 10 orders.
+model DeliverySlot {
+  id          String @id @default(cuid())
+  storeId     String
+  store       Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  startMinute Int
+  endMinute   Int
+  capacity    Int
+  sortOrder   Int    @default(0)
+
+  @@index([storeId])
+}
+
+/// A store's discount code (GR-checkout-code). Owners can't make codes yet
+/// (Settings, Discounts is undrawn); the demo store's WELCOME10 is seeded.
+model DiscountCode {
+  id           String    @id @default(cuid())
+  storeId      String
+  store        Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// Upper case, letters and digits.
+  code         String
+  percentOff   Int
+  active       Boolean   @default(true)
+  expiresAt    DateTime?
+  /// How many paid orders one email may use it on; null for no limit.
+  usesPerEmail Int?
+  createdAt    DateTime  @default(now())
+
+  @@unique([storeId, code])
 }
 
 /// One trip to Paystack's checkout for a store order. Paystack refuses a
@@ -743,8 +1058,18 @@ model StoreOrderLine {
   name      String
   /// The size the shopper picked, or "" for a product without sizes.
   size      String     @default("")
+  /// The colour the shopper picked (step 16), or "" for a product without colours.
+  colour    String     @default("")
+  /// The name the shopper had added (step 16, GF-product), or "".
+  personal  String     @default("")
   unitCents Int
   qty       Int
+  /// PT-product's "If this size sells out": "swap", "leave", or "" (asked
+  /// nothing), and "Remind me to reorder" (step 16).
+  ifSoldOut String     @default("")
+  remind    Boolean    @default(false)
+  /// The phone the shopper picked for the line (step 16, PH-bag), or "".
+  phone     String     @default("")
 
   @@index([orderId])
 }
@@ -816,6 +1141,33 @@ model StoreVisitDay {
   @@id([storeId, day])
 }
 
+/// Where a day's visits came from (FO-visits, step 14): one count per coarse
+/// source (whatsapp, instagram, facebook, google, direct, other), read from the
+/// referring site's name only. The address itself is never kept.
+model StoreVisitSource {
+  storeId String
+  store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  day     DateTime @db.Date
+  source  String
+  count   Int      @default(0)
+
+  @@id([storeId, day, source])
+}
+
+/// A product page's views on one day (FO-visits' Most viewed products): one
+/// person counts once per product per day, by the same daily tag as visits.
+model StoreProductViewDay {
+  storeId   String
+  store     Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  day       DateTime     @db.Date
+  count     Int          @default(0)
+
+  @@id([storeId, productId, day])
+  @@index([storeId, day])
+}
+
 /// Today's scrambled visit tags. Deleted once their day is over.
 model StoreVisitTag {
   /// HMAC-SHA256 (hex) of the day's secret over store, IP and browser.
@@ -823,9 +1175,11 @@ model StoreVisitTag {
   storeId String
   store   Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
   day     DateTime @db.Date
+  /// A product view's tag (true) or a visit's (false): each has its own daily cap.
+  product Boolean  @default(false)
 
   @@index([day])
-  @@index([storeId, day])
+  @@index([storeId, day, product])
 }
 
 /// A product photo an owner or staff member uploaded on Add product or Edit
@@ -916,29 +1270,32 @@ model StoreRecipeIngredient {
 // store. Owners and the Kgosi team sign in with Better Auth (User); shoppers
 // never do, and the original shop's Customer table is separate again.
 model Shopper {
-  id           String   @id @default(cuid())
-  storeId      String
-  store        Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  id               String                @id @default(cuid())
+  storeId          String
+  store            Store                 @relation(fields: [storeId], references: [id], onDelete: Cascade)
   /// Lower-cased, unique within the store.
-  email        String
-  firstName    String
-  lastName     String
+  email            String
+  firstName        String
+  lastName         String
   /// bcrypt (lib/auth.ts hashPassword), never the password.
-  passwordHash String
+  passwordHash     String
   /// GR-signup's "Send me news and offers" box, and GR-emails' News and offers.
-  newsOptIn    Boolean  @default(false)
+  newsOptIn        Boolean               @default(false)
   /// GR-details' "Phone (optional)": only for delivery drivers.
-  phone        String?
+  phone            String?
   /// GR-emails' "Back in stock" switch.
-  backInStockOptIn Boolean @default(true)
+  backInStockOptIn Boolean               @default(true)
   /// Set when the confirmation link is opened; until then the account can't sign in.
-  confirmedAt  DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  sessions     ShopperSession[]
-  resetTokens  ShopperResetToken[]
-  addresses    ShopperAddress[]
-  confirmTokens ShopperConfirmToken[]
+  confirmedAt      DateTime?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  sessions         ShopperSession[]
+  resetTokens      ShopperResetToken[]
+  addresses        ShopperAddress[]
+  confirmTokens    ShopperConfirmToken[]
+  orders           StoreOrder[]
+  returns          StoreReturn[]
+  reviews          StoreReview[]
 
   @@unique([storeId, email])
   @@map("shopper")
@@ -1022,4 +1379,130 @@ model ShopperConfirmToken {
 
   @@index([shopperId])
   @@map("shopper_confirm_token")
+}
+
+// ─────────────────────────── Product reviews (step 13) ───────────────────────────
+// A review of one product by a shopper who bought it: a paid order of theirs
+// in the same store holding the product (RV-list, RV-one, RV-approved,
+// GR-review-write, GR-review-sent, GA-product's reviews). It shows on the
+// product page only once the owner approves it. One review per shopper and
+// product. The name is copied when it is written, as the drawings show it:
+// "Thandi" on the product page, "Thandi M." to the owner.
+model StoreReview {
+  id             String       @id @default(cuid())
+  storeId        String
+  store          Store        @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId      String
+  product        StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  /// Deleting the account deletes the shopper's reviews with it.
+  shopperId      String
+  shopper        Shopper      @relation(fields: [shopperId], references: [id], onDelete: Cascade)
+  /// The order that bought it ("Bought on order KG-10482").
+  orderReference String
+  firstName      String
+  lastInitial    String       @default("")
+  /// 1 to 5.
+  rating         Int
+  body           String       @default("")
+  /// The owner's reply, shown under the review once approved.
+  reply          String       @default("")
+  /// "waiting" | "approved" | "hidden"
+  status         String       @default("waiting")
+  decidedAt      DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@unique([shopperId, productId])
+  @@index([storeId, status, createdAt])
+  @@index([productId, status, createdAt])
+  @@map("store_review")
+}
+
+/// A shopper's POPIA request (GR-data). The owner answers it by replying to
+/// EM-owner-data, whose Reply-To is the shopper's checked address; Kgosi keeps
+/// this row as the record that it was asked. Deleted with the store only.
+model StorePopiaRequest {
+  id        String   @id @default(cuid())
+  storeId   String
+  store     Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// POPIA-0417: numbered per store from 1.
+  number    Int
+  email     String
+  /// "copy" | "fix" | "delete" | "marketing"
+  kind      String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([storeId, number])
+}
+
+/// A set of products that go together (step 16, HD-home's "Goes together"
+/// band and HD-set). No owner screen makes sets yet (undrawn); the Home decor
+/// demo is seeded.
+model StoreSet {
+  id            String         @id @default(cuid())
+  storeId       String
+  store         Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  slug          String
+  name          String
+  /// The home band's line ("Four pieces chosen to sit together: ...").
+  teaser        String         @default("")
+  /// The set page's line under its name.
+  description   String         @default("")
+  /// The set page's delivery box: its title and line; empty leaves it out.
+  deliveryTitle String         @default("")
+  deliveryText  String         @default("")
+  sortOrder     Int            @default(0)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  items         StoreSetItem[]
+
+  @@unique([storeId, slug])
+  @@index([storeId, sortOrder])
+}
+
+/// One product in a set, in the set's order, with the line under its name
+/// on the set page ("H 150 × W 95 × D 70 cm · Big item, R350 delivery").
+model StoreSetItem {
+  id        String       @id @default(cuid())
+  setId     String
+  set       StoreSet     @relation(fields: [setId], references: [id], onDelete: Cascade)
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  detail    String       @default("")
+  sortOrder Int          @default(0)
+
+  @@unique([setId, productId])
+  @@index([productId])
+}
+
+/// One gift wrap a store offers (step 16, GF-gift's Wrapping choices; TY's
+/// one "Gift wrap and a card"). A price of 0 is "No wrapping". No owner
+/// screen sets them yet (undrawn); the demos are seeded.
+model StoreGiftWrap {
+  id         String @id @default(cuid())
+  storeId    String
+  store      Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  name       String
+  line       String @default("")
+  priceCents Int    @default(0)
+  sortOrder  Int    @default(0)
+
+  @@index([storeId, sortOrder])
+}
+
+/// One open-and-close row on a product page (step 16, GF-product's "Made by
+/// hand", TY-product's "Safety and age"): plain words, or label and value
+/// rows ("Age|3 years and up"). A product with rows here shows them in place
+/// of the Size and weight rows. No owner screen sets them yet (undrawn).
+model StoreProductSection {
+  id        String       @id @default(cuid())
+  productId String
+  product   StoreProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title     String
+  body      String       @default("")
+  rows      String[]     @default([])
+  open      Boolean      @default(false)
+  sortOrder Int          @default(0)
+
+  @@index([productId, sortOrder])
 }

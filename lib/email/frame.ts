@@ -37,13 +37,22 @@ export type EmailBrand = { kind: "kgosi" } | { kind: "store"; name: string };
 /** One part of the email body, top to bottom. */
 export type EmailPart =
   | { type: "paragraph"; text: string; size?: 13 | 14 | 15 }
+  /** A 15px paragraph with one code in the mono type (EM-shipped's
+   *  "Your tracking number is TCG 4410 2287. Use it on ..."). */
+  | { type: "code-paragraph"; before: string; code: string; after: string }
   | { type: "button"; label: string; href: string }
-  /** Label and amount rows with a line under each (EM-plan-changed). */
-  | { type: "rows"; rows: { label: string; value: string }[] }
+  /** Label and amount rows with a line under each (EM-plan-changed), and an
+   *  optional bold last row with no line (EM-owner-new-order's "Total paid",
+   *  EM-order-cancelled's "Refunded", EM-order-receipt's last row). */
+  | { type: "rows"; rows: { label: string; value: string }[]; total?: { label: string; value: string } }
   | { type: "attachments"; files: string[] }
   /** A bold label over one line of detail, 14px (EM-owner-password's
    *  "Changed from", EM-payfast-linked's "PayFast merchant ID"). */
-  | { type: "detail"; label: string; value: string };
+  | { type: "detail"; label: string; value: string | string[] }
+  /** The shopper's or the store's own words, in a sand box with a brass
+   *  line on the left (EM-owner-return, EM-return-copy, EM-refunded), and
+   *  EM-owner-review's review text (15px). */
+  | { type: "quote"; text: string };
 
 export interface EmailSpec {
   /** The subject line. */
@@ -108,6 +117,8 @@ function partHtml(part: EmailPart, base: string): string {
       const size = part.size ?? 15;
       return `<p style="margin:0;font-family:${SANS};font-size:${size}px;line-height:1.6;color:${EMAIL_COLOURS.body}">${escapeHtml(part.text)}</p>`;
     }
+    case "code-paragraph":
+      return `<p style="margin:0;font-family:${SANS};font-size:15px;line-height:1.6;color:${EMAIL_COLOURS.body}">${escapeHtml(part.before)}<span style="font-family:${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.code)}</span>${escapeHtml(part.after)}</p>`;
     case "button": {
       const href = safeHref(part.href);
       if (!href) throw new Error(`email button "${part.label}" needs an https link`);
@@ -121,10 +132,17 @@ function partHtml(part: EmailPart, base: string): string {
             `<tr><td style="${cell};font-family:${SANS};font-size:14px">${escapeHtml(r.label)}</td><td align="right" style="${cell};text-align:right;font:500 13px ${MONO}">${escapeHtml(r.value)}</td></tr>`,
         )
         .join("");
-      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}</table>`;
+      const total = part.total
+        ? `<tr><td style="padding:12px 0;font-family:${SANS};font-size:14px;font-weight:600;color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.label)}</td><td align="right" style="padding:12px 0;text-align:right;font:500 15px ${MONO};color:${EMAIL_COLOURS.heading}">${escapeHtml(part.total.value)}</td></tr>`
+        : "";
+      return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse">${rows}${total}</table>`;
     }
-    case "detail":
-      return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b><br>${escapeHtml(part.value)}</p>`;
+    case "detail": {
+      const lines = (Array.isArray(part.value) ? part.value : [part.value]).map(escapeHtml).join("<br>");
+      return `<p style="margin:0;font-family:${SANS};font-size:14px;line-height:1.6;color:${EMAIL_COLOURS.body}"><b style="color:${EMAIL_COLOURS.heading}">${escapeHtml(part.label)}</b>${lines ? `<br>${lines}` : ""}</p>`;
+    }
+    case "quote":
+      return `<div style="background:${EMAIL_COLOURS.page};border-left:3px solid #B8954F;padding:14px 16px;font-family:${SANS};font-size:15px;line-height:1.6;color:${EMAIL_COLOURS.heading};white-space:pre-line">${escapeHtml(part.text)}</div>`;
     case "attachments":
       return `<p style="margin:0;font-family:${SANS};font-size:13px;line-height:1.6;color:${EMAIL_COLOURS.body}"><img src="${base}/email/attach_file.png" width="16" height="16" alt="" style="width:16px;height:16px;vertical-align:-3px;border:0"> ${part.files.map(escapeHtml).join(" · ")}</p>`;
   }
@@ -134,12 +152,16 @@ function partText(part: EmailPart): string {
   switch (part.type) {
     case "paragraph":
       return part.text;
+    case "code-paragraph":
+      return `${part.before}${part.code}${part.after}`;
     case "button":
       return `${part.label}: ${safeHref(part.href)}`;
     case "rows":
-      return part.rows.map((r) => `${r.label}: ${r.value}`).join("\n");
+      return [...part.rows, ...(part.total ? [part.total] : [])].map((r) => `${r.label}: ${r.value}`).join("\n");
     case "detail":
-      return `${part.label}\n${part.value}`;
+      return [part.label, ...(Array.isArray(part.value) ? part.value : [part.value])].join("\n");
+    case "quote":
+      return part.text;
     case "attachments":
       return `Attached: ${part.files.join(", ")}`;
   }

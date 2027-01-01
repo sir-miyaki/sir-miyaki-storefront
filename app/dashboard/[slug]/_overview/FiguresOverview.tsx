@@ -86,13 +86,25 @@ function Spark({ tile, id }: { tile: Tile; id: string }) {
   );
 }
 
-function TileCard({ tile, id }: { tile: Tile; id: string }) {
+function TileCard({ tile, id, href }: { tile: Tile; id: string; href?: string }) {
+  const kick = (
+    <>
+      <span className={styles.deskOnly}>{tile.kick}</span>
+      <span className={styles.phoneOnly}>{tile.phoneKick}</span>
+    </>
+  );
   return (
     <div className={styles.tile}>
       <div className={styles.tileHead}>
         <span className={styles.tileKick}>
-          <span className={styles.deskOnly}>{tile.kick}</span>
-          <span className={styles.phoneOnly}>{tile.phoneKick}</span>
+          {/* Store visits opens its page (FO-visits), drawn as a plain link in the label's own look. */}
+          {href ? (
+            <a href={href} className={styles.tileKickLink}>
+              {kick}
+            </a>
+          ) : (
+            kick
+          )}
         </span>
         <span className={styles.tileIcon}>
           <SMIcon name={tile.icon} />
@@ -425,7 +437,7 @@ export function FiguresOverview({
       <section aria-label="Key figures" className={styles.tiles}>
         <TileCard tile={t.sales} id="ov-ks1" />
         <TileCard tile={t.orders} id="ov-ks2" />
-        <TileCard tile={t.visits} id="ov-ks3" />
+        <TileCard tile={t.visits} id="ov-ks3" href={`${base}/visits`} />
         <TileCard tile={attention} id="ov-ks4" />
       </section>
       <div className={styles.deskOnly}>

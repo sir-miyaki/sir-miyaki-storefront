@@ -7,12 +7,13 @@
 // (lib/shop/account-shown.ts).
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ACCOUNT_SHOWN, type AccountShown } from "@/lib/shop/account-shown";
+import { accountShown, type AccountShown } from "@/lib/shop/account-shown";
 import { accountPath, addressesPath, detailsPath } from "@/lib/shop/shopper-paths";
+import { buyAgainPath } from "@/lib/shop/buy-again";
 import { SignOutButton } from "./AccountPages";
 import styles from "./Account.module.css";
 
-export type AccountTab = "orders" | "addresses" | "returns" | "details";
+export type AccountTab = "orders" | "buyagain" | "addresses" | "returns" | "details";
 
 export interface AccountMenuItem {
   key: AccountTab;
@@ -22,9 +23,10 @@ export interface AccountMenuItem {
 
 /** The drawn menu, in order, without the items still hidden. Returns has no
  *  page yet, so it has no address either. */
-export function accountMenu(slug: string, shown: AccountShown = ACCOUNT_SHOWN): AccountMenuItem[] {
+export function accountMenu(slug: string, shown: AccountShown = accountShown()): AccountMenuItem[] {
   const items: (AccountMenuItem & { show: boolean })[] = [
     { key: "orders", label: "Orders", href: accountPath(slug), show: shown.menuOrders },
+    { key: "buyagain", label: "Buy again", href: buyAgainPath(slug), show: shown.menuBuyAgain },
     { key: "addresses", label: "Addresses", href: addressesPath(slug), show: true },
     { key: "returns", label: "Returns", href: `/${slug}/account/returns`, show: shown.menuReturns },
     { key: "details", label: "Details", href: detailsPath(slug), show: true },
@@ -38,7 +40,8 @@ export function AccountShell({
   email,
   since,
   current,
-  shown = ACCOUNT_SHOWN,
+  shown = accountShown(),
+  mast,
   children,
 }: {
   slug: string;
@@ -48,16 +51,24 @@ export function AccountShell({
   since: string;
   current: AccountTab;
   shown?: AccountShown;
+  /** GN-buyagain's own mast: "Your account" over the page's title, with no
+   *  email line; GN-order-detail's: the order, with its "Placed …" line.
+   *  Every other page shows the shopper's name. */
+  mast?: { kick: string; title: string; line?: string };
   children: ReactNode;
 }) {
   return (
     <main>
       <section className={styles.mast}>
-        <span className={styles.kick}>Account</span>
-        <h1 className={`${styles.disp} ${styles.disp40}`}>{name}</h1>
-        <p className={styles.signedAs}>
-          {email} · Member since {since}
-        </p>
+        <span className={styles.kick}>{mast ? mast.kick : "Account"}</span>
+        <h1 className={`${styles.disp} ${styles.disp40}`}>{mast ? mast.title : name}</h1>
+        {mast ? (
+          mast.line ? <p className={styles.signedAs}>{mast.line}</p> : null
+        ) : (
+          <p className={styles.signedAs}>
+            {email} · Member since {since}
+          </p>
+        )}
       </section>
       <section className={styles.acct}>
         <nav aria-label="Account" className={styles.menu}>

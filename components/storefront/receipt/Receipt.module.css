@@ -1,0 +1,111 @@
+/* ST-receipt, ST-receipt-sent and ST-receipt-error (second canvas, 1440 and
+   390), the shopper's receipt and invoice page in every store. Values copied
+   from the drawings; "phone" is below the repo's 720px breakpoint, as the
+   drawings' .ph class. */
+
+.mast { padding: 56px var(--gutter) 32px; border-bottom: 1px solid var(--border-default); }
+.kick {
+  display: block;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+}
+.disp { font-family: var(--font-display); font-weight: 400; color: var(--fg-heading); margin: 0; font-size: 64px; line-height: 0.95; }
+.intro { font-size: 15px; line-height: 1.6; color: var(--fg-body); margin: 14px 0 0; max-width: 520px; }
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 56px;
+  padding: 40px var(--gutter) 72px;
+  align-items: start;
+  max-width: 1100px;
+}
+.docs { display: flex; flex-direction: column; gap: 12px; }
+
+/* "We emailed both PDFs…" (ST-receipt-sent). */
+.sent { margin: 0; padding: 14px 16px; border: 1px solid var(--border-default); background: var(--bg-raised); font-size: 14px; }
+
+/* The Receipt / Invoice switch: two radio buttons and CSS only, as drawn. */
+.radio { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch { display: flex; gap: 0; margin-bottom: 16px; }
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--fg-heading);
+  font: 600 12px var(--font-sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--fg-heading);
+}
+.tabNext { border-left: 0; }
+.pane { display: none; }
+/* The drawing's chosen tab names a colour its page never sets
+   (var(--bg-base)), so its text falls back to the page's body colour; built
+   as the approved picture shows it (listed for design in the step 10 report). */
+.recRadio:checked ~ .panes .recPane,
+.invRadio:checked ~ .panes .invPane { display: block; }
+.recRadio:checked ~ .switch .recTab,
+.invRadio:checked ~ .switch .invTab { background: var(--fg-heading); color: var(--fg-body); }
+.radio:focus-visible ~ .switch .tab { outline-offset: 2px; }
+.recRadio:focus-visible ~ .switch .recTab,
+.invRadio:focus-visible ~ .switch .invTab { outline: 2px solid var(--fg-heading); }
+
+/* ST-receipt-error. */
+.alert { display: flex; flex-direction: column; gap: 14px; padding: 24px; border: 1px solid #8c2f23; background: var(--bg-raised); }
+.alertTitle { font: 600 13px var(--font-sans); text-transform: uppercase; letter-spacing: 0.08em; color: #8c2f23; }
+.alertText { font-size: 14px; }
+
+/* "Your copies". */
+.copies { display: flex; flex-direction: column; gap: 12px; padding: 24px; background: var(--bg-raised); border: 1px solid var(--border-default); border-radius: 2px; }
+.copiesKick { composes: kick; margin-bottom: 0; }
+.copiesText { font-size: 14px; }
+.form { margin: 0; display: flex; }
+.back {
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+}
+
+.b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font: 700 13px var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  height: 52px;
+  padding: 0 28px;
+  box-sizing: border-box;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.b:hover { text-decoration: none; }
+.full { width: 100%; }
+.solid { background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.solid:hover { background: transparent; color: var(--fg-heading); }
+.out { background: transparent; color: var(--fg-heading); border-color: var(--border-strong); }
+.out:hover { border-color: var(--fg-heading); background: var(--bg-raised); }
+.tryAgain { composes: b solid; align-self: stretch; }
+
+@media (max-width: 719px) {
+  .mast { padding: 40px var(--gutter) 32px; }
+  .disp { font-size: 40px; }
+  .body { grid-template-columns: 1fr; gap: 28px; }
+}

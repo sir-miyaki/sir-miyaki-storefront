@@ -1,0 +1,109 @@
+/* Customers (CRM redesign canvas: OS-customers, OS-customers-none,
+   OS-customers-loading and their phone versions) and Store visits (FO-visits,
+   FO-visits-none). Every value is copied from those designs. Colours that
+   follow the store come from the frame: --frame-primary (the main button and
+   the bars) and --frame-text (the panels; Kgosi's Bone on Kgosi colours).
+   Phone first; from 800px, where the frame shows its side menu, the computer
+   design. */
+
+/* The page head. The empty states draw no lead: on a phone no line at all,
+   on a computer an empty one, which keeps its gap. */
+.head { display: flex; flex-direction: column; gap: 6px; }
+.kick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--frame-primary); }
+.title { margin: 0; font: 400 36px/1.05 var(--font-display); color: #1E2A24; }
+.lead { margin: 0; font-size: 14px; line-height: 1.5; }
+.leadEmpty { display: none; }
+@media (min-width: 800px) {
+  .headRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+  .head { gap: 8px; flex: 1 1 360px; }
+  .title { font: 400 48px/1 var(--font-display); }
+  .lead { font-size: 15px; color: #3A4740; }
+  .leadEmpty { display: block; }
+  .headTail { display: flex; flex-wrap: wrap; gap: 8px; }
+}
+
+.card { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; }
+
+/* The empty states (OS-customers-none, FO-visits-none). */
+.empty { padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
+.h2 { margin: 0; font: 400 26px/1.1 var(--font-display); color: #1E2A24; }
+.emptyLead { margin: 0; font-size: 15px; line-height: 1.5; max-width: 440px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* The list: cards on a phone (OS-customers-p), a table on a computer. */
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.item { background: var(--frame-text); border: 1px solid #DDD2BE; border-radius: 2px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.itemName { font-weight: 500; color: #1E2A24; }
+.itemName a, .t a { color: #1E2A24; }
+.pair { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
+.pairValue { text-align: right; color: #1E2A24; }
+.tableWrap { display: none; }
+.note { margin: 0; font-size: 13px; }
+@media (min-width: 800px) {
+  .list { display: none; }
+  .tableWrap { display: block; }
+}
+.scroll { overflow-x: auto; }
+.t { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 0; overflow: clip; font-size: 14px; color: #3A4740; }
+.t thead th { font: 500 11px var(--font-mono); letter-spacing: .12em; text-transform: uppercase; text-align: left; color: #3A4740; background: #E5DCCB; padding: 12px 16px; border-bottom: 1px solid #CBBC9E; }
+.t td { padding: 14px 16px; border-bottom: 1px solid #DDD2BE; vertical-align: middle; }
+.t tbody tr:last-child td { border-bottom: none; }
+.t .num { text-align: right; }
+.t td.num { font-family: var(--font-mono); }
+
+/* Loading (OS-customers-loading): five grey rows. */
+.loading { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.loadingLine { margin: 0; font-size: 14px; }
+.bones { list-style: none; margin: 0; padding: 0; }
+.bone { display: flex; gap: 24px; align-items: center; min-height: 52px; border-top: 1px solid #DDD2BE; }
+.bone span { display: block; height: 12px; background: #DDD2BE; border-radius: 2px; }
+.bone span:nth-child(1) { width: 30%; }
+.bone span:nth-child(2) { width: 10%; }
+.bone span:nth-child(3) { width: 14%; }
+.bone span:nth-child(4) { width: 12%; }
+
+/* Store visits (FO-visits, FO-visits-p). */
+.figure { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.figureHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+.figureKick { flex: 1 1 100%; font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.big { font: 400 40px/1 var(--font-display); color: #1E2A24; }
+.change { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 2px; background: #E5DCCB; color: #1E2A24; font: 500 12px var(--font-sans); }
+.changeIcon { color: var(--frame-primary); }
+.explain { font-size: 14px; color: #3A4740; }
+.svg { display: block; overflow: visible; }
+.deskChart { display: none; }
+.grid line { stroke: #DDD2BE; stroke-width: 1; }
+.axis { font-family: var(--font-mono); font-size: 11px; fill: #3A4740; }
+.gradTop { stop-color: var(--frame-primary); stop-opacity: .22; }
+.gradEnd { stop-color: var(--frame-primary); stop-opacity: 0; }
+.curve { fill: none; stroke: var(--frame-primary); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.endDot, .dot { fill: var(--frame-primary); stroke: var(--frame-text); stroke-width: 2; }
+.endLabel { font-family: var(--font-mono); font-size: 12px; font-weight: 500; fill: #1E2A24; }
+.guide { stroke: #3A4740; stroke-width: 1; }
+.dot, .guide { opacity: 0; transition: opacity .12s; }
+.pt:hover .dot, .pt:hover .guide { opacity: 1; }
+.hit { fill: transparent; cursor: crosshair; }
+@media (min-width: 800px) {
+  .figure { padding: 24px; }
+  .big { font-size: 56px; }
+  .phoneChart { display: none; }
+  .deskChart { display: block; }
+}
+@media (prefers-reduced-motion: reduce) { .dot, .guide { transition: none; } }
+
+.pair2 { display: flex; flex-wrap: wrap; gap: 16px; }
+.bars { flex: 2 1 340px; min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+.barRow { display: flex; flex-direction: column; gap: 8px; }
+.barText { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.barName { color: #1E2A24; font-weight: 500; overflow-wrap: anywhere; }
+.barDetail { font-weight: 400; color: #3A4740; }
+.barCount { font-family: var(--font-mono); color: #1E2A24; }
+.track { height: 8px; background: #E5DCCB; border-radius: 2px; }
+.fill { height: 100%; background: var(--frame-primary); border-radius: 2px; }
+.sum { display: flex; gap: 24px; padding-top: 16px; border-top: 1px solid #DDD2BE; flex-wrap: wrap; }
+.sumItem { display: flex; flex-direction: column; gap: 4px; }
+.sumKick { font-family: var(--font-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #3A4740; }
+.sumValue { font: 400 30px/1 var(--font-display); color: #1E2A24; }
+.more { padding: 24px; display: flex; flex-direction: column; gap: 18px; }
+.moreHead { display: flex; flex-direction: column; gap: 6px; }
+.moreLead { margin: 0; font-size: 14px; line-height: 1.5; }

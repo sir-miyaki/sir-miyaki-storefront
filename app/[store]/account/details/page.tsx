@@ -46,7 +46,7 @@ export default async function DetailsPage({ params, searchParams }: { params: Pr
         <div className={styles.rows}>
           <Row href={passwordPath(store.slug)} title="Password" sub="Change the password you sign in with" />
           <Row href={emailsPath(store.slug)} title="Emails from this store" sub="Order updates, news and offers" />
-          {ACCOUNT_SHOWN.yourData ? <Row href={`/${store.slug}/account/data`} title="Your data" sub="Ask for a copy of what this store keeps about you" /> : null}
+          {ACCOUNT_SHOWN.yourData ? <Row href={`/${store.slug}/data`} title="Your data" sub="Ask for a copy of what this store keeps about you" /> : null}
           <Row href={deletePath(store.slug)} title="Delete account" sub="Close your account here for good" />
         </div>
       </div>

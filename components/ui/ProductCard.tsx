@@ -9,6 +9,7 @@ import Link from "next/link";
 import { Price } from "./Price";
 import { Tag } from "./Tag";
 import { Kicker } from "./Kicker";
+import { SMIcon } from "./SMIcon";
 import type { SMProduct } from "./types";
 import { useImageFade } from "./useImageFade";
 
@@ -29,9 +30,15 @@ export interface ProductCardProps {
   size?: "standard" | "compact";
   /** The line under the name in place of the collection, e.g. "Pantry · R258/litre". */
   kicker?: string;
+  /** A light 11px line under the kicker (step 16, PT-home's "R78.43 per kg"). */
+  note?: string | null;
+  /** An icon before the note (step 16, PH-home's check_circle "Fits your phone"). */
+  noteIcon?: "check_circle";
+  /** The was-price before the price (step 16, TY-home); after it elsewhere. */
+  wasFirst?: boolean;
 }
 
-export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker }: ProductCardProps) {
+export function ProductCard({ product, onOpen, layout = "grid", detail, href, size = "standard", kicker, note, noteIcon, wasFirst = false }: ProductCardProps) {
   const list = layout === "list";
   const compact = !list && size === "compact";
   const [hover, setHover] = useState(false);
@@ -104,12 +111,13 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
         {!list && (
           <div style={{ position: "absolute", top: 12, left: 12, display: "flex", gap: 6 }}>
             {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
+            {product.badge && <Tag tone="soft">{product.badge}</Tag>}
             {soldOut && <Tag tone="soft">Sold out</Tag>}
           </div>
         )}
         {!list && product.lowStock && !soldOut && (
           <div style={{ position: "absolute", bottom: 12, left: 12 }}>
-            <Tag tone="live">Only {product.lowStock} left</Tag>
+            <Tag tone="live">{product.lowStockLabel ?? `Only ${product.lowStock} left`}</Tag>
           </div>
         )}
       </div>
@@ -135,11 +143,17 @@ export function ProductCard({ product, onOpen, layout = "grid", detail, href, si
           >
             {product.name}
           </span>
-          <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} />
+          <Price amount={product.price} compareAt={product.compareAt} size={13} cents={product.cents} wasFirst={wasFirst} />
         </div>
         <Kicker style={{ fontSize: 10 }}>
           {kicker ?? (list && detail ? `${detail} · ${product.collection}` : product.collection)}
         </Kicker>
+        {note ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: "var(--fg-muted)" }}>
+            {noteIcon ? <SMIcon name="check_circle" size={14} /> : null}
+            {note}
+          </span>
+        ) : null}
         {list && (product.tag || soldOut || (product.lowStock && !soldOut)) && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
             {product.tag && <Tag tone={product.tagTone || "voltage"}>{product.tag}</Tag>}
