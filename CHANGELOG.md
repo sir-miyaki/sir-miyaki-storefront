@@ -5,6 +5,10 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
 
+
+## 2 Jan 2027: email sender tests no longer race the database clock (feature/deploy-host)
+
+- Two sender tests failed now and then on CI ("a network error is retried", "two runs at once send each mail once"). Their rows took sendAfter from Postgres, which rounds its time to the millisecond, so a row sent straight after it was made could be due a fraction of a millisecond after the sender's own clock and be skipped. The test rows are now due a second back.
 ## 1 Jan 2027: review fixes (feature/deploy-host)
 
 - Traefik leaves text/x-component and text/event-stream replies uncompressed, so server-action saves and live updates are never held back (the reason the app has compress: false). The new-server note says to check a save on staging first.

@@ -25,9 +25,22 @@ const CONFIG = { apiKey: fakeKey("sk", "test", "resend"), from: "Kgosi <hello@ex
 const ok = (id = "re_1") => new Response(JSON.stringify({ id }), { status: 200 });
 let fetchMock: ReturnType<typeof vi.fn>;
 
+// sendAfter is set a second back. Left to the database's default, Postgres
+// rounds its time to the millisecond, so a row sent straight after it is made
+// could be due a fraction of a millisecond after the sender's own clock and be
+// skipped: CI saw "a network error is retried" and "two runs at once" fail
+// that way. Nothing in a real outbox sends within the same millisecond.
 async function row(extra: Record<string, unknown> = {}) {
   return prisma.emailOutbox.create({
-    data: { to: `a-${SUF}@example.com`, subject: "Hi", body: "Plain", html: "<p>Hi</p>", kind: KIND, ...extra },
+    data: {
+      to: `a-${SUF}@example.com`,
+      subject: "Hi",
+      body: "Plain",
+      html: "<p>Hi</p>",
+      kind: KIND,
+      sendAfter: new Date(Date.now() - 1000),
+      ...extra,
+    },
   });
 }
 
