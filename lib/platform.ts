@@ -24,7 +24,13 @@ export interface Viewer {
 export const MAX_SESSION_AGE_MS = 30 * 86_400_000;
 
 export async function getViewer(): Promise<Viewer | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  return viewerFromHeaders(await headers());
+}
+
+/** The signed-in person for a request's headers, checked against the session
+ *  row (middleware.ts uses it for the Kgosi CRM gate). */
+export async function viewerFromHeaders(requestHeaders: Headers): Promise<Viewer | null> {
+  const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const s = (session as { session?: { id?: string; createdAt?: Date | string } }).session;
   // A start date that is missing or can't be read counts as too old (fails closed). The

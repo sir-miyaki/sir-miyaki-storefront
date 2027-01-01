@@ -55,6 +55,11 @@ test("scripts run only with each page's own nonce", async ({ request }) => {
     );
     expect(scripts.length).toBeGreaterThan(0);
     for (const tag of scripts) expect(tag, `${path}: ${tag}`).toContain(`nonce="${nonce}"`);
+    // Signed out, /crm is the site's own 404 page, with no trace of the CRM.
+    if (path === "/crm") {
+      expect(res.status()).toBe(404);
+      expect(html).not.toContain("Kgosi CRM");
+    }
   }
   // A fresh nonce for every response.
   expect(seen.size).toBe(paths.length);

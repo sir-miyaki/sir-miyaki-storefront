@@ -5,7 +5,7 @@
  * safeNext (lib/platform.ts), which keeps sign-in links on this site.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { NextRequest } from "next/server";
+import { NextRequest, type NextResponse } from "next/server";
 
 // lib/platform reads the session through Better Auth and next/headers; neither
 // has a request scope here, and safeNext needs neither.
@@ -28,8 +28,9 @@ import { safeNext } from "@/lib/platform";
 
 const BASE = "https://staging.kgosi.shop";
 
+// Only /crm addresses answer asynchronously (the CRM gate, __tests__/crm-gate.test.ts).
 function run(pathAndQuery: string, init?: ConstructorParameters<typeof NextRequest>[1]) {
-  return middleware(new NextRequest(`${BASE}${pathAndQuery}`, init));
+  return middleware(new NextRequest(`${BASE}${pathAndQuery}`, init)) as NextResponse;
 }
 
 /** NextResponse.next({ request: { headers } }) passes request headers on like this. */
@@ -95,7 +96,7 @@ describe("middleware: old single-store pages", () => {
   });
 
   it("ignores the request's own and forwarded host", () => {
-    const res = middleware(
+    const res = <NextResponse>middleware(
       new NextRequest("http://localhost:3100/shop", {
         headers: { host: "evil.example", "x-forwarded-host": "evil.example", "x-forwarded-proto": "http" },
       }),
@@ -165,7 +166,6 @@ describe("middleware: Kgosi pages and APIs pass through", () => {
     "/kgosi-demo-streetwear",
     "/dashboard",
     "/dashboard/new",
-    "/crm",
     "/api/kauth/sign-in/email",
     "/api/kauth/get-session",
     "/api/payfast/itn",
@@ -278,14 +278,14 @@ describe("lib/platform: safeNext", () => {
 
 describe("a store's logo", () => {
   it("keeps its own sandboxing policy, not a page's", () => {
-    const res = middleware(new NextRequest(`${BASE}/api/logos/store_1?v=1`));
+    const res = run("/api/logos/store_1?v=1");
     expect(res.headers.get("content-security-policy")).toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     expect(res.status).toBe(200);
   });
 
   it("gives an address that only starts like the logos route a page's policy", () => {
     for (const path of ["/api/logosX", "/api/logosX/store_1", "/api/logos"]) {
-      const res = middleware(new NextRequest(`${BASE}${path}`));
+      const res = run(path);
       expect(res.headers.get("content-security-policy")).not.toBe("default-src 'none'; style-src 'unsafe-inline'; sandbox");
     }
   });
