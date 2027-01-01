@@ -9,7 +9,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { CartContext, type CartContextValue, type CartMeta } from "@/app/cart/CartProvider";
 import { MAX_QTY, addToCart, setCartQty } from "@/lib/shop/cart";
-import { cartState, resolveLines, type ViewProduct } from "@/lib/shop/view";
+import { availableFor, cartState, resolveLines, type ViewProduct } from "@/lib/shop/view";
 import { cartFreeRule } from "@/lib/dashboard/delivery-lines";
 import { useCart as useStoredCart } from "./useCart";
 
@@ -25,25 +25,29 @@ export interface StoreCartProviderProps {
   deliveryCents: number;
   /** Orders worth this much or more get free delivery (null: always charge). */
   freeDeliveryFromCents?: number | null;
+  /** A Categories store's big-item fee (step 16, HD-bag); null for none. */
+  bigItemFeeCents?: number | null;
   /** False while the store can't take orders: the cart still works, checkout says so. */
   children: ReactNode;
 }
 
-export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryFromCents = null, children }: StoreCartProviderProps) {
+export function StoreCartProvider({ slug, products, deliveryCents, freeDeliveryFromCents = null, bigItemFeeCents = null, children }: StoreCartProviderProps) {
   const { lines, ready } = useStoredCart(slug);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const resolved = useMemo(() => resolveLines(lines, products), [lines, products]);
-  const cart = useMemo(() => cartState(resolved, deliveryCents, freeDeliveryFromCents), [resolved, deliveryCents, freeDeliveryFromCents]);
+  const cart = useMemo(
+    () => cartState(resolved, deliveryCents, freeDeliveryFromCents, bigItemFeeCents),
+    [resolved, deliveryCents, freeDeliveryFromCents, bigItemFeeCents],
+  );
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
 
   const maxFor = useCallback(
     (productId: string, size: string) => {
       const p = byId.get(productId);
       if (!p) return 0;
-      const stock = p.sizes.length > 0 ? (p.sizes.find((s) => s.label === size)?.stock ?? 0) : size === "" ? p.stock : 0;
-      return Math.max(0, Math.min(MAX_QTY, stock));
+      return Math.max(0, Math.min(MAX_QTY, availableFor(p, size)));
     },
     [byId],
   );

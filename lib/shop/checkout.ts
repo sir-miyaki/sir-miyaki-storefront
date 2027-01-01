@@ -11,10 +11,15 @@ import { MAX_LINES, MAX_QTY, SIZE_RE, lineKey } from "./cart";
 import { newReference } from "./reference";
 import { deliveryCharge } from "./delivery";
 import { loadStore, shownProductIds } from "./store";
-import { isGroceryKind } from "./grocery";
+import { isCategoryShelfKind, isGroceryKind, isShelfKind, usesSlots } from "./grocery";
+import { bigItemCharge } from "./bag";
+import { splitVariant, variantFacts } from "./variant";
 import { checkSlot, lockSlot, storeSlots } from "./slots-data";
 import { checkCode, lockCode } from "./discount";
 import { discountCents as codeDiscount } from "./discount-words";
+import { chargeGift, sanitizeGift } from "./gift";
+import { sanitizePrefs } from "./line-prefs";
+import { shelfLook } from "./shelf-looks";
 
 const lineSchema = z.object({
   productId: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/),
@@ -49,6 +54,12 @@ export const checkoutSchema = z.object({
   slotDate: z.string().max(10).default(""),
   slotId: z.string().max(40).default(""),
   code: z.string().max(40).default(""),
+  // A gift store's gift choice (step 16, GF-gift, TY-gift): which of the
+  // store's wraps, the message and the ticks. Priced here, never by the browser.
+  gift: z.unknown().optional(),
+  // PT-product's picks for each line (lib/shop/line-prefs.ts), read again
+  // below and kept only for a product that asks.
+  prefs: z.unknown().optional(),
 }).superRefine((v, ctx) => {
   // A collection needs no address; whether the store collects is checked later.
   if (!v.address && v.how !== "collect") ctx.addIssue({ code: "custom", path: ["address"], message: "Please add a delivery address." });
@@ -112,7 +123,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
 
   const products = await prisma.storeProduct.findMany({
     where: { id: { in: [...perProduct.keys()] }, storeId: store.id, active: true },
-    include: { sizes: { select: { label: true, stock: true } } },
+    include: { sizes: { select: { label: true, stock: true, priceCents: true } }, colours: { select: { name: true, stock: true } } },
   });
   // Products the plan's limit hides (after a move to a smaller plan) can't be bought.
   const shown = await shownProductIds(store.id);
@@ -121,28 +132,60 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   }
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  const lines: Array<{ productId: string; name: string; size: string; unitCents: number; qty: number }> = [];
-  for (const { productId, size, qty } of wanted.values()) {
-    const p = byId.get(productId)!;
-    let left: number;
-    let label: string;
-    if (p.sizes.length > 0) {
-      const s = p.sizes.find((z) => z.label === size);
-      if (!s) return { ok: false, error: `Please pick a size for ${p.name} again in your cart.` };
-      left = s.stock;
-      label = `${p.name} (size ${size})`;
-    } else {
-      if (size !== "") return { ok: false, error: `${p.name} doesn't come in sizes. Please check your cart.` };
-      left = p.stock;
-      label = p.name;
+  const prefs = sanitizePrefs(input.prefs);
+  const asksPicks = !!shelfLook(store.kind)?.product?.sellOut;
+  const asksPhone = !!shelfLook(store.kind)?.phones;
+  const lines: Array<{ productId: string; name: string; size: string; colour: string; personal: string; unitCents: number; qty: number; ifSoldOut: string; remind: boolean; phone: string }> = [];
+  // A colour's own stock is shared by every size of it (PH-bag), so the
+  // quantities of one product and colour are added up before it is checked.
+  const perColour = new Map<string, number>();
+  for (const { productId, size: pick, qty } of wanted.values()) {
+    const { colour } = splitVariant(pick);
+    if (colour) perColour.set(`${productId}\u0000${colour}`, (perColour.get(`${productId}\u0000${colour}`) ?? 0) + qty);
+  }
+  for (const [key, qty] of perColour) {
+    const [productId, colour] = key.split("\u0000");
+    const own = byId.get(productId)!.colours.find((c) => c.name === colour)?.stock;
+    if (typeof own === "number" && own < qty) {
+      const name = byId.get(productId)!.name;
+      return { ok: false, error: own <= 0 ? `${name} in ${colour} is sold out.` : `Only ${own} of ${name} in ${colour} left. Please change the quantity.` };
     }
+  }
+  for (const { productId, size: pick, qty } of wanted.values()) {
+    const p = byId.get(productId)!;
+    // The price and stock of the size (and colour) picked, from the store's
+    // own products: a size can have its own price (step 16, HD-product).
+    const facts = variantFacts(p, pick);
+    const { size, colour, name: personal } = splitVariant(pick);
+    if (!facts) {
+      if (personal) return { ok: false, error: `Please check the name for ${p.name} in your cart.` };
+      if (p.sizes.length > 0 && !p.sizes.some((z) => z.label === size)) return { ok: false, error: `Please pick a size for ${p.name} again in your cart.` };
+      if (p.colours.length > 0) return { ok: false, error: `Please pick a colour for ${p.name} again in your cart.` };
+      return { ok: false, error: `${p.name} doesn't come in sizes. Please check your cart.` };
+    }
+    const left = facts.stock;
+    const label = p.sizes.length > 0 ? `${p.name} (size ${size})` : p.name;
     if (left < qty) {
       return {
         ok: false,
         error: left <= 0 ? `${label} is sold out.` : `Only ${left} of ${label} left. Please change the quantity.`,
       };
     }
-    lines.push({ productId, name: p.name, size, unitCents: p.priceCents, qty });
+    const pref = asksPicks || asksPhone ? prefs[lineKey(productId, pick)] : undefined;
+    // PH-bag: the phone a case is for, only one of the phones it is made for.
+    const phone = asksPhone && pref?.phone && p.fits.includes(pref.phone) ? pref.phone : "";
+    lines.push({
+      productId,
+      name: p.name,
+      size,
+      colour,
+      personal,
+      unitCents: facts.priceCents,
+      qty,
+      ifSoldOut: asksPicks && pref && p.sizes.length > 0 ? pref.ifSoldOut : "",
+      remind: asksPicks && !!pref?.remind && !!p.remindWeeks,
+      phone,
+    });
   }
 
   const subtotalCents = lines.reduce((sum, l) => sum + l.unitCents * l.qty, 0);
@@ -154,10 +197,28 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
   // Collection only where the store offers it (Settings > Delivery).
   const collect = grocery && input.how === "collect" && store.collectionOn;
   const deliveryCents = collect ? 0 : deliveryCharge(subtotalCents, store.deliveryCents, store.freeDeliveryFromCents);
+  // HD-bag's big-item fee (step 16): once per order holding a big item, on a
+  // Categories store that sets one. Worked out here, never sent by the browser.
+  const bigItemCents = isCategoryShelfKind(store.kind) ? bigItemCharge(products.some((p) => p.bigItem), store.bigItemFeeCents) : 0;
+  // A gift store's wrap, card and "Send it ahead" fee (step 16): the store's
+  // own wraps and fee, on a Categories store that offers them.
+  let gift = { wrapName: "", wrapCents: 0, message: "", hidePrices: false, otherAddress: false, forName: "", aheadCents: 0 };
+  if (shelfLook(store.kind)?.gift && input.gift !== undefined) {
+    const wraps = await prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" } });
+    const charged = chargeGift(
+      { wraps, messageMax: store.giftMessageMax, splitShipCents: store.splitShipCents ?? null },
+      sanitizeGift(input.gift),
+      products.map((p) => ({ productId: p.id, name: p.name, made: (p.makeDays ?? 0) > 0 })),
+    );
+    if (!charged.ok) return { ok: false, error: charged.error, fieldErrors: { gift: charged.error } };
+    const c = charged.charge;
+    gift = { wrapName: c.wrap?.name ?? "", wrapCents: c.wrap?.cents ?? 0, message: c.message, hidePrices: c.hidePrices, otherAddress: c.otherAddress, forName: c.forName, aheadCents: c.aheadCents };
+  }
   if (!collect && !input.address) return { ok: false, error: "Please check the highlighted details.", fieldErrors: { address: "Please add a delivery address." } };
-  // A Grocery store with delivery times needs one for a delivery.
-  const slots = grocery && !collect ? await storeSlots(store) : null;
-  const codeWanted = grocery && input.code.trim() !== "";
+  // A Grocery store with delivery times needs one for a delivery, and so
+  // does a Pet supplies store (step 16, PT-bag's Delivery row).
+  const slots = usesSlots(store.kind) && !collect ? await storeSlots(store) : null;
+  const codeWanted = isShelfKind(store.kind) && input.code.trim() !== "";
 
   for (let attempt = 0; attempt < 4; attempt++) {
     const reference = newReference();
@@ -181,7 +242,7 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
           if (!code.ok) return { ok: false, error: code.error, fieldErrors: { code: code.error } };
           discount = { discountCode: code.code, discountCents: codeDiscount(subtotalCents, code.percentOff) };
         }
-        const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents;
+        const totalCents = subtotalCents - (discount?.discountCents ?? 0) + deliveryCents + bigItemCents + gift.wrapCents + gift.aheadCents;
         if (totalCents <= 0) return { ok: false, error: "This order has nothing to pay." };
         await tx.storeOrder.create({
           data: {
@@ -199,6 +260,14 @@ export async function placeOrder(slug: string, raw: unknown, opts: PlaceOptions 
             ...(discount ?? {}),
             subtotalCents,
             deliveryCents,
+            bigItemCents,
+            giftWrapName: gift.wrapName,
+            giftWrapCents: gift.wrapCents,
+            giftMessage: gift.message,
+            giftHidePrices: gift.hidePrices,
+            giftOtherAddress: gift.otherAddress,
+            giftFor: gift.forName,
+            splitShipCents: gift.aheadCents,
             totalCents,
             lines: { create: lines },
           },

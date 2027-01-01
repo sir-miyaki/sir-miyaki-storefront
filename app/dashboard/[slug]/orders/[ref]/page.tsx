@@ -37,6 +37,8 @@ import { newAlertCount } from "@/lib/dashboard/alerts-seen";
 import { ownerRole, storeFrame } from "@/lib/dashboard/frame";
 import { shortName } from "@/lib/dashboard/alerts";
 import { getOrder } from "@/lib/dashboard/orders";
+import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { giftLines, giftRows } from "@/lib/shop/gift";
 import { CANCELLABLE_STATUS, orderCancelOpen } from "@/lib/shop/order-cancel";
 import { orderTag } from "@/lib/dashboard/order-list";
 import {
@@ -249,6 +251,18 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 <span className={styles.itemName}>Delivery</span>
                 <span className={styles.amount}>{formatRand(order.deliveryCents)}</span>
               </li>
+              {order.bigItemCents > 0 ? (
+                <li className={styles.item}>
+                  <span className={styles.itemName}>{BIG_ITEM_ROW}</span>
+                  <span className={styles.amount}>{formatRand(order.bigItemCents)}</span>
+                </li>
+              ) : null}
+              {giftRows(order).map((r) => (
+                <li key={r.label} className={styles.item}>
+                  <span className={styles.itemName}>{r.label}</span>
+                  <span className={styles.amount}>{formatRand(r.cents)}</span>
+                </li>
+              ))}
               <li className={styles.total}>
                 <span>{order.paidAt ? `Total paid on ${provider}` : `Total to pay on ${provider}`}</span>
                 <span className={styles.amount}>{formatRand(order.totalCents)}</span>
@@ -264,6 +278,18 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </span>
               ))}
             </p>
+            {/* A gift store's gift (step 16): no owner drawing shows it, so a
+                plain stand-in under the address. The message is text only. */}
+            {giftLines(order).length > 0 ? (
+              <p className={styles.address} data-testid="order-gift">
+                {giftLines(order).map((l, i) => (
+                  <span key={i}>
+                    {i > 0 ? <br /> : null}
+                    {l}
+                  </span>
+                ))}
+              </p>
+            ) : null}
             {canSend ? (
               <div className={styles.row}>
                 <a href={`${page}?send=1`} className={`${o.btn} ${o.btnMain} ${styles.wide}`}>

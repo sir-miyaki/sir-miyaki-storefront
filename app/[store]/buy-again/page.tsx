@@ -9,6 +9,7 @@ import { BuyAgain } from "@/components/storefront/account/BuyAgain";
 import { buyAgainPath } from "@/lib/shop/buy-again";
 import { buyAgainFor } from "@/lib/shop/buy-again-data";
 import { isGroceryKind } from "@/lib/shop/grocery";
+import { shelfLook } from "@/lib/shop/shelf-looks";
 import styles from "@/components/storefront/account/BuyAgain.module.css";
 import { accountPage } from "../account/account-page";
 
@@ -19,12 +20,17 @@ export default async function BuyAgainPage({ params }: { params: Promise<{ store
   const page = await accountPage(slug, buyAgainPath);
   if (!page) return null;
   const { store, shopper, shell } = page;
-  if (!isGroceryKind(store.kind)) notFound();
-  const view = await buyAgainFor(store.id, shopper.id);
+  // Grocery (GN-buyagain) and Pet supplies (step 16, PT-buyagain).
+  const own = shelfLook(store.kind)?.buyAgain ?? null;
+  if (!isGroceryKind(store.kind) && !own) notFound();
+  const view = await buyAgainFor(store.id, shopper.id, !!own);
   return (
     <AccountShell {...shell} current="buyagain" mast={{ kick: "Your account", title: "Buy again" }}>
       {view.items.length > 0 ? (
-        <BuyAgain slug={store.slug} items={view.items} groups={view.groups} lastOrder={view.lastOrder} lastOrderCents={view.lastOrderCents} />
+        <BuyAgain
+          slug={store.slug} items={view.items} groups={view.groups} lastOrder={view.lastOrder} lastOrderCents={view.lastOrderCents}
+          placeholder={own?.placeholder} reminder={own ? view.reminder : null} lastPlacedAt={own ? view.lastPlacedAt : null}
+        />
       ) : (
         // Not drawn: a shopper with no paid orders here yet. A plain line.
         <p className={styles.none}>Nothing to buy again yet. What you order here will show up on this page.</p>

@@ -859,7 +859,7 @@ describe("the header and footer link to the account", () => {
 
   it("the StoreShell gives a Grocery store the account icon", () => {
     const src = readFileSync(path.join(process.cwd(), "components/storefront/StoreShell.tsx"), "utf8");
-    expect(src).toContain("account: showCart && grocery ? accountPath(slug) : null");
+    expect(src).toContain("account: showCart && (grocery || shelf) ? accountPath(slug) : null");
   });
 });
 

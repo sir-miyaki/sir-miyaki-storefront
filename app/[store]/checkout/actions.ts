@@ -6,7 +6,7 @@ import { parseLinesField, placeOrder } from "@/lib/shop/checkout";
 import { CHECKOUT_PER_IP } from "@/lib/shop/checkout-limit";
 import { checkCode } from "@/lib/shop/discount";
 import { CODE_ERROR } from "@/lib/shop/discount-words";
-import { isGroceryKind } from "@/lib/shop/grocery";
+import { isShelfKind } from "@/lib/shop/grocery";
 import { loadStore } from "@/lib/shop/store";
 import { getShopper } from "@/lib/shop/shopper-auth";
 import type { CheckoutState } from "@/components/storefront/CheckoutForm";
@@ -35,6 +35,9 @@ export async function checkoutAction(slug: string, _prev: CheckoutState, formDat
     slotDate: text(formData.get("slotDate")).slice(0, 10),
     slotId: text(formData.get("slotId")).slice(0, 40),
     code: text(formData.get("code")).slice(0, 40),
+    // A gift store's gift choice (step 16); priced by placeOrder.
+    ...(formData.get("gift") !== null ? { gift: parseLinesField(formData.get("gift")) } : {}),
+    prefs: parseLinesField(formData.get("prefs")),
   }, { shopperId: (await getShopper(String(slug)))?.id ?? null });
   if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors };
   // placeOrder only succeeds for a real store, so the slug is a checked store address.
@@ -51,7 +54,7 @@ export async function applyCodeAction(slug: string, code: string, email: string)
     if (!hit(`store-code:${ip}`, CODE_PER_IP).ok) return { ok: false, error: CODE_ERROR };
   }
   const store = await loadStore(String(slug));
-  if (!store || store.status !== "open" || !isGroceryKind(store.kind)) return { ok: false, error: CODE_ERROR };
+  if (!store || store.status !== "open" || !isShelfKind(store.kind)) return { ok: false, error: CODE_ERROR };
   const mail = typeof email === "string" && email.length <= 254 ? email.trim().toLowerCase() : "";
   return checkCode(store.id, typeof code === "string" ? code : "", mail || null, new Date());
 }

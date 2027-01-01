@@ -328,6 +328,85 @@
   font-size: 32px;
 }
 
+/* HD-product (step 16): the delivery box, the section link, the size table */
+.shipBox {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border: 1px solid var(--border-default);
+  border-radius: 2px;
+  background: var(--bg-surface);
+}
+.shipText {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.shipTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fg-heading);
+  letter-spacing: 0.01em;
+}
+.shipLine {
+  font-size: 13px;
+  color: var(--fg-muted);
+  line-height: 1.5;
+}
+.secHeadRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.secLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--fg-heading);
+}
+.sizeWrap {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sizeSvg {
+  display: block;
+  max-width: 100%;
+}
+.sizeSvg text {
+  font-family: var(--font-mono);
+}
+.sizeTable {
+  flex: 1;
+  min-width: 180px;
+}
+.sizeTable table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.sizeTable th {
+  text-align: left;
+  font-weight: 500;
+  padding: 10px 12px 10px 0;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border-default);
+  font-size: 13px;
+  width: 42%;
+}
+.sizeTable td {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-default);
+  font-size: 13px;
+  color: var(--fg-heading);
+}
+
 /* GR-wishlist */
 .mast {
   padding: 40px var(--gutter) 32px;
@@ -401,3 +480,113 @@
     font-size: 64px;
   }
 }
+
+/* HD-product (step 16): the stars line, priced sizes and colour swatches,
+   as drawn at both widths. */
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-size: 13px;
+  color: var(--fg-heading);
+}
+.starRow {
+  display: inline-flex;
+  gap: 1px;
+  align-items: center;
+  position: relative;
+  color: var(--fg-heading);
+}
+.starText {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opts {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.sizeOpt {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--fg-heading);
+  background: transparent;
+  cursor: pointer;
+}
+.sizeOn {
+  background: var(--fg-heading);
+  color: var(--bg-page);
+  border-color: var(--fg-heading);
+}
+.sizePrice {
+  font-size: 12px;
+  opacity: 0.8;
+}
+.swatchOpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--fg-heading);
+  background: transparent;
+  cursor: pointer;
+}
+.swatchOn {
+  border-color: var(--fg-heading);
+}
+.dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border-default);
+}
+
+/* The gift stores' product page parts (step 16, GF-product, TY-product,
+   approved): the labels under the text, the warning box, the name field
+   with its preview, and the gift wrap tick. */
+.tagRow { display: flex; flex-wrap: wrap; gap: 8px; }
+.tagVolt { composes: tag; background: var(--primary); color: var(--fg-on-primary); border-color: var(--primary); }
+.tagSoft { composes: tag; background: var(--bg-raised); color: var(--fg-body); border-color: transparent; }
+.warnBox { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 2px; background: var(--bg-surface); }
+.warnText { display: flex; flex-direction: column; gap: 4px; }
+.warnLine { font-size: 13px; color: var(--fg-muted); }
+.nameWrap { display: flex; flex-direction: column; gap: 10px; }
+.nameNote { font-size: 12px; color: var(--fg-muted); }
+.preview { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px dashed var(--border-strong); border-radius: 2px; }
+.previewText { display: flex; flex-direction: column; gap: 2px; }
+.previewK { composes: k; font-size: 10px; }
+.previewName { font-family: var(--font-display); font-weight: 400; font-style: italic; font-size: 30px; line-height: 1; color: var(--fg-heading); margin: 0; overflow-wrap: anywhere; }
+.shipLink { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }
+/* PT-product (step 16): the paw line, the bag size and sell-out fieldsets,
+   and the reorder box. A real radio or checkbox sits under the drawn icon. */
+.suits { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.fieldset { border: 1px solid var(--border-default); border-radius: 2px; padding: 12px 16px 14px; margin: 0; min-width: 0; }
+.legend { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-muted); padding: 0 6px; }
+.choice { position: relative; display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding-top: 10px; cursor: pointer; box-sizing: border-box; }
+.choiceInput { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choiceInput:disabled { cursor: not-allowed; }
+.choice:has(.choiceInput:focus-visible) { outline: 2px solid var(--fg-heading); outline-offset: 2px; }
+.choiceText { display: flex; flex-direction: column; gap: 2px; }
+.choiceTitle { font-size: 14px; color: var(--fg-heading); }
+.choiceLine { font-size: 12px; color: var(--fg-muted); }

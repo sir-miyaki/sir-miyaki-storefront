@@ -1,0 +1,84 @@
+/* The gift stores' shared parts (step 16, GF-gift, GF-bag, TY-product,
+   TY-gift, TY-bag, approved on canvas 2, 1440 and 390 wide). Values copied
+   from the drawings' own CSS; "phone" is below the repo's 720px breakpoint. */
+
+/* A tick: the box icon and its two lines. */
+.tick { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 10px 0 0; margin: 0; border: 0; background: none; text-align: left; cursor: pointer; color: var(--fg-heading); font: inherit; width: 100%; }
+.tick:focus-visible { outline: 2px solid var(--fg-heading); outline-offset: 2px; }
+.tickText { display: flex; flex-direction: column; gap: 2px; }
+.tickTitle { font-size: 14px; color: var(--fg-heading); }
+.tickLine { font-size: 12px; color: var(--fg-muted); }
+
+.k { font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fg-muted); }
+.k10 { composes: k; font-size: 10px; }
+.disp { font-family: var(--font-display); font-weight: 400; color: var(--fg-heading); margin: 0; }
+
+/* GF-gift's and TY-gift's heading. */
+.mast { padding: 56px var(--gutter) 28px; border-bottom: 1px solid var(--border-default); }
+.mastK { composes: k; display: block; margin-bottom: 14px; }
+.h1 { composes: disp; font-size: 64px; line-height: 0.95; }
+
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; padding: 32px var(--gutter) 64px; align-items: start; }
+.gridFinder { composes: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); }
+.col { display: flex; flex-direction: column; gap: 20px; }
+.colFinder { display: flex; flex-direction: column; gap: 22px; }
+.side { display: flex; flex-direction: column; gap: 28px; }
+.sideFinder { display: flex; flex-direction: column; gap: 20px; }
+
+/* GF-gift's choices. */
+.set { border: 1px solid var(--border-default); border-radius: 2px; padding: 12px 16px 14px; margin: 0; min-width: 0; }
+.legend { composes: k10; padding: 0 6px; }
+
+.fld { display: flex; flex-direction: column; gap: 7px; }
+.fldK { composes: k10; display: block; }
+.area {
+  height: 88px;
+  padding: 12px 14px 0;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 2px;
+  color: var(--fg-heading);
+  font: 14px var(--font-sans);
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+}
+.note { font-size: 12px; color: var(--fg-muted); }
+.alert { font-size: 12px; color: var(--primary); margin: 0; }
+
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font: 700 12px var(--font-sans); text-transform: uppercase; letter-spacing: 0.04em; border: 1px solid transparent; border-radius: 2px; height: 44px; padding: 0 22px; box-sizing: border-box; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.lg { height: 52px; padding: 0 28px; font-size: 13px; }
+.full { width: 100%; }
+.volt { composes: b lg; background: var(--primary); color: var(--fg-on-primary); border-color: var(--primary); }
+.voltFull { composes: volt; width: 100%; }
+.ghostFull { composes: b; width: 100%; background: transparent; color: var(--fg-body); }
+.voltStart { composes: volt; align-self: flex-start; }
+
+/* The photo over the card: none is served yet, so the plain raised tile. */
+.art { position: relative; aspect-ratio: 4 / 3; border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+
+/* The card, as it will look. */
+.card { position: relative; padding: 28px 24px; background: #FBF8F2; border: 1px solid var(--border-default); border-radius: 2px; box-shadow: 0 10px 30px rgba(30, 42, 36, 0.08); transform: rotate(-1.5deg); max-width: 360px; }
+.cardFinder { composes: card; padding: 24px 22px; max-width: 340px; }
+.cardK { composes: k; font-size: 9px; display: block; margin-bottom: 14px; }
+.cardKFinder { composes: cardK; margin-bottom: 12px; }
+.cardText { composes: disp; font-size: 24px; font-style: italic; line-height: 1.3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cardTextFinder { composes: cardText; font-size: 22px; }
+
+/* TY-gift's questions. */
+.q { display: flex; flex-direction: column; gap: 10px; }
+.opts { display: flex; gap: 8px; flex-wrap: wrap; }
+.opt { display: inline-flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 14px; border: 1px solid var(--border-strong); border-radius: 2px; font: 13px var(--font-sans); color: var(--fg-heading); background: transparent; cursor: pointer; }
+.optOn { composes: opt; background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { font: 400 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 14px; border-radius: 2px; background: transparent; color: var(--fg-muted); border: 1px solid var(--border-strong); white-space: nowrap; cursor: pointer; }
+.chipOn { composes: chip; background: var(--fg-heading); color: var(--bg-page); border-color: var(--fg-heading); }
+.resHead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.resLink { text-decoration: underline; text-underline-offset: 3px; color: var(--fg-heading); }
+.empty { padding: 24px 0; }
+
+@media (max-width: 719px) {
+  .mast { padding-top: 40px; }
+  .h1 { font-size: 40px; }
+  .grid { grid-template-columns: 1fr; }
+}

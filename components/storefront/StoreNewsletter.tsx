@@ -25,6 +25,9 @@ export interface StoreNewsletterProps {
    * the original band unchanged.
    */
   look?: "original" | "grocery";
+  /** A Categories store's own band words on the Grocery look (step 16,
+   *  HD-home: "The list", "New pieces first"). Grocery's own words by default. */
+  words?: { kicker: string; title: string; text: string };
 }
 
 /** The band's words on a Grocery store (GA-home). */
@@ -57,7 +60,7 @@ const HONEYPOT: CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-export function StoreNewsletter({ storeName, action, look = "original" }: StoreNewsletterProps) {
+export function StoreNewsletter({ storeName, action, look = "original", words }: StoreNewsletterProps) {
   const [email, setEmail] = useState("");
   const [state, formAction, pending] = useActionState(action, { done: false });
   const g = look === "grocery";
@@ -68,13 +71,13 @@ export function StoreNewsletter({ storeName, action, look = "original" }: StoreN
       style={g ? undefined : { padding: "72px var(--gutter)", textAlign: "center" }}
       aria-labelledby="the-list-title"
     >
-      <Kicker style={{ display: "block", marginBottom: g ? 18 : 16 }}>The list</Kicker>
+      <Kicker style={{ display: "block", marginBottom: g ? 18 : 16 }}>{g && words ? words.kicker : "The list"}</Kicker>
       {g ? (
         <>
-          <h2 id="the-list-title" className={grocery.listTitle}>
-            {GROCERY_LIST_WORDS.title}
+          <h2 id="the-list-title" className={words ? grocery.listTitleShelf : grocery.listTitle}>
+            {(words ?? GROCERY_LIST_WORDS).title}
           </h2>
-          <p className={grocery.listText}>{GROCERY_LIST_WORDS.text}</p>
+          <p className={grocery.listText}>{(words ?? GROCERY_LIST_WORDS).text}</p>
         </>
       ) : (
         <>

@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { GroceryNotFound } from "@/components/storefront/help/HelpPages";
-import { isGroceryKind, aislesHref } from "@/lib/shop/grocery";
+import { isShelfKind, aislesHref, shelfBase } from "@/lib/shop/grocery";
 import { loadStore } from "@/lib/shop/store";
 import SiteNotFound from "../not-found";
 
@@ -21,6 +21,6 @@ export default async function StoreNotFound() {
     // A broken address: no store.
   }
   const store = name ? await loadStore(name) : null;
-  if (store && isGroceryKind(store.kind)) return <GroceryNotFound shopHref={aislesHref(store.slug)} homeHref={`/${store.slug}`} />;
+  if (store && isShelfKind(store.kind)) return <GroceryNotFound shopHref={aislesHref(store.slug, shelfBase(store.kind))} homeHref={`/${store.slug}`} />;
   return <SiteNotFound />;
 }

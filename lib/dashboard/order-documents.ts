@@ -17,6 +17,8 @@
 //   email went.
 // - Only the amounts, the shopper's name, contact and address the order
 //   holds appear: never card details.
+import { BIG_ITEM_ROW } from "@/lib/shop/big-item";
+import { giftRows } from "@/lib/shop/gift";
 import { randomUUID } from "node:crypto";
 import type { DocumentSpec } from "@/components/documents/spec";
 import { prisma } from "@/lib/db";
@@ -95,9 +97,9 @@ export function addressLine(address: string): string {
     .join(", ");
 }
 
-/** "Heavyweight tee, M × 1". */
-export function itemLabel(line: { name: string; size: string; qty: number }): string {
-  return `${line.name}${line.size ? `, ${line.size}` : ""} × ${line.qty}`;
+/** "Heavyweight tee, M × 1"; with a colour (step 16) "Textured stoneware vase, Large, Sage × 1". */
+export function itemLabel(line: { name: string; size: string; colour?: string; personal?: string; qty: number }): string {
+  return `${line.name}${line.size ? `, ${line.size}` : ""}${line.colour ? `, ${line.colour}` : ""}${line.personal ? `, Name: ${line.personal}` : ""} × ${line.qty}`;
 }
 
 export interface OrderDocContext {
@@ -110,6 +112,11 @@ export interface OrderDocContext {
     address: string;
     subtotalCents: number;
     deliveryCents: number;
+    /** The big-item fee (step 16); missing or 0 for none. */
+    bigItemCents?: number;
+    /** A gift store's wrap and "Send it ahead" fee (step 16); missing or 0 for none. */
+    giftWrapCents?: number;
+    splitShipCents?: number;
     discountCode: string | null;
     discountCents: number;
     totalCents: number;
@@ -117,7 +124,7 @@ export interface OrderDocContext {
     payfastPaymentId: string | null;
     paystackTransactionId: string | null;
     paidAt: Date;
-    lines: { name: string; size: string; qty: number; unitCents: number }[];
+    lines: { name: string; size: string; colour?: string; personal?: string; qty: number; unitCents: number }[];
   };
   store: { id: string; name: string; slug: string; isDemo: boolean; contactEmail: string | null };
 }
@@ -130,6 +137,8 @@ export function orderRows(o: OrderDocContext["order"]): { label: string; amount:
     ...o.lines.map((l) => ({ label: itemLabel(l), amount: formatRand(l.unitCents * l.qty) })),
     ...(o.discountCode && o.discountCents > 0 ? [{ label: `Discount · ${o.discountCode}`, amount: `−${formatRand(o.discountCents)}` }] : []),
     { label: "Delivery", amount: formatRand(o.deliveryCents) },
+    ...((o.bigItemCents ?? 0) > 0 ? [{ label: BIG_ITEM_ROW, amount: formatRand(o.bigItemCents!) }] : []),
+    ...giftRows(o).map((r) => ({ label: r.label, amount: formatRand(r.cents) })),
   ];
 }
 
@@ -221,7 +230,7 @@ export async function loadOrderDocument(storeId: string, orderId: string): Promi
   if (!order || !order.paidAt) return null;
   const { store, lines, ...rest } = order;
   return {
-    order: { ...rest, paidAt: order.paidAt, lines: lines.map((l) => ({ name: l.name, size: l.size, qty: l.qty, unitCents: l.unitCents })) },
+    order: { ...rest, paidAt: order.paidAt, lines: lines.map((l) => ({ name: l.name, size: l.size, colour: l.colour, qty: l.qty, unitCents: l.unitCents })) },
     store,
   };
 }

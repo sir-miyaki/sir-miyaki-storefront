@@ -35,6 +35,9 @@ export interface HelpFacts {
   deliveryArea: string;
   returnsWindowHours: number;
   paymentProvider: string;
+  /** False on a Categories store (step 16): the food-only rows (fresh food
+   *  returns) are left out, since no drawing gives their words for it. */
+  food?: boolean;
 }
 
 export interface HelpRow {
@@ -88,13 +91,12 @@ export function shippingRows(f: HelpFacts): HelpRow[] {
   ];
   const area = f.deliveryArea.trim();
   if (area) rows.push({ title: "Delivery area", body: `${area} for now. Enter your address at checkout to see if we reach you.` });
-  rows.push(
-    {
+  if (f.food !== false)
+    rows.push({
       title: "Returns",
       body: `Fresh food can't be sent back. If something isn't fresh, send the store a photo within ${hours(f.returnsWindowHours)} and it will be replaced or refunded.`,
-    },
-    { title: "Refunds", body: "Processed to your original payment method within 5 working days." },
-  );
+    });
+  rows.push({ title: "Refunds", body: "Processed to your original payment method within 5 working days." });
   return rows;
 }
 
@@ -103,7 +105,7 @@ export function faqRows(f: HelpFacts): HelpRow[] {
   const day = sameDay(f);
   const rows: HelpRow[] = [];
   if (day) rows.push({ title: "When will my order arrive?", body: `Order by ${day.cutoff} for delivery the same day in ${day.area}. After that, it comes the next day.` });
-  rows.push({ title: "What if something isn't fresh?", body: `Send a photo within ${hours(f.returnsWindowHours)} and the store will replace it or refund you.` });
+  if (f.food !== false) rows.push({ title: "What if something isn't fresh?", body: `Send a photo within ${hours(f.returnsWindowHours)} and the store will replace it or refund you.` });
   rows.push({
     title: "Is there a minimum order?",
     body: f.deliveryCents > 0 && f.freeDeliveryFromCents !== null ? `No. Delivery is free over ${formatRand(f.freeDeliveryFromCents)}.` : "No.",
