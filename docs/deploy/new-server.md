@@ -15,6 +15,10 @@ only here: never put a value in the repo, a PR, a commit or chat.
    `TRAEFIK_ACME_EMAIL=<your address>`, then `docker compose up -d` there.
    It gives HTTPS (Let's Encrypt), sends HTTP to HTTPS, allows TLS 1.2+ only and
    compresses pages (brotli or gzip). The app sets its own security headers.
+   Server-action and live-update replies (text/x-component, text/event-stream)
+   are left uncompressed, because compressing them in the app once left saves
+   stuck on "Saving…". First check on the new staging: save a form that
+   redirects (for example store details) and see it finish.
 
 ## GitHub secrets (Settings → Secrets and variables → Actions)
 

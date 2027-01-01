@@ -110,6 +110,7 @@ services:
       # docker-compose.locked.yml sets this list again with the password first; keep the two in step.
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}.middlewares=${STACK_NAME:-sir-miyaki}-compress
       - traefik.http.middlewares.${STACK_NAME:-sir-miyaki}-compress.compress.encodings=br,gzip
+      - traefik.http.middlewares.${STACK_NAME:-sir-miyaki}-compress.compress.excludedcontenttypes=text/x-component,text/event-stream
       - traefik.http.services.${STACK_NAME:-sir-miyaki}.loadbalancer.server.port=3000
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.rule=Host(`${DOMAIN}`) || Host(`www.${DOMAIN}`)
       - traefik.http.routers.${STACK_NAME:-sir-miyaki}-http.entrypoints=web

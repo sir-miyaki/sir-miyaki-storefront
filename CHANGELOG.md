@@ -4,6 +4,10 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+
+## 1 Jan 2027: review fixes (feature/deploy-host)
+
+- Traefik leaves text/x-component and text/event-stream replies uncompressed, so server-action saves and live updates are never held back (the reason the app has compress: false). The new-server note says to check a save on staging first.
 ## 1 Jan 2027: a fresh server can run staging from the repository (feature/deploy-host)
 
 - Traefik is now in the repository (deploy/traefik): HTTPS with Let's Encrypt, every HTTP request sent to HTTPS, TLS 1.2 or newer, no dashboard, and only containers marked traefik.enable=true routed, so kgosi.shop stays closed while PROD_OFFLINE is not false. It was set up by hand on the deleted VPS and never kept.
