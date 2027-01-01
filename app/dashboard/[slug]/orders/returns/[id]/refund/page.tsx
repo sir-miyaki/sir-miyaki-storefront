@@ -1,12 +1,12 @@
 // /dashboard/<slug>/orders/returns/<id>/refund (owner only): OR-refund, the
 // refund's choices, and OR-refund-failed (?failed=1, once a try was refused).
-// Second canvas, phone and computer. SHUT while refunds are (refundsOpen()):
-// the page answers 404. No money moves through Kgosi today: sendRefund
-// (lib/shop/refund.ts) always answers "not available", which shows here as
-// OR-refund-failed with nothing marked refunded.
+// Second canvas, phone and computer. The refund goes back through the
+// store's own PayFast or Paystack (lib/shop/refund.ts); any answer but an
+// accepted refund shows here as OR-refund-failed with nothing marked
+// refunded. ORDER_CANCEL=off shuts it (refundsOpen()): the page answers 404.
 // Undrawn, left out: OR-refund's "Hat received 21 Dec" tag (no step records
-// when an item comes back). The failure line for "not available" is a plain
-// stand-in (the drawn one quotes PayFast's own reason).
+// when an item comes back). The failure line for answers other than "too old"
+// is the drawn first sentence alone (the drawn one quotes PayFast's reason).
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { AppFrame } from "@/components/platform/AppFrame";
@@ -16,8 +16,9 @@ import { firstName } from "@/lib/email/owner-emails";
 import { formatRand } from "@/lib/plans";
 import { providerName } from "@/lib/shop/order-emails";
 import { refundsOpen } from "@/lib/shop/refund";
+import { unknownLine, UNKNOWN_TAG, UNKNOWN_TITLE } from "@/lib/shop/refund-words";
 import { failedLine, lineLabel, REFUND_NOTE_MAX, restockLine } from "@/lib/shop/return-words";
-import { refundAmount, storeReturn, TOO_LONG } from "@/lib/shop/returns";
+import { canMarkUnclear, openReturnAttempt, refundAmount, returnUnclear, storeReturn, TOO_LONG } from "@/lib/shop/returns";
 import { refundReturnAction, refundedByOwnerAction, retryRefundAction } from "../../actions";
 import { ownerReturnFrame, returnPath } from "../../owner-frame";
 import s from "../../Returns.module.css";
@@ -39,7 +40,12 @@ export default async function RefundPage({
   const r = await storeReturn(store.id, id);
   if (!r) notFound();
   const here = returnPath(store.slug, r.id);
-  if (r.status !== "approved") redirect(here);
+  // refunding with an unclear answer: neither refunded nor refused (below).
+  const now = new Date();
+  const unclear = await returnUnclear(store.id, r, now);
+  // Paystack's button only once a check came back unclear.
+  const canMark = !unclear || canMarkUnclear(r.order.paymentProvider, await openReturnAttempt(store.id, r.id, now));
+  if (r.status !== "approved" && !unclear) redirect(here);
   const first = firstName(r.order.name, "the shopper").slice(0, 60);
   const provider = providerName(r.order.paymentProvider);
   const back = (
@@ -50,21 +56,21 @@ export default async function RefundPage({
   );
   const kick = <span className={s.kick}>Return · order {r.order.reference}</span>;
 
-  if (q.failed === "1" && r.refundFailedAt) {
+  if (unclear || (q.failed === "1" && r.refundFailedAt)) {
     return (
       <AppFrame {...frame}>
         {back}
         <div className={`${s.status} ${s.statusBad}`} role="status">
           <SMIcon name="error" color="#8C2F23" />
-          <span>{failedLine(provider, r.refundError)}</span>
+          <span>{unclear ? unknownLine(provider) : failedLine(provider, r.refundError)}</span>
         </div>
         <div className={s.head}>
           {kick}
-          <h1 className={s.title}>Refund not sent</h1>
+          <h1 className={s.title}>{unclear ? UNKNOWN_TITLE : "Refund not sent"}</h1>
           <div className={s.tags}>
             <span className={`${s.tag} ${s.tagBad}`}>
               <SMIcon name="error" size={14} />
-              Not refunded
+              {unclear ? UNKNOWN_TAG : "Not refunded"}
             </span>
           </div>
         </div>
@@ -85,11 +91,13 @@ export default async function RefundPage({
                   Try again
                 </button>
               </ActionForm>
-              <ActionForm action={refundedByOwnerAction.bind(null, store.slug, r.id)}>
-                <button type="submit" className={`${s.btn} ${s.quiet}`}>
-                  I refunded in {provider}
-                </button>
-              </ActionForm>
+              {canMark ? (
+                <ActionForm action={refundedByOwnerAction.bind(null, store.slug, r.id)}>
+                  <button type="submit" className={`${s.btn} ${s.quiet}`}>
+                    I refunded in {provider}
+                  </button>
+                </ActionForm>
+              ) : null}
             </div>
           </div>
         </section>

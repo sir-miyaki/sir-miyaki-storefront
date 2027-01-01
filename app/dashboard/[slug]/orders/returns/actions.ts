@@ -2,8 +2,10 @@
 // The owner's return steps (OR-return, OR-decline, OR-refund,
 // OR-refund-failed): the store's owner only, a few tries per person and per
 // store in ten minutes (each emails the shopper). Every step moves the
-// request one step only (lib/shop/returns.ts). The refund steps answer only
-// while refunds are open (refundsOpen()); no money moves while they're shut.
+// request one step only (lib/shop/returns.ts). The refund sends money back
+// through the store's own PayFast or Paystack (lib/shop/refund.ts); the
+// amount comes from the server's record, never the form. Every step does
+// nothing while ORDER_CANCEL=off shuts refunds (refundsOpen()).
 import { revalidatePath } from "next/cache";
 import { goTo, type ActionTarget } from "@/lib/dashboard/go-to";
 import { requireStoreAccess } from "@/lib/platform";
@@ -18,7 +20,7 @@ async function owner(slugArg: string, idArg: string) {
   const { store, viewer } = await requireStoreAccess(slug, ["owner"]);
   // Shut with refunds: every step does nothing (its pages answer 404).
   let allowed = refundsOpen();
-  if (rateLimitEnabled()) {
+  if (allowed && rateLimitEnabled()) {
     const person = hit(`return-step:${viewer.id}`, LIMITS.returnStep).ok;
     const shop = hit(`return-step-store:${store.id}`, LIMITS.returnStep).ok;
     allowed = person && shop;
@@ -28,7 +30,7 @@ async function owner(slugArg: string, idArg: string) {
     revalidatePath(returnsPath(slug), "layout");
     revalidatePath(`/${slug}`, "layout");
   };
-  return { store, id, page, allowed, done };
+  return { store, viewer, id, page, allowed, done };
 }
 
 /** OR-return's "Approve the return". */
@@ -56,10 +58,10 @@ export async function declineReturnAction(slugArg: string, idArg: string, form: 
 
 /** OR-refund's "Refund … through …" (shut while refunds are). */
 export async function refundReturnAction(slugArg: string, idArg: string, form: FormData): Promise<ActionTarget> {
-  const { store, id, page, allowed, done } = await owner(slugArg, idArg);
+  const { store, viewer, id, page, allowed, done } = await owner(slugArg, idArg);
   if (!refundsOpen()) return goTo(page);
   if (!allowed) return goTo(`${page}/refund`);
-  const res = await refundReturn(store.id, id, { delivery: form.get("delivery") === "on", restock: form.get("restock") === "on", note: form.get("note") });
+  const res = await refundReturn(store.id, id, { delivery: form.get("delivery") === "on", restock: form.get("restock") === "on", note: form.get("note") }, viewer.id);
   done();
   if (res.ok) return goTo(`${page}?done=1`);
   return goTo(res.reason === "failed" ? `${page}/refund?failed=1` : res.reason === "note" ? `${page}/refund?e=long` : `${page}/refund`);
@@ -67,10 +69,10 @@ export async function refundReturnAction(slugArg: string, idArg: string, form: F
 
 /** OR-refund-failed's Try again, with the choices of the first try. */
 export async function retryRefundAction(slugArg: string, idArg: string): Promise<ActionTarget> {
-  const { store, id, page, allowed, done } = await owner(slugArg, idArg);
+  const { store, viewer, id, page, allowed, done } = await owner(slugArg, idArg);
   if (!refundsOpen()) return goTo(page);
   if (!allowed) return goTo(`${page}/refund?failed=1`);
-  const res = await refundReturn(store.id, id, "saved");
+  const res = await refundReturn(store.id, id, "saved", viewer.id);
   done();
   if (res.ok) return goTo(`${page}?done=1`);
   return goTo(`${page}/refund?failed=1`);

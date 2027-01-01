@@ -145,11 +145,11 @@ afterAll(async () => {
 describe("what shows, and for which stores", () => {
   it("shows Orders (step 10), Returns (step 12), Get help and Your data (step 15); hides Edit and Streetwear accounts until their pages exist", () => {
     expect(ACCOUNT_SHOWN).toEqual({ menuOrders: true, menuBuyAgain: true, menuReturns: true, orderReturn: true, orderHelp: true, addressEdit: false, yourData: true, streetwear: false });
-    // Returns waits for refunds too (refundsOpen()): shut, the menu leaves it out.
-    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
-    process.env.ORDER_CANCEL = "on";
+    // Returns goes with refunds (refundsOpen()): shut (ORDER_CANCEL=off), the menu leaves it out.
+    expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details"]);
+    process.env.ORDER_CANCEL = "off";
     try {
-      expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Returns", "Details"]);
+      expect(accountMenu("g").map((i) => i.label)).toEqual(["Orders", "Buy again", "Addresses", "Details"]);
     } finally {
       delete process.env.ORDER_CANCEL;
     }
@@ -225,13 +225,8 @@ describe("GR-account", () => {
 describe("GR-details and GR-details-saved", () => {
   it("draws the words as drawn and the shopper's own values", async () => {
     await makeShopper(A, "dpage");
-    // The menu's Returns shows with refunds open (refundsOpen()).
-    process.env.ORDER_CANCEL = "on";
-    try {
-      await show(await DetailsPage({ params: params(A.slug), searchParams: sp() }));
-    } finally {
-      delete process.env.ORDER_CANCEL;
-    }
+    // The menu's Returns shows with refunds open (refundsOpen(), the default).
+    await show(await DetailsPage({ params: params(A.slug), searchParams: sp() }));
     expect(screen.getByRole("heading", { level: 2 }).textContent).toBe("Your details");
     expect(screen.queryByRole("status")).toBeNull();
     expect((screen.getByLabelText("First name") as HTMLInputElement).value).toBe("Thandi");
