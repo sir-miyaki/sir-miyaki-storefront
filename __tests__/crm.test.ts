@@ -110,6 +110,24 @@ describe("createStoreForOwner", () => {
     if (!res.ok) expect(res.errors.slug).toBeTruthy();
   });
 
+  it("makes a complimentary store on a production build served over http on this machine (the browser tests)", async () => {
+    const env = process.env as Record<string, string | undefined>;
+    const was = { env: env.NODE_ENV, url: env.BETTER_AUTH_URL };
+    try {
+      env.NODE_ENV = "production";
+      env.BETTER_AUTH_URL = "http://127.0.0.1:3100";
+      const res = await makeStore({ complimentary: true, kind: "Other" });
+      expect(res.link.startsWith("http://127.0.0.1:3100/dashboard/claim?t=")).toBe(true);
+      const sub = await prisma.storeSubscription.findFirst({ where: { storeId: res.storeId } });
+      expect(sub?.complimentary).toBe(true);
+      expect(sub?.status).toBe("active");
+    } finally {
+      env.NODE_ENV = was.env;
+      if (was.url === undefined) delete env.BETTER_AUTH_URL;
+      else env.BETTER_AUTH_URL = was.url;
+    }
+  });
+
   it("rejects an address another store uses", async () => {
     const first = await makeStore();
     const res = await createStoreForOwner(input({ slug: first.slug }), TEST_WHO);

@@ -8,6 +8,8 @@ Every change lands on `develop` first, then goes from `develop` to `main`.
 ## 1 Jan 2027: end-to-end tests follow the new CRM (feature/crm-core)
 
 - The browser tests still expected the old CRM: "Stores" as the CRM home's heading, and a sign-in page for signed-out visitors. They now expect CO-overview's "Overview" after the staging admin claim (then Stores at /crm/stores), the plain 404 for anyone signed out, and staff making an account from /signin?next=/crm and landing back in the CRM.
+- Making a store in the CRM failed in the browser tests: they run a production build at http://127.0.0.1, and the email frame refused that address for the claim email ("siteUrl must be an https address"), so the whole create rolled back. Email links may now use http on this machine in production only when BETTER_AUTH_URL itself is that loopback http address; a real site's https address still refuses any http link.
+- Signed-out visitors and members got the not-found page from /crm with status 200 and the CRM's title and outline streamed first, because loading.tsx makes Next stream before the page's notFound(). A new app/crm/layout.tsx checks staff (or the staging claim) outside the loading boundary, so /crm answers 404 with the plain not-found page. The browser test checks the not-found page, noindex, no CRM content and no sign-in redirect.
 ## 1 Jan 2027: review fixes (feature/crm-core)
 
 - Billing, Failed charges: Store takes the width the dropped Next try column had, so the table keeps the drawn full width. A broken comment in lib/billing.ts is mended. The develop merge also mended a lost closing brace in prisma/schema.prisma.

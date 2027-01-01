@@ -30,6 +30,7 @@ import * as actions from "@/app/crm/actions";
 import StorePage from "@/app/crm/stores/[id]/manage/page";
 import NewStorePage from "@/app/crm/stores/new/page";
 import UsersPage from "@/app/crm/users/page";
+import CrmLayout from "@/app/crm/layout";
 
 const SUF = Math.random().toString(36).slice(2, 8);
 const tag = (t: string) => `crmp-${t}-${SUF}`;
@@ -176,6 +177,16 @@ describe("who may open the CRM pages", () => {
       expect(e, name).toMatch(/404/);
       expect(e, name).not.toMatch(/signin/);
     }
+  });
+
+  it("the CRM layout answers 404 before any page streams, to anyone who isn't staff", async () => {
+    const child = "crm page";
+    signIn(null);
+    expect(await nextError(CrmLayout({ children: child }))).toMatch(/404/);
+    signIn(owner);
+    expect(await nextError(CrmLayout({ children: child }))).toMatch(/404/);
+    signIn(admin);
+    expect(await CrmLayout({ children: child })).toBe(child);
   });
 
   it("a badly formed store id is a 404 before anyone is asked to sign in", async () => {
