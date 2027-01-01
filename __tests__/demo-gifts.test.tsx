@@ -215,10 +215,10 @@ describe("the demo store from its migration", () => {
       ["Kraft paper and string", "With a dried flower on top", 3500],
       ["Cloth wrap they can use again", "Cotton, in terracotta or oat", 6000],
     ]);
-    // No photo is copied from the drawings: every product shows the no-photo card.
+    // Drawn photos are served from the site (migration 20270101000100_demo_store_photos); the rest show the no-photo card.
     const products = await prisma.storeProduct.findMany({ where: { storeId: s.id } });
-    expect(products.every((x) => x.imageUrl === null && x.hoverImageUrl === null && x.galleryUrls.length === 0)).toBe(true);
-    expect(s.heroImageUrl).toBeNull();
+    expect(products.every((x) => (x.imageUrl === null || x.imageUrl.startsWith("/demo/handmade-gifts/")) && x.hoverImageUrl === null && x.galleryUrls.length === 0)).toBe(true);
+    expect(s.heroImageUrl).toBe("/demo/handmade-gifts/hero.webp");
     // Every product id fits the bag's id check.
     expect(sanitizeCart(products.map((d) => ({ productId: d.id, size: "", qty: 1 }))).length).toBe(products.length);
     expect(products.every((x) => !/sir miyaki/i.test(`${x.name} ${x.description}`))).toBe(true);
@@ -266,7 +266,7 @@ describe("GF-home", () => {
       "Gift boxGift box: candle, salts, straw starsR450Ready to send · Gift wrapped",
       "One of a kindOnly 1Carved wooden elephantR295One of a kind · Pine",
     ]);
-    // Find the right gift: three plain tiles (no photos served).
+    // Find the right gift: three tiles, each with its drawn product's photo.
     const band = screen.getByRole("heading", { name: "Find the right gift" }).closest("section")!;
     expect(within(band).getByText("Shop by need")).toBeInTheDocument();
     expect(within(band).getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
@@ -274,7 +274,9 @@ describe("GF-home", () => {
       ["Ready to sendLeaves in 2 days", `/${DEMO}/categories/demo_gifts_home-living`],
       ["Gift boxesWrapped for you", `/${DEMO}/gift`],
     ]);
-    expect(band.querySelectorAll("img")).toHaveLength(0);
+    expect([...band.querySelectorAll("img")].map((i) => [i.getAttribute("src"), i.getAttribute("loading"), i.getAttribute("width"), i.getAttribute("height")])).toEqual(
+      ["embroidered-hoop-with-a-name", "hand-poured-soy-candle", "gift-box-candle-salts-straw-stars"].map((f) => [`/demo/handmade-gifts/${f}.webp`, "lazy", "600", "800"]),
+    );
     // The band sits after the collection, and no set band is drawn.
     expect(collection.compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText("Goes together")).toBeNull();
@@ -627,6 +629,8 @@ describe("GF-gift", () => {
     expect(node.type).toBe(GiftWrapPage);
     expect(node.props).toMatchObject({ messageMax: 200, note: "We write it by hand on the card.", messageWords: "Your message" });
     expect(node.props.wraps).toHaveLength(3);
+    // GF-gift's photo is the store's hero photo.
+    expect((node.props as { photo?: string | null }).photo).toBe("/demo/handmade-gifts/hero.webp");
     for (const slug of ["kgosi-demo-home-decor", "kgosi-demo-grocery", "kgosi-demo-streetwear"]) {
       const err = await GiftPage(p(slug)).then(() => "no error", (e: { digest?: string }) => String(e.digest));
       expect(err).toContain("NEXT_HTTP_ERROR_FALLBACK;404");
@@ -652,6 +656,7 @@ describe("GF-gift", () => {
     // The card shows the message as text, never as markup.
     expect(screen.getByText("The card in the box")).toBeInTheDocument();
     const card = screen.getByText(/Happy birthday, Lerato!/, { selector: "p" });
+    expect(document.querySelector("main img")?.getAttribute("src")).toBe("/demo/handmade-gifts/hero.webp");
     expect(card.querySelector("img")).toBeNull();
     expect(card.textContent).toContain("<img src=x onerror=alert(1)>");
     expect(screen.getByRole("checkbox", { name: /Hide prices on the packing slip/ })).toHaveAttribute("aria-checked", "true");

@@ -1451,6 +1451,8 @@ model StoreSet {
   /// The set page's delivery box: its title and line; empty leaves it out.
   deliveryTitle String         @default("")
   deliveryText  String         @default("")
+  /// The set's photo on the home band and the set page; null draws the plain card.
+  imageUrl      String?
   sortOrder     Int            @default(0)
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt

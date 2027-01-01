@@ -17,6 +17,8 @@ export interface ShelfSet {
   description: string;
   deliveryTitle: string;
   deliveryText: string;
+  /** The set's photo (a safe address), or null for the plain raised card. */
+  image: string | null;
   /** The set's pieces that the store still shows, in the set's order. */
   items: ShelfSetItem[];
 }

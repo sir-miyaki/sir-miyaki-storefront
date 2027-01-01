@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
+import { safeImageSrc } from "@/lib/shop/theme";
 import { activeProducts, loadStore } from "@/lib/shop/store";
 import { shelfLook, shelfToHref } from "@/lib/shop/shelf-looks";
 import { groceryShelf } from "@/lib/shop/grocery-data";
@@ -35,7 +36,7 @@ export default async function GiftPage({ params }: { params: Params }) {
   if (store.status !== "open") return null;
   const wraps = await prisma.storeGiftWrap.findMany({ where: { storeId: store.id }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, line: true, priceCents: true } });
   if (gift.page === "wrap") {
-    return <GiftWrapPage slug={store.slug} wraps={wraps} messageMax={store.giftMessageMax} messageWords={gift.messageLabel} note={store.giftNote} />;
+    return <GiftWrapPage slug={store.slug} wraps={wraps} messageMax={store.giftMessageMax} messageWords={gift.messageLabel} note={store.giftNote} photo={safeImageSrc(store.heroImageUrl)} />;
   }
   const [{ aisles, items }, products] = await Promise.all([groceryShelf(store.id), activeProducts(store.id)]);
   const byId = new Map(products.map((p) => [p.id, p]));

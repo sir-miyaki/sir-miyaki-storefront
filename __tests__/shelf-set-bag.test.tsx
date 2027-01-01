@@ -21,6 +21,7 @@ const set = {
   description: "",
   deliveryTitle: "",
   deliveryText: "",
+  image: null,
   items: [
     { item: item("a", "Chair", 1000), detail: "" },
     { item: item("b", "Lamp", 500, true), detail: "H 40 cm" },
