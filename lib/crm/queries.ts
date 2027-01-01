@@ -68,23 +68,6 @@ export async function getStoreDetail(id: string) {
   return { store, orders, emails, payments: payments.map(paymentRow) };
 }
 
-export async function listEmails() {
-  const rows = await prisma.emailOutbox.findMany({
-    orderBy: { createdAt: "desc" },
-    take: LIST_LIMIT,
-    select: { id: true, to: true, subject: true, kind: true, storeId: true, sendAfter: true, sentAt: true, createdAt: true },
-  });
-  const names = await storeNames(rows.map((r) => r.storeId));
-  return rows.map((r) => ({ ...r, store: r.storeId ? names.get(r.storeId) ?? null : null }));
-}
-
-export async function getEmail(id: string) {
-  const row = await prisma.emailOutbox.findUnique({ where: { id } });
-  if (!row) return null;
-  const names = await storeNames([row.storeId]);
-  return { ...row, store: row.storeId ? names.get(row.storeId) ?? null : null };
-}
-
 async function storeNames(ids: Array<string | null>) {
   const unique = [...new Set(ids.filter((x): x is string => !!x))];
   if (unique.length === 0) return new Map<string, { id: string; name: string }>();
@@ -110,10 +93,6 @@ function paymentRow(e: { id: string; kind: string; refId: string; valid: boolean
 
 export type PaymentRow = ReturnType<typeof paymentRow>;
 
-export async function listPayments() {
-  const rows = await prisma.paymentEvent.findMany({ orderBy: { createdAt: "desc" }, take: LIST_LIMIT });
-  return rows.map(paymentRow);
-}
 
 export async function listUsers() {
   return prisma.user.findMany({

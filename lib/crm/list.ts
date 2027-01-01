@@ -228,6 +228,8 @@ export function exportQuery(p: StoreListParams, now = new Date()) {
   } satisfies Prisma.StoreFindManyArgs;
 }
 
-export async function listStoresForExport(p: StoreListParams, now = new Date()): Promise<StoreListRow[]> {
-  return prisma.store.findMany(exportQuery(p, now));
+/** With ids (Stores' bulk Export), only those stores, whatever the filters. */
+export async function listStoresForExport(p: StoreListParams, now = new Date(), ids?: string[]): Promise<StoreListRow[]> {
+  const q = exportQuery(p, now);
+  return prisma.store.findMany(ids ? { ...q, where: { id: { in: ids } } } : q);
 }

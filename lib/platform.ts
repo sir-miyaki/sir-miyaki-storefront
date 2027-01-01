@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { auth } from "@/lib/kgosi-auth";
 import { prisma } from "@/lib/db";
 import { isStaging } from "@/lib/env";
+import { recordAudit } from "@/lib/crm/audit";
 
 export type PlatformRole = "kgosi_admin" | "member";
 export type StoreRole = "owner" | "staff";
@@ -23,7 +24,13 @@ export interface Viewer {
 export const MAX_SESSION_AGE_MS = 30 * 86_400_000;
 
 export async function getViewer(): Promise<Viewer | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
+  return viewerFromHeaders(await headers());
+}
+
+/** The signed-in person for a request's headers, checked against the session
+ *  row (middleware.ts uses it for the Kgosi CRM gate). */
+export async function viewerFromHeaders(requestHeaders: Headers): Promise<Viewer | null> {
+  const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const s = (session as { session?: { id?: string; createdAt?: Date | string } }).session;
   // A start date that is missing or can't be read counts as too old (fails closed). The
@@ -60,10 +67,12 @@ export async function requireViewer(nextPath: string): Promise<Viewer> {
   return viewer;
 }
 
-/** Kgosi team only. Anyone else gets a plain 404, so the CRM isn't advertised. */
-export async function requireAdmin(nextPath = "/crm"): Promise<Viewer> {
-  const viewer = await requireViewer(nextPath);
-  if (viewer.role !== "kgosi_admin") notFound();
+/** Kgosi team only. Anyone else, signed out included, gets a plain 404, so the
+ *  CRM isn't advertised and doesn't bounce visitors to a sign-in page. Staff
+ *  sign in at /signin (its own address) first. */
+export async function requireAdmin(_nextPath = "/crm"): Promise<Viewer> {
+  const viewer = await getViewer();
+  if (!viewer || viewer.role !== "kgosi_admin") notFound();
   return viewer;
 }
 
@@ -91,7 +100,7 @@ export async function adminClaimOpen(email: string): Promise<boolean> {
 /** Any fixed number; it only has to match between claims. */
 const ADMIN_CLAIM_LOCK = 4_710_001;
 
-export async function claimAdmin(viewer: Viewer): Promise<boolean> {
+export async function claimAdmin(viewer: Viewer, requestHeaders?: Headers | null): Promise<boolean> {
   if (!isStaging() || !adminClaimAllowed(viewer.email)) return false;
   return prisma.$transaction(async (tx) => {
     // One claim at a time: two people pressing Claim together can't both win.
@@ -99,6 +108,14 @@ export async function claimAdmin(viewer: Viewer): Promise<boolean> {
     const admins = await tx.user.count({ where: { role: "kgosi_admin" } });
     if (admins > 0) return false;
     await tx.user.update({ where: { id: viewer.id }, data: { role: "kgosi_admin" } });
+    await recordAudit(tx, {
+      actor: { id: viewer.id, name: viewer.name?.trim() || viewer.email, role: "kgosi_admin" },
+      action: "admin.claimed",
+      item: viewer.email,
+      before: "Member",
+      after: "Kgosi admin",
+      headers: requestHeaders,
+    });
     return true;
   });
 }
@@ -160,10 +177,10 @@ function hashToken(token: string): string {
 }
 
 /** A one-time link the Kgosi team gives a new owner. Only its hash is kept. */
-export async function newClaimToken(storeId: string): Promise<string> {
+export async function newClaimToken(storeId: string, db: Pick<typeof prisma, "verification"> = prisma): Promise<string> {
   const token = randomBytes(24).toString("base64url");
-  await prisma.verification.deleteMany({ where: { identifier: CLAIM_PREFIX + storeId } });
-  await prisma.verification.create({
+  await db.verification.deleteMany({ where: { identifier: CLAIM_PREFIX + storeId } });
+  await db.verification.create({
     data: {
       id: randomBytes(12).toString("hex"),
       identifier: CLAIM_PREFIX + storeId,

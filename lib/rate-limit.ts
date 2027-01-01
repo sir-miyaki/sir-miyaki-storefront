@@ -64,6 +64,8 @@ export const LIMITS = {
   /** Plan changes (Settings, Plan), per person and per store: each one asks
    *  PayFast to change the subscription. */
   planChange: { limit: 5, windowMs: 10 * 60_000 },
+  /** Replies sent from the Kgosi CRM's Support page, per staff member: each one emails an owner. */
+  crmReply: { limit: 20, windowMs: 10 * 60_000 },
 } satisfies Record<string, Limit>;
 
 interface Bucket {

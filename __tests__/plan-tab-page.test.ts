@@ -160,6 +160,8 @@ describe("the page", () => {
     const other = await makeStore("drawer-other", owner.id, {});
     await chargeSucceeded(s.id, new Date("2026-12-01T04:00:00Z"), { pfPaymentId: pfId(), plan: "middle", amountCents: 103500 });
     await chargeSucceeded(other.id, new Date("2026-12-01T04:00:00Z"), { pfPaymentId: pfId(), plan: "middle", amountCents: 103500 });
+    // The December charge is a fixed date; keep its paid month running whatever day the suite runs.
+    await prisma.storeSubscription.update({ where: { storeId: s.id }, data: { paidUntil: new Date(Date.now() + 20 * 86_400_000) } });
     const mine = (await prisma.planPayment.findFirstOrThrow({ where: { storeId: s.id } })).number;
     const theirs = (await prisma.planPayment.findFirstOrThrow({ where: { storeId: other.id } })).number;
     const n = String(mine).padStart(4, "0");

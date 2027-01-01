@@ -486,6 +486,7 @@ model Store {
   restockRequests       StoreRestockRequest[]
   reviews               StoreReview[]
   popiaRequests         StorePopiaRequest[]
+  supportQuestions      SupportQuestion[]
   recipes               StoreRecipe[]
   shoppers              Shopper[]
   shopperAddresses      ShopperAddress[]
@@ -624,6 +625,13 @@ model PlanRefundRequest {
   /// "Why are you asking?", up to 1,000 characters (may be empty).
   reason      String      @default("")
   createdAt   DateTime    @default(now())
+  /// Step 18: what the Kgosi team decided, "refunded" or "declined", when
+  /// and who. Recorded only: the money is sent outside Kgosi.
+  decision    String?
+  decidedAt   DateTime?
+  decidedBy   String?
+  /// The note to the owner with a decline (EM-refund-declined), up to 500.
+  decisionNote String     @default("")
 
   @@index([storeId, createdAt])
 }
@@ -1433,6 +1441,131 @@ model StorePopiaRequest {
   createdAt DateTime @default(now())
 
   @@unique([storeId, number])
+}
+
+/// Step 18: a Kgosi staff note on a client profile (Profile, Notes). Only
+/// staff see notes. Never edited or removed from the app.
+model CrmNote {
+  id         String   @id @default(cuid())
+  storeId    String
+  authorId   String
+  authorName String
+  /// Up to 1,000 characters, shown as text only.
+  body       String
+  createdAt  DateTime @default(now())
+
+  @@index([storeId, createdAt])
+}
+
+/// Step 18: a credit given or a refund recorded from a client profile
+/// (CF-credit, CF-done). Recorded only: nothing here moves money. A credit
+/// comes off the store's next plan charge by hand; a refund is sent back on
+/// PayFast's own site.
+model CrmCredit {
+  id          String   @id @default(cuid())
+  storeId     String
+  /// "credit" | "refund"
+  kind        String
+  amountCents Int
+  /// The plan payment a refund is for (PlanPayment.number), if any.
+  paymentNumber Int?
+  /// "Reason, kept in the audit log", up to 500 characters.
+  reason      String   @default("")
+  emailed     Boolean  @default(false)
+  byId        String
+  byName      String
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([createdAt])
+}
+
+/// A tag the Kgosi team put on a store (Stores' Tag picker, Add tag).
+model CrmStoreTag {
+  storeId   String
+  /// One of STORE_TAGS in lib/crm/tags.ts: "vip" | "setup_call"
+  tag       String
+  byId      String
+  createdAt DateTime @default(now())
+
+  @@id([storeId, tag])
+  @@index([tag])
+}
+
+/// One change made in the Kgosi CRM, or one sensitive read there (an export,
+/// a client profile), for the audit log (CA-audit-full). Written only by
+/// recordAudit() in lib/crm/audit.ts, inside the same transaction as the
+/// change. The database refuses every UPDATE and DELETE on this table
+/// (migration 20261231001200_crm_audit_log), so nobody can edit or remove an
+/// entry from the app. No foreign keys: an entry outlives its store and person.
+model CrmAuditEntry {
+  id        String   @id @default(cuid())
+  /// A running number, shown as the entry's reference (AL-1712-0042).
+  number    Int      @unique @default(autoincrement())
+  /// The Kgosi staff member who did it, and their name and role then.
+  actorId   String
+  actorName String
+  actorRole String
+  /// What was done, as a fixed code from AUDIT_ACTIONS ("credit.given").
+  action    String
+  /// "money" | "access" | "store" | "signin" | "plan_price" | "read"
+  category  String
+  /// The store it touched, if any, and the item's name as shown then.
+  storeId   String?
+  item      String
+  before    String   @default("")
+  after     String   @default("")
+  /// The reason given, if any ("Reason given: card declined twice").
+  note      String   @default("")
+  /// The browser's own description of itself, cut to 300 characters.
+  userAgent String   @default("")
+  /// The address with its last two parts hidden ("102.65.••.••").
+  ipMasked  String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([category, createdAt])
+  @@index([actorId, createdAt])
+  @@index([storeId, createdAt])
+  @@map("crm_audit_entry")
+}
+
+/// A store owner's question to Kgosi (CP-inbox). Kgosi staff read it in the
+/// CRM's Support page and reply there; the reply goes to the owner who asked,
+/// by email (EM-support-reply).
+model SupportQuestion {
+  id          String         @id @default(cuid())
+  storeId     String
+  store       Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  /// The owner who asked: their reply email goes to this person only.
+  askedById   String
+  subject     String
+  body        String
+  /// "open" | "answered"
+  status      String         @default("open")
+  createdAt   DateTime       @default(now())
+  answeredAt  DateTime?
+  replies     SupportReply[]
+
+  @@index([status, createdAt])
+  @@index([storeId, createdAt])
+  @@map("support_question")
+}
+
+/// A Kgosi staff member's reply to a SupportQuestion.
+model SupportReply {
+  id         String          @id @default(cuid())
+  questionId String
+  question   SupportQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  authorId   String
+  /// The staff member's name and role when they replied.
+  authorName String
+  authorRole String
+  body       String
+  createdAt  DateTime        @default(now())
+
+  @@index([questionId, createdAt])
+  @@map("support_reply")
 }
 
 /// A set of products that go together (step 16, HD-home's "Goes together"
