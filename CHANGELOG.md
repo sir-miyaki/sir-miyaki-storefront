@@ -4,6 +4,10 @@ All notable changes to the Kgosi storefront are listed here, newest first.
 Every change lands on `develop` first, then goes from `develop` to `main`.
 
 
+
+## 1 Jan 2027: privacy page, visit counting sentence (feature/kgosi-site)
+
+- Approved by Tshepo on 1 Jan 2027 ("Yes to all six"). The sentence now reads: "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products." The old one ("keeps no cookie", "store owners see only a daily total") stopped being true in step 14. The page's Last updated date is now 1 January 2027.
 ## 31 Dec 2026: the short demo bar only on Grocery-template stores (feature/demo-stores)
 
 - "Demo store · PayFast test mode, nothing is charged" now shows only on the Grocery template's demo stores (Grocery and the five step 16 stores), as their drawings draw it. Streetwear, Beauty and Bakery keep the bar their approved pictures show (e2e/visual.spec.ts), because changing those pictures needs Tshepo's yes. Listed for him.

@@ -436,10 +436,10 @@ describe("Privacy notice page", () => {
     // How store visits are counted (build plan step 3, lib/visits.ts).
     expect(
       screen.getByText(
-        "We count how many people open each store with a scrambled tag that is deleted every night. It keeps no cookie and no IP address, and store owners see only a daily total.",
+        "We count visits only after you agree in the cookie box, with a tag that changes every day and keeps no IP address. Store owners see totals, where visits came from and the most viewed products.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Last updated 17 December 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/Last updated 1 January 2027/)).toBeInTheDocument();
   });
 
   it("has the POPIA section the footers' POPIA link points to", () => {
